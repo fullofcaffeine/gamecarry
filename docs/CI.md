@@ -22,7 +22,8 @@ pnpm ci:verify
 4. deletes only the declared ignored build directories, regenerates everything
    twice, and compares every relative path, byte count, and SHA-256 digest;
 5. runs the Haxe-authored contract goldens, provider-neutral fake storage tests,
-   real local-filesystem provider tests, and CLI runtime test;
+   real local-filesystem provider tests, CLI runtime tests, and the
+   Haxe-authored React proof in Playwright's pinned Chromium;
 6. scans the workspace for high-confidence secret formats;
 7. verifies repository formatting;
 8. asks pnpm's registry audit for production vulnerabilities at high severity or
@@ -45,6 +46,8 @@ packages/platform-node/src-gen
 packages/platform-node/dist
 apps/cli/src-gen
 apps/cli/dist
+apps/web-react-proof/src-gen
+apps/web-react-proof/dist
 fixtures/genes/tink-cli/src-gen
 ```
 
@@ -87,6 +90,13 @@ pnpm test:secrets
 pnpm toolchain:check
 pnpm format:check
 pnpm audit:dependencies
+```
+
+The browser proof requires Playwright's Chromium revision. Hosted CI installs it
+explicitly. A new local checkout should do the same once after `pnpm install`:
+
+```sh
+pnpm --filter @gamecarry/web-react-proof exec playwright install chromium
 ```
 
 The [test pyramid and platform conformance matrix](quality/TEST_PYRAMID.md)

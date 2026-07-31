@@ -14,6 +14,13 @@ versioned, platform-neutral values shared by future shells, plugins, storage,
 and restore code. Its JSON decoders reject malformed known fields and unknown
 major versions while accepting compatible forward-minor extensions.
 
+The first visible application seam lives in
+[`apps/web-react-proof`](apps/web-react-proof/README.md). Its React component is
+authored in Haxe, emitted by Genes as strict TSX, bundled with Vite, and tested
+through a real Chromium interaction. It deliberately proves typed properties,
+events, hooks, null versus omitted values, and a direct Radix npm component
+without introducing Electron privileges yet.
+
 ## Project authority
 
 [The implementation PRD](gamecarry-implementation-prd.md) is the design

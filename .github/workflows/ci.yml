@@ -28,6 +28,11 @@ jobs:
       - name: Install the exact workspace
         run: pnpm install --frozen-lockfile
 
+      - name: Install Playwright's pinned Chromium
+        run:
+          pnpm --filter @gamecarry/web-react-proof exec playwright install
+          --with-deps chromium
+
       - name: Run the local/CI verification contract
         run: pnpm ci:verify
 

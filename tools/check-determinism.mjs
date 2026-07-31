@@ -15,6 +15,8 @@ const outputs = [
   'packages/platform-node/dist',
   'apps/cli/src-gen',
   'apps/cli/dist',
+  'apps/web-react-proof/src-gen',
+  'apps/web-react-proof/dist',
   'fixtures/genes/tink-cli/src-gen',
 ];
 

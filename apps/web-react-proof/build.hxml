@@ -1,0 +1,11 @@
+-lib genes-ts
+-cp src
+--main gamecarry.reactproof.Main
+
+# Genes compiles on Haxe's JavaScript platform while emitting strict TSX.
+-js src-gen/index.tsx
+-D genes.ts
+-D genes.ts.jsx_import_source=react
+-D genes.ts.no_extension
+-D genes.react.inline_markup
+-dce full
