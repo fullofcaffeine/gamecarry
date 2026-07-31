@@ -231,13 +231,18 @@ A user-facing compatibility report must be generated from these values rather th
 
 ## 9. Platform capability matrix
 
+The evidence-backed, release-sensitive contract lives in
+[`docs/minecraft/BEDROCK_CAPABILITY_MATRIX.md`](docs/minecraft/BEDROCK_CAPABILITY_MATRIX.md).
+This PRD table summarizes the target posture; it is not acceptance evidence by
+itself.
+
 | Source or target | Direct discovery | Exact raw backup | Exact raw restore | Native import/export bridge | MVP posture |
 |---|---:|---:|---:|---:|---|
-| Windows Bedrock | Yes, documented user-content path | Yes | Yes, with game closed and rollback | Yes: `.mcworld`, `.mcpack`, `.mcaddon` | Primary complete implementation |
-| Android Bedrock | Limited; another app cannot normally traverse Minecraft app-specific storage | Only user-selected/exported content | Generally no direct private-tree restore | Yes, via standard files and Android handoff | Import/export assistant, not silent full scanner |
-| iOS/iPadOS Bedrock | No private-sandbox traversal | Only user-selected/exported content | No direct private-tree restore | Yes, via Files/document picker/share/open-in | Import/export assistant |
-| Xbox/PlayStation/Switch | No general third-party filesystem API | No | No | Guided Realms/account route | Out of MVP |
-| macOS/Linux | No current local Bedrock target assumed | N/A for Bedrock | N/A for Bedrock | Can inspect/store bundles | Desktop shell remains useful for other games later |
+| Current Windows Bedrock | Yes, through validated documented GDK candidates | Planned and must be proven while the game is quiescent | Planned with rollback; current real-install acceptance is required before promotion | Documented `.mcworld`, `.mcpack`, and `.mcaddon` containers; GameCarry output still needs real import acceptance | Primary complete implementation after acceptance |
+| Android Bedrock | No baseline traversal of another app's `Android/data`; only user-selected/exported inputs | Only user-selected/exported content | No direct private-tree restore | Standard files through Android handoff; import remains unconfirmed until observed | Import/export assistant, not silent full scanner |
+| iOS/iPadOS Bedrock | No private-sandbox traversal; only user-selected files/provider handles | Only user-selected/exported content | No direct private-tree restore | Standard files through document/share/open UI; import remains unconfirmed until observed | Import/export assistant |
+| Xbox/PlayStation/Switch | No supported GameCarry discovery surface identified | No | No | Guided official Realms/account route | Out of MVP |
+| macOS/Linux | No current local consumer Bedrock target assumed | N/A for local consumer Bedrock | N/A for local consumer Bedrock | Can inspect/store bundles | Desktop shell remains useful for other games later |
 
 The UI must display this matrix dynamically for the selected game/plugin version.
 
