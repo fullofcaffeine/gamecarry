@@ -88,3 +88,8 @@ pnpm toolchain:check
 pnpm format:check
 pnpm audit:dependencies
 ```
+
+The [test pyramid and platform conformance matrix](quality/TEST_PYRAMID.md)
+explains which proof layer owns each product risk, which platform lanes are
+current versus planned, the synthetic-fixture policy, and the minimum clean
+gates required for each Bead/change type.
