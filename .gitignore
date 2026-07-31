@@ -14,7 +14,9 @@ node_modules/
 
 dist/
 coverage/
+playwright-report/
 src-gen/
+test-results/
 *.tsbuildinfo
 
 *.gpb

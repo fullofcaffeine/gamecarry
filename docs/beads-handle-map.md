@@ -13,6 +13,7 @@ below during the first seed on July 27, 2026.
 | `GC-FND.1`      | `gc-d5s.1.1` |
 | `GC-FND.2`      | `gc-d5s.1.2` |
 | `GC-FND.3`      | `gc-d5s.1.3` |
+| `GC-FND.4`      | `gc-d5s.1.8` |
 | `GC-FND.5`      | `gc-d5s.1.4` |
 | `GC-FND.6`      | `gc-d5s.1.5` |
 | `GC-FND.7`      | `gc-d5s.1.6` |

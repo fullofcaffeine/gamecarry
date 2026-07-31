@@ -1,0 +1,24 @@
+{
+  "name": "@gamecarry/web-react-proof",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:haxe": "haxe build.hxml",
+    "build": "pnpm build:haxe && tsc -p tsconfig.json --noEmit && vite build",
+    "test": "pnpm build && pnpm test:output && playwright test",
+    "test:output": "node test/check-generated-output.mjs"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}
