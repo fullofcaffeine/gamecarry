@@ -1,0 +1,34 @@
+# Architecture decision records
+
+Architecture decision records (ADRs) explain choices that later code is expected
+to preserve. They are not task trackers: Beads records whether the
+implementation work is open, blocked, or complete.
+
+A **Bead** is one durable project task in the repository's `bd` tracker. ADRs
+say what rule implementation must preserve; Beads say when that implementation
+work is actually finished and where its evidence lives.
+
+Each ADR has one of these states:
+
+- **Accepted:** current implementation policy;
+- **Superseded:** retained for history but replaced by a named ADR;
+- **Deferred:** deliberately undecided until stated evidence exists; or
+- **Rejected:** considered and not selected.
+
+Changing an accepted decision requires a new ADR that names the old one and the
+evidence that changed. Editing the old rationale until history looks tidy would
+make later security reviews less trustworthy.
+
+## Current decisions
+
+| ADR                                         | Decision                                                                                 | Status   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
+| [0001](0001-electron-and-expo-shells.md)    | Electron desktop and Expo mobile shells around a shell-neutral Haxe core                 | Accepted |
+| [0002](0002-cli-first-delivery.md)          | Prove plans, effects, and receipts through the CLI before GUI workflows                  | Accepted |
+| [0003](0003-downstream-genes-ownership.md)  | Keep product policy downstream and escalate only generic compiler defects                | Accepted |
+| [0004](0004-raw-and-portable-payloads.md)   | Preserve raw fidelity authority alongside derived portable projections                   | Accepted |
+| [0005](0005-declarative-plugin-boundary.md) | Downloaded plugins are declarative data with capability requests, not code               | Accepted |
+| [0006](0006-mobile-handoff-semantics.md)    | Mobile performs verified, sequential native handoff without claiming private-tree access | Accepted |
+
+These records extract durable decisions from the implementation PRD. The PRD
+remains the design baseline, while Beads remains the live work authority.
