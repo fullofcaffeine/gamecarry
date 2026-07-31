@@ -9,6 +9,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const outputs = [
   'packages/contracts-hx/src-gen',
   'packages/contracts-hx/dist',
+  'packages/cloud-core-hx/src-gen',
+  'packages/cloud-core-hx/dist',
+  'packages/platform-node/src-gen',
+  'packages/platform-node/dist',
   'apps/cli/src-gen',
   'apps/cli/dist',
   'fixtures/genes/tink-cli/src-gen',
