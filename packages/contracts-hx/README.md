@@ -31,11 +31,17 @@ The text before `@` identifies the contract. The first number after `@` is the
 major version. A missing minor version means minor zero, so `@1` and `@1.0`
 belong to the same major line.
 
-Readers accept later minor versions such as `@1.7`, validate every field they
-understand, and ignore unknown extension fields. That lets a newer producer add
-optional information without breaking an older reader. Readers reject `@2` until
-code explicitly implements major version 2; accepting it speculatively could
-make old code misinterpret changed semantics.
+Most readers accept later minor versions such as `@1.7`, validate every field
+they understand, and ignore unknown extension fields. That lets a newer producer
+add optional information without breaking an older reader. Readers reject `@2`
+until code explicitly implements major version 2; accepting it speculatively
+could make old code misinterpret changed semantics.
+
+`PluginManifest` is intentionally stricter because its fields request future
+host operations. Its operational objects reject unknown keys, while
+non-operational forward data has one explicit home: the namespaced `extensions`
+object. This prevents a misspelling such as `incldue` from silently disabling an
+include rule. See [the plugin manifest guide](../../docs/PLUGIN_MANIFEST.md).
 
 ## Decoding is explicit
 
@@ -76,14 +82,30 @@ Values such as `9007199254740993`, `-1`, `01`, or `1.5` supplied as JSON numbers
 or non-canonical strings are rejected. Domain code may convert validated text to
 `Int64` or another exact internal representation later.
 
-## What these codecs do not claim
+## Plugin manifests are an executable security contract
 
-The codecs validate version and structural shape. They do not yet claim that a
-digest is cryptographically correct, a relative path is safely contained, an
-operation is authorized, a plugin capability is known, or a timestamp is
-chronologically sensible. Those semantic checks belong to the planner, manifest
-validator, archive engine, and capability adapters that own the necessary
-context.
+`ContractCodec.pluginManifest` delegates to the dedicated `PluginManifestCodec`.
+In addition to version and shape, it validates the closed capability vocabulary,
+logical-root references, built-in transforms, platform restore targets, and
+contained path/glob rules. Rejections identify the exact JSON path:
+
+```text
+plugin.path.traversal at $.artifactRules[0].includes[0]:
+Paths may not contain empty, current-directory, or parent-directory segments.
+```
+
+The public generated TypeScript uses literal unions and exposes extension data
+as `Readonly<Record<string, unknown>>`, not `any`. A consumer must validate an
+extension payload before using it.
+
+## What the other codecs do not claim
+
+The other codecs validate version and structural shape. They do not yet claim
+that a digest is cryptographically correct, an operation is authorized, or a
+timestamp is chronologically sensible. The plugin codec now validates manifest
+path syntax and declared capability relationships, but execution-time
+containment still belongs to the planner and capability adapters that possess
+real host-granted handles.
 
 ## Validation
 
@@ -94,6 +116,11 @@ top-level contract:
 - malformed known field;
 - forward minor version with an unknown extension field;
 - unknown major version.
+
+The plugin suite also executes the accepted and malicious examples under
+`examples/plugins/` and checks exact diagnostic codes and JSON paths for
+traversal, absolute paths, root-wide globs, dangling roots, unknown fields,
+unknown capabilities, executable transforms, and invalid extension namespaces.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 

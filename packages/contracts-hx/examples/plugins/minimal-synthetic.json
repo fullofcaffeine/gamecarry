@@ -1,0 +1,84 @@
+{
+  "formatVersion": "gamecarry.plugin@1",
+  "id": "example.synthetic-game",
+  "version": "0.1.0",
+  "game": {
+    "id": "synthetic-game",
+    "displayName": "Synthetic Fixture Game",
+    "publisher": "GameCarry fixtures",
+    "editions": ["release"]
+  },
+  "engineCompatibility": {
+    "minimum": "0.0.0",
+    "maximumMajor": 1
+  },
+  "capabilities": [
+    "known_folder.resolve",
+    "process.detect",
+    "filesystem.enumerate",
+    "filesystem.read",
+    "filesystem.write_granted"
+  ],
+  "installations": [
+    {
+      "id": "windows-release",
+      "platform": "windows",
+      "edition": "release",
+      "roots": [
+        {
+          "id": "game-data",
+          "locator": {
+            "kind": "knownFolder",
+            "name": "roamingAppData",
+            "relativePath": "SyntheticGame"
+          }
+        }
+      ],
+      "preconditions": [
+        {
+          "kind": "processAbsent",
+          "rootId": null,
+          "relativePath": null,
+          "subject": "synthetic-game",
+          "expected": null
+        }
+      ]
+    }
+  ],
+  "artifactRules": [
+    {
+      "id": "saves",
+      "rootId": "game-data",
+      "includes": ["saves/*"],
+      "excludes": ["saves/cache/**", "saves/logs/**"],
+      "kind": "save.world",
+      "portability": "sameGameFamily",
+      "sensitivity": "personal",
+      "grouping": { "kind": "eachMatch" },
+      "transforms": [{ "id": "identity" }],
+      "restoreTargets": [
+        {
+          "platform": "windows",
+          "rootId": "game-data",
+          "relativePath": "saves",
+          "mechanism": "directCopy",
+          "conflictPolicy": "reject"
+        }
+      ],
+      "preconditions": [
+        {
+          "kind": "pathExists",
+          "rootId": "game-data",
+          "relativePath": "saves",
+          "subject": null,
+          "expected": null
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "example.synthetic.notes": {
+      "purpose": "Redistributable validation fixture"
+    }
+  }
+}
