@@ -1,0 +1,14 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_chunk
+-lib tink_core
+-cp ../cloud-core-hx/src
+-cp src
+-cp test
+--main gamecarry.storage.node.test.Main
+
+# Node is an effectful adapter. The Haxe port remains provider-neutral in
+# cloud-core-hx; this target proves the adapter under strict TypeScript.
+-js src-gen/index.ts
+-D genes.ts
+-debug

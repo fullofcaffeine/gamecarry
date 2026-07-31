@@ -1,0 +1,55 @@
+# Node platform adapters
+
+`LocalFilesystemStore` is the privileged Node implementation of GameCarry's
+provider-neutral storage port. A user-selected directory enters its private
+constructor path through `LocalFilesystemStore.open`; the core receives only
+logical `StorageObjectRef` values.
+
+## Streaming rather than whole-file buffering
+
+Writes accept one `tink.Chunk` at a time and handle partial OS writes before
+resolving. Reads allocate at most the caller's requested chunk size, capped at 8
+MiB. Neither session reads a complete bundle into memory.
+
+`flush()` is available when a caller wants an explicit durability checkpoint. A
+successful `close()` also syncs before closing, so a caller cannot make a
+partial eligible for finalization while its writes are still only buffered by
+the operating system.
+
+## Why finalization uses a hard link
+
+Checking that a final name is absent and then calling `rename` is unsafe on
+POSIX filesystems: another process can create the name after the check, and
+`rename` may silently replace it. The adapter instead:
+
+```text
+closed partial --link--> new final name --unlink--> remove partial name
+```
+
+Creating the hard link is one filesystem operation and fails with `EEXIST` if
+the final name already exists. Readers either see no final object or the
+complete closed file. If removing the old partial name fails after publication,
+the operation still returns the valid final reference plus a typed cleanup
+warning; it does not falsely claim that publication failed.
+
+Final names are single logical filenames. The adapter rejects separators,
+platform-reserved names, names that would exceed its portable byte budget, and
+the private `.gamecarry-` namespace used for discoverable partials. This keeps
+an authored final object from being mistaken for recovery state during a later
+directory scan.
+
+This is **atomic visibility**, not proof that the bytes are a valid GameCarry
+bundle. The bundle engine must verify the closed partial before asking the
+provider to publish it.
+
+## Why there is one raw bigint expression
+
+The pinned hxnodejs 10 facade predates Node's bigint `statfs` overload. This
+package declares the missing host shape locally and confines multiplication to:
+
+```ts
+(stats.bavail * stats.bsize).toString();
+```
+
+That preserves exact byte counts beyond JavaScript's safe integer range. It is a
+product-local Node adapter, not a Genes compiler rule or an hxnodejs fork.

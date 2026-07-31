@@ -34,7 +34,11 @@ importers:
 
   apps/cli: {}
 
+  packages/cloud-core-hx: {}
+
   packages/contracts-hx: {}
+
+  packages/platform-node: {}
 
 packages:
   '@types/node@22.20.1':

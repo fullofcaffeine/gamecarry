@@ -1,0 +1,14 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_chunk
+-lib tink_core
+-cp src
+-cp test
+--main gamecarry.storage.test.Main
+
+# The provider-neutral port is authored in Haxe and checked again as strict
+# TypeScript. Tests use only the in-memory provider; no filesystem authority is
+# available in this package.
+-js src-gen/index.ts
+-D genes.ts
+-debug

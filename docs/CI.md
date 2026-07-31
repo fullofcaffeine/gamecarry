@@ -21,7 +21,8 @@ pnpm ci:verify
 3. checks Node, pnpm, Haxe, Lix, Genes, TypeScript, and maintained-fork pins;
 4. deletes only the declared ignored build directories, regenerates everything
    twice, and compares every relative path, byte count, and SHA-256 digest;
-5. runs the Haxe-authored contract goldens and CLI runtime test;
+5. runs the Haxe-authored contract goldens, provider-neutral fake storage tests,
+   real local-filesystem provider tests, and CLI runtime test;
 6. scans the workspace for high-confidence secret formats;
 7. verifies repository formatting;
 8. asks pnpm's registry audit for production vulnerabilities at high severity or
@@ -38,6 +39,10 @@ products:
 ```text
 packages/contracts-hx/src-gen
 packages/contracts-hx/dist
+packages/cloud-core-hx/src-gen
+packages/cloud-core-hx/dist
+packages/platform-node/src-gen
+packages/platform-node/dist
 apps/cli/src-gen
 apps/cli/dist
 fixtures/genes/tink-cli/src-gen
@@ -75,6 +80,7 @@ Use focused commands while developing, then finish with `pnpm ci:verify`:
 pnpm build
 pnpm test
 pnpm test:contracts
+pnpm test:storage
 pnpm test:strict-diagnostics
 pnpm test:determinism
 pnpm test:secrets
