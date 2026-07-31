@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  '@types/node': 22.20.1
+  lix: 15.12.4
+  typescript: 5.5.4
+
+catalogMode: strict
+
+onlyBuiltDependencies: []

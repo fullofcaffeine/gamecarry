@@ -1,0 +1,11 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/genes-ts#ce8087073f3c27b74ebe0152d82c8991aeb91cdd" into genes-ts/0.0.0/github/ce8087073f3c27b74ebe0152d82c8991aeb91cdd
+-lib helder.set
+-cp ${HAXE_LIBCACHE}/genes-ts/0.0.0/github/ce8087073f3c27b74ebe0152d82c8991aeb91cdd/src
+-D genes-ts=1.39.0
+-D js-es=6
+--macro haxe.macro.Compiler.nullSafety("genes", Loose, true)
+--macro genes.Generator.use()
+--macro genes.js.Async.enable()
+--macro genes.react.InlineMarkup.enable()
+--macro genes.react.ReactDiagnosticsMacro.install()
+--macro addMetadata('@:genes.disableNativeAccessors', 'haxe.Exception')

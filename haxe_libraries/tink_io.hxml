@@ -1,0 +1,5 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/tink_io#6004cfe12d0f66d28487c1264732af5b52a1f981" into tink_io/0.9.0/github/6004cfe12d0f66d28487c1264732af5b52a1f981
+-lib tink_chunk
+-lib tink_streams
+-cp ${HAXE_LIBCACHE}/tink_io/0.9.0/github/6004cfe12d0f66d28487c1264732af5b52a1f981/src
+-D tink_io=0.9.0

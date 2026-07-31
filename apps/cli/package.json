@@ -1,0 +1,13 @@
+{
+  "name": "@gamecarry/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "gamecarry": "dist/index.js"
+  },
+  "scripts": {
+    "build": "haxe build.hxml && tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  }
+}

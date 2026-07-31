@@ -1,0 +1,499 @@
+{
+  "cases": [
+    {
+      "name": "artifact-valid",
+      "contract": "artifact",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.artifact@1",
+        "id": "artifact-1",
+        "kind": "save.world",
+        "displayName": "Example save",
+        "source": { "rootId": "root-1", "relativePath": "saves/example" },
+        "portability": "sameGameFamily",
+        "sensitivity": "personal",
+        "consistency": "quiescenceRequired",
+        "sizeBytes": "9007199254740993"
+      }
+    },
+    {
+      "name": "artifact-invalid",
+      "contract": "artifact",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.artifact@1",
+        "id": "artifact-1",
+        "kind": "save.world",
+        "displayName": "Example save",
+        "source": { "rootId": "root-1", "relativePath": "saves/example" },
+        "portability": "sameGameFamily",
+        "sensitivity": "personal",
+        "consistency": "quiescenceRequired",
+        "sizeBytes": 42
+      }
+    },
+    {
+      "name": "artifact-forward-minor",
+      "contract": "artifact",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.artifact@1.9",
+        "id": "artifact-1",
+        "kind": "save.world",
+        "displayName": "Example save",
+        "source": { "rootId": "root-1", "relativePath": "saves/example" },
+        "portability": "sameGameFamily",
+        "sensitivity": "personal",
+        "consistency": "quiescenceRequired",
+        "sizeBytes": null,
+        "futureAnnotation": "ignored by v1 readers"
+      }
+    },
+    {
+      "name": "artifact-unknown-major",
+      "contract": "artifact",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.artifact@2", "id": "future" }
+    },
+
+    {
+      "name": "installation-valid",
+      "contract": "installation",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.installation@1",
+        "id": "installation-1",
+        "gameId": "example-game",
+        "edition": "release",
+        "platform": "windows",
+        "channel": null,
+        "rootIds": ["root-1"],
+        "evidence": ["manifest matched"]
+      }
+    },
+    {
+      "name": "installation-invalid",
+      "contract": "installation",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.installation@1",
+        "id": "installation-1",
+        "gameId": "example-game",
+        "edition": "release",
+        "platform": "windows",
+        "channel": null,
+        "rootIds": "root-1",
+        "evidence": []
+      }
+    },
+    {
+      "name": "installation-forward-minor",
+      "contract": "installation",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.installation@1.2",
+        "id": "installation-1",
+        "gameId": "example-game",
+        "edition": "release",
+        "platform": "windows",
+        "channel": "stable",
+        "rootIds": ["root-1"],
+        "evidence": [],
+        "futureProbe": true
+      }
+    },
+    {
+      "name": "installation-unknown-major",
+      "contract": "installation",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.installation@4" }
+    },
+
+    {
+      "name": "capability-report-valid",
+      "contract": "capabilityReport",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.capability-report@1",
+        "platform": "windows",
+        "generatedAt": "2026-07-31T00:00:00Z",
+        "capabilities": [
+          { "id": "filesystem.read", "available": true, "reason": null }
+        ]
+      }
+    },
+    {
+      "name": "capability-report-invalid",
+      "contract": "capabilityReport",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.capability-report@1",
+        "platform": "windows",
+        "generatedAt": "2026-07-31T00:00:00Z",
+        "capabilities": [
+          { "id": "filesystem.read", "available": "yes", "reason": null }
+        ]
+      }
+    },
+    {
+      "name": "capability-report-forward-minor",
+      "contract": "capabilityReport",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.capability-report@1.3",
+        "platform": "windows",
+        "generatedAt": "2026-07-31T00:00:00Z",
+        "capabilities": [],
+        "futureSummary": {}
+      }
+    },
+    {
+      "name": "capability-report-unknown-major",
+      "contract": "capabilityReport",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.capability-report@2" }
+    },
+
+    {
+      "name": "backup-plan-valid",
+      "contract": "backupPlan",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.backup-plan@1",
+        "operationId": "operation-1",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "source": {
+          "formatVersion": "gamecarry.installation@1",
+          "id": "installation-1",
+          "gameId": "example-game",
+          "edition": "release",
+          "platform": "windows",
+          "channel": null,
+          "rootIds": ["root-1"],
+          "evidence": []
+        },
+        "artifacts": [],
+        "exclusions": [],
+        "warnings": [],
+        "requiredCapabilities": ["filesystem.read"],
+        "estimatedBytes": "9007199254740993"
+      }
+    },
+    {
+      "name": "backup-plan-invalid",
+      "contract": "backupPlan",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.backup-plan@1",
+        "operationId": "operation-1",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "source": {
+          "formatVersion": "gamecarry.installation@1",
+          "id": "installation-1",
+          "gameId": "example-game",
+          "edition": "release",
+          "platform": "windows",
+          "channel": null,
+          "rootIds": [],
+          "evidence": []
+        },
+        "artifacts": [],
+        "exclusions": [],
+        "warnings": [],
+        "requiredCapabilities": [],
+        "estimatedBytes": -1
+      }
+    },
+    {
+      "name": "backup-plan-forward-minor",
+      "contract": "backupPlan",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.backup-plan@1.1",
+        "operationId": "operation-1",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "source": {
+          "formatVersion": "gamecarry.installation@1.8",
+          "id": "installation-1",
+          "gameId": "example-game",
+          "edition": "release",
+          "platform": "windows",
+          "channel": null,
+          "rootIds": [],
+          "evidence": []
+        },
+        "artifacts": [],
+        "exclusions": [],
+        "warnings": [],
+        "requiredCapabilities": [],
+        "estimatedBytes": null,
+        "futureApproval": "not interpreted"
+      }
+    },
+    {
+      "name": "backup-plan-unknown-major",
+      "contract": "backupPlan",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.backup-plan@2" }
+    },
+
+    {
+      "name": "restore-plan-valid",
+      "contract": "restorePlan",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.restore-plan@1",
+        "operationId": "operation-2",
+        "bundleId": "bundle-1",
+        "targetInstallationId": "installation-2",
+        "actions": [
+          {
+            "artifactId": "artifact-1",
+            "mechanism": "directCopy",
+            "destinationRootId": "root-2"
+          }
+        ],
+        "conflicts": [],
+        "rollbackRequired": true,
+        "warnings": []
+      }
+    },
+    {
+      "name": "restore-plan-invalid",
+      "contract": "restorePlan",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.restore-plan@1",
+        "operationId": "operation-2",
+        "bundleId": "bundle-1",
+        "targetInstallationId": "installation-2",
+        "actions": [],
+        "conflicts": [],
+        "rollbackRequired": "sometimes",
+        "warnings": []
+      }
+    },
+    {
+      "name": "restore-plan-forward-minor",
+      "contract": "restorePlan",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.restore-plan@1.4",
+        "operationId": "operation-2",
+        "bundleId": "bundle-1",
+        "targetInstallationId": "installation-2",
+        "actions": [],
+        "conflicts": [],
+        "rollbackRequired": true,
+        "warnings": [],
+        "futureConflictPolicy": "prompt"
+      }
+    },
+    {
+      "name": "restore-plan-unknown-major",
+      "contract": "restorePlan",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.restore-plan@3" }
+    },
+
+    {
+      "name": "operation-receipt-valid",
+      "contract": "operationReceipt",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.operation-receipt@1",
+        "operationId": "operation-1",
+        "planDigest": "sha256:abc",
+        "startedAt": "2026-07-31T00:00:00Z",
+        "finishedAt": "2026-07-31T00:00:01Z",
+        "outcome": "succeeded",
+        "itemResults": [
+          { "itemId": "artifact-1", "outcome": "succeeded", "message": null }
+        ],
+        "warnings": [],
+        "engineVersion": "0.0.0",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" }
+      }
+    },
+    {
+      "name": "operation-receipt-invalid",
+      "contract": "operationReceipt",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.operation-receipt@1",
+        "operationId": "operation-1",
+        "planDigest": "sha256:abc",
+        "startedAt": "start",
+        "finishedAt": "finish",
+        "outcome": "maybe",
+        "itemResults": [],
+        "warnings": [],
+        "engineVersion": "0.0.0",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" }
+      }
+    },
+    {
+      "name": "operation-receipt-forward-minor",
+      "contract": "operationReceipt",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.operation-receipt@1.6",
+        "operationId": "operation-1",
+        "planDigest": "sha256:abc",
+        "startedAt": "2026-07-31T00:00:00Z",
+        "finishedAt": "2026-07-31T00:00:01Z",
+        "outcome": "succeeded",
+        "itemResults": [],
+        "warnings": [],
+        "engineVersion": "0.0.0",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "futureMetrics": { "durationMs": 1 }
+      }
+    },
+    {
+      "name": "operation-receipt-unknown-major",
+      "contract": "operationReceipt",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.operation-receipt@2" }
+    },
+
+    {
+      "name": "bundle-manifest-valid",
+      "contract": "bundleManifest",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.bundle-manifest@1",
+        "bundleId": "bundle-1",
+        "createdAt": "2026-07-31T00:00:00Z",
+        "engineVersion": "0.0.0",
+        "sourcePlatform": "windows",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "artifacts": [],
+        "totalBytes": "9007199254740993",
+        "manifestDigest": "sha256:def"
+      }
+    },
+    {
+      "name": "bundle-manifest-invalid",
+      "contract": "bundleManifest",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.bundle-manifest@1",
+        "bundleId": "bundle-1",
+        "createdAt": "2026-07-31T00:00:00Z",
+        "engineVersion": "0.0.0",
+        "sourcePlatform": "windows",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "artifacts": [],
+        "totalBytes": 9007199254740992,
+        "manifestDigest": "sha256:def"
+      }
+    },
+    {
+      "name": "bundle-manifest-forward-minor",
+      "contract": "bundleManifest",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.bundle-manifest@1.5",
+        "bundleId": "bundle-1",
+        "createdAt": "2026-07-31T00:00:00Z",
+        "engineVersion": "0.0.0",
+        "sourcePlatform": "windows",
+        "plugin": { "id": "example.plugin", "version": "0.1.0" },
+        "artifacts": [],
+        "totalBytes": "0",
+        "manifestDigest": "sha256:def",
+        "futureSignature": null
+      }
+    },
+    {
+      "name": "bundle-manifest-unknown-major",
+      "contract": "bundleManifest",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.bundle-manifest@2" }
+    },
+
+    {
+      "name": "plugin-manifest-valid",
+      "contract": "pluginManifest",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.plugin@1",
+        "id": "example.plugin",
+        "version": "0.1.0",
+        "game": {
+          "id": "example-game",
+          "displayName": "Example Game",
+          "editions": ["release"]
+        },
+        "engineCompatibility": { "minimum": "0.0.0", "maximumMajor": 1 },
+        "capabilities": ["filesystem.read"],
+        "installations": [
+          {
+            "id": "windows-release",
+            "platform": "windows",
+            "edition": "release",
+            "rootKind": "grantedRoot"
+          }
+        ],
+        "artifactRules": [
+          {
+            "id": "saves",
+            "root": "root-1",
+            "path": "saves/*",
+            "kind": "save.world",
+            "portability": "sameGameFamily"
+          }
+        ],
+        "defaultExclusions": ["**/cache/**"]
+      }
+    },
+    {
+      "name": "plugin-manifest-invalid",
+      "contract": "pluginManifest",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.plugin@1",
+        "id": "example.plugin",
+        "version": "0.1.0",
+        "game": {
+          "id": "example-game",
+          "displayName": "Example Game",
+          "editions": ["release"]
+        },
+        "engineCompatibility": { "minimum": "0.0.0", "maximumMajor": "one" },
+        "capabilities": [],
+        "installations": [],
+        "artifactRules": [],
+        "defaultExclusions": []
+      }
+    },
+    {
+      "name": "plugin-manifest-forward-minor",
+      "contract": "pluginManifest",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.plugin@1.7",
+        "id": "example.plugin",
+        "version": "0.1.0",
+        "game": {
+          "id": "example-game",
+          "displayName": "Example Game",
+          "editions": ["release"]
+        },
+        "engineCompatibility": { "minimum": "0.0.0", "maximumMajor": 1 },
+        "capabilities": [],
+        "installations": [],
+        "artifactRules": [],
+        "defaultExclusions": [],
+        "futureMetadata": { "author": "Example" }
+      }
+    },
+    {
+      "name": "plugin-manifest-unknown-major",
+      "contract": "pluginManifest",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.plugin@2" }
+    }
+  ]
+}

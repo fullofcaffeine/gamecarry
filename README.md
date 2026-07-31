@@ -1,0 +1,119 @@
+# GameCarry
+
+GameCarry is a local-first, verifiable game backup and portability product. It
+starts with Minecraft: Bedrock Edition and is implemented as a downstream
+monorepo: shared semantic logic is authored in Haxe and compiled to strict
+TypeScript with Genes, while platform facts remain in narrow product adapters.
+
+The repository is in Milestone 0 bootstrap. It does not yet read or modify game
+data.
+
+The first product-owned application layer now lives in
+[`packages/contracts-hx`](packages/contracts-hx/README.md). It defines the
+versioned, platform-neutral values shared by future shells, plugins, storage,
+and restore code. Its JSON decoders reject malformed known fields and unknown
+major versions while accepting compatible forward-minor extensions.
+
+## Project authority
+
+[The implementation PRD](gamecarry-implementation-prd.md) is the design
+baseline. Once initialized, **Beads is the live task authority**; Markdown
+checkboxes and private agent plans do not replace Beads state.
+
+Read the planning package in this order:
+
+1. [Implementation PRD](gamecarry-implementation-prd.md)
+2. [Beads seed plan](gamecarry-beads-seed-plan.md)
+3. [Machine-readable Beads graph](gamecarry-beads-seed.json)
+4. [Codex bootstrap prompt](gamecarry-codex-bootstrap-prompt.md)
+
+Generated Beads IDs are recorded in
+[the planning-handle map](docs/beads-handle-map.md).
+
+## Bootstrap
+
+Use Node 22.22.0 and pnpm 10.13.1, then install the pinned workspace. The
+project-local Lix package downloads the exact Haxe version and every descriptor
+under `haxe_libraries/`:
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+bd prime
+bd ready --json
+```
+
+Print and validate the complete compiler/tool provenance with:
+
+```sh
+pnpm toolchain:check
+```
+
+The strict interoperability fixture must compile with no TypeScript diagnostics.
+Regenerate it through the pinned Genes compiler and verify strict TypeScript
+with:
+
+```sh
+pnpm test:strict-diagnostics
+pnpm test:contracts
+```
+
+Before proposing a change, run the same clean-build contract used by hosted CI:
+
+```sh
+pnpm ci:verify
+```
+
+It validates the frozen lock/toolchain, regenerates all Haxe output twice,
+compares deterministic file hashes, runs contract and CLI tests, scans for
+secrets, checks formatting, and audits production dependencies. The exact gates
+and their safe cleanup scope are documented in [docs/CI.md](docs/CI.md).
+
+Genes is pinned to the authoritative merge of
+[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110). It includes the
+compiler-owned Haxe 4.3.7 JavaScript `Bytes` typing correction introduced by
+[PR #108](https://github.com/fullofcaffeine/genes-ts/pull/108) and preserves the
+standard library's normal field-level dead-code elimination when that module is
+packaged inside Genes. The override is selected automatically by
+`-lib genes-ts`; GameCarry does not patch standard-library files or fork the
+Haxe compiler.
+
+### Maintained dependency forks
+
+GameCarry consumes reviewed compatibility fixes from forks under the
+`fullofcaffeine` account. A fork is a copy of an external repository that we can
+review and release on our own schedule; it does not mean the change has been
+proposed to or accepted by the original project.
+
+The dependency flow is:
+
+1. fix and test the issue on a focused fork branch;
+2. open a newcomer-friendly pull request against the maintained fork;
+3. merge only after checking the exact dependency release GameCarry uses;
+4. pin the merge commit through Lix;
+5. regenerate strict TypeScript and run the relevant runtime checks.
+
+The current forks retain the published package versions while adding one focused
+compatibility change to each exact release line:
+
+| Package            | Maintained PR                                                                                                        | Pinned merge                               | Purpose                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `hxnodejs 10.0.0`  | [fullofcaffeine/hxnodejs#1](https://github.com/fullofcaffeine/hxnodejs/pull/1)                                       | `8559bddc6182c8515c03593f9cbeddb0efdbc390` | Detect stdin EOF from Node's zero-byte read result.           |
+| `tink_chunk 0.4.0` | [#2](https://github.com/fullofcaffeine/tink_chunk/pull/2), [#3](https://github.com/fullofcaffeine/tink_chunk/pull/3) | `cf756d57df1fd92734edfda7989324b3d6cf5bd1` | Provide typed zero-copy Node buffers and byte storage.        |
+| `tink_core 2.1.1`  | [#1](https://github.com/fullofcaffeine/tink_core/pull/1), [#2](https://github.com/fullofcaffeine/tink_core/pull/2)   | `b22c10614d0450b16b30bdc2727f268cfbd527af` | Give the dead Signal singleton one compatible API owner.      |
+| `tink_io 0.9.0`    | [#2](https://github.com/fullofcaffeine/tink_io/pull/2), [#3](https://github.com/fullofcaffeine/tink_io/pull/3)       | `6004cfe12d0f66d28487c1264732af5b52a1f981` | Use typed buffers and validate browser `ArrayBuffer` results. |
+| `tink_cli 0.5.1`   | [fullofcaffeine/tink_cli#2](https://github.com/fullofcaffeine/tink_cli/pull/2)                                       | `fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc` | Use the typed Node standard-input stream.                     |
+
+`config/toolchain.json` and `pnpm toolchain:check` verify these repositories,
+versions, and merge commits. The Lix descriptors under `haxe_libraries/` are the
+actual compiler inputs.
+
+Do not re-run `bd init` in an existing clone. The `.beads/issues.jsonl` file is
+an optional export, not the operational database or a sufficient backup.
+
+## Architecture boundary
+
+GameCarry remains separate from the Genes compiler repository. Product-specific
+Electron, Expo, Minecraft, backup, cloud, and restore policy stays here.
+Compiler changes require a reduced package-neutral downstream fixture and an
+issue in the Genes repository.

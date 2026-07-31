@@ -1,0 +1,8 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/tink_cli#fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc" into tink_cli/0.5.1/github/fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc
+-lib tink_io
+-lib tink_macro
+-lib tink_stringly
+-cp ${HAXE_LIBCACHE}/tink_cli/0.5.1/github/fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc/src
+-D tink_cli=0.5.1
+# Make sure docs are generated
+-D use-rtti-doc

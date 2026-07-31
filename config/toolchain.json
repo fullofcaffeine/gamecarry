@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "node": "22.22.0",
+  "pnpm": "10.13.1",
+  "haxe": "4.3.7",
+  "lix": "15.12.2",
+  "lixPackage": "15.12.4",
+  "typescript": "5.5.4",
+  "typesNode": "22.20.1",
+  "hxnodejs": {
+    "version": "10.0.0",
+    "repository": "https://github.com/fullofcaffeine/hxnodejs.git",
+    "revision": "8559bddc6182c8515c03593f9cbeddb0efdbc390"
+  },
+  "genes": {
+    "version": "1.39.0",
+    "repository": "https://github.com/fullofcaffeine/genes-ts.git",
+    "revision": "ce8087073f3c27b74ebe0152d82c8991aeb91cdd"
+  },
+  "tinkChunk": {
+    "version": "0.4.0",
+    "repository": "https://github.com/fullofcaffeine/tink_chunk.git",
+    "revision": "cf756d57df1fd92734edfda7989324b3d6cf5bd1"
+  },
+  "tinkCore": {
+    "version": "2.1.1",
+    "repository": "https://github.com/fullofcaffeine/tink_core.git",
+    "revision": "b22c10614d0450b16b30bdc2727f268cfbd527af"
+  },
+  "tinkCli": {
+    "version": "0.5.1",
+    "repository": "https://github.com/fullofcaffeine/tink_cli.git",
+    "revision": "fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc"
+  },
+  "tinkIo": {
+    "version": "0.9.0",
+    "repository": "https://github.com/fullofcaffeine/tink_io.git",
+    "revision": "6004cfe12d0f66d28487c1264732af5b52a1f981"
+  },
+  "java": {
+    "required": false,
+    "reason": "The Milestone 0 Haxe/Genes/Node CLI build has no Java-dependent step."
+  }
+}

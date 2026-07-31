@@ -1,0 +1,1677 @@
+{
+  "counts": {
+    "epicAndRootRecords": 11,
+    "executableTasks": 73,
+    "records": 84
+  },
+  "dependencyDirection": "Each deps entry is a prerequisite that blocks the record containing it.",
+  "documentDate": "2026-07-27",
+  "initialSeedHandles": [
+    "GC-ROOT",
+    "GC-FND",
+    "GC-PLG",
+    "GC-STO",
+    "GC-QA",
+    "GC-FND.1",
+    "GC-FND.2",
+    "GC-FND.3",
+    "GC-FND.5",
+    "GC-FND.6",
+    "GC-FND.7",
+    "GC-FND.8",
+    "GC-PLG.1",
+    "GC-STO.1",
+    "GC-QA.1"
+  ],
+  "planningHandlePolicy": "GC-* handles are stable document identifiers; map them to generated Beads IDs during seeding.",
+  "records": [
+    {
+      "acceptance": [
+        "All MVP release gates are closed with evidence.",
+        "No open P0 data-loss, archive-safety, credential, or plugin-containment issue remains.",
+        "The Windows-to-mobile Minecraft flow is demonstrated on real devices."
+      ],
+      "deps": [],
+      "handle": "GC-ROOT",
+      "kind": "epic",
+      "milestone": "Program",
+      "notes": "",
+      "parent": null,
+      "priority": 1,
+      "purpose": "Deliver a local-first, verifiable game backup and portability product, beginning with Minecraft Bedrock.",
+      "title": "GameCarry product"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-FND",
+      "kind": "epic",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the foundation, contracts, and downstream genes acceptance workstream.",
+      "title": "Foundation, contracts, and downstream Genes acceptance"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-PLG",
+      "kind": "epic",
+      "milestone": "M0–M5",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the safe plugin substrate workstream.",
+      "title": "Safe plugin substrate"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-BND",
+      "kind": "epic",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the verified bundle engine workstream.",
+      "title": "Verified bundle engine"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-RST",
+      "kind": "epic",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the transactional restore engine workstream.",
+      "title": "Transactional restore engine"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-MC",
+      "kind": "epic",
+      "milestone": "M1–M3",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the minecraft bedrock first-party plugin workstream.",
+      "title": "Minecraft Bedrock first-party plugin"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-DESK",
+      "kind": "epic",
+      "milestone": "M1–M2",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the cli and electron desktop workstream.",
+      "title": "CLI and Electron desktop"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-MOB",
+      "kind": "epic",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the expo mobile import assistant workstream.",
+      "title": "Expo mobile import assistant"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-STO",
+      "kind": "epic",
+      "milestone": "M0–M4",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the storage, cloud, and encryption workstream.",
+      "title": "Storage, cloud, and encryption"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-QA",
+      "kind": "epic",
+      "milestone": "M0–M5",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 1,
+      "purpose": "Own the quality, security, and release workstream.",
+      "title": "Quality, security, and release"
+    },
+    {
+      "acceptance": [
+        "All child Beads required by the mapped milestone are closed.",
+        "Exit evidence is linked from the epic before closure."
+      ],
+      "deps": [],
+      "handle": "GC-INST",
+      "kind": "epic",
+      "milestone": "M6",
+      "notes": "",
+      "parent": "GC-ROOT",
+      "priority": 2,
+      "purpose": "Own the install recipes and selective whole-game portability workstream.",
+      "title": "Install recipes and selective whole-game portability"
+    },
+    {
+      "acceptance": [
+        "Repository has pnpm workspaces, Lix/Haxe configuration, formatting, ignore rules, and an MIT/other owner-selected license placeholder.",
+        "`bd init --prefix gc`, `bd setup codex`, `bd prime`, and `bd ready --json` work.",
+        "No existing Beads database is reinitialized or overwritten.",
+        "A README points to the PRD and records that Beads is live task authority."
+      ],
+      "deps": [],
+      "handle": "GC-FND.1",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Create the new GameCarry repository without putting product code in Genes.",
+      "title": "Bootstrap the downstream monorepo and Beads safely"
+    },
+    {
+      "acceptance": [
+        "Genes is pinned by immutable release/commit rather than an unbounded branch.",
+        "Node, pnpm, Haxe, Lix, TypeScript, and Java versions needed by the build are pinned or checked.",
+        "A provenance command prints exact versions in CI and local doctor output.",
+        "The project does not copy compiler internals into the product repo."
+      ],
+      "deps": [
+        "GC-FND.1"
+      ],
+      "handle": "GC-FND.2",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Make the compiler and JS/Haxe toolchain reproducible.",
+      "title": "Pin and record the Genes consumer toolchain"
+    },
+    {
+      "acceptance": [
+        "A Haxe `Main` compiles through Genes to split ESM TypeScript.",
+        "Generated output passes strict `tsc` with no broad `any` escape.",
+        "A Node runtime test executes the generated command.",
+        "Generated output is deterministic across two clean builds.",
+        "Any compiler-owned failure is reduced and filed in the Genes repository rather than patched product-locally."
+      ],
+      "deps": [
+        "GC-FND.2"
+      ],
+      "handle": "GC-FND.3",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Establish the smallest real downstream acceptance fixture for Genes.",
+      "title": "Prove Haxe to strict TypeScript in a Node CLI"
+    },
+    {
+      "acceptance": [
+        "A small Haxe component emits valid strict TSX and renders in a browser test.",
+        "Props, events, hooks, null/undefined boundaries, and an imported npm component are type-checked.",
+        "The same fixture has a focused generated-output assertion.",
+        "No Electron privilege is required by the fixture."
+      ],
+      "deps": [
+        "GC-FND.3"
+      ],
+      "handle": "GC-FND.4",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Exercise Genes React/HXX against the desktop web renderer before building the shell.",
+      "title": "Prove Haxe-authored React DOM through Genes"
+    },
+    {
+      "acceptance": [
+        "Versioned types exist for Artifact, Installation, CapabilityReport, BackupPlan, RestorePlan, OperationReceipt, BundleManifest, and PluginManifest.",
+        "JSON codecs fail closed on unknown major versions and malformed fields.",
+        "Golden fixtures cover valid, invalid, forward-minor, and unknown-major cases.",
+        "The contracts contain no Electron, Expo, Minecraft path, or cloud-provider implementation detail."
+      ],
+      "deps": [
+        "GC-FND.3"
+      ],
+      "handle": "GC-FND.5",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Create the typed thin waist used by every shell and plugin.",
+      "title": "Define executable core contracts and codecs"
+    },
+    {
+      "acceptance": [
+        "CI runs Haxe compile, strict `tsc`, unit tests, schema fixtures, generated-output determinism, secret scanning, and dependency audit.",
+        "A clean checkout can build without untracked generated prerequisites.",
+        "CI fails when generated output or lock state is stale.",
+        "Commands are documented and identical locally and in CI where practical."
+      ],
+      "deps": [
+        "GC-FND.3",
+        "GC-FND.5"
+      ],
+      "handle": "GC-FND.6",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Make correctness reproducible before product features accumulate.",
+      "title": "Establish deterministic CI and clean-build gates"
+    },
+    {
+      "acceptance": [
+        "ADRs record Electron+Expo, CLI-first, downstream Genes ownership, raw-plus-projection bundles, declarative plugins, and mobile handoff semantics.",
+        "Threat model names archive traversal, symlinks, decompression bombs, race conditions, partial writes, credentials, malicious plugins, and false success states.",
+        "A package-ownership map identifies Haxe core, TS/native adapters, product-local framework bindings, and Genes escalation criteria."
+      ],
+      "deps": [
+        "GC-FND.1"
+      ],
+      "handle": "GC-FND.7",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Prevent later agents from collapsing security and package boundaries.",
+      "title": "Record architecture, authority, and threat-model ADRs"
+    },
+    {
+      "acceptance": [
+        "`gamecarry doctor --json` reports tool versions, platform capabilities, writable temp space, and supported providers without reading game data.",
+        "Output schema is stable and tested.",
+        "Human output is derived from the same typed result.",
+        "Exit codes distinguish healthy, degraded, unsupported, and internal failure."
+      ],
+      "deps": [
+        "GC-FND.3",
+        "GC-FND.5",
+        "GC-FND.6"
+      ],
+      "handle": "GC-FND.8",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-FND",
+      "priority": 1,
+      "purpose": "Provide the first useful executable and toolchain diagnostic.",
+      "title": "Implement the deterministic `doctor` command"
+    },
+    {
+      "acceptance": [
+        "Schema covers game identity, platform locators, artifact kinds, includes/excludes, grouping, transforms, restore targets, preconditions, and required host capabilities.",
+        "Unknown keys follow an explicit compatibility policy.",
+        "Invalid or over-broad path rules are rejected with source-located diagnostics.",
+        "Examples include a minimal synthetic game and a rejected malicious manifest."
+      ],
+      "deps": [
+        "GC-FND.5"
+      ],
+      "handle": "GC-PLG.1",
+      "kind": "task",
+      "milestone": "M0",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 1,
+      "purpose": "Create a versioned game-plugin contract that LLMs can author safely.",
+      "title": "Define and validate the declarative plugin manifest"
+    },
+    {
+      "acceptance": [
+        "Every plan effect refers to a host-granted capability handle, not an arbitrary ambient path or command.",
+        "Traversal, absolute-path injection, UNC/drive escapes, forbidden roots, and capability escalation fail closed.",
+        "Downloaded plugins cannot execute JS, Node, shell, Swift, Kotlin, or arbitrary native code.",
+        "Negative tests demonstrate containment across every supported platform adapter."
+      ],
+      "deps": [
+        "GC-PLG.1",
+        "GC-FND.7"
+      ],
+      "handle": "GC-PLG.2",
+      "kind": "task",
+      "milestone": "M0–M1",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 0,
+      "purpose": "Ensure a plugin cannot gain ambient filesystem, process, network, or credential authority.",
+      "title": "Enforce capability and path-policy containment"
+    },
+    {
+      "acceptance": [
+        "Discovery is read-only and returns evidence for each detected artifact.",
+        "Repeated planning over the same snapshot produces byte-identical plans.",
+        "Unsupported and uncertain findings remain explicit instead of becoming wildcard copies.",
+        "Plan validation is independent of the plugin planner."
+      ],
+      "deps": [
+        "GC-PLG.1",
+        "GC-PLG.2"
+      ],
+      "handle": "GC-PLG.3",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 1,
+      "purpose": "Compile a plugin plus platform facts into typed inventory and effect-free plans.",
+      "title": "Implement deterministic discovery and planning"
+    },
+    {
+      "acceptance": [
+        "Plugin packages have deterministic content hashes and version metadata.",
+        "Trust level is visible in CLI/UI and operation receipts.",
+        "Generated candidates cannot be promoted silently.",
+        "Install/uninstall never mutates game data.",
+        "Signature verification is a separable future capability rather than fake security in MVP."
+      ],
+      "deps": [
+        "GC-PLG.1",
+        "GC-PLG.2"
+      ],
+      "handle": "GC-PLG.4",
+      "kind": "task",
+      "milestone": "M2–M5",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 1,
+      "purpose": "Allow built-in, local-developer, generated-candidate, and later signed-catalog plugins without conflating trust.",
+      "title": "Implement plugin package, installation, and trust levels"
+    },
+    {
+      "acceptance": [
+        "A plugin can be tested entirely against synthetic filesystem snapshots.",
+        "Harness emits inventory, plans, portability report, diagnostics, and expected receipts without effects.",
+        "Golden fixtures are stable across platforms.",
+        "A single command validates schema, paths, fixtures, and determinism."
+      ],
+      "deps": [
+        "GC-PLG.3",
+        "GC-FND.6"
+      ],
+      "handle": "GC-PLG.5",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 1,
+      "purpose": "Make plugin development deterministic and friendly to coding agents.",
+      "title": "Build plugin fixture, lint, and dry-run harness"
+    },
+    {
+      "acceptance": [
+        "Probe defaults to names, sizes, timestamps, hashes, and bounded format metadata—not file bodies.",
+        "Known credentials, tokens, account IDs, logs, and personal paths are redacted or excluded.",
+        "User sees and approves the exact probe artifact before export.",
+        "Probe is signed/hashed locally and declares every omitted field."
+      ],
+      "deps": [
+        "GC-PLG.2",
+        "GC-PLG.5"
+      ],
+      "handle": "GC-PLG.6",
+      "kind": "task",
+      "milestone": "M5",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 0,
+      "purpose": "Collect enough evidence for an LLM-assisted plugin while protecting user secrets and content.",
+      "title": "Implement redacted read-only probe capture"
+    },
+    {
+      "acceptance": [
+        "Workflow outputs manifest, fixtures, assumptions, uncertainty, exclusions, and proposed acceptance cases.",
+        "Candidate starts at generated-candidate trust and cannot perform writes.",
+        "Promotion requires deterministic lint/dry-run, human disposition, and restore fixtures.",
+        "No product feature requires a specific hosted LLM vendor."
+      ],
+      "deps": [
+        "GC-PLG.5",
+        "GC-PLG.6"
+      ],
+      "handle": "GC-PLG.7",
+      "kind": "task",
+      "milestone": "M5",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 2,
+      "purpose": "Turn documentation and redacted evidence into reviewable candidates rather than trusted executable plugins.",
+      "title": "Define the LLM candidate-plugin workflow"
+    },
+    {
+      "acceptance": [
+        "A legally uncomplicated file-based game is selected with documented save locations.",
+        "Its plugin is implemented without changing core domain types for game-specific concepts.",
+        "Backup, verify, restore, and rollback pass synthetic and real acceptance.",
+        "Reusable framework packages are reassessed only after this second consumer."
+      ],
+      "deps": [
+        "GC-PLG.4",
+        "GC-PLG.5",
+        "GC-MC.10"
+      ],
+      "handle": "GC-PLG.8",
+      "kind": "task",
+      "milestone": "M5",
+      "notes": "",
+      "parent": "GC-PLG",
+      "priority": 2,
+      "purpose": "Demonstrate that the architecture is not Minecraft-specific.",
+      "title": "Prove the substrate with a second file-based game"
+    },
+    {
+      "acceptance": [
+        "Manifest has bundle/schema versions, source installation facts, artifact records, path mapping, projection links, exclusions, compatibility, and receipt references.",
+        "Canonical serialization is deterministic; values beyond JavaScript's safe-integer range serialize as canonical decimal strings.",
+        "Paths use normalized archive-relative identifiers rather than host-native strings.",
+        "In-bundle creation receipt and post-close verification/publication receipts have distinct semantics and no digest cycle.",
+        "Unknown major versions are rejected before extraction."
+      ],
+      "deps": [
+        "GC-FND.5",
+        "GC-PLG.3"
+      ],
+      "handle": "GC-BND.1",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 1,
+      "purpose": "Represent one portable bundle with raw artifacts, projections, provenance, and integrity metadata.",
+      "title": "Implement the versioned `.gpb` manifest codec"
+    },
+    {
+      "acceptance": [
+        "Writer streams files and hashes with bounded memory.",
+        "ZIP64 activates when needed and ordinary small archives remain interoperable.",
+        "Sorted payloads/metadata and the creation receipt precede canonical manifest and manifest digest final entries; no duplicate or seek-backpatched manifest is allowed.",
+        "The closed partial archive is independently verified before destination publication.",
+        "Cancellation leaves no valid-looking final bundle.",
+        "Large sparse/synthetic fixtures verify memory bounds."
+      ],
+      "deps": [
+        "GC-BND.1"
+      ],
+      "handle": "GC-BND.2",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 1,
+      "purpose": "Create large backups without loading them into memory.",
+      "title": "Implement streaming ZIP64 bundle creation"
+    },
+    {
+      "acceptance": [
+        "Inspector reads central metadata and manifest without materializing payloads.",
+        "It reports schema, game/plugin, source, artifacts, projections, hashes, encryption state, and target compatibility.",
+        "Malformed and ambiguous archives return typed diagnostics.",
+        "CLI JSON and UI view models share the same result."
+      ],
+      "deps": [
+        "GC-BND.1"
+      ],
+      "handle": "GC-BND.3",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 1,
+      "purpose": "List and assess a bundle before any extraction or restore.",
+      "title": "Implement read-only bundle inspection"
+    },
+    {
+      "acceptance": [
+        "Absolute paths, `..`, drive/UNC roots, NULs, invalid separators, symlinks/hardlinks, duplicate normalized names, case collisions, and Unicode-normalization collisions fail closed.",
+        "Entry-count, expanded-size, per-entry-size, and compression-ratio limits are enforced before or during extraction.",
+        "All writes remain beneath an opaque staging capability.",
+        "A hostile corpus proves each rejection."
+      ],
+      "deps": [
+        "GC-BND.3",
+        "GC-PLG.2"
+      ],
+      "handle": "GC-BND.4",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 0,
+      "purpose": "Prevent archive-controlled writes outside staging and other extraction attacks.",
+      "title": "Implement safe extraction policy"
+    },
+    {
+      "acceptance": [
+        "Verifier streams every selected payload and compares SHA-256 and size.",
+        "Missing, extra, duplicate, truncated, modified, or ambiguous entries fail.",
+        "Verification can run without game installation access.",
+        "A successful post-close result is a durable typed catalog/sidecar receipt referencing bundle and manifest digests; it does not rewrite the immutable bundle.",
+        "Opening/inspection alone never yields `verified`, and hashes are documented as integrity rather than publisher-authenticity proof."
+      ],
+      "deps": [
+        "GC-BND.2",
+        "GC-BND.3"
+      ],
+      "handle": "GC-BND.5",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 0,
+      "purpose": "Prove that a completed bundle contains the bytes declared by its manifest.",
+      "title": "Implement independent integrity verification"
+    },
+    {
+      "acceptance": [
+        "Events have operation IDs, monotonic sequence numbers, phase, item, bytes, and terminal status.",
+        "Cancellation is cooperative and tested at every phase boundary.",
+        "Terminal receipts distinguish completed, cancelled, failed, handoff-started, and user-confirmation-required.",
+        "Secrets and full personal paths are absent from default logs."
+      ],
+      "deps": [
+        "GC-BND.2",
+        "GC-BND.5"
+      ],
+      "handle": "GC-BND.6",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 1,
+      "purpose": "Expose long-running engine work consistently across CLI, Electron, and mobile.",
+      "title": "Implement progress, cancellation, and operation receipts"
+    },
+    {
+      "acceptance": [
+        "Writer uses a destination-local partial/staging name where supported.",
+        "Final rename/publication occurs only after verification.",
+        "Cross-volume/provider limitations produce an explicit weaker-atomicity report and safe fallback.",
+        "Interrupted partials are discoverable and cleanable without deleting valid bundles."
+      ],
+      "deps": [
+        "GC-BND.2",
+        "GC-BND.5",
+        "GC-STO.1"
+      ],
+      "handle": "GC-BND.7",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 1,
+      "purpose": "Ensure partial backups never masquerade as valid final files.",
+      "title": "Implement atomic destination publication and cleanup"
+    },
+    {
+      "acceptance": [
+        "Corpus covers traversal, links, bombs, malformed headers, duplicate entries, collisions, truncation, hash mismatch, extra data, and unknown schemas.",
+        "Tests run on every PR with bounded resources.",
+        "At least one implementation-independent fixture is retained for cross-language/native-module parity.",
+        "No corpus case can write outside a temporary test root."
+      ],
+      "deps": [
+        "GC-BND.4",
+        "GC-BND.5"
+      ],
+      "handle": "GC-BND.8",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-BND",
+      "priority": 0,
+      "purpose": "Make archive safety a permanent deterministic gate.",
+      "title": "Build the adversarial archive and corruption corpus"
+    },
+    {
+      "acceptance": [
+        "Plan records compatibility, path mapping, required space, preconditions, conflicts, overwrite/keep/rename choices, and expected post-state.",
+        "Default conflict policy is non-destructive.",
+        "Unsupported transforms remain explicit.",
+        "Plan hash is included in execution receipts."
+      ],
+      "deps": [
+        "GC-FND.5",
+        "GC-BND.3"
+      ],
+      "handle": "GC-RST.1",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 1,
+      "purpose": "Turn a verified bundle and target installation into an inspectable, effect-free plan.",
+      "title": "Define restore planning and conflict semantics"
+    },
+    {
+      "acceptance": [
+        "Preflight verifies bundle, target identity/version, required capabilities, available space, permissions, conflicts, and game/process quiescence where supported.",
+        "Source/target changes after planning invalidate or re-confirm the plan.",
+        "Warnings and hard blockers are typed separately.",
+        "A user cannot bypass non-bypassable integrity or containment failures."
+      ],
+      "deps": [
+        "GC-RST.1"
+      ],
+      "handle": "GC-RST.2",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 1,
+      "purpose": "Refuse unsafe restores before writes begin.",
+      "title": "Implement restore preflight and quiescence checks"
+    },
+    {
+      "acceptance": [
+        "Every write/delete/replace has a journaled inverse or is rejected.",
+        "Existing targets are copied/moved to protected staging before replacement.",
+        "Journal is durable enough for crash recovery on desktop.",
+        "Journal never contains credential material.",
+        "Recovery can identify incomplete transactions at next startup."
+      ],
+      "deps": [
+        "GC-RST.2",
+        "GC-BND.4"
+      ],
+      "handle": "GC-RST.3",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 0,
+      "purpose": "Preserve the target’s recoverability before mutating it.",
+      "title": "Implement staging and rollback journal"
+    },
+    {
+      "acceptance": [
+        "Executor applies only the approved plan.",
+        "Post-state is rescanned/hashed against expected artifacts.",
+        "Any failed commit or verification triggers rollback.",
+        "Rollback itself is verified and discrepancies are escalated as P0 evidence.",
+        "Receipt distinguishes restored-and-verified from rolled-back, recovery-needed, or handoff-only."
+      ],
+      "deps": [
+        "GC-RST.3",
+        "GC-BND.5"
+      ],
+      "handle": "GC-RST.4",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 0,
+      "purpose": "Make restore success mean verified post-state, not merely attempted writes.",
+      "title": "Implement commit, verify, and automatic rollback"
+    },
+    {
+      "acceptance": [
+        "Tests inject failure before/after each journal and write boundary.",
+        "Cases include no-space, access denied, target mutation, process restart, partial copy, rename failure, and verifier failure.",
+        "Every case ends in expected new state, verified original state, or an explicit recoverable journal—not silent ambiguity.",
+        "The matrix runs on CI-supported filesystems and documents platform gaps."
+      ],
+      "deps": [
+        "GC-RST.4"
+      ],
+      "handle": "GC-RST.5",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 0,
+      "purpose": "Prove behavior under crashes and partial I/O failure.",
+      "title": "Build deterministic restore fault injection"
+    },
+    {
+      "acceptance": [
+        "CLI/application can list incomplete transactions and safe next actions.",
+        "Resume is offered only where idempotence is proven; otherwise rollback is preferred.",
+        "History links plan, bundle, target, journal, and terminal receipt IDs.",
+        "Cleanup refuses to remove evidence required for unresolved recovery."
+      ],
+      "deps": [
+        "GC-RST.3",
+        "GC-RST.4"
+      ],
+      "handle": "GC-RST.6",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 1,
+      "purpose": "Let users inspect and resolve interrupted operations.",
+      "title": "Implement restore recovery and history commands"
+    },
+    {
+      "acceptance": [
+        "A synthetic game fixture is inventoried, backed up, independently verified, restored to a clean target, and byte-compared.",
+        "Conflict and rollback scenarios pass.",
+        "A second clean run produces equivalent manifest semantics and deterministic plans.",
+        "CLI exits and receipts are asserted end-to-end."
+      ],
+      "deps": [
+        "GC-BND.7",
+        "GC-BND.8",
+        "GC-RST.5",
+        "GC-PLG.5"
+      ],
+      "handle": "GC-RST.7",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-RST",
+      "priority": 1,
+      "purpose": "Prove the engine before touching a real game installation.",
+      "title": "Close synthetic end-to-end backup/restore acceptance"
+    },
+    {
+      "acceptance": [
+        "Matrix covers current Windows Bedrock, Android, iOS, and console guidance.",
+        "Each claim is linked to official documentation or marked as empirical/unknown.",
+        "Version compatibility and downgrade behavior are explicitly not overpromised.",
+        "Owner accepts the truthful mobile and whole-game limitations."
+      ],
+      "deps": [
+        "GC-FND.7"
+      ],
+      "handle": "GC-MC.1",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Record exactly what can be discovered, preserved, projected, restored, or only handed off per platform.",
+      "title": "Freeze the Minecraft Bedrock capability matrix"
+    },
+    {
+      "acceptance": [
+        "Fixtures cover worlds, world-local resource/behavior packs, global packs, duplicate UUID/version cases, malformed manifests, Unicode names, and partial worlds.",
+        "No Marketplace/protected content or personal data is included.",
+        "Expected inventory, grouping, projections, and restore plans are checked in.",
+        "Fixture licenses/provenance are documented."
+      ],
+      "deps": [
+        "GC-MC.1",
+        "GC-PLG.5"
+      ],
+      "handle": "GC-MC.2",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Provide safe, redistributable data for deterministic development.",
+      "title": "Create synthetic Bedrock fixture families"
+    },
+    {
+      "acceptance": [
+        "Discovery supports the documented current `com.mojang` location and uses platform/environment facts safely.",
+        "Missing, relocated, inaccessible, and multiple candidate installations yield typed diagnostics.",
+        "Discovery is read-only.",
+        "Tests use virtualized paths and do not require Minecraft."
+      ],
+      "deps": [
+        "GC-MC.1",
+        "GC-PLG.3"
+      ],
+      "handle": "GC-MC.3",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Find supported installations without hard-wiring one machine’s path.",
+      "title": "Implement current Windows Bedrock installation discovery"
+    },
+    {
+      "acceptance": [
+        "Inventory recognizes `minecraftWorlds`, behavior packs, resource packs, skin packs, and deliberately supported development-pack roots.",
+        "Each artifact has evidence, size, identity where available, and portability status.",
+        "Unknown siblings are reported, not silently copied.",
+        "Caches, logs, credentials, binaries, locks, and protected/uncertain account content are excluded by policy."
+      ],
+      "deps": [
+        "GC-MC.2",
+        "GC-MC.3",
+        "GC-PLG.3"
+      ],
+      "handle": "GC-MC.4",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Classify worlds and supported pack families while excluding ambient/private material.",
+      "title": "Implement Bedrock artifact inventory and exclusions"
+    },
+    {
+      "acceptance": [
+        "World-local behavior/resource packs are grouped with the world.",
+        "Manifest/UUID/version references are parsed defensively and retained as evidence.",
+        "Missing or ambiguous dependencies produce warnings and reduced portability status.",
+        "Backup plan never double-mutates shared source files."
+      ],
+      "deps": [
+        "GC-MC.4"
+      ],
+      "handle": "GC-MC.5",
+      "kind": "task",
+      "milestone": "M1–M2",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Treat a world and its embedded packs/dependencies as a coherent artifact graph.",
+      "title": "Preserve world coherence and dependency evidence"
+    },
+    {
+      "acceptance": [
+        "Projection contains the complete supported world payload at the correct archive root.",
+        "Generated artifact opens as a valid ZIP and passes internal structural validation.",
+        "Projection hash and provenance link back to the raw world artifact.",
+        "Golden tests cover names, embedded packs, large worlds, and malformed inputs.",
+        "Real Minecraft import is an explicit acceptance step, not inferred from ZIP validity."
+      ],
+      "deps": [
+        "GC-MC.5",
+        "GC-BND.2"
+      ],
+      "handle": "GC-MC.6",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Create standard world import artifacts for mobile and other Bedrock installations.",
+      "title": "Generate and validate `.mcworld` projections"
+    },
+    {
+      "acceptance": [
+        "Valid behavior/resource packs can become `.mcpack` with preserved manifests.",
+        "`.mcaddon` is produced only when grouping evidence/policy is satisfied.",
+        "Duplicate UUID/version and dependency conflicts are reported before export.",
+        "Raw originals remain preserved separately where direct access exists."
+      ],
+      "deps": [
+        "GC-MC.4",
+        "GC-BND.2"
+      ],
+      "handle": "GC-MC.7",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Package supported add-ons without inventing unsafe grouping.",
+      "title": "Generate `.mcpack` and evidence-based `.mcaddon` projections"
+    },
+    {
+      "acceptance": [
+        "Plugin never captures the Minecraft application, launcher, store package, account tokens, credentials, or payment data.",
+        "Marketplace/protected-content policy is conservative and visible to users.",
+        "For the game itself, output is an official reinstall/account/Realms recipe rather than copied binaries.",
+        "Tests prove forbidden path classes cannot enter a plan."
+      ],
+      "deps": [
+        "GC-MC.1",
+        "GC-MC.4"
+      ],
+      "handle": "GC-MC.8",
+      "kind": "task",
+      "milestone": "M1–M2",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 0,
+      "purpose": "Prevent GameCarry from becoming a binary/credential/protected-content copier.",
+      "title": "Enforce Minecraft privacy, entitlement, and redistribution policy"
+    },
+    {
+      "acceptance": [
+        "The owner approves a redacted probe before sharing.",
+        "Every observed directory is dispositioned as supported, excluded, unknown, or future.",
+        "New scope becomes linked Beads rather than silent glob expansion.",
+        "No personal world bytes or protected Marketplace payloads are committed."
+      ],
+      "deps": [
+        "GC-MC.4",
+        "GC-PLG.6"
+      ],
+      "handle": "GC-MC.9",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Validate assumptions against a real current Windows installation without ingesting secrets into the repository.",
+      "title": "Run owner-provided redacted real-install inventory study"
+    },
+    {
+      "acceptance": [
+        "A supported real Windows installation is inventoried and backed up while quiescent.",
+        "Bundle independently verifies.",
+        "Restore to a separate compatible Windows installation/profile is verified without corrupting the source.",
+        "At least one generated world projection imports through Minecraft’s standard flow.",
+        "All unsupported items are present in the capability report and final receipt."
+      ],
+      "deps": [
+        "GC-MC.6",
+        "GC-MC.7",
+        "GC-MC.8",
+        "GC-MC.9",
+        "GC-RST.7"
+      ],
+      "handle": "GC-MC.10",
+      "kind": "task",
+      "milestone": "M2–M3",
+      "notes": "",
+      "parent": "GC-MC",
+      "priority": 1,
+      "purpose": "Prove the first game end-to-end.",
+      "title": "Close real Windows backup/restore and mobile-projection acceptance"
+    },
+    {
+      "acceptance": [
+        "Port supports create/read/list/stat/delete-partial/atomic-finalize capabilities explicitly.",
+        "Local provider streams data and reports filesystem atomicity/capacity facts.",
+        "Provider errors map to typed, retry-aware diagnostics.",
+        "Core tests use an in-memory/fake provider."
+      ],
+      "deps": [
+        "GC-FND.5"
+      ],
+      "handle": "GC-STO.1",
+      "kind": "task",
+      "milestone": "M0–M1",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 1,
+      "purpose": "Abstract bundle destinations without leaking provider paths into core plans.",
+      "title": "Implement the storage-provider port and local filesystem provider"
+    },
+    {
+      "acceptance": [
+        "An atomic, versioned local catalog records bundle IDs, destinations, receipts, and unresolved recovery journals.",
+        "Catalog rebuild from bundle/receipt evidence is possible where practical.",
+        "Corruption does not delete bundle data.",
+        "SQLite is deferred until measured concurrency/query needs justify it."
+      ],
+      "deps": [
+        "GC-STO.1",
+        "GC-BND.6"
+      ],
+      "handle": "GC-STO.2",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 1,
+      "purpose": "Remember bundles and operation receipts without introducing a server.",
+      "title": "Implement the local operation catalog"
+    },
+    {
+      "acceptance": [
+        "Desktop uses an OS-backed credential facility; mobile uses the supported secure native storage facility.",
+        "Tokens are referenced by opaque IDs from Haxe/core code.",
+        "Revocation/logout deletes provider credentials and invalidates sessions.",
+        "Secret scanner and negative log tests cover token-shaped values."
+      ],
+      "deps": [
+        "GC-STO.1",
+        "GC-FND.7"
+      ],
+      "handle": "GC-STO.3",
+      "kind": "task",
+      "milestone": "M4",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 0,
+      "purpose": "Keep OAuth tokens out of manifests, logs, source, and plain local storage.",
+      "title": "Implement secure credential-store adapters"
+    },
+    {
+      "acceptance": [
+        "Installed-app/mobile OAuth uses PKCE and least-privilege scopes.",
+        "Large uploads use resumable sessions and provider-valid chunking.",
+        "Download streams to a partial destination and verifies before publication.",
+        "Interrupted upload/download resumes or fails with a safe retry receipt.",
+        "No provider token enters a `.gpb`."
+      ],
+      "deps": [
+        "GC-STO.3",
+        "GC-BND.7"
+      ],
+      "handle": "GC-STO.4",
+      "kind": "task",
+      "milestone": "M4",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 2,
+      "purpose": "Transfer large bundles reliably to user-owned Google Drive storage.",
+      "title": "Implement Google OAuth and resumable Drive provider"
+    },
+    {
+      "acceptance": [
+        "OAuth uses PKCE/refresh behavior appropriate to a public client and least-privilege scopes.",
+        "Large files use upload sessions rather than one-shot upload.",
+        "Session expiry/restart and chunk retry are tested.",
+        "Round-trip download verifies the original bundle hash."
+      ],
+      "deps": [
+        "GC-STO.3",
+        "GC-BND.7"
+      ],
+      "handle": "GC-STO.5",
+      "kind": "task",
+      "milestone": "M4",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 2,
+      "purpose": "Transfer large bundles reliably to user-owned Dropbox storage.",
+      "title": "Implement Dropbox OAuth and upload-session provider"
+    },
+    {
+      "acceptance": [
+        "Conformance suite injects network loss, app restart, expired auth, quota failure, duplicate retry, and remote modification.",
+        "Every successful round trip independently verifies bundle hash and manifest.",
+        "No failed transfer publishes a valid-looking local or remote final object.",
+        "Provider-specific limitations are surfaced in capability reports."
+      ],
+      "deps": [
+        "GC-STO.4",
+        "GC-STO.5"
+      ],
+      "handle": "GC-STO.6",
+      "kind": "task",
+      "milestone": "M4",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 1,
+      "purpose": "Prove cloud adapters preserve bytes and honest operation state.",
+      "title": "Run provider interruption and round-trip conformance"
+    },
+    {
+      "acceptance": [
+        "ADR selects a standard construction/library, key derivation, metadata exposure, recovery story, and streaming format.",
+        "Threat model covers password loss, nonce misuse, partial files, metadata leakage, and mobile interoperability.",
+        "Independent security review approves the design before release.",
+        "Until approval, UI labels cloud backups as plaintext and requires explicit consent."
+      ],
+      "deps": [
+        "GC-BND.5",
+        "GC-STO.3"
+      ],
+      "handle": "GC-STO.7",
+      "kind": "task",
+      "milestone": "M4",
+      "notes": "",
+      "parent": "GC-STO",
+      "priority": 0,
+      "purpose": "Add encryption only through a reviewed, interoperable design—not custom cryptography.",
+      "title": "Resolve and review end-to-end bundle encryption"
+    },
+    {
+      "acceptance": [
+        "Commands include doctor, games, installations, inventory, plan-backup, backup, inspect, verify, plan-restore, restore, recover, plugins, and providers.",
+        "Every command supports stable JSON output and documented exit codes.",
+        "Destructive commands require explicit approved plan/flags and never infer overwrite consent.",
+        "End-to-end tests exercise stdout, stderr, cancellation, and receipts."
+      ],
+      "deps": [
+        "GC-FND.8",
+        "GC-RST.7",
+        "GC-MC.4"
+      ],
+      "handle": "GC-DESK.1",
+      "kind": "task",
+      "milestone": "M1",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 1,
+      "purpose": "Make every core operation scriptable and testable before desktop UI dependency.",
+      "title": "Implement complete headless CLI surfaces"
+    },
+    {
+      "acceptance": [
+        "Renderer has Node integration disabled, context isolation enabled, sandboxing enabled where supported, and a strict CSP.",
+        "Preload exports a small immutable API only.",
+        "Navigation, window creation, permission, protocol, and external-link handlers are allowlisted.",
+        "Security regression tests/checks fail when unsafe Electron options are introduced."
+      ],
+      "deps": [
+        "GC-FND.4",
+        "GC-FND.7"
+      ],
+      "handle": "GC-DESK.2",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 0,
+      "purpose": "Create the desktop process boundary without exposing Node to the renderer.",
+      "title": "Bootstrap a hardened Electron shell"
+    },
+    {
+      "acceptance": [
+        "RPC codecs derive from/version with core contracts.",
+        "All renderer inputs are validated in the privileged process.",
+        "Events preserve operation ordering and cancellation.",
+        "Large payload paths/handles remain opaque and bytes stay in the worker/provider layer."
+      ],
+      "deps": [
+        "GC-DESK.2",
+        "GC-FND.5"
+      ],
+      "handle": "GC-DESK.3",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 1,
+      "purpose": "Share command and progress semantics without moving file bytes through renderer IPC.",
+      "title": "Implement typed desktop command/event RPC"
+    },
+    {
+      "acceptance": [
+        "Utility process hosts the same application services used by the CLI.",
+        "Crash, restart, cancellation, and progress forwarding are tested.",
+        "Main process can identify unresolved restore journals after worker failure.",
+        "No plugin receives direct Electron APIs."
+      ],
+      "deps": [
+        "GC-DESK.3",
+        "GC-DESK.1"
+      ],
+      "handle": "GC-DESK.4",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 1,
+      "purpose": "Isolate scan/hash/archive/restore work from the UI and main process.",
+      "title": "Run the engine in an Electron utility process"
+    },
+    {
+      "acceptance": [
+        "UI shows installation, artifact categories, included/excluded/unsupported items, target portability, destination, estimated size, and quiescence warnings.",
+        "User reviews a plan before effects.",
+        "Progress survives window refresh/reconnect.",
+        "Completion links to inspect/verify receipt rather than generic success."
+      ],
+      "deps": [
+        "GC-DESK.4",
+        "GC-MC.5",
+        "GC-BND.7"
+      ],
+      "handle": "GC-DESK.5",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 1,
+      "purpose": "Let a nontechnical user understand and create a backup safely.",
+      "title": "Build inventory, capability, and backup desktop UX"
+    },
+    {
+      "acceptance": [
+        "Opening a bundle never restores it.",
+        "UI verifies before enabling direct restore, presents conflicts and target compatibility, and requires approved choices.",
+        "Rollback/recovery states are prominent and actionable.",
+        "Handoff-only artifacts are never labeled restored."
+      ],
+      "deps": [
+        "GC-DESK.4",
+        "GC-RST.6",
+        "GC-BND.3"
+      ],
+      "handle": "GC-DESK.6",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 1,
+      "purpose": "Expose verification, conflict handling, rollback, and recovery honestly.",
+      "title": "Build bundle inspector and transactional restore desktop UX"
+    },
+    {
+      "acceptance": [
+        "Electron Forge/Vite packaging is reproducible from a clean checkout.",
+        "Installed build runs doctor, inventory, backup, inspect, verify, and restore acceptance.",
+        "Signing strategy and updater policy are documented even if development builds are initially unsigned.",
+        "Package contains no user fixtures, credentials, or unowned game files."
+      ],
+      "deps": [
+        "GC-DESK.5",
+        "GC-DESK.6",
+        "GC-MC.10"
+      ],
+      "handle": "GC-DESK.7",
+      "kind": "task",
+      "milestone": "M2",
+      "notes": "",
+      "parent": "GC-DESK",
+      "priority": 1,
+      "purpose": "Produce an installable artifact for the initial real platform.",
+      "title": "Package and smoke-test the Windows desktop application"
+    },
+    {
+      "acceptance": [
+        "Expo app builds through development-build/prebuild workflow for Android and iOS.",
+        "Expo Go is not treated as the OAuth or optional-local-module acceptance environment.",
+        "Native folders can be regenerated deterministically from configuration where feasible.",
+        "Minimum OS versions are recorded."
+      ],
+      "deps": [
+        "GC-FND.1",
+        "GC-FND.5"
+      ],
+      "handle": "GC-MOB.1",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Create mobile shells that use supported Expo document/file flows first and can add a local native module only when evidence requires it.",
+      "title": "Bootstrap Expo/React Native development builds"
+    },
+    {
+      "acceptance": [
+        "Haxe-authored screen renders native primitives and handles typed events/hooks.",
+        "At least one Expo package and navigation boundary is consumed through typed imports/externs.",
+        "Generated TS passes strict compile and runtime smoke on both platforms.",
+        "Any generic Genes defect follows the downstream reduction/escalation loop."
+      ],
+      "deps": [
+        "GC-MOB.1",
+        "GC-FND.3"
+      ],
+      "handle": "GC-MOB.2",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Exercise strict TS/HXX against core React Native and Expo packages before broad UI work.",
+      "title": "Prove Haxe-authored React Native bindings through Genes"
+    },
+    {
+      "acceptance": [
+        "The adapter uses Expo FileSystem, DocumentPicker, and Sharing where their documented contracts satisfy the operation.",
+        "Haxe receives opaque references plus explicit capabilities, not unrestricted private paths.",
+        "iOS open-in-place/file-sharing configuration and large-file copy behavior are explicitly tested.",
+        "Android never requests unsupported traversal of another app’s `Android/data` as the baseline."
+      ],
+      "deps": [
+        "GC-MOB.1",
+        "GC-MOB.2",
+        "GC-FND.7"
+      ],
+      "handle": "GC-MOB.3",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Bridge Android SAF and iOS document flows through supported Expo APIs first, without pretending arbitrary private-path access.",
+      "title": "Implement the Expo document and file-handle adapter"
+    },
+    {
+      "acceptance": [
+        "A measured spike evaluates Expo FileSystem streams/FileHandle plus vetted archive options against large and adversarial fixtures.",
+        "The chosen implementation enforces the same normalized-path, collision, link, size, count, and compression-ratio policy as desktop.",
+        "If supported Expo/JS paths are insufficient, an ADR authorizes the smallest local Expo Module and adds focused Swift/Kotlin conformance tests.",
+        "No whole-bundle JavaScript memory copy is allowed; cancellation, progress, and typed errors are preserved."
+      ],
+      "deps": [
+        "GC-MOB.3",
+        "GC-BND.8"
+      ],
+      "handle": "GC-MOB.4",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 0,
+      "purpose": "Meet bounded-memory ZIP64 inspection, extraction, and hashing without assuming custom native code is required.",
+      "title": "Resolve safe mobile archive/hash implementation and conformance"
+    },
+    {
+      "acceptance": [
+        "User can open from Files/SAF/document provider.",
+        "App displays game, source, artifacts, portable projections, unsupported items, size, and integrity state.",
+        "Verification runs before extraction/handoff.",
+        "App can save/copy a selected bundle through a document-provider destination."
+      ],
+      "deps": [
+        "GC-MOB.4",
+        "GC-BND.3",
+        "GC-BND.5"
+      ],
+      "handle": "GC-MOB.5",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Let users safely understand a desktop-created bundle on mobile.",
+      "title": "Build mobile bundle open, inspect, and verify UX"
+    },
+    {
+      "acceptance": [
+        "User selects supported `.mcworld`/`.mcpack`/`.mcaddon` projections from a verified bundle.",
+        "Each item is safely extracted to temporary app-owned storage and handed to the OS/Minecraft.",
+        "Queue survives app foreground/background transitions as platform permits.",
+        "Receipt records `handoff_started` and requests user confirmation; it never claims verified game import without evidence."
+      ],
+      "deps": [
+        "GC-MOB.4",
+        "GC-MOB.5",
+        "GC-MC.6",
+        "GC-MC.7"
+      ],
+      "handle": "GC-MOB.6",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Restore through the standard Bedrock file-open/import flow where private storage is inaccessible.",
+      "title": "Implement Minecraft projection extraction and handoff queue"
+    },
+    {
+      "acceptance": [
+        "Preflight estimates space before extraction.",
+        "Temporary files are operation-scoped and cleaned after success/cancel/failure according to evidence retention rules.",
+        "App can list and safely clear abandoned non-journal temporaries.",
+        "Low-space behavior is tested."
+      ],
+      "deps": [
+        "GC-MOB.4",
+        "GC-MOB.6"
+      ],
+      "handle": "GC-MOB.7",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Prevent temporary imports and failed operations from exhausting device storage.",
+      "title": "Implement mobile cleanup and storage-pressure handling"
+    },
+    {
+      "acceptance": [
+        "Each device opens and verifies a desktop-created `.gpb` from a supported document source.",
+        "At least one world is handed to Minecraft and user-confirmed imported.",
+        "An add-on flow is tested or explicitly dispositioned if platform/game behavior blocks it.",
+        "Receipts and UI use handoff/import-confirmation semantics correctly.",
+        "No private Minecraft sandbox traversal is used."
+      ],
+      "deps": [
+        "GC-MOB.5",
+        "GC-MOB.6",
+        "GC-MOB.7",
+        "GC-MC.10"
+      ],
+      "handle": "GC-MOB.8",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-MOB",
+      "priority": 1,
+      "purpose": "Prove the honest cross-device Minecraft flow on one real device per platform.",
+      "title": "Close Android and iOS real-device acceptance"
+    },
+    {
+      "acceptance": [
+        "Matrix maps contract/unit/property/fixture/integration/packaged/device/manual tests to each platform and milestone.",
+        "Synthetic fixtures are the default; real game data is never required in CI.",
+        "Generated TypeScript review and strict type negatives are included for Genes boundaries.",
+        "Required clean gates are documented per Bead type."
+      ],
+      "deps": [
+        "GC-FND.6",
+        "GC-FND.7"
+      ],
+      "handle": "GC-QA.1",
+      "kind": "task",
+      "milestone": "M0–M1",
+      "notes": "",
+      "parent": "GC-QA",
+      "priority": 1,
+      "purpose": "Assign every risk to an executable proof layer.",
+      "title": "Create the test pyramid and platform conformance matrix"
+    },
+    {
+      "acceptance": [
+        "CI covers archive attacks, plugin capability bypass, forbidden paths, malicious manifests, token/log redaction, dependency vulnerabilities, and unsafe Electron configuration.",
+        "Security failures are non-flaky and resource-bounded.",
+        "False positives have documented narrow suppressions, never broad disabled gates.",
+        "P0 findings block all releases."
+      ],
+      "deps": [
+        "GC-FND.7",
+        "GC-PLG.2",
+        "GC-BND.8"
+      ],
+      "handle": "GC-QA.2",
+      "kind": "task",
+      "milestone": "M1–M4",
+      "notes": "",
+      "parent": "GC-QA",
+      "priority": 0,
+      "purpose": "Keep containment failures release-blocking.",
+      "title": "Automate security and secret-leakage regression gates"
+    },
+    {
+      "acceptance": [
+        "Telemetry is absent/off by default in MVP.",
+        "Diagnostics use redacted logical identifiers unless the user explicitly exports a reviewed support bundle.",
+        "Privacy notice explains local processing, provider OAuth, plugin probes, and excluded credentials.",
+        "Logs have retention/cleanup controls."
+      ],
+      "deps": [
+        "GC-FND.7",
+        "GC-STO.2"
+      ],
+      "handle": "GC-QA.3",
+      "kind": "task",
+      "milestone": "M2–M3",
+      "notes": "",
+      "parent": "GC-QA",
+      "priority": 1,
+      "purpose": "Make local-first and no-secret behavior visible and testable.",
+      "title": "Define privacy, diagnostics, and telemetry defaults"
+    },
+    {
+      "acceptance": [
+        "User docs cover backup, verify, Windows restore, mobile handoff, conflicts, recovery, and limitations.",
+        "Plugin docs cover schema, capabilities, fixtures, trust, LLM candidates, and prohibition on arbitrary execution.",
+        "Minecraft docs distinguish user-created content, account entitlements, Marketplace limitations, and game reinstall.",
+        "Examples are tested or version-pinned."
+      ],
+      "deps": [
+        "GC-DESK.7",
+        "GC-MOB.8",
+        "GC-PLG.5"
+      ],
+      "handle": "GC-QA.4",
+      "kind": "task",
+      "milestone": "M2–M5",
+      "notes": "",
+      "parent": "GC-QA",
+      "priority": 1,
+      "purpose": "Document safe operation and extension without overpromising portability.",
+      "title": "Prepare user and plugin-author documentation"
+    },
+    {
+      "acceptance": [
+        "Review target is an exact commit with source/patch provenance.",
+        "Reviewer covers archive safety, restore rollback, capability containment, credentials, mobile status honesty, and license boundaries.",
+        "All Blocker/Major findings are dispositioned with exact fix evidence.",
+        "Review result and counts are attached to the release gate."
+      ],
+      "deps": [
+        "GC-DESK.7",
+        "GC-MOB.8",
+        "GC-QA.2"
+      ],
+      "handle": "GC-QA.5",
+      "kind": "task",
+      "milestone": "M2–M5",
+      "notes": "",
+      "parent": "GC-QA",
+      "priority": 0,
+      "purpose": "Require adversarial review of data-moving and security boundaries before release.",
+      "title": "Perform independent exact-commit closure review"
+    },
+    {
+      "acceptance": [
+        "All M0–M3 exit criteria pass from a clean release candidate.",
+        "No open P0 and no undispositioned Major review finding remains.",
+        "Windows backup/verify/restore and Android+iOS open/verify/handoff evidence is attached.",
+        "Known unsupported artifacts/platforms are documented in-product.",
+        "Rollback/recovery drill and bundle corruption drill pass."
+      ],
+      "deps": [
+        "GC-DESK.7",
+        "GC-MOB.8",
+        "GC-QA.3",
+        "GC-QA.4",
+        "GC-QA.5"
+      ],
+      "handle": "GC-QA.6",
+      "kind": "task",
+      "milestone": "M3",
+      "notes": "",
+      "parent": "GC-QA",
+      "priority": 1,
+      "purpose": "Release only after the promised Minecraft flow is proven.",
+      "title": "Close the MVP release gate"
+    },
+    {
+      "acceptance": [
+        "Recipe can identify store/launcher/product, platform, required sign-in, optional DLC/mod steps, and user confirmations without credentials.",
+        "Minecraft recipe points to official reinstall/account/Realms flows.",
+        "Recipe execution is guided by default and cannot bypass entitlement checks."
+      ],
+      "deps": [
+        "GC-FND.5",
+        "GC-MC.8"
+      ],
+      "handle": "GC-INST.1",
+      "kind": "task",
+      "milestone": "M6",
+      "notes": "",
+      "parent": "GC-INST",
+      "priority": 2,
+      "purpose": "Represent game reinstallation separately from copying installed binaries.",
+      "title": "Define the launcher/store reinstall recipe model"
+    },
+    {
+      "acceptance": [
+        "Capability enum distinguishes Forbidden, InstallRecipeOnly, UserOwnedCopyAllowedSamePlatform, and PortableDistributionKnown.",
+        "A plugin must provide documented license/platform evidence and owner approval before binary capture capability is enabled.",
+        "Anti-cheat, DRM, entitlement, protected-store packages, and secrets are hard exclusions.",
+        "Minecraft remains InstallRecipeOnly."
+      ],
+      "deps": [
+        "GC-INST.1",
+        "GC-FND.7"
+      ],
+      "handle": "GC-INST.2",
+      "kind": "task",
+      "milestone": "M6",
+      "notes": "",
+      "parent": "GC-INST",
+      "priority": 0,
+      "purpose": "Prevent plugins from enabling prohibited binary capture or DRM bypass.",
+      "title": "Implement whole-game portability legal and technical gate"
+    },
+    {
+      "acceptance": [
+        "Selected game explicitly permits user copying/backup and has no bypass requirement.",
+        "Plugin separates immutable game files, user data, dependencies, and machine-local configuration.",
+        "Restore validates platform/architecture and never claims cross-platform binary compatibility.",
+        "Real acceptance includes launch after restore and uninstall/cleanup behavior."
+      ],
+      "deps": [
+        "GC-INST.2",
+        "GC-PLG.8"
+      ],
+      "handle": "GC-INST.3",
+      "kind": "task",
+      "milestone": "M6",
+      "notes": "",
+      "parent": "GC-INST",
+      "priority": 3,
+      "purpose": "Test whole-installation portability only on a legally and technically suitable game.",
+      "title": "Pilot a permitted DRM-free same-platform portable install"
+    },
+    {
+      "acceptance": [
+        "At least two real consumers or a clearly generic repeated contract justify extraction.",
+        "Candidate package list distinguishes raw bindings, safe framework helpers, and product-specific services.",
+        "Genes compiler core receives only compiler/interoperability fixes; framework packages live in a separate repository or clearly separate package workspace.",
+        "Migration preserves downstream acceptance and independent releases."
+      ],
+      "deps": [
+        "GC-PLG.8",
+        "GC-MOB.8",
+        "GC-DESK.7"
+      ],
+      "handle": "GC-INST.4",
+      "kind": "task",
+      "milestone": "M5–M6",
+      "notes": "",
+      "parent": "GC-INST",
+      "priority": 2,
+      "purpose": "Decide whether product-local Electron/Expo bindings have earned a separate Genes ecosystem home.",
+      "title": "Reassess reusable framework package extraction"
+    }
+  ],
+  "schemaVersion": "gamecarry.beads-seed@1"
+}

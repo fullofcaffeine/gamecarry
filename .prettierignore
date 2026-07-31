@@ -1,0 +1,13 @@
+.beads/
+.agents/
+.claude/
+.git/
+.haxelib/
+dist/
+node_modules/
+src-gen/
+AGENTS.md
+CLAUDE.md
+CHECKSUMS.sha256
+gamecarry-*.md
+gamecarry-beads-seed.json

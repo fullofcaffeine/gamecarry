@@ -1,0 +1,10 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_cli
+-cp src
+--main gamecarry.cli.Main
+
+# Genes compiles on the Haxe JS platform while emitting split ESM TypeScript.
+-js src-gen/index.ts
+-D genes.ts
+-debug

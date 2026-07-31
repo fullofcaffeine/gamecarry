@@ -1,0 +1,11 @@
+-lib genes-ts
+-lib hxnodejs
+-cp src
+-cp test
+--main gamecarry.contracts.test.Main
+
+# Compile the executable contract suite through the same strict Genes profile
+# consumed by the application.
+-js src-gen/index.ts
+-D genes.ts
+-debug

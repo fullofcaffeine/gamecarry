@@ -1,0 +1,3 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/tink_core#b22c10614d0450b16b30bdc2727f268cfbd527af" into tink_core/2.1.1/github/b22c10614d0450b16b30bdc2727f268cfbd527af
+-cp ${HAXE_LIBCACHE}/tink_core/2.1.1/github/b22c10614d0450b16b30bdc2727f268cfbd527af/src
+-D tink_core=2.1.1
