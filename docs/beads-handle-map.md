@@ -1,0 +1,25 @@
+# Beads planning-handle map
+
+The `GC-*` handles are stable planning identifiers. Beads generated the live IDs
+below during the first seed on July 27, 2026.
+
+| Planning handle | Beads ID     |
+| --------------- | ------------ |
+| `GC-ROOT`       | `gc-d5s`     |
+| `GC-FND`        | `gc-d5s.1`   |
+| `GC-PLG`        | `gc-d5s.2`   |
+| `GC-STO`        | `gc-d5s.3`   |
+| `GC-QA`         | `gc-d5s.4`   |
+| `GC-FND.1`      | `gc-d5s.1.1` |
+| `GC-FND.2`      | `gc-d5s.1.2` |
+| `GC-FND.3`      | `gc-d5s.1.3` |
+| `GC-FND.5`      | `gc-d5s.1.4` |
+| `GC-FND.6`      | `gc-d5s.1.5` |
+| `GC-FND.7`      | `gc-d5s.1.6` |
+| `GC-FND.8`      | `gc-d5s.1.7` |
+| `GC-PLG.1`      | `gc-d5s.2.1` |
+| `GC-STO.1`      | `gc-d5s.3.1` |
+| `GC-QA.1`       | `gc-d5s.4.1` |
+
+Do not infer IDs for future records. Append mappings only after Beads returns
+the generated ID.

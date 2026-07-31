@@ -1,0 +1,7 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_cli
+-cp src
+--main repro.Main
+-js src-gen/index.ts
+-D genes.ts

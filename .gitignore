@@ -1,6 +1,26 @@
+.DS_Store
+.env
+.env.*
+!.env.example
 
 # Beads / Dolt files (added by bd init)
 .dolt/
 *.db
 .beads-credential-key
 .beads/proxieddb/
+
+node_modules/
+.haxelib/
+
+dist/
+coverage/
+src-gen/
+*.tsbuildinfo
+
+*.gpb
+*.gpb.partial
+*.gcp
+
+.idea/
+.vscode/
+.audit/

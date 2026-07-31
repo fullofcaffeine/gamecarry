@@ -13,6 +13,172 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 > source of truth; don't `bd import` during normal operation; don't
 > reach for third-party Dolt hosting before trying the default).
 
+## Working on Genes from GameCarry
+
+Genes is the Haxe-to-TypeScript/JavaScript compiler used by GameCarry. When a
+GameCarry failure requires work in `../genes` or one of its linked worktrees,
+the agent working on it must temporarily operate as a Genes contributor:
+
+1. Before taking compiler actions, read the selected Genes worktree's complete
+   root `AGENTS.md`, the closest scoped `AGENTS.md` for every area being changed,
+   and the Genes architecture/testing documents those guides require.
+2. Treat those live Genes instructions as authoritative for compiler
+   architecture, fixtures, Beads, validation, commits, pull requests, review,
+   and landing. Do not rely on a copied summary in this repository because the
+   Genes rules can evolve.
+3. Apply GameCarry's requirements below as an additional, stricter layer. They
+   add downstream evidence and documentation expectations; they do not weaken
+   or replace a Genes rule.
+
+The GameCarry layer requires:
+
+- Reduce every downstream failure to a framework-neutral Haxe/JavaScript/
+  TypeScript construct. GameCarry, Tink, product schemas, generated paths, and
+  diagnostic text must not become compiler recognition rules.
+- Make Genes changes in a dedicated linked worktree and tracked Genes Bead.
+  Keep GameCarry and Genes commits separate.
+- Prefer immutable typed-AST plans and exact compiler identities. Do not repair
+  generated files, infer types from emitted text, or hide failures with broad
+  `Dynamic`, `Any`, `unknown`, `any`, unchecked casts, `skipLibCheck`, or
+  `ts-nocheck`.
+- Generated TypeScript should look like careful handwritten TypeScript.
+  Prefer native TypeScript syntax when it expresses the exact proof; use a
+  runtime identity helper such as `Register.unsafeCast<T>` only at a reviewed
+  Haxe-accepted boundary that cannot be represented honestly by native syntax.
+- Preserve classic JavaScript behavior, expression evaluation order, source
+  maps, declaration quality, import planning, and cold/warm compiler-server
+  behavior.
+- Add a task-specific positive fixture and fail-closed negative controls, then
+  run the relevant neighboring suites and the complete Genes `yarn test:ci`
+  gate before downstream code relies on the change.
+- Write nearby Why/What/How documentation and a standalone, newcomer-friendly
+  pull-request description. Do not assume the reader followed this repository
+  or earlier compiler PRs. Include the concrete Haxe input, incorrect/old
+  TypeScript, corrected TypeScript, unchanged JavaScript when applicable,
+  rationale, limitations, exact validation, and the line
+  `Prepared by the GameCarry agent.`
+- Use independent review for non-trivial compiler semantics. If the correct
+  typed boundary remains ambiguous, stop and request a focused architecture
+  review instead of implementing a clever string, name, position, or
+  diagnostic-based workaround.
+- Do not pin GameCarry to an unmerged Genes branch. After the Genes PR is
+  reviewed, fully green, and merged, pin the authoritative merge commit through
+  Lix, regenerate both the package-neutral pressure fixture and the real
+  GameCarry target, and record the exact diagnostic/runtime delta.
+- Treat Genes as the compiler distribution GameCarry installs and Haxe as its
+  language/stdlib foundation. Do not fork and redistribute the complete Haxe
+  compiler merely to change one target-specific standard-library module. First
+  check whether Genes can own the correction through its reviewed
+  `src/**/<Module>.<haxe-platform>.hx` overlay convention, such as
+  `src/haxe/io/Bytes.js.hx`. The suffix names the active Haxe platform (`js`),
+  not Genes' emitted file extension (`ts` or `js`).
+- A Genes-owned copied stdlib module must remain framework-neutral and carry
+  exact provenance: pinned Haxe revision and source hash, formatter-canonical
+  hash, explicit allowed edits, automatic source and packaged-Lix selection,
+  task-specific semantics, fail-closed controls, classic output parity,
+  runtime, source-map, and compiler-server evidence. Reflaxe compilers provide
+  the ownership precedent, but Genes should use Haxe's native platform-module
+  lookup when it is sufficient instead of copying Reflaxe's custom `cross`
+  bootstrap machinery.
+
+If a defect belongs to Haxe, Tink, or another dependency instead of Genes, fix
+it in that project's own isolated checkout and follow that repository's
+engineering and validation rules. For Haxe, this means a compiler/upstream
+change when the issue belongs to parsing, typing, macro APIs, inlining/DCE, or a
+shared cross-target stdlib contract that cannot be represented safely in
+Genes—not a full Haxe fork for a narrow Genes JavaScript-target overlay. Do not
+add a GameCarry-local override merely to make the downstream check green.
+
+## Escalate work that is no longer converging
+
+Ordinary bounded bugs should be solved locally. Escalate to an independent,
+high-capability architecture reviewer when the work stops converging or the
+available evidence cannot safely authorize a fix. The preferred reviewer is
+called the **Oracle** in this project; currently that means GPT-5.6 Pro through
+ChatGPT web, or the strongest equivalent independent reviewer available later.
+
+An escalation is warranted when one or more of these conditions is concrete:
+
+- the same change has been called ready and then reopened repeatedly by valid
+  counterexamples;
+- several edit/test/review cycles have exposed new variants without producing
+  a stable invariant;
+- the proposed fix needs type, ownership, evaluation-order, provenance, or
+  lifecycle information that is no longer present in the authoritative input;
+- the work has expanded across compiler phases or repositories and its elapsed
+  effort is disproportionate to the original task;
+- the remaining solution is architecturally ambiguous or is tempting the agent
+  toward string-, name-, position-, diagnostic-, or snapshot-driven semantic
+  rules; or
+- independent reviewers disagree about the ownership or soundness of the fix.
+
+When this happens:
+
+1. Stop speculative implementation and preserve the exact failing state.
+2. Tell the user plainly what is proven, what remains uncertain, and why an
+   Oracle review would reduce risk or wasted iteration.
+3. Prepare a self-contained review packet with the smallest reproductions,
+   expected and actual behavior, full relevant repository snapshots when
+   useful, the exact working diff and revision, tests already run, failed
+   approaches, non-negotiable invariants, and precise questions. Add checksums
+   and exclude credentials, generated dependencies, and unrelated private
+   artifacts.
+4. Do not resume the disputed implementation until the Oracle response arrives
+   or the user explicitly chooses a smaller fallback.
+5. Treat the response as design input, not authority: reconcile it with the
+   live typed evidence, repository rules, focused tests, and complete required
+   gates before landing anything.
+
+Record the escalation and final disposition in the task's durable trail. This
+rule is a convergence safeguard, not a reason to outsource routine debugging.
+
+## GameCarry-maintained dependency forks
+
+Third-party compatibility fixes are maintained in GameCarry-owned forks first.
+This gives GameCarry a reviewable, reproducible dependency without publishing
+work to another project's repository before we have explicitly decided to do
+so.
+
+- Create or reuse a fork under the GameCarry owner's GitHub account or
+  organization. Keep the original project as a read-only `upstream` remote and
+  the maintained fork as the write remote.
+- Make each fix on a focused branch in an isolated checkout or worktree. Push
+  only to the maintained fork; do not open an issue or pull request against the
+  original repository unless the user explicitly authorizes that upstream
+  submission at the time.
+- Before review, compare the PR's base with the exact dependency release
+  GameCarry currently consumes. A fork's default branch may have moved to a
+  newer major or minor release. Do not disguise that upgrade by installing the
+  newer source under the old Haxelib version number.
+- Merge a focused PR into the maintained branch for the release GameCarry will
+  actually consume. This may be the fork's default branch when its version
+  matches, or a clearly named compatibility branch based on the exact upstream
+  release. If the work intentionally upgrades the dependency, validate and
+  document the upgrade separately from the compatibility fix.
+- The fork PR must use the same newcomer-friendly Why/What/How documentation
+  required for compiler work, including source and generated code examples
+  when they explain the compatibility boundary.
+- Review dependencies in order. When one fork PR relies on another, merge and
+  pin the lower-level dependency first, update the dependent PR to that
+  reviewed commit, and rerun its tests before merging it.
+- Pin GameCarry through Lix to the reviewed merge commit on the maintained
+  fork, not to an unmerged feature branch. Then regenerate the strict
+  TypeScript fixture and run the relevant application/runtime checks before
+  counting the diagnostic as fixed.
+- After installing a higher-level fork, re-check every direct fork descriptor
+  under `haxe_libraries/`. Lix may materialize the higher-level package's
+  upstream dependency and replace a direct lower-level fork descriptor. The
+  final checked-in descriptors must name every intended fork and exact merge
+  SHA before validation begins.
+- Record the original upstream base commit, upstream release number,
+  maintained branch, authoritative merge commit, reason for the fork delta,
+  exact downstream diagnostic/runtime change, and the command that verified
+  it. This record makes it possible to reproduce the build and later decide
+  whether to propose the patch upstream.
+- Keep the patch suitable for a possible later upstream contribution: avoid
+  GameCarry-specific names and behavior, preserve the dependency's own API and
+  style, and retain its focused validation evidence.
+
 ## Quick Reference
 
 ```bash

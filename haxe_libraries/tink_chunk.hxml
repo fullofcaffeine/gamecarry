@@ -1,0 +1,3 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/tink_chunk#cf756d57df1fd92734edfda7989324b3d6cf5bd1" into tink_chunk/0.4.0/github/cf756d57df1fd92734edfda7989324b3d6cf5bd1
+-cp ${HAXE_LIBCACHE}/tink_chunk/0.4.0/github/cf756d57df1fd92734edfda7989324b3d6cf5bd1/src
+-D tink_chunk=0.4.0

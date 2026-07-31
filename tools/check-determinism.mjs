@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const outputs = [
+  'packages/contracts-hx/src-gen',
+  'packages/contracts-hx/dist',
+  'apps/cli/src-gen',
+  'apps/cli/dist',
+  'fixtures/genes/tink-cli/src-gen',
+];
+
+function runPnpm(script) {
+  const cli = process.env.npm_execpath;
+  const result = cli
+    ? spawnSync(process.execPath, [cli, script], {
+        cwd: root,
+        encoding: 'utf8',
+      })
+    : spawnSync('pnpm', [script], { cwd: root, encoding: 'utf8' });
+
+  if (result.status !== 0) {
+    process.stderr.write(result.stdout ?? '');
+    process.stderr.write(result.stderr ?? '');
+    process.exit(result.status ?? 1);
+  }
+}
+
+async function cleanOutputs() {
+  for (const relative of outputs) {
+    await rm(path.join(root, relative), { force: true, recursive: true });
+  }
+}
+
+async function filesUnder(directory) {
+  const absolute = path.join(root, directory);
+  const entries = await readdir(absolute, { withFileTypes: true });
+  const files = [];
+
+  for (const entry of entries) {
+    const relative = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...(await filesUnder(relative)));
+    else if (entry.isFile()) files.push(relative.replaceAll(path.sep, '/'));
+  }
+
+  return files;
+}
+
+async function manifest() {
+  const files = [];
+  for (const output of outputs) files.push(...(await filesUnder(output)));
+  files.sort();
+
+  const records = [];
+  for (const relative of files) {
+    const absolute = path.join(root, relative);
+    const contents = await readFile(absolute);
+    const metadata = await stat(absolute);
+    records.push({
+      path: relative,
+      bytes: metadata.size,
+      sha256: createHash('sha256').update(contents).digest('hex'),
+    });
+  }
+  return records;
+}
+
+async function generate() {
+  await cleanOutputs();
+  runPnpm('build');
+  runPnpm('test:strict-diagnostics');
+  return manifest();
+}
+
+const first = await generate();
+const second = await generate();
+
+assert(first.length > 0, 'Clean generation produced no files.');
+assert.deepEqual(
+  second,
+  first,
+  'Generated output changed between clean builds.',
+);
+
+const digest = createHash('sha256').update(JSON.stringify(first)).digest('hex');
+
+process.stdout.write(
+  `Verified ${first.length} deterministic generated files (${digest}).\n`,
+);
