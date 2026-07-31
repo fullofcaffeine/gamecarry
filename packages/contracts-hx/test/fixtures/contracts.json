@@ -424,28 +424,75 @@
         "game": {
           "id": "example-game",
           "displayName": "Example Game",
+          "publisher": "Example Studio",
           "editions": ["release"]
         },
         "engineCompatibility": { "minimum": "0.0.0", "maximumMajor": 1 },
-        "capabilities": ["filesystem.read"],
+        "capabilities": [
+          "known_folder.resolve",
+          "process.detect",
+          "filesystem.enumerate",
+          "filesystem.read",
+          "filesystem.write_granted"
+        ],
         "installations": [
           {
             "id": "windows-release",
             "platform": "windows",
             "edition": "release",
-            "rootKind": "grantedRoot"
+            "roots": [
+              {
+                "id": "game-data",
+                "locator": {
+                  "kind": "knownFolder",
+                  "name": "roamingAppData",
+                  "relativePath": "SyntheticGame"
+                }
+              }
+            ],
+            "preconditions": [
+              {
+                "kind": "processAbsent",
+                "subject": "synthetic-game",
+                "rootId": null,
+                "relativePath": null,
+                "expected": null
+              }
+            ]
           }
         ],
         "artifactRules": [
           {
             "id": "saves",
-            "root": "root-1",
-            "path": "saves/*",
+            "rootId": "game-data",
+            "includes": ["saves/*"],
+            "excludes": ["saves/cache/**"],
             "kind": "save.world",
-            "portability": "sameGameFamily"
+            "portability": "sameGameFamily",
+            "sensitivity": "personal",
+            "grouping": { "kind": "eachMatch" },
+            "transforms": [{ "id": "identity" }],
+            "restoreTargets": [
+              {
+                "platform": "windows",
+                "rootId": "game-data",
+                "relativePath": "saves",
+                "mechanism": "directCopy",
+                "conflictPolicy": "reject"
+              }
+            ],
+            "preconditions": [
+              {
+                "kind": "pathExists",
+                "rootId": "game-data",
+                "relativePath": "saves",
+                "subject": null,
+                "expected": null
+              }
+            ]
           }
         ],
-        "defaultExclusions": ["**/cache/**"]
+        "extensions": {}
       }
     },
     {
@@ -459,13 +506,14 @@
         "game": {
           "id": "example-game",
           "displayName": "Example Game",
+          "publisher": null,
           "editions": ["release"]
         },
         "engineCompatibility": { "minimum": "0.0.0", "maximumMajor": "one" },
         "capabilities": [],
         "installations": [],
         "artifactRules": [],
-        "defaultExclusions": []
+        "extensions": {}
       }
     },
     {
@@ -479,14 +527,14 @@
         "game": {
           "id": "example-game",
           "displayName": "Example Game",
+          "publisher": null,
           "editions": ["release"]
         },
         "engineCompatibility": { "minimum": "0.0.0", "maximumMajor": 1 },
         "capabilities": [],
         "installations": [],
         "artifactRules": [],
-        "defaultExclusions": [],
-        "futureMetadata": { "author": "Example" }
+        "extensions": { "studio.example.catalog": { "author": "Example" } }
       }
     },
     {

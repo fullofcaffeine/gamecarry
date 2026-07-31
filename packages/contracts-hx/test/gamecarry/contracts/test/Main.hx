@@ -65,13 +65,138 @@ class Main {
       "wrong contract schema"
     );
 
+    validatePluginExamples();
+
     trace('Verified ${suite.cases.length} versioned contract golden cases.');
+  }
+
+  static function validatePluginExamples():Void {
+    final validJson = Fs.readFileSync("examples/plugins/minimal-synthetic.json", {encoding: "utf8"});
+    final maliciousJson = Fs.readFileSync("examples/plugins/rejected-traversal.json", {encoding: "utf8"});
+    assertDecodedValue(ContractCodec.pluginManifest(validJson), "minimal synthetic plugin");
+    assertRejectedAt(
+      ContractCodec.pluginManifest(maliciousJson),
+      "plugin.path.traversal",
+      "$.artifactRules[0].includes[0]",
+      "malicious traversal plugin"
+    );
+
+    final unknownField = cloneJson(validJson);
+    Reflect.setField(unknownField.artifactRules[0], "incldue", ["saves/*"]);
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(unknownField)),
+      "plugin.field.unknown",
+      "$.artifactRules[0].incldue",
+      "unknown operational field"
+    );
+
+    final unknownCapability = cloneJson(validJson);
+    unknownCapability.capabilities.push("shell.exec");
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(unknownCapability)),
+      "field.enum",
+      "$.capabilities[5]",
+      "executable capability"
+    );
+
+    final rootWide = cloneJson(validJson);
+    first(rootWide.artifactRules).includes = ["**/*"];
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(rootWide)),
+      "plugin.path.over-broad",
+      "$.artifactRules[0].includes[0]",
+      "root-wide include"
+    );
+
+    final absolute = cloneJson(validJson);
+    first(first(absolute.artifactRules).restoreTargets).relativePath = "C:/Users/owner";
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(absolute)),
+      "plugin.path.absolute",
+      "$.artifactRules[0].restoreTargets[0].relativePath",
+      "absolute restore path"
+    );
+
+    final danglingRoot = cloneJson(validJson);
+    first(danglingRoot.artifactRules).rootId = "ambient-home";
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(danglingRoot)),
+      "plugin.root.reference",
+      "$.artifactRules[0].rootId",
+      "ungranted artifact root"
+    );
+
+    final missingCapability = cloneJson(validJson);
+    missingCapability.capabilities = missingCapability.capabilities.filter((capability:String) -> capability != "filesystem.read");
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(missingCapability)),
+      "plugin.capability.required",
+      "$.artifactRules[0].includes",
+      "undeclared read capability"
+    );
+
+    final executableTransform = cloneJson(validJson);
+    first(first(executableTransform.artifactRules).transforms).id = "javascript";
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(executableTransform)),
+      "field.enum",
+      "$.artifactRules[0].transforms[0].id",
+      "executable transform"
+    );
+
+    final missingTransformCapability = cloneJson(validJson);
+    first(first(missingTransformCapability.artifactRules).transforms).id = "zipProjection";
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(missingTransformCapability)),
+      "plugin.capability.required",
+      "$.artifactRules[0].transforms[0].id",
+      "undeclared transform capability"
+    );
+
+    final badExtension = cloneJson(validJson);
+    Reflect.setField(badExtension.extensions, "futureMetadata", {enabled: true});
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(badExtension)),
+      "plugin.extension.namespace",
+      "$.extensions.futureMetadata",
+      "unnamespaced extension"
+    );
+  }
+
+  static function cloneJson(json:String):Dynamic
+    return haxe.Json.parse(json);
+
+  static function first<T>(values:Array<T>):T {
+    if (values.length == 0)
+      fail("Test fixture unexpectedly contained an empty array.");
+    return values[0];
   }
 
   static function assertDecoded(golden:GoldenCase, result:ContractDecodeResult<Dynamic>):Void {
     switch result {
       case Decoded(_):
       case Rejected(error): fail('${golden.name}: decoded value did not round-trip: $error');
+    }
+  }
+
+  static function assertDecodedValue<T>(result:ContractDecodeResult<T>, label:String):Void {
+    switch result {
+      case Decoded(_):
+      case Rejected(error): fail('$label: unexpectedly rejected: $error');
+    }
+  }
+
+  static function assertRejectedAt<T>(
+    result:ContractDecodeResult<T>,
+    code:String,
+    path:String,
+    label:String
+  ):Void {
+    switch result {
+      case Rejected(error):
+        assert(error.code == code, '$label: expected $code, got ${error.code}');
+        assert(error.path == path, '$label: expected path $path, got ${error.path}');
+      case Decoded(_): fail('$label: expected rejection.');
     }
   }
 

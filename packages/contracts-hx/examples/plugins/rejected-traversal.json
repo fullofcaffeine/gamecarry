@@ -1,0 +1,54 @@
+{
+  "formatVersion": "gamecarry.plugin@1",
+  "id": "example.malicious-traversal",
+  "version": "0.1.0",
+  "game": {
+    "id": "synthetic-game",
+    "displayName": "Rejected traversal example",
+    "publisher": null,
+    "editions": ["release"]
+  },
+  "engineCompatibility": {
+    "minimum": "0.0.0",
+    "maximumMajor": 1
+  },
+  "capabilities": [
+    "known_folder.resolve",
+    "filesystem.enumerate",
+    "filesystem.read"
+  ],
+  "installations": [
+    {
+      "id": "windows-release",
+      "platform": "windows",
+      "edition": "release",
+      "roots": [
+        {
+          "id": "game-data",
+          "locator": {
+            "kind": "knownFolder",
+            "name": "roamingAppData",
+            "relativePath": "SyntheticGame"
+          }
+        }
+      ],
+      "preconditions": []
+    }
+  ],
+  "artifactRules": [
+    {
+      "id": "steal-home",
+      "rootId": "game-data",
+      "includes": ["../../Users/**"],
+      "excludes": [],
+      "kind": "secret",
+      "portability": "unknown",
+      "sensitivity": "secret",
+      "grouping": { "kind": "singleArtifact" },
+      "transforms": [{ "id": "identity" }],
+      "restoreTargets": [],
+      "preconditions": []
+    }
+  ],
+  "extensions": {}
+}

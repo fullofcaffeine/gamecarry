@@ -1,6 +1,7 @@
 package gamecarry.contracts;
 
 /** Stable string vocabulary shared by serialized contracts. */
+@:ts.type('"crossPlatform" | "sameGameFamily" | "samePlatform" | "sameInstallation" | "accountManaged" | "protected" | "unknown"')
 enum abstract PortabilityClass(String) from String to String {
   final CrossPlatform = "crossPlatform";
   final SameGameFamily = "sameGameFamily";
@@ -11,6 +12,7 @@ enum abstract PortabilityClass(String) from String to String {
   final Unknown = "unknown";
 }
 
+@:ts.type('"public" | "personal" | "sensitive" | "secret"')
 enum abstract SensitivityClass(String) from String to String {
   final Public = "public";
   final Personal = "personal";
@@ -18,12 +20,14 @@ enum abstract SensitivityClass(String) from String to String {
   final Secret = "secret";
 }
 
+@:ts.type('"liveSafe" | "quiescenceRecommended" | "quiescenceRequired"')
 enum abstract ConsistencyRequirement(String) from String to String {
   final LiveSafe = "liveSafe";
   final QuiescenceRecommended = "quiescenceRecommended";
   final QuiescenceRequired = "quiescenceRequired";
 }
 
+@:ts.type('"directCopy" | "merge" | "nativeImport" | "guidedExternalFlow" | "installRecipe" | "unsupported"')
 enum abstract RestoreMechanism(String) from String to String {
   final DirectCopy = "directCopy";
   final Merge = "merge";
@@ -33,6 +37,7 @@ enum abstract RestoreMechanism(String) from String to String {
   final Unsupported = "unsupported";
 }
 
+@:ts.type('"succeeded" | "partiallySucceeded" | "failed" | "cancelled"')
 enum abstract OperationOutcome(String) from String to String {
   final Succeeded = "succeeded";
   final PartiallySucceeded = "partiallySucceeded";
@@ -68,28 +73,7 @@ typedef ItemReceipt = {
   final message:Null<String>;
 }
 
-typedef PluginGame = {
-  final id:String;
-  final displayName:String;
-  final editions:Array<String>;
-}
-
 typedef EngineCompatibility = {
   final minimum:String;
   final maximumMajor:Int;
-}
-
-typedef InstallationRule = {
-  final id:String;
-  final platform:String;
-  final edition:String;
-  final rootKind:String;
-}
-
-typedef ArtifactRule = {
-  final id:String;
-  final root:String;
-  final path:String;
-  final kind:String;
-  final portability:PortabilityClass;
 }

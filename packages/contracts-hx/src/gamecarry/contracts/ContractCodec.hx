@@ -1,14 +1,10 @@
 package gamecarry.contracts;
 
-import gamecarry.contracts.Common.ArtifactRule;
 import gamecarry.contracts.Common.ArtifactSource;
 import gamecarry.contracts.Common.CapabilityStatus;
 import gamecarry.contracts.Common.ConsistencyRequirement;
-import gamecarry.contracts.Common.EngineCompatibility;
-import gamecarry.contracts.Common.InstallationRule;
 import gamecarry.contracts.Common.ItemReceipt;
 import gamecarry.contracts.Common.OperationOutcome;
-import gamecarry.contracts.Common.PluginGame;
 import gamecarry.contracts.Common.PluginRef;
 import gamecarry.contracts.Common.PortabilityClass;
 import gamecarry.contracts.Common.RestoreAction;
@@ -54,7 +50,7 @@ class ContractCodec {
     return decode(json, readBundleManifest);
 
   public static function pluginManifest(json:String):ContractDecodeResult<PluginManifest>
-    return decode(json, readPluginManifest);
+    return PluginManifestCodec.decode(json);
 
   public static function encodeArtifact(value:Artifact):String
     return haxe.Json.stringify(value);
@@ -197,21 +193,6 @@ class ContractCodec {
     };
   }
 
-  static function readPluginManifest(value:Dynamic, path:String):PluginManifest {
-    final object = expectObject(value, path);
-    return {
-      formatVersion: readVersion(object, path, "gamecarry.plugin"),
-      id: nonEmptyField(object, "id", path),
-      version: nonEmptyField(object, "version", path),
-      game: readPluginGame(required(object, "game", path), '$path.game'),
-      engineCompatibility: readEngineCompatibility(required(object, "engineCompatibility", path), '$path.engineCompatibility'),
-      capabilities: stringArrayField(object, "capabilities", path),
-      installations: arrayField(object, "installations", path, readInstallationRule),
-      artifactRules: arrayField(object, "artifactRules", path, readArtifactRule),
-      defaultExclusions: stringArrayField(object, "defaultExclusions", path)
-    };
-  }
-
   static function readArtifactSource(value:Dynamic, path:String):ArtifactSource {
     final object = expectObject(value, path);
     return {
@@ -251,47 +232,6 @@ class ContractCodec {
       itemId: nonEmptyField(object, "itemId", path),
       outcome: cast enumField(object, "outcome", path, ["succeeded", "partiallySucceeded", "failed", "cancelled"]),
       message: nullableStringField(object, "message", path)
-    };
-  }
-
-  static function readPluginGame(value:Dynamic, path:String):PluginGame {
-    final object = expectObject(value, path);
-    return {
-      id: nonEmptyField(object, "id", path),
-      displayName: nonEmptyField(object, "displayName", path),
-      editions: stringArrayField(object, "editions", path)
-    };
-  }
-
-  static function readEngineCompatibility(value:Dynamic, path:String):EngineCompatibility {
-    final object = expectObject(value, path);
-    return {
-      minimum: nonEmptyField(object, "minimum", path),
-      maximumMajor: nonNegativeIntField(object, "maximumMajor", path)
-    };
-  }
-
-  static function readInstallationRule(value:Dynamic, path:String):InstallationRule {
-    final object = expectObject(value, path);
-    return {
-      id: nonEmptyField(object, "id", path),
-      platform: nonEmptyField(object, "platform", path),
-      edition: nonEmptyField(object, "edition", path),
-      rootKind: nonEmptyField(object, "rootKind", path)
-    };
-  }
-
-  static function readArtifactRule(value:Dynamic, path:String):ArtifactRule {
-    final object = expectObject(value, path);
-    return {
-      id: nonEmptyField(object, "id", path),
-      root: nonEmptyField(object, "root", path),
-      path: nonEmptyField(object, "path", path),
-      kind: nonEmptyField(object, "kind", path),
-      portability: cast enumField(object, "portability", path, [
-        "crossPlatform", "sameGameFamily", "samePlatform", "sameInstallation",
-        "accountManaged", "protected", "unknown"
-      ])
     };
   }
 
