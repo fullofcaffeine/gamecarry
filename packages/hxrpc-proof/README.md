@@ -103,6 +103,14 @@ The proof pins tRPC `11.18.0` and Hono `4.12.33`. tRPC 11.18 requires TypeScript
 GameCarry keeps its established 5.5.4 compatibility lane. This is an explicit
 dependency requirement, not a silent repository-wide upgrade.
 
+tRPC also exports declarations for its optional WebSocket adapter from the same
+package. With `skipLibCheck: false`, TypeScript resolves those declarations even
+though this proof imports only the Fetch adapter. The proof therefore has
+development-only `ws` and `@types/ws` dependencies so a clean strict build can
+resolve and describe that exported type surface. Neither is a production
+dependency, and the proof does not import the WebSocket adapter or claim
+WebSocket/subscription support.
+
 Deferred on purpose:
 
 - subscriptions, streaming, React Query helpers, middleware composition, and

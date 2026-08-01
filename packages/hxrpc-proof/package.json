@@ -17,6 +17,8 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "typescript": "5.9.3"
+    "@types/ws": "8.5.10",
+    "typescript": "5.9.3",
+    "ws": "8.21.0"
   }
 }
