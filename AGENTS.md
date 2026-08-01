@@ -179,6 +179,120 @@ so.
   GameCarry-specific names and behavior, preserve the dependency's own API and
   style, and retain its focused validation evidence.
 
+## Haxe-first user interfaces and framework ownership
+
+GameCarry has three related but distinct product surfaces: a desktop
+application, a mobile handoff application, and a public web landing page. They
+share product language, design tokens, icons, and semantic view models. They do
+not need to share one universal component tree or one responsive page. Preserve
+the native interaction model of Electron/React DOM and Expo/React Native even
+when that means separate platform composition.
+
+Use this ownership order for UI work:
+
+1. **Keep product UI in GameCarry first.** Game flows, navigation, status copy,
+   visual identity, responsive layout, and product-specific components belong
+   here. Author React and React Native composition in Haxe wherever the typed
+   surface supports it. CSS, fonts, images, and design-token files remain normal
+   source assets; "Haxe-first" does not mean encoding every stylesheet or host
+   configuration as Haxe.
+2. **Keep JavaScript/TypeScript seams narrow and explicit.** A small host entry,
+   Vite/Electron/Expo configuration file, or typed extern around an npm package
+   is acceptable when the ecosystem owns that boundary. Do not write product
+   TSX merely because a component generator emitted TSX. Port small owned
+   components to Haxe or retain a documented interop seam when the dependency's
+   runtime implementation must stay in JavaScript.
+3. **Extract only after reuse is proven.** Begin reusable-looking React
+   primitives in a GameCarry-local Haxe package. Consider a separate package
+   such as `shadcnhx` only after a second real consumer proves a stable,
+   product-neutral API. If it tracks shadcn/ui source or registry behavior,
+   preserve licenses, upstream provenance, versions, and compatibility tests.
+   If it merely borrows the open-code approach, choose a name that does not
+   imply shadcn registry compatibility.
+4. **Move only generic compiler/framework behavior to Genes.** JSX lowering,
+   exact npm import projection, React server/client boundaries, hydration,
+   declarations, source maps, and other package-neutral Haxe-to-JS/TS behavior
+   can belong in Genes when a reduced fixture proves a gap. GameCarry colors,
+   layouts, navigation, shadcn component copies, and application state never do.
+   Use existing Genes facilities before filing work; do not create speculative
+   compiler abstractions for a product design preference.
+
+Treat shadcn/ui as open, inspectable reference code rather than an opaque UI
+runtime. Reuse its accessible interaction patterns and semantic token approach
+selectively, customize the result to GameCarry, and keep the final public Haxe
+API understandable without requiring readers to know the generated TypeScript.
+Radix or another npm primitive may stay behind an exact Haxe extern/facade.
+
+The landing page and application shell must have separate entry points. The
+initial no-account landing page should prefer build-time pre-rendered React over
+an always-on SSR service unless a concrete product need requires a server. It
+may share identity and primitives with the app, but it must not turn the app
+workspace into a marketing page or make desktop/mobile operation depend on a
+web server.
+
+For substantial visual work, follow a reviewable sequence: inspect the product
+flow, create representative desktop and mobile mockups, select one coherent
+direction, define semantic tokens and states, implement the smallest Haxe
+component slice, then verify narrow/tablet/desktop layouts and real interaction.
+Image-generation outputs are design references, not production UI assets to be
+sliced into screenshots. The implementation must remain semantic,
+keyboard-accessible, high-contrast, reduced-motion aware, and testable as DOM or
+native controls.
+
+Every UI pull request must say which layer owns each new artifact and include
+proportional evidence: strict generated TypeScript/TSX, focused output checks,
+keyboard and focus behavior, responsive screenshots or browser assertions,
+reduced-motion and contrast checks, and the relevant desktop/mobile runtime
+path. Use precise product language: `verified`, `restored`, `sent`,
+`user-confirmed`, and `account-managed` are different claims and must not be
+used interchangeably.
+
+## Optional cloud service and browser companion
+
+GameCarry is local-first and must remain useful without a GameCarry account or
+subscription. The paid GameCarry Cloud service is one optional storage provider
+alongside user-selected local/removable storage, Dropbox, Google Drive, and
+future adapters. Do not place account, billing, or first-party-cloud checks in
+the backup engine's provider-neutral paths.
+
+The signed-in browser product is a limited cloud companion. It may manage the
+user profile, subscription/storage status, first-party cloud archive catalog,
+verification receipts, and explicit downloads. It must not claim that a browser
+can detect installed games or perform privileged local backup/restore. The
+public landing page, signed-in companion, cloud API, database, and object store
+are separate authorities even if one deployment hosts more than one of them.
+
+Prefer immutable verified bundle publication and explicit catalog
+reconciliation over vague "live sync" behavior. Upload completion is not
+publication, publication is not verification, and download is not restore.
+Never silently merge or overwrite a live game world because a remote version
+changed. UI and APIs must expose conflicts and the exact receipt/state that is
+known.
+
+Keep the cross-platform network contract in versioned Haxe wire types and
+codecs. A thin Hono server is an appropriate host adapter because it follows
+Web-Standards request/response APIs, but Hono's or tRPC's TypeScript-only
+`typeof` inference is not a durable protocol for Haxe-authored web, Electron,
+Expo, or future non-JavaScript clients. Large `.gpb` bundles should travel
+through scoped object-storage upload/download capabilities with size, digest,
+expiry, authorization, and finalization checks—not as JSON RPC payloads.
+
+Any `tRPChx` or similar Haxe RPC layer is long-term research. It must follow
+real repeated use in at least two services/runtimes, compare against ordinary
+HTTP/OpenAPI, and use a name that does not imply tRPC compatibility unless it
+preserves the relevant procedure, validation, error, middleware, transformer,
+streaming/subscription, and versioning contracts. It must not block the first
+cloud implementation.
+
+If that research becomes `hxrpc` with a tRPC backend, the tRPC-facing surface
+must remain familiar to tRPC users. Preserve recognizable router, procedure,
+query, mutation, subscription, input, context, middleware, error, transformer,
+and client-link concepts; use the official tRPC runtime in the first backend;
+and emit an ordinary inspectable `AppRouter`/client surface for TypeScript.
+Haxe may offer a more declarative interface or macro syntax, but documentation
+must show the direct mapping and must not hide incompatible behavior behind
+tRPC terminology.
+
 ## Quick Reference
 
 ```bash

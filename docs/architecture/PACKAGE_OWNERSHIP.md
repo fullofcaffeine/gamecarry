@@ -40,23 +40,29 @@ provider SDK types.
 
 ## Ownership table
 
-| Area                            | Initial home                              | Owns                                                                                                  | Must not own                                                                      |
-| ------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Versioned cross-shell contracts | `packages/contracts-hx`                   | Wire types, codecs, stable errors, schema-version policy                                              | Electron/Expo objects, raw host paths, provider SDK clients                       |
-| Domain and policy               | future `packages/domain-hx`               | Artifact/install identities, portability, sensitivity, compatibility, failure states                  | Filesystem calls or UI framework state                                            |
-| Engine/use cases                | future `packages/engine-hx`               | Inventory, plan validation, backup/verify/restore state machines, receipts                            | Ambient OS authority or shell lifecycle                                           |
-| Plugin SDK/compiler             | future `packages/plugin-sdk-hx`           | Declarative schema, capability requests, rule compilation, trust-independent validation               | Downloaded executable code or capability grants                                   |
-| First-party game plugins        | future game-specific Haxe packages        | Game-owned locators/rules/transforms/fixtures                                                         | Generic archive/storage behavior or framework APIs                                |
-| UI models                       | future `packages/ui-model-hx`             | Typed commands, view state, progress/conflict models                                                  | Node/native effects                                                               |
-| Node adapter                    | future `packages/platform-node`           | Filesystem/process/crypto facts behind core ports                                                     | Product policy or renderer API                                                    |
-| Electron adapter                | future `packages/platform-electron`       | Main/preload/utility integration and typed RPC implementation                                         | Backup semantics in renderer/preload                                              |
-| Expo adapter                    | future `packages/platform-expo`           | Document/FileSystem/Sharing/SecureStore/AuthSession facts behind opaque handles                       | Manufactured private paths or core planning                                       |
-| Optional local Expo module      | `native/expo-gamecarry-io` only after ADR | Narrow measured native capability and conformance tests                                               | General engine, plugin execution, unbounded filesystem API                        |
-| CLI app                         | `apps/cli`                                | Argument parsing, rendering typed results, process exit mapping                                       | A second implementation of validation/planning                                    |
-| Desktop/mobile apps             | future `apps/desktop`, `apps/mobile`      | Shell composition, navigation, presentation, lifecycle                                                | Semantic shortcuts around engine policy                                           |
-| Genes compiler                  | separate `genes-ts` repository            | Generic Haxe → TS/JS lowering, imports/bindings, declarations, maps, deterministic compiler lifecycle | GameCarry, Minecraft, Electron flow, Expo flow, archive, cloud, or product policy |
-| Haxe                            | upstream Haxe project                     | Language typing/macros/compiler phases and shared/target stdlib semantics                             | Product-local behavior                                                            |
-| Dependency forks                | `fullofcaffeine/*` maintained forks       | Focused release-line compatibility deltas                                                             | GameCarry-specific APIs disguised as upstream library behavior                    |
+| Area                            | Initial home                              | Owns                                                                                                                 | Must not own                                                                               |
+| ------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Versioned cross-shell contracts | `packages/contracts-hx`                   | Wire types, codecs, stable errors, schema-version policy                                                             | Electron/Expo objects, raw host paths, provider SDK clients                                |
+| Domain and policy               | future `packages/domain-hx`               | Artifact/install identities, portability, sensitivity, compatibility, failure states                                 | Filesystem calls or UI framework state                                                     |
+| Engine/use cases                | future `packages/engine-hx`               | Inventory, plan validation, backup/verify/restore state machines, receipts                                           | Ambient OS authority or shell lifecycle                                                    |
+| Plugin SDK/compiler             | future `packages/plugin-sdk-hx`           | Declarative schema, capability requests, rule compilation, trust-independent validation                              | Downloaded executable code or capability grants                                            |
+| First-party game plugins        | future game-specific Haxe packages        | Game-owned locators/rules/transforms/fixtures                                                                        | Generic archive/storage behavior or framework APIs                                         |
+| UI models                       | future `packages/ui-model-hx`             | Typed commands, view state, progress/conflict models                                                                 | Node/native effects                                                                        |
+| Node adapter                    | future `packages/platform-node`           | Filesystem/process/crypto facts behind core ports                                                                    | Product policy or renderer API                                                             |
+| Electron adapter                | future `packages/platform-electron`       | Main/preload/utility integration and typed RPC implementation                                                        | Backup semantics in renderer/preload                                                       |
+| Expo adapter                    | future `packages/platform-expo`           | Document/FileSystem/Sharing/SecureStore/AuthSession facts behind opaque handles                                      | Manufactured private paths or core planning                                                |
+| Optional local Expo module      | `native/expo-gamecarry-io` only after ADR | Narrow measured native capability and conformance tests                                                              | General engine, plugin execution, unbounded filesystem API                                 |
+| CLI app                         | `apps/cli`                                | Argument parsing, rendering typed results, process exit mapping                                                      | A second implementation of validation/planning                                             |
+| Desktop/mobile apps             | future `apps/desktop`, `apps/mobile`      | Shell composition, navigation, presentation, lifecycle                                                               | Semantic shortcuts around engine policy                                                    |
+| Public web landing              | future `apps/web-landing`                 | Static product explanation, documentation entry, download links, optional client islands                             | Account authority, local game detection, backup, or restore                                |
+| Signed-in cloud companion       | future `apps/web-cloud`                   | Profile, subscription/storage presentation, first-party cloud catalog, receipts, explicit downloads                  | Pretending browser access grants local filesystem/game authority                           |
+| Cloud HTTP host                 | future `apps/cloud-api`                   | Hono routing, auth/session transport, rate limits, request IDs, Haxe use-case adaptation                             | Product policy hidden in TypeScript router inference                                       |
+| Local RPC architecture proof    | `packages/hxrpc-proof`                    | One Haxe-owned query/mutation contract, trust-boundary codecs, real tRPC/Hono composition, interoperability evidence | A published framework, archive-byte transport, auth policy, or speculative non-JS adapters |
+| Cloud persistence adapters      | future `packages/platform-cloud-*`        | Database/object-store SDK facts, scoped transfers, provider errors, credentials                                      | Cross-provider backup semantics or optimistic success claims                               |
+| User-selected storage adapters  | future `packages/storage-*`               | Local/removable, Dropbox, Google Drive, and GameCarry Cloud implementations of the shared storage port               | Requiring a GameCarry subscription for provider-neutral engine behavior                    |
+| Genes compiler                  | separate `genes-ts` repository            | Generic Haxe → TS/JS lowering, imports/bindings, declarations, maps, deterministic compiler lifecycle                | GameCarry, Minecraft, Electron flow, Expo flow, archive, cloud, or product policy          |
+| Haxe                            | upstream Haxe project                     | Language typing/macros/compiler phases and shared/target stdlib semantics                                            | Product-local behavior                                                                     |
+| Dependency forks                | `fullofcaffeine/*` maintained forks       | Focused release-line compatibility deltas                                                                            | GameCarry-specific APIs disguised as upstream library behavior                             |
 
 Directories are created only when their Bead needs them. This map is an
 ownership contract, not a requirement to scaffold every future package now.
@@ -111,6 +117,42 @@ binding may be proposed for a separate Genes ecosystem package only when:
 - the surface is product-neutral;
 - it has independent version/release needs; and
 - extraction does not pull product policy into the compiler repository.
+
+## Optional GameCarry Cloud and web scope
+
+The paid GameCarry Cloud service is one optional implementation of the same
+provider-neutral storage boundary used for local/removable storage, Dropbox,
+Google Drive, and future providers. Accounts and billing may authorize the
+first-party provider; they do not authorize the engine generally and must not be
+required for offline/local operation.
+
+The initial cloud protocol publishes immutable verified `.gpb` bundles and
+reconciles catalog entries explicitly. It does not promise live mutation or
+automatic merging of game-world files. Archive bytes belong in object storage;
+the database owns accounts, authorization, metadata, catalog state, quotas, and
+durable transfer/publication receipts. Large transfers use short-lived, scoped
+capabilities and final size/digest checks rather than JSON payloads.
+
+The signed-in browser companion can manage first-party cloud content, profile,
+subscription/storage state, receipts, and explicit downloads. It cannot infer
+installed games or perform privileged local backup/restore. The public landing
+surface remains usable without signing in.
+
+Versioned Haxe contracts and codecs are the cross-platform wire authority. A
+Hono host may adapt Web-Standards requests into those use cases, but a
+TypeScript-only inferred router type is not the protocol shared with Haxe web,
+Electron, Expo, or future non-JavaScript runtimes. A reusable Haxe RPC layer is
+considered only after repeated evidence; ordinary HTTP/OpenAPI remains the
+baseline comparison.
+
+`packages/hxrpc-proof` is the deliberately disposable experiment behind that
+decision. Haxe owns its payload records, parsers, handlers, and typed client
+facade. A narrow handwritten TypeScript layer owns only native tRPC composition
+and the genuine `AppRouter = typeof appRouter` export. The transport begins as
+an untrusted dynamic value, but a Haxe parser validates input before a handler
+runs and the Haxe client validates output before trusted code receives it.
+Nothing in this package is a promise to extract a framework; the pending
+architecture review and a second real consumer are still required.
 
 ## Genes escalation criteria
 
