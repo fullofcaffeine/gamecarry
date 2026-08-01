@@ -17,6 +17,10 @@ const outputs = [
   'apps/cli/dist',
   'apps/web-react-proof/src-gen',
   'apps/web-react-proof/dist',
+  'apps/web-landing/src-gen',
+  'apps/web-landing/dist-server',
+  'apps/web-landing/.site',
+  'apps/web-landing/dist',
   'fixtures/genes/tink-cli/src-gen',
 ];
 

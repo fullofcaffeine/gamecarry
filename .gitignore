@@ -13,6 +13,8 @@ node_modules/
 .haxelib/
 
 dist/
+dist-server/
+.site/
 coverage/
 playwright-report/
 src-gen/

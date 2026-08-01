@@ -1,0 +1,13 @@
+-lib genes-ts
+-lib hxnodejs
+-cp src
+--main gamecarry.landing.PrerenderMain
+
+# This Node entry renders Haxe-authored React into a private static candidate.
+-js src-gen/server/index.tsx
+-D genes.ts
+-D genes.ts.jsx_import_source=react
+-D genes.ts.no_extension
+-D genes.react.inline_markup
+-debug
+-dce full

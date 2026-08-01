@@ -1,28 +1,4 @@
-:root {
-  color: #1b1e1a;
-  background: #20231f;
-  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
-  font-synthesis: none;
-  --ink: #1b1e1a;
-  --ink-muted: #62665f;
-  --chalk: #f4f1e8;
-  --paper: #fbf9f3;
-  --paper-deep: #e8e3d7;
-  --graphite: #20231f;
-  --graphite-deep: #151814;
-  --green: #397a55;
-  --green-deep: #265b3c;
-  --green-pale: #e2eee4;
-  --amber: #c7782f;
-  --amber-pale: #f5e6d5;
-  --blue: #3f6471;
-  --line: #d5d0c4;
-  --line-strong: #aaa79e;
-  --focus: #fff2a8;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --shadow-soft: 0 18px 60px rgba(25, 29, 24, 0.1);
-}
+@import '@gamecarry/design-tokens/tokens.css';
 
 * {
   box-sizing: border-box;
@@ -57,8 +33,9 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: 3px solid var(--graphite-deep);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--focus);
 }
 
 .skip-link {
