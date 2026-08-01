@@ -1,0 +1,8 @@
+-lib genes-ts
+-cp src
+--macro include('gamecarry.cloud.rpc.proof')
+
+# PR0 emits a strict TypeScript library surface.
+-js ts-gen/index.ts
+-D genes.ts
+-debug

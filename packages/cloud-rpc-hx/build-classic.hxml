@@ -1,0 +1,9 @@
+-lib genes-ts
+-cp src
+--macro include('gamecarry.cloud.rpc.proof')
+
+# The same Haxe source emits direct ESM JavaScript plus exact declarations.
+-js classic-gen/index.js
+-D dts
+-D js-es=6
+-debug

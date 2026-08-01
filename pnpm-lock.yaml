@@ -12,6 +12,12 @@ catalogs:
     '@radix-ui/react-slot':
       specifier: 1.3.3
       version: 1.3.3
+    '@trpc/client':
+      specifier: 11.18.0
+      version: 11.18.0
+    '@trpc/server':
+      specifier: 11.18.0
+      version: 11.18.0
     '@types/node':
       specifier: 22.20.1
       version: 22.20.1
@@ -21,6 +27,9 @@ catalogs:
     '@types/react-dom':
       specifier: 19.2.4
       version: 19.2.4
+    hono:
+      specifier: 4.12.33
+      version: 4.12.33
     lix:
       specifier: 15.12.4
       version: 15.12.4
@@ -118,6 +127,31 @@ importers:
         version: 8.2.0(@types/node@22.20.1)
 
   packages/cloud-core-hx: {}
+
+  packages/cloud-rpc-hx:
+    dependencies:
+      '@trpc/client':
+        specifier: 'catalog:'
+        version: 11.18.0(@trpc/server@11.18.0(typescript@5.9.3))(typescript@5.9.3)
+      '@trpc/server':
+        specifier: 'catalog:'
+        version: 11.18.0(typescript@5.9.3)
+      hono:
+        specifier: 'catalog:'
+        version: 4.12.33
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.1
+      '@types/ws':
+        specifier: 8.5.10
+        version: 8.5.10
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      ws:
+        specifier: 8.21.0
+        version: 8.21.0
 
   packages/contracts-hx: {}
 
@@ -331,6 +365,25 @@ packages:
         integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==,
       }
 
+  '@trpc/client@11.18.0':
+    resolution:
+      {
+        integrity: sha512-wOqeg3Fvl25V1ZisQhUD3K8G60ZJDlSGJNSyeXrLH24xAo5w6GSR2Kzb1cSNY9Y+IQ2YZvYGZstBU+V/ulo/ow==,
+      }
+    hasBin: true
+    peerDependencies:
+      '@trpc/server': 11.18.0
+      typescript: '>=5.7.2'
+
+  '@trpc/server@11.18.0':
+    resolution:
+      {
+        integrity: sha512-JAvXOuNTxgXjIDfQaOvDq1j66LMNfDJUH1IU7Slfn8EvRv2EkH6ehu3A7zpYhjO0syHHiYg77v2lG2JFJgvw7Q==,
+      }
+    hasBin: true
+    peerDependencies:
+      typescript: '>=5.7.2'
+
   '@tybys/wasm-util@0.10.3':
     resolution:
       {
@@ -355,6 +408,12 @@ packages:
     resolution:
       {
         integrity: sha512-AnzbBERsrLKtk2XSfTbYRLjQPdy116Sty4q+T+Bp3IC4l6jNBvreVPAHmpq9qhXQM7CXZPjLVmGMw9sy+hxQ3w==,
+      }
+
+  '@types/ws@8.5.10':
+    resolution:
+      {
+        integrity: sha512-vmQSUcfalpIq0R9q7uTo2lXs6eGIpt9wtnLdMv9LVpIjCA/+ufZRozlVoVelIYixx1ugCBKDhn89vnsEGOCx9A==,
       }
 
   csstype@3.2.3:
@@ -397,6 +456,13 @@ packages:
       }
     engines: { node: ^8.16.0 || ^10.6.0 || >=11.0.0 }
     os: [darwin]
+
+  hono@4.12.33:
+    resolution:
+      {
+        integrity: sha512-+SwvkaiJtxsiPjhy9LivY/1m7UsNqCJetM1BrZl9A5DkQhlbHQDU730mMiDPWjnoCYOM8Chf3WrCJw27kNTPFQ==,
+      }
+    engines: { node: '>=16.9.0' }
 
   lightningcss-android-arm64@1.33.0:
     resolution:
@@ -620,6 +686,14 @@ packages:
     engines: { node: '>=14.17' }
     hasBin: true
 
+  typescript@5.9.3:
+    resolution:
+      {
+        integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==,
+      }
+    engines: { node: '>=14.17' }
+    hasBin: true
+
   undici-types@6.21.0:
     resolution:
       {
@@ -670,6 +744,21 @@ packages:
       tsx:
         optional: true
       yaml:
+        optional: true
+
+  ws@8.21.0:
+    resolution:
+      {
+        integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==,
+      }
+    engines: { node: '>=10.0.0' }
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
         optional: true
 
 snapshots:
@@ -766,6 +855,15 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
+  '@trpc/client@11.18.0(@trpc/server@11.18.0(typescript@5.9.3))(typescript@5.9.3)':
+    dependencies:
+      '@trpc/server': 11.18.0(typescript@5.9.3)
+      typescript: 5.9.3
+
+  '@trpc/server@11.18.0(typescript@5.9.3)':
+    dependencies:
+      typescript: 5.9.3
+
   '@tybys/wasm-util@0.10.3':
     dependencies:
       tslib: 2.8.1
@@ -783,6 +881,10 @@ snapshots:
     dependencies:
       csstype: 3.2.3
 
+  '@types/ws@8.5.10':
+    dependencies:
+      '@types/node': 22.20.1
+
   csstype@3.2.3: {}
 
   detect-libc@2.1.2: {}
@@ -796,6 +898,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  hono@4.12.33: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -912,6 +1016,8 @@ snapshots:
 
   typescript@5.5.4: {}
 
+  typescript@5.9.3: {}
+
   undici-types@6.21.0: {}
 
   vite@8.2.0(@types/node@22.20.1):
@@ -924,3 +1030,5 @@ snapshots:
     optionalDependencies:
       '@types/node': 22.20.1
       fsevents: 2.3.3
+
+  ws@8.21.0: {}
