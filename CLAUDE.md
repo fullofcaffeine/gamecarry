@@ -2,6 +2,68 @@
 
 This file provides instructions and context for AI coding agents working on this project.
 
+## Haxe-first user interfaces and framework ownership
+
+GameCarry's desktop application, mobile handoff application, and public web
+landing page share product language, design tokens, icons, and semantic view
+models. They do not need one universal component tree. Keep Electron/React DOM
+and Expo/React Native composition native to each platform.
+
+- Keep product flows, visual identity, navigation, responsive layout, and
+  product components in GameCarry. Author React composition in Haxe when the
+  typed surface supports it; CSS, images, fonts, and host configuration remain
+  normal source assets.
+- Keep JavaScript/TypeScript seams narrow and explicit. Do not retain product
+  TSX only because a component generator emitted it. Port small owned pieces to
+  Haxe or document an exact dependency-owned interop boundary.
+- Start reusable-looking primitives in a GameCarry-local Haxe package. Extract
+  a package such as `shadcnhx` only after a second real consumer proves the API.
+  Preserve license, provenance, version, and compatibility evidence when
+  tracking shadcn/ui; otherwise do not imply registry compatibility in the
+  package name.
+- Move only package-neutral compiler/framework gaps to Genes: JSX/import
+  lowering, React server/client or hydration mechanics, declarations, source
+  maps, and similar Haxe-to-JS/TS behavior. GameCarry styling, navigation,
+  component copies, and app state do not belong in Genes.
+- Treat shadcn/ui as inspectable reference code and an accessibility/token
+  pattern, not an opaque runtime. Keep Radix or other npm primitives behind
+  exact Haxe externs or facades.
+- Keep the landing page and app shell as separate entries. Prefer build-time
+  React pre-rendering for the initial no-account landing page unless a concrete
+  requirement needs an always-on server.
+- For substantial UI work: inspect the product flow, create desktop/mobile
+  mockups, choose one direction, define semantic tokens and states, implement a
+  small Haxe slice, then verify keyboard/focus, contrast, reduced motion,
+  responsive layouts, strict generated TSX, and real browser/native behavior.
+  Generated mockup images are references, not production screenshot slices.
+- Use `verified`, `restored`, `sent`, `user-confirmed`, and `account-managed`
+  precisely; they describe different product claims.
+
+GameCarry Cloud is an optional paid storage provider, not a requirement for the
+local-first product. Desktop/mobile may also use local or removable storage,
+Dropbox, Google Drive, and later adapters through the same provider-neutral
+engine contract. The signed-in web companion is limited to profile,
+subscription/storage status, first-party cloud catalogs, receipts, and explicit
+downloads; it must not claim browser-only local backup or restore authority.
+
+Prefer immutable verified bundle publication and explicit catalog conflicts
+over vague live-sync promises. Keep network wire types and codecs in versioned
+Haxe contracts. Hono may be a thin Web-Standards server adapter, but Hono/tRPC
+TypeScript `typeof` inference is not the cross-platform protocol. Large bundles
+use scoped object-storage transfer capabilities and verified finalization, not
+JSON RPC payloads. Treat any `tRPChx` package as low-priority research after two
+real consumers, not as a prerequisite.
+
+If the research becomes `hxrpc` with a tRPC backend, keep router, procedure,
+query/mutation/subscription, input, context, middleware, error, transformer,
+and client-link concepts recognizable, use the official tRPC runtime first,
+and emit a native inspectable `AppRouter` surface for TypeScript. Haxe syntax
+may be more declarative, but it must document exact compatibility rather than
+use familiar tRPC names for different behavior.
+
+The complete compiler-contribution, dependency-fork, convergence, and Beads
+rules live in `AGENTS.md` and remain authoritative.
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:6cd5cc61 -->
 ## Beads Issue Tracker
 
