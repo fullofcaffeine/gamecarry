@@ -6,6 +6,8 @@
 dist/
 node_modules/
 src-gen/
+ts-gen/
+classic-gen/
 AGENTS.md
 CLAUDE.md
 CHECKSUMS.sha256

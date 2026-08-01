@@ -1,0 +1,1 @@
+{"sourceRoot":"","names":[],"mappings":";AAkIA,2BAAuB;CACtB,OAAc,mBCjDf,QDgDuB,yDAAvB,eACe;;;AAGf,iCAA6B;CAG5B,SCvDD;CDqDC,QElHgB;CFmHhB,QCtDD,ADoD6B","version":3,"file":"Promise.d.ts","sources":["haxe://classpath/js/lib/Promise.hx","haxe://classpath/StdTypes.hx","haxe://classpath/String.hx"]}

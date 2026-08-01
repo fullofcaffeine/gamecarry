@@ -1,0 +1,24 @@
+{
+  "name": "@gamecarry/cloud-rpc-hx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:haxe:ts": "haxe build-ts.hxml",
+    "build:haxe:classic": "haxe build-classic.hxml",
+    "build": "pnpm build:haxe:ts && pnpm build:haxe:classic && tsc -p tsconfig.json && tsc -p tsconfig.classic.json",
+    "test:output": "node test/check-generated-output.mjs",
+    "test": "pnpm build && pnpm test:output && node dist/test/runtime.test.js && node test/classic-runtime.test.mjs && node test/compiler-server.test.mjs"
+  },
+  "dependencies": {
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "hono": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/ws": "8.5.10",
+    "typescript": "5.9.3",
+    "ws": "8.21.0"
+  }
+}
