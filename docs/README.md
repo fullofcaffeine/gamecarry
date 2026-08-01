@@ -3,6 +3,12 @@
 - [Application UI foundation](design/GAMECARRY_UI_FOUNDATION.md)
 - [Architecture decision records](decisions/README.md) — durable choices and
   their tradeoffs.
+- [Product-local tRPC proof](decisions/0007-product-local-trpc-proof.md) — how
+  Haxe can own cloud procedures while preserving a genuine native tRPC router,
+  and the evidence required before any reusable `hxrpc` extraction.
+- [Independent tRPC architecture review](reviews/2026-08-01-hxrpc-oracle-review.md)
+  — the bounded Oracle verdict, evidence actually executed, and explicit
+  non-evidence behind that decision.
 - [Package and authority ownership](architecture/PACKAGE_OWNERSHIP.md) — where
   semantics, platform facts, effects, and compiler work belong.
 - [Threat model](threat-model/THREAT_MODEL.md) — assets, boundaries, required
