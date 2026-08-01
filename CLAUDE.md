@@ -64,6 +64,12 @@ use familiar tRPC names for different behavior.
 The complete compiler-contribution, dependency-fork, convergence, and Beads
 rules live in `AGENTS.md` and remain authoritative.
 
+When that convergence rule calls for an Oracle review, use the globally
+installed `$oracle-review` skill to prepare, check, track, and archive the
+manual GPT-5.6 Pro request. See the
+[public skill source](https://github.com/fullofcaffeine/caf-skills/tree/main/skills/oracle-review)
+and [installation instructions](https://github.com/fullofcaffeine/caf-skills/blob/main/README.md#install).
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:6cd5cc61 -->
 ## Beads Issue Tracker
 
