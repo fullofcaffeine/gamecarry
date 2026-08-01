@@ -281,21 +281,51 @@ Expo, or future non-JavaScript clients. Large `.gpb` bundles should travel
 through scoped object-storage upload/download capabilities with size, digest,
 expiry, authorization, and finalization checks—not as JSON RPC payloads.
 
-Any `tRPChx` or similar Haxe RPC layer is long-term research. It must follow
-real repeated use in at least two services/runtimes, compare against ordinary
-HTTP/OpenAPI, and use a name that does not imply tRPC compatibility unless it
-preserves the relevant procedure, validation, error, middleware, transformer,
-streaming/subscription, and versioning contracts. It must not block the first
-cloud implementation.
+The accepted RPC experiment is a bounded product-local proof in
+`packages/cloud-rpc-hx`, not a reusable `hxrpc` framework. It uses the exact
+official tRPC 11.18.0 server/client runtimes and Hono 4.12.33, defines only the
+authenticated `archive.catalog` query and `archive.delete` mutation, and keeps
+archive bytes in the separate scoped object-storage flow. Do not create a
+standalone haxelib/repository, neutral manifest, macro DSL, private protocol,
+or speculative non-JavaScript adapter for this proof.
 
-If that research becomes `hxrpc` with a tRPC backend, the tRPC-facing surface
-must remain familiar to tRPC users. Preserve recognizable router, procedure,
-query, mutation, subscription, input, context, middleware, error, transformer,
-and client-link concepts; use the official tRPC runtime in the first backend;
-and emit an ordinary inspectable `AppRouter`/client surface for TypeScript.
-Haxe may offer a more declarative interface or macro syntax, but documentation
-must show the direct mapping and must not hide incompatible behavior behind
-tRPC terminology.
+Haxe owns the wire records, bounded schemas, handlers, stable application
+errors, procedure descriptors, and typed Haxe client. Every untrusted value
+enters through one audited `genes.ts.Unknown` boundary and is validated before
+trusted code receives it; server output is validated before serialization.
+tRPC owns its real router, middleware, Fetch protocol, errors, cancellation,
+and client links. Hono owns only HTTP host concerns. One ordinary TypeScript
+composition file may create the eager router value and export
+`AppRouter = typeof appRouter`; it must not duplicate the contract.
+
+The first compatibility claim is intentionally narrow: a genuine native tRPC
+router for the declared Haxe query/mutation subset, default JSON, one auth
+middleware, cancellation, `httpLink`, and native plus Haxe clients. Batching,
+subscriptions/streaming, custom transformers, React Query, multipart/octet
+streams, archive-byte RPC, alternate runtimes, and independent wire
+compatibility are unsupported. Broad `Dynamic`, `any`, `AnyRouter`, duplicate
+Zod/Standard Schema definitions, or a handwritten duplicate client interface
+fail the proof.
+
+Reuse `tink.core.Outcome` now; treat `tink_web`, `tink_json`, and
+`tink_typecrawler` as precedent or later extraction candidates rather than a
+second routing/transport authority. Fall back to ordinary versioned Hono HTTP
+with Haxe codecs/OpenAPI or `tink_web` if exact Haxe checking, native
+`AppRouter` inference, classic declarations, or official-runtime behavior
+cannot be preserved without compiler/framework special cases.
+
+Do not open reusable `hxrpc` extraction work until a real second production
+consumer needs the same seams, the GameCarry surface has survived one release
+cycle and one additive contract evolution, and a side-by-side diff proves that
+extraction is mechanical and contains neither `gamecarry.*` nor Hono policy.
+The long-term goal is to extract `hxrpc` as its own reusable Haxe-first RPC
+framework once those gates are satisfied. Architect the product-local proof for
+that future by keeping product contracts, neutral schema/procedure seams,
+official-runtime adapters, and Hono policy visibly separate, without publishing
+an abstraction before repeated use proves it.
+
+The full decision, ordered proof slices, and stop criteria are in
+`docs/decisions/0007-product-local-trpc-proof.md`.
 
 ## Quick Reference
 

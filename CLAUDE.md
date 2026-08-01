@@ -48,18 +48,34 @@ downloads; it must not claim browser-only local backup or restore authority.
 
 Prefer immutable verified bundle publication and explicit catalog conflicts
 over vague live-sync promises. Keep network wire types and codecs in versioned
-Haxe contracts. Hono may be a thin Web-Standards server adapter, but Hono/tRPC
-TypeScript `typeof` inference is not the cross-platform protocol. Large bundles
-use scoped object-storage transfer capabilities and verified finalization, not
-JSON RPC payloads. Treat any `tRPChx` package as low-priority research after two
-real consumers, not as a prerequisite.
+Haxe contracts. Hono may be a thin Web-Standards host, but Hono/tRPC TypeScript
+`typeof` inference is not the cross-platform protocol. Large bundles use scoped
+object-storage transfer capabilities and verified finalization, not JSON RPC.
 
-If the research becomes `hxrpc` with a tRPC backend, keep router, procedure,
-query/mutation/subscription, input, context, middleware, error, transformer,
-and client-link concepts recognizable, use the official tRPC runtime first,
-and emit a native inspectable `AppRouter` surface for TypeScript. Haxe syntax
-may be more declarative, but it must document exact compatibility rather than
-use familiar tRPC names for different behavior.
+The accepted RPC experiment is product-local `packages/cloud-rpc-hx`, not a
+reusable `hxrpc` framework. It uses official tRPC server/client 11.18.0 and Hono
+4.12.33 for exactly `archive.catalog` and `archive.delete`. Haxe owns bounded
+schemas, handlers, stable errors, descriptors, and its typed client; tRPC owns
+its actual protocol/router/middleware/errors/cancellation/links; Hono owns host
+security and request facts. One ordinary TypeScript file may create the eager
+router and export `AppRouter = typeof appRouter` without duplicating contracts.
+
+Every untrusted value enters through one audited `genes.ts.Unknown` boundary.
+Broad `Dynamic`, `any`, `AnyRouter`, duplicate Zod schemas, private tRPC wire
+code, batching, subscriptions/streaming, custom transformers, React Query,
+archive-byte RPC, and speculative non-JS adapters are outside the proof. Reuse
+`tink.core.Outcome`; do not combine `tink_web` and tRPC routing semantics in v1.
+Use ordinary Hono HTTP with Haxe codecs/OpenAPI or `tink_web` if exact native
+router types and classic declarations cannot be preserved honestly.
+
+Reusable extraction waits for a second real production consumer, a completed
+release cycle, one additive contract evolution, and a mechanical product-neutral
+diff with no GameCarry or Hono policy. See
+`docs/decisions/0007-product-local-trpc-proof.md` for the ordered proof and stop
+criteria. The intended long-term destination is a separately reusable
+Haxe-first `hxrpc` framework. Keep the local proof extraction-ready by separating
+neutral seams from GameCarry contracts and Hono policy, but do not publish the
+framework contract before the evidence gate is met.
 
 The complete compiler-contribution, dependency-fork, convergence, and Beads
 rules live in `AGENTS.md` and remain authoritative.
@@ -124,22 +140,3 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
-
-
-## Build & Test
-
-_Add your build and test commands here_
-
-```bash
-# Example:
-# npm install
-# npm test
-```
-
-## Architecture Overview
-
-_Add a brief overview of your project architecture_
-
-## Conventions & Patterns
-
-_Add your project-specific conventions here_

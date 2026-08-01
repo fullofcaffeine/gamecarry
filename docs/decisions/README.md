@@ -21,14 +21,15 @@ make later security reviews less trustworthy.
 
 ## Current decisions
 
-| ADR                                         | Decision                                                                                 | Status   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
-| [0001](0001-electron-and-expo-shells.md)    | Electron desktop and Expo mobile shells around a shell-neutral Haxe core                 | Accepted |
-| [0002](0002-cli-first-delivery.md)          | Prove plans, effects, and receipts through the CLI before GUI workflows                  | Accepted |
-| [0003](0003-downstream-genes-ownership.md)  | Keep product policy downstream and escalate only generic compiler defects                | Accepted |
-| [0004](0004-raw-and-portable-payloads.md)   | Preserve raw fidelity authority alongside derived portable projections                   | Accepted |
-| [0005](0005-declarative-plugin-boundary.md) | Downloaded plugins are declarative data with capability requests, not code               | Accepted |
-| [0006](0006-mobile-handoff-semantics.md)    | Mobile performs verified, sequential native handoff without claiming private-tree access | Accepted |
+| ADR                                         | Decision                                                                                   | Status   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ | -------- |
+| [0001](0001-electron-and-expo-shells.md)    | Electron desktop and Expo mobile shells around a shell-neutral Haxe core                   | Accepted |
+| [0002](0002-cli-first-delivery.md)          | Prove plans, effects, and receipts through the CLI before GUI workflows                    | Accepted |
+| [0003](0003-downstream-genes-ownership.md)  | Keep product policy downstream and escalate only generic compiler defects                  | Accepted |
+| [0004](0004-raw-and-portable-payloads.md)   | Preserve raw fidelity authority alongside derived portable projections                     | Accepted |
+| [0005](0005-declarative-plugin-boundary.md) | Downloaded plugins are declarative data with capability requests, not code                 | Accepted |
+| [0006](0006-mobile-handoff-semantics.md)    | Mobile performs verified, sequential native handoff without claiming private-tree access   | Accepted |
+| [0007](0007-product-local-trpc-proof.md)    | Prove Haxe-first RPC through a bounded product-local adapter before extracting a framework | Accepted |
 
 These records extract durable decisions from the implementation PRD. The PRD
 remains the design baseline, while Beads remains the live work authority.
