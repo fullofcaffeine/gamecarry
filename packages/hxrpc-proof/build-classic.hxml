@@ -1,0 +1,9 @@
+-lib genes-ts
+-cp src
+--main gamecarry.hxrpc.proof.Main
+--macro include('gamecarry.hxrpc.proof')
+
+# The Haxe-owned contracts, validators, handlers, and client also retain a
+# classic-JavaScript profile. Native `AppRouter` inference remains TS-only.
+-js classic-gen/index.js
+-debug

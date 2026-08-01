@@ -16,6 +16,7 @@ dist/
 coverage/
 playwright-report/
 src-gen/
+classic-gen/
 test-results/
 *.tsbuildinfo
 

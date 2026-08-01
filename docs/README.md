@@ -15,6 +15,9 @@
 - [Haxe-authored React browser proof](../apps/web-react-proof/README.md) — the
   first visible GameCarry seam from checked Haxe through strict Genes TSX to a
   real Chromium interaction.
+- [Haxe-first tRPC/Hono proof](../packages/hxrpc-proof/README.md) — a bounded
+  experiment showing where Haxe contracts end and native tRPC composition
+  begins, including the one untrusted transport seam and deliberate non-goals.
 - [Beads planning-handle map](beads-handle-map.md) — stable PRD handles mapped
   to generated Beads IDs.
 

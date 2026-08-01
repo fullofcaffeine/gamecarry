@@ -1,0 +1,10 @@
+-lib genes-ts
+-cp src
+--main gamecarry.hxrpc.proof.Main
+--macro include('gamecarry.hxrpc.proof')
+
+# This proof uses the TypeScript profile because the native tRPC composition
+# intentionally exports `typeof appRouter` to ordinary TypeScript consumers.
+-js src-gen/index.ts
+-D genes.ts
+-debug

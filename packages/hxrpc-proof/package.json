@@ -1,0 +1,22 @@
+{
+  "name": "@gamecarry/hxrpc-proof",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:haxe": "haxe build.hxml",
+    "build:classic": "haxe build-classic.hxml",
+    "build": "pnpm build:haxe && pnpm build:classic && tsc -p tsconfig.json",
+    "test:output": "node test/check-generated-output.mjs",
+    "test": "pnpm build && pnpm test:output && node dist/test/proof.test.js && node test/classic.test.mjs"
+  },
+  "dependencies": {
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "hono": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "5.9.3"
+  }
+}
