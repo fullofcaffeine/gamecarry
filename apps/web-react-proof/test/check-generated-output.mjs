@@ -73,8 +73,13 @@ assert.match(
 );
 assert.match(
   generated,
-  /<section className="verification-result" aria-live="polite">/,
-  'Expected the verification result to retain its live-region contract.',
+  /<strong id="verification-status" role="status">/,
+  'Expected one authoritative live verification status in generated TSX.',
+);
+assert.doesNotMatch(
+  generated,
+  /className="verification-result" aria-live=/,
+  'The status role must not be nested inside a second live region.',
 );
 assert.match(
   entry,

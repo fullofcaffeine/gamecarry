@@ -62,8 +62,8 @@ class WorldArchive {
           <a className="nav-item" href="#destinations">
             <span className="nav-icon" aria-hidden="true">⇄</span><span>Destinations</span>
           </a>
-          <a className="nav-item" href="#settings">
-            <span className="nav-icon" aria-hidden="true">◇</span><span>Settings</span>
+          <a className="nav-item" href="#status-guide">
+            <span className="nav-icon" aria-hidden="true">◇</span><span>Status guide</span>
           </a>
         </nav>
 
@@ -86,7 +86,7 @@ class WorldArchive {
           <p className="desktop-context">Overview <span>/</span> {props.bundleName}</p>
           <div className="command-actions">
             <a className="quiet-action" href="#recent-archives">Browse archives</a>
-            <button className="icon-action" type="button" aria-label="More archive actions">•••</button>
+            <a className="icon-action" href="#status-guide" aria-label="View status meanings">?</a>
           </div>
         </header>
 
@@ -137,7 +137,7 @@ class WorldArchive {
             </div>
           </section>
 
-          <section className="verification-result" aria-live="polite">
+          <section className="verification-result">
             <span className="result-index">0{pass}</span>
             <div>
               <p>Verification pass</p>
@@ -170,7 +170,7 @@ class WorldArchive {
             </ol>
           </section>
 
-          <aside className="status-guide" aria-labelledby="status-guide-title">
+          <aside className="status-guide" id="status-guide" aria-labelledby="status-guide-title">
             <div><p className="section-kicker">Plain-language states</p><h2 id="status-guide-title">Know what happened</h2></div>
             <dl>
               <div><dt>Verified</dt><dd>The archive bytes passed local integrity checks.</dd></div>
@@ -180,7 +180,7 @@ class WorldArchive {
           </aside>
         </main>
 
-        <footer className="app-footer" id="settings">
+        <footer className="app-footer">
           <span><i aria-hidden="true"></i>All local systems operational</span>
           <span>No account required</span>
         </footer>
@@ -189,7 +189,7 @@ class WorldArchive {
           <a className="is-current" href="#workspace" aria-current="page"><span aria-hidden="true">⌂</span>Home</a>
           <a href="#recent-archives"><span aria-hidden="true">□</span>Archives</a>
           <a href="#handoff"><span aria-hidden="true">▯</span>Devices</a>
-          <a href="#settings"><span aria-hidden="true">◇</span>Settings</a>
+          <a href="#status-guide"><span aria-hidden="true">◇</span>Status</a>
         </nav>
       </div>
     </div>;
