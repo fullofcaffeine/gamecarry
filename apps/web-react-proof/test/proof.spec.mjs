@@ -1,23 +1,92 @@
 import { expect, test } from '@playwright/test';
 
-test('renders and updates the Haxe-authored verification control', async ({
+test('renders the desktop archive workspace and records a verification pass', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
 
   await expect(
-    page.getByRole('heading', { name: 'Carry your world. Keep the proof.' }),
+    page.getByRole('heading', { name: 'Minecraft Bedrock', level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText('Awaiting device confirmation')).toBeVisible();
-  await expect(page.locator('#verification-status')).toHaveText(
-    'Pass 1 recorded locally',
-  );
+  await expect(
+    page.getByRole('complementary', { name: 'Application navigation' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Mobile primary navigation' }),
+  ).toBeHidden();
+  await expect(page.getByText('Verified locally').first()).toBeVisible();
+  await expect(page.getByText('Sent to Pixel 9').first()).toBeVisible();
+  await expect(page.getByText('Awaiting confirmation').first()).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Pass 1 recorded locally');
 
-  await page.getByRole('button', { name: 'Run another pass ↗' }).click();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('link', { name: 'Skip to archive workspace' }),
+  ).toBeFocused();
 
-  await expect(page.locator('#verification-status')).toHaveText(
-    'Pass 2 recorded locally',
+  const verify = page.getByRole('button', { name: /Verify now/ });
+  await verify.focus();
+  await expect(verify).toBeFocused();
+  await verify.click();
+
+  await expect(page.getByRole('status')).toHaveText('Pass 2 recorded locally');
+});
+
+test('keeps the tablet workspace contained while retaining desktop navigation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('complementary', { name: 'Application navigation' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Mobile primary navigation' }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole('heading', { name: 'One archive, two devices' }),
+  ).toBeVisible();
+
+  const layout = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewportWidth);
+});
+
+test('uses the explicit mobile composition without horizontal overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('complementary', { name: 'Application navigation' }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole('navigation', { name: 'Mobile primary navigation' }),
+  ).toBeVisible();
+  await expect(page.getByRole('table')).toBeHidden();
+  await expect(
+    page.getByRole('list', { name: 'Recent archive activity' }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'aria-current',
+    'page',
   );
+
+  const layout = await page.evaluate(() => ({
+    scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+    scrollWidth: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(layout.scrollBehavior).toBe('auto');
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewportWidth);
+
+  await page.getByRole('button', { name: /Verify now/ }).click();
   await expect(page.getByRole('status')).toHaveText('Pass 2 recorded locally');
 });

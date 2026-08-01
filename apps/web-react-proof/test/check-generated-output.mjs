@@ -62,8 +62,23 @@ assert.match(
   'Expected the explicit nullable prop to retain null in TypeScript.',
 );
 assert.match(
+  generated,
+  /<main className="workspace" id="workspace">/,
+  'Expected a semantic application workspace in generated TSX.',
+);
+assert.match(
+  generated,
+  /<nav className="mobile-nav" aria-label="Mobile primary navigation">/,
+  'Expected the explicit mobile navigation composition to survive generation.',
+);
+assert.match(
+  generated,
+  /<section className="verification-result" aria-live="polite">/,
+  'Expected the verification result to retain its live-region contract.',
+);
+assert.match(
   entry,
-  /<Archive bundleName="BEDROCK-A7" worldCount=\{3\} syncNote=\{null\} \/>/,
+  /<Archive bundleName="Minecraft Bedrock" worldCount=\{3\} syncNote=\{null\} \/>/,
   'Expected the caller to pass null while omitting the optional eyebrow prop.',
 );
 assert.doesNotMatch(

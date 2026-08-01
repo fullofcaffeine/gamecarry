@@ -1,5 +1,6 @@
 # GameCarry documentation
 
+- [Application UI foundation](design/GAMECARRY_UI_FOUNDATION.md)
 - [Architecture decision records](decisions/README.md) — durable choices and
   their tradeoffs.
 - [Package and authority ownership](architecture/PACKAGE_OWNERSHIP.md) — where
@@ -12,9 +13,9 @@
 - [Minecraft Bedrock capability matrix](minecraft/BEDROCK_CAPABILITY_MATRIX.md)
   — source-backed discovery, backup, restore, import-handoff, version, and
   platform limitations for the first-party plugin.
-- [Haxe-authored React browser proof](../apps/web-react-proof/README.md) — the
-  first visible GameCarry seam from checked Haxe through strict Genes TSX to a
-  real Chromium interaction.
+- [Haxe-authored React application shell](../apps/web-react-proof/README.md) —
+  the responsive desktop/mobile reference composition from checked Haxe through
+  strict Genes TSX to real Chromium interactions.
 - [Beads planning-handle map](beads-handle-map.md) — stable PRD handles mapped
   to generated Beads IDs.
 

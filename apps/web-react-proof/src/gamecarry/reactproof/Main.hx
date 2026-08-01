@@ -14,7 +14,7 @@ class Main {
 
     final Archive:WorldArchiveProps->Element = WorldArchive.Component;
     ReactDomClient.createRoot(container).render(
-      <Archive bundleName="BEDROCK-A7" worldCount={3} syncNote={null} />
+      <Archive bundleName="Minecraft Bedrock" worldCount={3} syncNote={null} />
     );
   }
 }
