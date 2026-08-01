@@ -124,8 +124,9 @@ When this happens:
    and exclude credentials, generated dependencies, and unrelated private
    artifacts. Use the globally installed `$oracle-review` skill for the manual
    GPT-5.6 Pro prompt, sanitized Repomix package, checked ZIP, pending-request
-   check, and archive lifecycle under `/tmp/oracle`. Public source and install
-   instructions: https://github.com/fullofcaffeine/caf-skills/tree/main/skills/oracle-review
+   check, and archive lifecycle under `/tmp/oracle`. See the
+   [public skill source](https://github.com/fullofcaffeine/caf-skills/tree/main/skills/oracle-review)
+   and [installation instructions](https://github.com/fullofcaffeine/caf-skills/blob/main/README.md#install).
 4. Do not resume the disputed implementation until the Oracle response arrives
    or the user explicitly chooses a smaller fallback.
 5. Treat the response as design input, not authority: reconcile it with the
