@@ -10,6 +10,7 @@
     "test:output": "node test/check-generated-output.mjs"
   },
   "dependencies": {
+    "@gamecarry/design-tokens": "workspace:*",
     "@radix-ui/react-slot": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"

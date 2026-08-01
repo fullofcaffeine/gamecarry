@@ -98,6 +98,13 @@ Do not extract `shadcnhx` or another shared package from this one screen. Bead
 primitives before choosing local copying, a Haxe facade, or a registry-shaped
 package.
 
+The public landing page is now that second token consumer. It justified one
+small extraction—`@gamecarry/design-tokens`—containing semantic CSS custom
+properties only. Page layouts, Haxe React components, desktop navigation, and
+interactive state remain with their owning applications. This is evidence for
+shared visual language, not evidence that one universal web/mobile component
+tree would be sound.
+
 ## Accessibility baseline
 
 - A skip link reaches the workspace.

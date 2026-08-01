@@ -21,6 +21,12 @@ through a real Chromium interaction. It deliberately proves typed properties,
 events, hooks, null versus omitted values, and a direct Radix npm component
 without introducing Electron privileges yet.
 
+The separate public landing proof lives in
+[`apps/web-landing`](apps/web-landing/README.md). Haxe-authored React is
+rendered to useful static HTML during the build, while the browser hydrates only
+one small platform-choice island. It shares semantic tokens with the application
+shell without importing desktop navigation or privileged archive behavior.
+
 ## Project authority
 
 [The implementation PRD](gamecarry-implementation-prd.md) is the design
