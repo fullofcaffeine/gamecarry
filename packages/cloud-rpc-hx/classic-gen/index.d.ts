@@ -1,3 +1,8 @@
 
+export {createProofClient} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
+export {queryProofClient} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
+export {mutateProofClient} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
+export {handleProofFetch} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
+export {readProofClientErrorData} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
 export {createProofRouter} from "./gamecarry/cloud/rpc/proof/RouterFactory.js"
 //# sourceMappingURL=index.d.ts.map

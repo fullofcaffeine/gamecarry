@@ -12,8 +12,8 @@ async function compileOnly(): Promise<void> {
   const catalog = await client.archive.catalog.query('classic');
   const deletion = await client.archive.delete.mutate(3);
 
-  const value: string = catalog.value;
-  const accepted: boolean = deletion.accepted;
+  const value: string = catalog;
+  const accepted: boolean = deletion;
   void value;
   void accepted;
 
