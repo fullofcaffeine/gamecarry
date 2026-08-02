@@ -18,25 +18,6 @@ export class Register {
 	}
 
 	/**
-	 * Creates a typed string dictionary without JavaScript prototype members.
-	 *
-	 * Why: Haxe's `DynamicAccess` normally starts from `{}`, while Genes runtime
-	 * registries must accept every string without inheriting `Object` keys.
-	 *
-	 * What: callers receive an ordinary `DynamicAccess<T>` whose missing keys
-	 * return `null`, including `constructor`, `toString`, and `__proto__`.
-	 *
-	 * How: `NullPrototypeObject` supplies the null-accepting `Object.create`
-	 * overload missing from Haxe 4.3.7 but present in newer Haxe versions. The
-	 * private extern emits the native call directly, while this return type keeps
-	 * the dictionary generic and cast-free. No arbitrary object operation is
-	 * exposed through the compatibility bridge.
-	 */
-	static nullPrototypeDictionary() {
-		return Object.create(null);
-	}
-
-	/**
 	 * Register a runtime type in the `$hxClasses` global registry.
 	 *
 	 * This is used by genes-ts output to keep Haxe/Genes reflection compatible

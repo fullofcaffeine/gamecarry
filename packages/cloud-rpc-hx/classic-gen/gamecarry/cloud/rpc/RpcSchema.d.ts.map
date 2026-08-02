@@ -1,0 +1,1 @@
+{"sourceRoot":"","names":[],"mappings":"QAWA;QCNA;;;;;;;;ACMA,mCAAoB,EAApB;CACE,sBFDF,QEAoB,GDNpB;CCQE,cAFkB,IFApB,iBCNA","version":3,"file":"RpcSchema.d.ts","sources":["haxe://classpath/tink/core/Outcome.hx","../../../../src/gamecarry/cloud/rpc/RpcValidationFailure.hx","../../../../src/gamecarry/cloud/rpc/RpcSchema.hx"]}

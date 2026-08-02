@@ -13,6 +13,7 @@ const outputs = [
   'packages/cloud-core-hx/dist',
   'packages/cloud-rpc-hx/ts-gen',
   'packages/cloud-rpc-hx/classic-gen',
+  'packages/cloud-rpc-hx/schema-test-gen',
   'packages/cloud-rpc-hx/dist',
   'packages/platform-node/src-gen',
   'packages/platform-node/dist',

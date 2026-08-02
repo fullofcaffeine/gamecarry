@@ -1,8 +1,11 @@
 -lib genes-ts
+-lib tink_core
 -cp src
---macro include('gamecarry.cloud.rpc.proof')
+-cp ../contracts-hx/src
+--macro include('gamecarry.cloud.rpc')
 
 # PR0 emits a strict TypeScript library surface.
 -js ts-gen/index.ts
 -D genes.ts
+-dce full
 -debug

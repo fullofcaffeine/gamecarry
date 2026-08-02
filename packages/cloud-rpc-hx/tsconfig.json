@@ -18,8 +18,9 @@
   },
   "include": [
     "ts-gen/**/*.ts",
+    "schema-test-gen/**/*.ts",
     "runtime/**/*.ts",
-    "test/type-contract.test.ts",
+    "test/native-typescript-consumer.test.ts",
     "test/runtime.test.ts"
   ]
 }

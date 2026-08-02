@@ -28,30 +28,6 @@ class UnknownNarrow {
 	}
 
 	/**
-	 * Converts every JavaScript number, including NaN and infinities.
-	 */
-	static number(value) {
-		return typeof (value) === "number" ? (value) : null;
-	}
-
-	/**
-	 * Converts finite JavaScript numbers only.
-	 */
-	static finiteNumber(value) {
-		return typeof (value) === "number" && Number.isFinite(value) ? (value) : null;
-	}
-
-	/**
-	 * Converts JavaScript safe integers.
-	 *
-	 * The result stays `Float` because JavaScript safe integers are wider than
-	 * Haxe/TypeScript's practical signed 32-bit `Int` range.
-	 */
-	static safeInteger(value) {
-		return typeof (value) === "number" && Number.isSafeInteger(value) ? (value) : null;
-	}
-
-	/**
 	 * Converts signed 32-bit integer values, the range Haxe `Int` code can rely
 	 * on portably.
 	 */
@@ -74,27 +50,6 @@ class UnknownNarrow {
 	 */
 	static record(value) {
 		return typeof (value) === "object" && (value) !== null && !Array.isArray(value) ? (value) : null;
-	}
-
-	/**
-	 * Converts only native JavaScript Error instances.
-	 */
-	static nativeError(value) {
-		return (value) instanceof Error ? (value) : null;
-	}
-
-	/**
-	 * Checks for exact JavaScript null.
-	 */
-	static isNull(value) {
-		return ((value) === null);
-	}
-
-	/**
-	 * Checks for exact JavaScript undefined.
-	 */
-	static isUndefined(value) {
-		return ((value) === undefined);
 	}
 	static get __name__() {
 		return "genes.ts.UnknownNarrow"

@@ -2,6 +2,16 @@ package gamecarry.contracts.test;
 
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.cloud.CatalogArchive;
+import gamecarry.contracts.cloud.CatalogInput;
+import gamecarry.contracts.cloud.CatalogPage;
+import gamecarry.contracts.cloud.DeleteArchiveInput;
+import gamecarry.contracts.cloud.DeleteArchiveReceipt;
+import gamecarry.contracts.cloud.DeleteArchiveReceiptVersion;
+import gamecarry.contracts.cloud.RpcApplicationError;
+import gamecarry.contracts.cloud.RpcErrorCode;
+import gamecarry.contracts.cloud.RpcErrorFormatVersion;
+import gamecarry.contracts.cloud.RpcRetry;
 import js.node.Fs;
 
 private typedef GoldenCase = {
@@ -66,8 +76,47 @@ class Main {
     );
 
     validatePluginExamples();
+    validateCloudContractTypes();
 
     trace('Verified ${suite.cases.length} versioned contract golden cases.');
+  }
+
+  static function validateCloudContractTypes():Void {
+    final request:CatalogInput = {cursor: null, limit: 25};
+    final archive:CatalogArchive = {
+      archiveId: "archive-1",
+      manifestDigest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      sizeBytes: "4096",
+      verifiedAt: "2026-08-01T12:34:56Z"
+    };
+    final page:CatalogPage = {items: [archive], nextCursor: null};
+    final deletion:DeleteArchiveInput = {
+      archiveId: archive.archiveId,
+      expectedManifestDigest: archive.manifestDigest,
+      idempotencyKey: "550e8400-e29b-41d4-a716-446655440000"
+    };
+    final receipt:DeleteArchiveReceipt = {
+      formatVersion: DeleteArchiveReceiptVersion.V1,
+      operationId: "operation-1",
+      idempotencyKey: deletion.idempotencyKey,
+      archiveId: deletion.archiveId,
+      expectedManifestDigest: deletion.expectedManifestDigest,
+      observedManifestDigest: deletion.expectedManifestDigest,
+      deleted: true,
+      finishedAt: "2026-08-01T12:35:00Z"
+    };
+    final failure:RpcApplicationError = {
+      formatVersion: RpcErrorFormatVersion.V1,
+      code: RpcErrorCode.ArchiveNotFound,
+      message: "The cloud archive was not found.",
+      retry: RpcRetry.UserAction,
+      details: [{key: "archiveId", value: deletion.archiveId}],
+      issues: []
+    };
+
+    assert(request.limit == 25, "catalogue input retains its typed limit");
+    assert(page.items[0].archiveId == receipt.archiveId, "catalogue and receipt share the archive identity");
+    assert(failure.code == RpcErrorCode.ArchiveNotFound, "RPC errors retain a stable product code");
   }
 
   static function validatePluginExamples():Void {

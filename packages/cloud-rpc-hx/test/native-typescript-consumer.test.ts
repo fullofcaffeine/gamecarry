@@ -1,0 +1,58 @@
+import { createTRPCClient, httpLink } from '@trpc/client';
+
+// This file is intentionally handwritten TypeScript. It is an independent
+// consumer of Genes output: Haxe proves the authored API, while this compile-
+// only test proves that an ordinary TypeScript user receives the same exact
+// tRPC and schema types without a second handwritten contract interface.
+
+import { CatalogInputRpcSchema } from '../ts-gen/gamecarry/cloud/rpc/schema/CatalogInputRpcSchema.js';
+import type { CatalogInput } from '../ts-gen/gamecarry/contracts/cloud/CatalogInput.js';
+import type { DeleteArchiveReceipt } from '../ts-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.js';
+import type { AppRouter } from '../runtime/app-router.js';
+
+const client = createTRPCClient<AppRouter>({
+  links: [httpLink({ url: 'http://127.0.0.1/trpc' })],
+});
+
+async function compileOnly(): Promise<void> {
+  const catalog = await client.archive.catalog.query('verified');
+  const deletion = await client.archive.delete.mutate(7);
+
+  const catalogValue: string = catalog.value;
+  const deletionAccepted: boolean = deletion.accepted;
+  void catalogValue;
+  void deletionAccepted;
+
+  // @ts-expect-error catalog is a query, not a mutation.
+  await client.archive.catalog.mutate('verified');
+
+  // @ts-expect-error delete is a mutation, not a query.
+  await client.archive.delete.query(7);
+
+  // @ts-expect-error catalog accepts a string input.
+  await client.archive.catalog.query({ value: 'verified' });
+
+  // @ts-expect-error the router has no archive.rename procedure.
+  await client.archive.rename.mutate('new name');
+
+  // @ts-expect-error catalog output is not a number.
+  const wrongOutput: number = catalog.value;
+  void wrongOutput;
+}
+
+void compileOnly;
+
+const catalogInput: CatalogInput = { cursor: null, limit: 25 };
+CatalogInputRpcSchema.instance.encode(catalogInput);
+
+const receiptVersion: DeleteArchiveReceipt['formatVersion'] =
+  'gamecarry.archive-delete-receipt@1';
+void receiptVersion;
+
+// @ts-expect-error CatalogInput requires an integer-shaped number, not text.
+CatalogInputRpcSchema.instance.encode({ cursor: null, limit: '25' });
+
+// @ts-expect-error v1 declarations do not accept a speculative receipt major.
+const unsupportedReceiptVersion: DeleteArchiveReceipt['formatVersion'] =
+  'gamecarry.archive-delete-receipt@2';
+void unsupportedReceiptVersion;
