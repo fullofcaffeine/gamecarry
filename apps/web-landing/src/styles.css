@@ -1,4 +1,6 @@
+@import 'tailwindcss' source(none);
 @import '@gamecarry/design-tokens/tokens.css';
+@source './gamecarry';
 
 * {
   box-sizing: border-box;

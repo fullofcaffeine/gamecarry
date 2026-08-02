@@ -25,7 +25,7 @@ class LandingPage {
         <nav aria-label="Public navigation">
           <a href="#how-it-works">How it works</a>
           <a href="#proof">What gets proven</a>
-          <a className="header-action" href="#platforms">Choose a surface</a>
+          <a className="header-action" href="/download">Download</a>
         </nav>
       </header>
 
@@ -107,7 +107,7 @@ class LandingPage {
       <footer className="site-footer">
         <div><span className="landing-mark" aria-hidden="true">GC</span><strong>GameCarry</strong></div>
         <p>Local-first, verifiable game backup and portability.</p>
-        <a href="#top">Back to top ↑</a>
+        <a href="/download">Download status →</a>
       </footer>
     </div>;
   }

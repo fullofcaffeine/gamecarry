@@ -7,8 +7,8 @@
     "build:haxe": "haxe build-server.hxml && haxe build-client.hxml",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:server": "vite build --config vite.server.config.mjs",
-    "prerender": "node dist-server/prerender.js .site/index.html",
-    "build:client": "vite build",
+    "prerender": "node dist-server/prerender.js .site",
+    "build:client": "vite build && node tools/write-release-manifest.mjs",
     "build": "pnpm build:haxe && pnpm typecheck && pnpm build:server && pnpm prerender && pnpm build:client",
     "test:output": "node test/check-output.mjs",
     "test": "pnpm build && pnpm test:output && playwright test"
@@ -20,9 +20,11 @@
   },
   "devDependencies": {
     "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

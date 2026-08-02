@@ -7,11 +7,11 @@ application shell.
 The build proves this path:
 
 ```text
-Haxe LandingPage
+Haxe LandingPage + DownloadPage + typed route table
   → Genes emits strict TSX
   → generated Node entry asks React to render HTML
-  → Vite bundles the static page
-  → browser hydrates only #platform-island
+  → Vite bundles / and /download into one static release
+  → browser hydrates only the homepage #platform-island
 ```
 
 ## Why pre-render instead of an always-on server?
@@ -31,13 +31,15 @@ not turn this public page into the desktop workspace running in a browser.
 
 React's `renderToString` runs in Node, so Genes emits a second TSX entry for the
 build machine. Vite turns it into `dist-server/prerender.js`, and the package
-runs that generated entry once to create `.site/index.html`.
+runs that generated entry once to create `.site/index.html`,
+`.site/download/index.html`, and a Haxe-owned route plan.
 
 The host layer is intentionally thin:
 
 - `PrerenderMain.hx` owns the React render and document contents;
-- the exact `NodeFs` extern writes one complete private artifact;
-- Vite bundles that artifact and its one browser entry;
+- the exact `NodeFs` extern writes the complete private route candidates;
+- Vite uses explicit HTML inputs for both routes and bundles the one homepage
+  browser entry;
 - there is no handwritten JavaScript renderer or duplicated product template.
 
 Both the server and browser entries consume the same Haxe component functions.
@@ -55,6 +57,23 @@ The browser test disables JavaScript completely and still requires the primary
 heading, archive-chain explanation, verification language, and initial chooser
 state. A second test enables JavaScript and proves the island hydrates without a
 React mismatch.
+
+The download page has no browser entry at all. Its current job is to report
+release availability honestly, explain the planned surfaces, and state the
+evidence required before a real download link appears.
+
+## Tailwind and the release manifest
+
+The package uses Tailwind's Vite plugin for the new download composition. Its
+source directive scans the authored Haxe files directly, so utility names stay
+visible before Genes emission. The established homepage CSS remains in place; it
+is not being rewritten merely to adopt a build tool.
+
+After Vite emits both pages, a thin Node host reads the Haxe-owned route plan
+and writes `dist/release-manifest.json`. The manifest gives both routes one
+deployable identity and records every emitted file's byte count and SHA-256
+digest. It is release-artifact evidence, not proof that the files were deployed
+or that a public binary exists.
 
 ## Shared design, separate composition
 
