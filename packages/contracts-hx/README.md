@@ -43,6 +43,35 @@ non-operational forward data has one explicit home: the namespaced `extensions`
 object. This prevents a misspelling such as `incldue` from silently disabling an
 include rule. See [the plugin manifest guide](../../docs/PLUGIN_MANIFEST.md).
 
+## Cloud metadata contracts
+
+The `gamecarry.contracts.cloud` package adds the small wire records used by the
+cloud RPC proof:
+
+- catalog input, archive metadata, and a bounded catalog page;
+- deletion input with an expected digest and idempotency key;
+- a versioned deletion receipt; and
+- safe application error, retry, detail, and validation-issue records.
+
+These declarations describe durable data, not network or storage authority. They
+contain no Hono, tRPC, provider SDK, access token, filesystem path, or archive
+bytes, so the same meaning can later be reused by desktop, mobile, web, and
+non-TypeScript adapters.
+
+Important wire values use portable text forms. Digests are lowercase
+`sha256:<64 hex digits>`, byte counts are canonical unsigned 64-bit decimal
+text, and timestamps are canonical UTC strings. A deletion receipt is not just
+an HTTP “OK”: it records the requested archive and digest, the observed digest,
+the idempotency key, whether deletion was confirmed, and when the operation
+finished. That keeps the application's state truthful when retries,
+cancellation, or provider failures make an effect uncertain.
+
+The records themselves provide static Haxe/TypeScript shapes. The explicit
+runtime schemas live in `packages/cloud-rpc-hx` because that package owns the
+JavaScript `unknown` boundary. Keeping those jobs separate means the durable
+contract remains reusable without making contracts depend on tRPC or Genes
+runtime details.
+
 ## Decoding is explicit
 
 Parsing JSON only proves that the text is syntactically valid. It does not prove

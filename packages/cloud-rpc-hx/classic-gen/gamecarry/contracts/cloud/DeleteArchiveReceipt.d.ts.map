@@ -1,0 +1,1 @@
+{"sourceRoot":"","names":[],"mappings":";;;;;;;AAQA;CAIE,WCSe;CDNf,SE8EkC;CFhFlC,wBCQe;CDLf,YCKe;CDZf;CAEA,gBCUe;CDPf,wBCOe;CDXf,aCWe","version":3,"file":"DeleteArchiveReceipt.d.ts","sources":["haxe://classpath/gamecarry/contracts/cloud/DeleteArchiveReceipt.hx","haxe://classpath/String.hx","haxe://classpath/StdTypes.hx"]}

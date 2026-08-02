@@ -1,0 +1,1 @@
+{"sourceRoot":"","names":[],"mappings":";;;;;;AAWA;CACE,oBADiB,SAAN;wBAAM,SAAN,qBAAb,QAAa,MAAM;CAEjB,oBAFiB,SAAN,gCAAM;wBAAA,SAAN,eAAM,YAAnB,QAAa,MAAM;;;;;;;;oBAAnB,QAAa,MAAM;WACjB,QADiB,SAAN;WAEX,QAFiB,SAAN","version":3,"file":"Outcome.d.ts","sources":["haxe://classpath/tink/core/Outcome.hx"]}

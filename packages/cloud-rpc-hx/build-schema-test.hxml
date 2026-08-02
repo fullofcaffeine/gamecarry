@@ -1,0 +1,11 @@
+-lib genes-ts
+-lib tink_core
+-cp ../contracts-hx/src
+-cp src
+-cp test-haxe
+--main gamecarry.cloud.rpc.test.Main
+
+# Execute the schema matrix through strict generated TypeScript.
+-js schema-test-gen/index.ts
+-D genes.ts
+-debug

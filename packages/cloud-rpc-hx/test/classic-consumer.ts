@@ -1,5 +1,7 @@
 import { createTRPCClient, httpLink } from '@trpc/client';
 
+import { CatalogInputRpcSchema } from '../classic-gen/gamecarry/cloud/rpc/schema/CatalogInputRpcSchema.js';
+import type { DeleteArchiveReceipt } from '../classic-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.js';
 import { createProofRouter } from '../classic-gen/index.js';
 
 type ClassicAppRouter = ReturnType<typeof createProofRouter>;
@@ -25,3 +27,13 @@ async function compileOnly(): Promise<void> {
 }
 
 void compileOnly;
+
+CatalogInputRpcSchema.instance.encode({ cursor: null, limit: 25 });
+
+// @ts-expect-error classic declarations retain CatalogInput's numeric limit.
+CatalogInputRpcSchema.instance.encode({ cursor: null, limit: '25' });
+
+// @ts-expect-error classic declarations retain the exact receipt major.
+const unsupportedReceiptVersion: DeleteArchiveReceipt['formatVersion'] =
+  'gamecarry.archive-delete-receipt@2';
+void unsupportedReceiptVersion;
