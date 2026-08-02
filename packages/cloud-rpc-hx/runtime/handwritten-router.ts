@@ -1,7 +1,8 @@
-import { initTRPC } from '@trpc/server';
+import { initTRPC, TRPCError } from '@trpc/server';
 
 export interface HandwrittenContext {
   readonly requestId: string;
+  readonly principal: string | null;
 }
 
 function parseString(raw: unknown): string {
@@ -25,15 +26,36 @@ function parseInt(raw: unknown): number {
 
 const t = initTRPC.context<HandwrittenContext>().create();
 
+const authenticated = t.middleware(({ ctx, next }) => {
+  if (ctx.principal === null) {
+    throw new TRPCError({
+      code: 'UNAUTHORIZED',
+      message: 'Authentication required',
+    });
+  }
+
+  return next({
+    ctx: {
+      requestId: ctx.requestId,
+      principal: ctx.principal,
+    },
+  });
+});
+
 const archive = t.router({
-  catalog: t.procedure.input(parseString).query(({ ctx, input }) => ({
-    value: input,
-    requestId: ctx.requestId,
-  })),
-  delete: t.procedure.input(parseInt).mutation(({ ctx, input }) => ({
-    accepted: input > 0,
-    requestId: ctx.requestId,
-  })),
+  catalog: t.procedure
+    .use(authenticated)
+    .input(parseString)
+    .output(parseString)
+    .query(({ ctx, input }) => `${input}:${ctx.requestId}:${ctx.principal}`),
+  delete: t.procedure
+    .use(authenticated)
+    .input(parseInt)
+    .output((raw: unknown): boolean => {
+      if (typeof raw !== 'boolean') throw new Error('Expected a boolean');
+      return raw;
+    })
+    .mutation(({ input }) => input > 0),
 });
 
 export const handwrittenRouter = t.router({ archive });

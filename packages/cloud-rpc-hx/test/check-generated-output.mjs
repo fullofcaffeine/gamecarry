@@ -27,6 +27,38 @@ const tsFactory = await readFile(
   ),
   'utf8',
 );
+const tsPublicSurface = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/proof/PublicSurface.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const tsServerSurface = await readFile(
+  new URL('../ts-gen/gamecarry/cloud/rpc/trpc/TrpcServer.ts', import.meta.url),
+  'utf8',
+);
+const classicPublicSurface = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/proof/PublicSurface.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicPublicDeclaration = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/proof/PublicSurface.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicServerDeclaration = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/trpc/TrpcServer.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
 const schemaOutputs = await Promise.all(
   [
     '../ts-gen/gamecarry/cloud/rpc/RpcSchema.ts',
@@ -60,16 +92,50 @@ for (const output of [tsRoot, classicRoot]) {
 
 assert.match(tsFactory, /from "@trpc\/server"/);
 assert.match(tsFactory, /context<.*RpcContext/);
+assert.match(tsFactory, /\.middleware</);
+assert.match(tsFactory, /\.use\(authenticated\)/);
+assert.match(tsFactory, /\.input\(parseString\)\.output\(parseString\)/);
+assert.match(tsFactory, /new TRPCError/);
 assert.match(classicFactoryDeclaration, /TRPCBuiltRouter/);
 assert.match(classicDeclaration, /createProofRouter/);
+
+for (const output of [tsPublicSurface, classicPublicSurface]) {
+  assert.match(output, /createTRPCUntypedClient/);
+  assert.match(output, /httpLink/);
+  assert.match(output, /fetchRequestHandler/);
+  assert.match(output, /archive\.catalog/);
+  assert.match(output, /archive\.delete/);
+  assert.match(output, /allowBatching.*false/);
+  assert.doesNotMatch(output, /\bcreateTRPCClient\b|httpBatchLink/);
+}
+
+assert.match(tsPublicSurface, /createTRPCUntypedClient</);
+assert.match(tsPublicSurface, /httpLink</);
+assert.match(tsPublicSurface, /signal: globalThis\.AbortSignal/);
+assert.match(tsPublicSurface, /TRPCClientError</);
+assert.match(classicPublicDeclaration, /createTRPCUntypedClient</);
+assert.match(classicPublicDeclaration, /TRPCClientError</);
+assert.match(tsServerSurface, /TRPCMiddlewareFunction/);
+assert.match(classicServerDeclaration, /TRPCMiddlewareFunction/);
+await assert.rejects(
+  stat(new URL('../classic-gen/js/html/', import.meta.url)),
+  'the narrow web-value projection must not publish Haxe DOM declarations',
+);
 
 for (const output of [
   tsRoot,
   tsFactory,
   classicDeclaration,
   classicFactoryDeclaration,
+  tsPublicSurface,
+  tsServerSurface,
+  classicPublicDeclaration,
+  classicServerDeclaration,
 ]) {
-  assert.doesNotMatch(output, /\bany\b|\bDynamic\b|@ts-ignore|@ts-nocheck/);
+  assert.doesNotMatch(
+    output,
+    /\bany\b|\bDynamic\b|AnyRouter|unstable-core-do-not-import|@ts-ignore|@ts-nocheck/,
+  );
 }
 
 for (const output of schemaOutputs) {

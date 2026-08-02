@@ -1,0 +1,9 @@
+import {RpcContext, ProofRouterRecord} from "./TrpcTypes.js"
+
+export const createProofClient: (url: string) => ReturnType<typeof import('@trpc/client').createTRPCUntypedClient<import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: RpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, ProofRouterRecord>>>
+export const queryProofClient: (client: ReturnType<typeof import('@trpc/client').createTRPCUntypedClient<import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: RpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, ProofRouterRecord>>>, input: unknown, signal: globalThis.AbortSignal) => globalThis.Promise<unknown>
+export const mutateProofClient: (client: ReturnType<typeof import('@trpc/client').createTRPCUntypedClient<import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: RpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, ProofRouterRecord>>>, input: unknown, signal: globalThis.AbortSignal) => globalThis.Promise<unknown>
+export const handleProofFetch: (router: import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: RpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, ProofRouterRecord>, request: globalThis.Request) => globalThis.Promise<globalThis.Response>
+export const readProofClientErrorData: (error: import('@trpc/client').TRPCClientError<import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: RpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, ProofRouterRecord>>) => unknown | undefined
+
+//# sourceMappingURL=PublicSurface.d.ts.map

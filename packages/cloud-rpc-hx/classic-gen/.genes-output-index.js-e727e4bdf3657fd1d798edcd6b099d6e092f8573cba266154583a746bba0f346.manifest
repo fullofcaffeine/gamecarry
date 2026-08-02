@@ -20,6 +20,10 @@ gamecarry/cloud/rpc/RpcSchema.js
 gamecarry/cloud/rpc/RpcSchema.js.map
 gamecarry/cloud/rpc/RpcValidationFailure.d.ts
 gamecarry/cloud/rpc/RpcValidationFailure.d.ts.map
+gamecarry/cloud/rpc/proof/PublicSurface.d.ts
+gamecarry/cloud/rpc/proof/PublicSurface.d.ts.map
+gamecarry/cloud/rpc/proof/PublicSurface.js
+gamecarry/cloud/rpc/proof/PublicSurface.js.map
 gamecarry/cloud/rpc/proof/RouterFactory.d.ts
 gamecarry/cloud/rpc/proof/RouterFactory.d.ts.map
 gamecarry/cloud/rpc/proof/RouterFactory.js
@@ -54,6 +58,12 @@ gamecarry/cloud/rpc/schema/SafeRpcRecord.d.ts
 gamecarry/cloud/rpc/schema/SafeRpcRecord.d.ts.map
 gamecarry/cloud/rpc/schema/SafeRpcRecord.js
 gamecarry/cloud/rpc/schema/SafeRpcRecord.js.map
+gamecarry/cloud/rpc/trpc/TrpcClient.d.ts
+gamecarry/cloud/rpc/trpc/TrpcClient.d.ts.map
+gamecarry/cloud/rpc/trpc/TrpcFetch.d.ts
+gamecarry/cloud/rpc/trpc/TrpcFetch.d.ts.map
+gamecarry/cloud/rpc/trpc/TrpcServer.d.ts
+gamecarry/cloud/rpc/trpc/TrpcServer.d.ts.map
 gamecarry/contracts/cloud/CatalogArchive.d.ts
 gamecarry/contracts/cloud/CatalogArchive.d.ts.map
 gamecarry/contracts/cloud/CatalogInput.d.ts
