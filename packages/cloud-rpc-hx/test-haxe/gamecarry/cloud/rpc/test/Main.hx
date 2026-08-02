@@ -93,6 +93,30 @@ class Main {
       "$.items",
       "catalogue page above item bound"
     );
+
+    final inconsistentLengthReads = {value: 0};
+    final inconsistentLength = Unknown.fromBoundary(js.Syntax.code("({ items: new Proxy([{0}], { get(target, name, receiver) { if (name === 'length') { {1}.value += 1; return {1}.value === 1 ? 1 : 101; } return Reflect.get(target, name, receiver); } }), nextCursor: null })",
+      archive("1"), inconsistentLengthReads));
+    final stableProxyPage = expectSuccess(schema.decode(inconsistentLength), "descriptor-admitted array proxy");
+    assert(inconsistentLengthReads.value == 0, "array validation never reads length through a proxy get trap");
+    assert(stableProxyPage.items.length == 1, "array validation iterates only the descriptor-admitted length");
+
+    final accessorElementReads = {value: 0};
+    final accessorElement = Unknown.fromBoundary(js.Syntax.code("(() => { const items = [null]; Object.defineProperty(items, '0', { enumerable: true, configurable: true, get() { {0}.value += 1; return {1}; } }); return { items, nextCursor: null }; })()",
+      accessorElementReads, archive("1")));
+    expectFailureAt(schema.decode(accessorElement), "field.unsafe-property", "$.items[0]", "array accessor element");
+    assert(accessorElementReads.value == 0, "array validation never invokes an own accessor element");
+
+    final inheritedElementReads = {value: 0};
+    final inheritedElement = Unknown.fromBoundary(js.Syntax.code("(() => { const items = [null]; delete items[0]; const prototype = Object.create(Array.prototype); Object.defineProperty(prototype, '0', { configurable: true, get() { {0}.value += 1; return {1}; } }); Object.setPrototypeOf(items, prototype); return { items, nextCursor: null }; })()",
+      inheritedElementReads, archive("1")));
+    expectFailureAt(schema.decode(inheritedElement), "field.array-item", "$.items[0]", "sparse inherited array element");
+    assert(inheritedElementReads.value == 0, "array validation never invokes an inherited accessor element");
+
+    final descriptorProxy = Unknown.fromBoundary(js.Syntax.code("({ items: new Proxy([{0}], { getOwnPropertyDescriptor(target, name) { if (name === '0') throw new Error('secret array descriptor text'); return Reflect.getOwnPropertyDescriptor(target, name); } }), nextCursor: null })",
+      archive("1")));
+    expectFailureAt(schema.decode(descriptorProxy), "field.unsafe-property", "$.items[0]", "throwing array descriptor proxy");
+
     expectFailureAt(
       schema.decode(raw({items: [{
         archiveId: "archive-1",

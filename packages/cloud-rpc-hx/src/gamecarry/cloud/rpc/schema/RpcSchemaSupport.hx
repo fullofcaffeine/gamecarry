@@ -3,7 +3,6 @@ package gamecarry.cloud.rpc.schema;
 import gamecarry.cloud.rpc.schema.ExplicitRpcSchema.RpcSchemaAbort;
 import gamecarry.cloud.rpc.schema.SafeRpcRecord.RpcPropertyRead;
 import genes.ts.Unknown;
-import genes.ts.UnknownArray;
 import genes.ts.UnknownNarrow;
 
 /** Exact scalar and record rules shared by the explicit cloud schemas. */
@@ -123,11 +122,33 @@ class RpcSchemaSupport {
     name:String,
     path:String,
     maximumLength:Int
-  ):UnknownArray {
-    final result = UnknownNarrow.array(required(object, name, path));
-    if (result == null || result.length > maximumLength)
-      reject("field.array", '$path.$name', 'Expected an array with at most $maximumLength items.');
-    return result;
+  ):Array<Unknown> {
+    final fieldPath = '$path.$name';
+    final source = UnknownNarrow.array(required(object, name, path));
+    if (source == null)
+      reject("field.array", fieldPath, 'Expected an array with at most $maximumLength items.');
+
+    final container = Unknown.fromBoundary(source);
+    final length = switch SafeRpcRecord.readOwn(container, "length") {
+      case Present(value): UnknownNarrow.int32(value);
+      case Missing: null;
+      case Unsafe: reject("field.unsafe-property", fieldPath, "Expected an ordinary array length property.");
+    };
+    if (length == null || length < 0 || length > maximumLength)
+      reject("field.array", fieldPath, 'Expected an array with at most $maximumLength items.');
+
+    final admitted:Array<Unknown> = [];
+    for (index in 0...length) {
+      final itemPath = '$fieldPath[$index]';
+      switch SafeRpcRecord.readOwn(container, Std.string(index)) {
+        case Present(value): admitted.push(value);
+        case Missing:
+          reject("field.array-item", itemPath, "Expected a dense array of own data elements.");
+        case Unsafe:
+          reject("field.unsafe-property", itemPath, "Expected an ordinary array data element.");
+      }
+    }
+    return admitted;
   }
 
   public static function exactString(

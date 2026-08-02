@@ -16,6 +16,15 @@ export declare type RpcPropertyRead =
 export declare class SafeRpcRecord {
 	static fromUnknown(value: unknown): Readonly<Record<string, unknown>> | null
 	static read($this: Readonly<Record<string, unknown>>, name: string): RpcPropertyRead
+
+	/**
+	 * Reads one own data property from an already admitted container.
+	 *
+	 * Arrays use this same descriptor boundary so their length and elements are
+	 * never obtained through ordinary property access, which could invoke a
+	 * getter or observe inconsistent Proxy `get` results.
+	 */
+	static readOwn(container: unknown, name: string): RpcPropertyRead
 }
 
 //# sourceMappingURL=SafeRpcRecord.d.ts.map

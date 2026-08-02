@@ -35,8 +35,19 @@ abstract SafeRpcRecord(UnknownRecord) {
   }
 
   public function read(name:String):RpcPropertyRead {
+    return readOwn(Unknown.fromBoundary(this), name);
+  }
+
+  /**
+   * Reads one own data property from an already admitted container.
+   *
+   * Arrays use this same descriptor boundary so their length and elements are
+   * never obtained through ordinary property access, which could invoke a
+   * getter or observe inconsistent Proxy `get` results.
+   */
+  public static function readOwn(container:Unknown, name:String):RpcPropertyRead {
     try {
-      final descriptor = Unknown.fromBoundary(js.Syntax.code("Object.getOwnPropertyDescriptor({0}, {1})", this, name));
+      final descriptor = Unknown.fromBoundary(js.Syntax.code("Object.getOwnPropertyDescriptor({0}, {1})", container, name));
       if (UnknownNarrow.isUndefined(descriptor))
         return Missing;
 

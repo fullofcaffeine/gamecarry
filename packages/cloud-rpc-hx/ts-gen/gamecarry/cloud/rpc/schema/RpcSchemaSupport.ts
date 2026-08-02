@@ -118,12 +118,57 @@ export class RpcSchemaSupport {
 		};
 		return Register.unsafeCast<boolean>(result);
 	}
-	static array(object: Readonly<Record<string, unknown>>, name: string, path: string, maximumLength: number): readonly unknown[] {
-		const result: readonly unknown[] | null = UnknownNarrow.array(RpcSchemaSupport.required(object, name, path));
-		if (result == null || result.length > maximumLength) {
-			RpcSchemaSupport.reject("field.array", "" + path + "." + name, "Expected an array with at most " + maximumLength + " items.");
+	static array(object: Readonly<Record<string, unknown>>, name: string, path: string, maximumLength: number): unknown[] {
+		const fieldPath: string = "" + path + "." + name;
+		const source: readonly unknown[] | null = UnknownNarrow.array(RpcSchemaSupport.required(object, name, path));
+		if (source == null) {
+			RpcSchemaSupport.reject("field.array", fieldPath, "Expected an array with at most " + maximumLength + " items.");
 		};
-		return Register.unsafeCast<readonly unknown[]>(result);
+		const container: unknown = source;
+		let length: number | null;
+		const _g_1: RpcPropertyRead = SafeRpcRecord.readOwn(container, "length");
+		switch (_g_1._hx_index) {
+			case 0: {
+				length = null;
+				break;
+			}
+			case 1: {
+				length = RpcSchemaSupport.reject("field.unsafe-property", fieldPath, "Expected an ordinary array length property.");
+				break;
+			}
+			case 2: {
+				const value: unknown = _g_1.value;
+				length = UnknownNarrow.int32(value);
+				break;
+			}
+		};
+		if (length == null || Register.unsafeCast<number>(length) < 0 || Register.unsafeCast<number>(length) > maximumLength) {
+			RpcSchemaSupport.reject("field.array", fieldPath, "Expected an array with at most " + maximumLength + " items.");
+		};
+		const admitted: unknown[] = [];
+		let _g1: number = 0;
+		const _g2: number | null = length;
+		while (_g1 < Register.unsafeCast<number>(_g2)) {
+			const index: number = _g1++;
+			const itemPath: string = "" + fieldPath + "[" + index + "]";
+			const _g_2: RpcPropertyRead = SafeRpcRecord.readOwn(container, (index == null) ? "null" : "" + index);
+			switch (_g_2._hx_index) {
+				case 0: {
+					RpcSchemaSupport.reject("field.array-item", itemPath, "Expected a dense array of own data elements.");
+					break;
+				}
+				case 1: {
+					RpcSchemaSupport.reject("field.unsafe-property", itemPath, "Expected an ordinary array data element.");
+					break;
+				}
+				case 2: {
+					const value: unknown = _g_2.value;
+					admitted.push(value);
+					break;
+				}
+			};
+		};
+		return admitted;
 	}
 	static exactString(object: Readonly<Record<string, unknown>>, name: string, path: string, expected: string): string {
 		const result: string = RpcSchemaSupport.boundedString(RpcSchemaSupport.required(object, name, path), "" + path + "." + name, expected.length);
@@ -133,13 +178,13 @@ export class RpcSchemaSupport {
 		return result;
 	}
 	static forbidArchiveBytes(object: Readonly<Record<string, unknown>>, path: string): void {
-		let _g_1: number = 0;
-		const _g1: string[] = RpcSchemaSupport.FORBIDDEN_BYTE_FIELDS;
-		while (_g_1 < _g1.length) {
-			const name: string = _g1[_g_1]!;
-			++_g_1;
-			const _g2: RpcPropertyRead = SafeRpcRecord.read(object, name);
-			switch (_g2._hx_index) {
+		let _g_3: number = 0;
+		const _g1_1: string[] = RpcSchemaSupport.FORBIDDEN_BYTE_FIELDS;
+		while (_g_3 < _g1_1.length) {
+			const name: string = _g1_1[_g_3]!;
+			++_g_3;
+			const _g2_1: RpcPropertyRead = SafeRpcRecord.read(object, name);
+			switch (_g2_1._hx_index) {
 				case 0: {
 					break;
 				}
@@ -148,7 +193,7 @@ export class RpcSchemaSupport {
 					break;
 				}
 				case 2: {
-					const _g3: unknown = _g2.value;
+					const _g3: unknown = _g2_1.value;
 					RpcSchemaSupport.reject("field.archive-bytes", "" + path + "." + name, "Archive bytes and base64 data do not belong in RPC metadata.");
 					break;
 				}
@@ -159,10 +204,10 @@ export class RpcSchemaSupport {
 		if (value.length == 0 || value.length > 1 && value.charAt(0) == "0") {
 			return false;
 		};
-		let _g_2: number = 0;
-		const _g1_1: number = value.length;
-		while (_g_2 < _g1_1) {
-			const index: number = _g_2++;
+		let _g_4: number = 0;
+		const _g1_2: number = value.length;
+		while (_g_4 < _g1_2) {
+			const index: number = _g_4++;
 			const code: number | null = HxOverrides.cca(value, index);
 			if (code == null || Register.unsafeCast<number>(code) < 48 || Register.unsafeCast<number>(code) > 57) {
 				return false;

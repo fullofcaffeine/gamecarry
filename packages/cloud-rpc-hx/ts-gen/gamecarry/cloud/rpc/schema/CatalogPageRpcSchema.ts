@@ -26,7 +26,7 @@ export class CatalogPageRpcSchema extends Register.inherits() {
 	}
 	static readValue(raw: unknown): CatalogPage {
 		const object: Readonly<Record<string, unknown>> = RpcSchemaSupport.record(raw, "$");
-		const rawItems: readonly unknown[] = RpcSchemaSupport.array(object, "items", "$", 100);
+		const rawItems: unknown[] = RpcSchemaSupport.array(object, "items", "$", 100);
 		const items: CatalogArchive[] = [];
 		let _g: number = 0;
 		const _g1: number = rawItems.length;

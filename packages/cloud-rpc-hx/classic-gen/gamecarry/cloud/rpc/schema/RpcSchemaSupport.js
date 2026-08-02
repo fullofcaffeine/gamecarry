@@ -108,11 +108,50 @@ class RpcSchemaSupport {
 		return result;
 	}
 	static array(object, name, path, maximumLength) {
-		const result = UnknownNarrow.array(RpcSchemaSupport.required(object, name, path));
-		if (result == null || result.length > maximumLength) {
-			RpcSchemaSupport.reject("field.array", "" + path + "." + name, "Expected an array with at most " + maximumLength + " items.");
+		const fieldPath = "" + path + "." + name;
+		const source = UnknownNarrow.array(RpcSchemaSupport.required(object, name, path));
+		if (source == null) {
+			RpcSchemaSupport.reject("field.array", fieldPath, "Expected an array with at most " + maximumLength + " items.");
 		};
-		return result;
+		const container = source;
+		let length;
+		const _g = SafeRpcRecord.readOwn(container, "length");
+		switch (_g._hx_index) {
+			case 0:
+				length = null;
+				break
+			case 1:
+				length = RpcSchemaSupport.reject("field.unsafe-property", fieldPath, "Expected an ordinary array length property.");
+				break
+			case 2:
+				const value = _g.value;
+				length = UnknownNarrow.int32(value);
+				break
+		};
+		if (length == null || length < 0 || length > maximumLength) {
+			RpcSchemaSupport.reject("field.array", fieldPath, "Expected an array with at most " + maximumLength + " items.");
+		};
+		const admitted = [];
+		let _g1 = 0;
+		const _g2 = length;
+		while (_g1 < _g2) {
+			const index = _g1++;
+			const itemPath = "" + fieldPath + "[" + index + "]";
+			const _g = SafeRpcRecord.readOwn(container, (index == null) ? "null" : "" + index);
+			switch (_g._hx_index) {
+				case 0:
+					RpcSchemaSupport.reject("field.array-item", itemPath, "Expected a dense array of own data elements.");
+					break
+				case 1:
+					RpcSchemaSupport.reject("field.unsafe-property", itemPath, "Expected an ordinary array data element.");
+					break
+				case 2:
+					const value = _g.value;
+					admitted.push(value);
+					break
+			};
+		};
+		return admitted;
 	}
 	static exactString(object, name, path, expected) {
 		const result = RpcSchemaSupport.boundedString(RpcSchemaSupport.required(object, name, path), "" + path + "." + name, expected.length);

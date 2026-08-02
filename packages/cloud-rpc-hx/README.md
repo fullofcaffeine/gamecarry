@@ -52,7 +52,8 @@ A schema then:
 
 1. accepts only a plain data object, including a null-prototype JSON-style
    object;
-2. reads own data properties without invoking getters;
+2. reads record fields and array elements through own data-property descriptors
+   without invoking getters;
 3. checks required fields, exact scalar forms, lengths, collection bounds, real
    UTC calendar dates, and the receipt version;
 4. builds a fresh trusted Haxe value containing only known fields; and
@@ -67,11 +68,13 @@ boundary. Accessors, class instances, dates, arrays where a record is expected,
 and proxy traps that fail inspection are rejected before a handler sees them.
 
 The decoder inspects property descriptors, so it does not invoke an accessor
-getter. JavaScript proxy traps can still execute when any code inspects a proxy;
-validation catches a thrown trap and redacts its text, but it is not a process
-isolation sandbox. Network JSON normally produces plain data objects, and
-callers handling truly hostile in-process JavaScript need a separate isolation
-boundary.
+getter. Arrays are admitted into a fresh bounded list using one descriptor-read
+length and own data elements; later iteration never re-reads a hostile source
+array's length or indexes. JavaScript proxy traps can still execute when any
+code inspects a proxy; validation catches a thrown trap and redacts its text,
+but it is not a process isolation sandbox. Network JSON normally produces plain
+data objects, and callers handling truly hostile in-process JavaScript need a
+separate isolation boundary.
 
 `encode(value)` runs the same rules. Haxe's static types catch field-shape
 mistakes, while the encoder catches value policies that a type alone cannot
@@ -111,8 +114,9 @@ Both generated profiles must use public tRPC imports and must not contain
 protocol.
 
 The test command builds strict TypeScript, classic JavaScript plus declarations,
-the Haxe runtime matrix, the negative Haxe fixture, native TypeScript consumers,
-runtime parity, and cold/warm compiler-server checks.
+runs the same Haxe schema security matrix through both runtime profiles, checks
+the negative Haxe fixture and native TypeScript consumers, and proves runtime
+parity plus cold/warm compiler-server output.
 
 ## Precommitted performance gates
 

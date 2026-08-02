@@ -25,7 +25,7 @@ class CatalogPageRpcSchema implements RpcSchema<CatalogPage> {
     final rawItems = RpcSchemaSupport.array(object, "items", "$", 100);
     final items:Array<CatalogArchive> = [];
     for (index in 0...rawItems.length)
-      items.push(readArchive(rawItems.get(index), '$.items[$index]'));
+      items.push(readArchive(rawItems[index], '$.items[$index]'));
 
     return {
       items: items,

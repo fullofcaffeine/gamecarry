@@ -44,8 +44,19 @@ export class SafeRpcRecord {
 		};
 	}
 	static read(this1: Readonly<Record<string, unknown>>, name: string): RpcPropertyRead {
+		return SafeRpcRecord.readOwn(this1, name);
+	}
+
+	/**
+	 * Reads one own data property from an already admitted container.
+	 *
+	 * Arrays use this same descriptor boundary so their length and elements are
+	 * never obtained through ordinary property access, which could invoke a
+	 * getter or observe inconsistent Proxy `get` results.
+	 */
+	static readOwn(container: unknown, name: string): RpcPropertyRead {
 		try {
-			let descriptor: unknown = Object.getOwnPropertyDescriptor(this1, name);
+			let descriptor: unknown = Object.getOwnPropertyDescriptor(container, name);
 			if (((descriptor) === undefined)) {
 				return RpcPropertyRead.Missing;
 			};

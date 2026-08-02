@@ -14,7 +14,7 @@ export declare class RpcSchemaSupport {
 	static utcTimestamp(value: unknown, path: string): string
 	static intRange(object: Readonly<Record<string, unknown>>, name: string, path: string, minimum: number, maximum: number): number
 	static bool(object: Readonly<Record<string, unknown>>, name: string, path: string): boolean
-	static array(object: Readonly<Record<string, unknown>>, name: string, path: string, maximumLength: number): readonly unknown[]
+	static array(object: Readonly<Record<string, unknown>>, name: string, path: string, maximumLength: number): unknown[]
 	static exactString(object: Readonly<Record<string, unknown>>, name: string, path: string, expected: string): string
 }
 

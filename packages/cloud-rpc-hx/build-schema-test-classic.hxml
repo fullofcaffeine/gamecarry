@@ -1,0 +1,11 @@
+-lib genes-ts
+-lib tink_core
+-cp ../contracts-hx/src
+-cp src
+-cp test-haxe
+--main gamecarry.cloud.rpc.test.Main
+
+# Execute the same schema matrix through classic ESM JavaScript.
+-js schema-test-classic-gen/index.js
+-D js-es=6
+-debug
