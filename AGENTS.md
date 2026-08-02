@@ -99,11 +99,14 @@ add a GameCarry-local override merely to make the downstream check green.
 
 ## Escalate work that is no longer converging
 
-Ordinary bounded bugs should be solved locally. Escalate to an independent,
-high-capability architecture reviewer when the work stops converging or the
-available evidence cannot safely authorize a fix. The preferred reviewer is
-called the **Oracle** in this project; currently that means GPT-5.6 Pro through
-ChatGPT web, or the strongest equivalent independent reviewer available later.
+Ordinary bounded bugs should be solved locally. Use Oracle only when the work
+is genuinely critical and the problem or safe plan remains unusually hard or
+materially undefined, competing paths are consequential and difficult to
+reverse, implementation has stopped converging, or a critical plan/result needs
+a higher-quality independent challenge. Oracle may clarify and plan before
+implementation or review afterward; size, unfamiliarity, or generic extra
+confidence alone are not enough. The `$oracle-review` skill presents the
+slower, more thorough model as the **Oracle** facade agent.
 
 An escalation is warranted when one or more of these conditions is concrete:
 
@@ -125,16 +128,17 @@ When this happens:
 1. Stop speculative implementation and preserve the exact failing state.
 2. Tell the user plainly what is proven, what remains uncertain, and why an
    Oracle review would reduce risk or wasted iteration.
-3. Prepare a self-contained review packet with the smallest reproductions,
+3. Invoke `$oracle-review` with the smallest reproductions,
    expected and actual behavior, full relevant repository snapshots when
    useful, the exact working diff and revision, tests already run, failed
    approaches, non-negotiable invariants, and precise questions. Add checksums
    and exclude credentials, generated dependencies, and unrelated private
-   artifacts. Use the globally installed `$oracle-review` skill for the manual
-   GPT-5.6 Pro prompt, sanitized Repomix package, checked ZIP, pending-request
-   check, and archive lifecycle under `/tmp/oracle`. See the
-   [public skill source](https://github.com/fullofcaffeine/caf-skills/tree/main/skills/oracle-review)
-   and [installation instructions](https://github.com/fullofcaffeine/caf-skills/blob/main/README.md#install).
+   artifacts. Let caf-oracle own the request ledger, agent provenance, checked
+   package, browser dispatch, recovery, response capture, disposition, and
+   archive; do not maintain a parallel `/tmp/oracle` queue or manually upload
+   and paste when the tool is available. If `$show-me-your-work` is active,
+   record only the escalation decision, request identity/status, and reconciled
+   outcome in its trail.
 4. Do not resume the disputed implementation until the Oracle response arrives
    or the user explicitly chooses a smaller fallback.
 5. Treat the response as design input, not authority: reconcile it with the
