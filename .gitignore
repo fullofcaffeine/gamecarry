@@ -8,6 +8,7 @@
 *.db
 .beads-credential-key
 .beads/proxieddb/
+.beads.gate.lock
 
 node_modules/
 .haxelib/

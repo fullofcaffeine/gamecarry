@@ -1,6 +1,14 @@
 # Agent Instructions
 
-This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
+This project uses **bd** (Beads) for issue tracking. Run
+`scripts/beads/bd.sh prime` for full workflow context.
+
+GameCarry routes Beads through `scripts/beads/bd.sh`. Run
+`scripts/beads/bd.sh check` before the first operation, then use that wrapper
+for every command. Bare `bd` examples in generated guidance describe Beads
+syntax; they do not override the reviewed-client route. Supporting design
+documents, evidence, decision logs, and disposable scratch are allowed, while
+Beads remains authoritative for task state and durable cross-agent memory.
 
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
@@ -435,7 +443,9 @@ bd prime                # Refresh Beads context
 
 - Use `bd` for all task tracking; do not create markdown TODO lists.
 - Run `bd prime` when Beads context is missing or stale. Codex 0.129.0+ can load Beads context automatically through native hooks; use `/hooks` to inspect or toggle them.
-- Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
+- Keep persistent cross-agent project memory in Beads via `bd remember`.
+  Supporting design/evidence documents and disposable scratch are allowed; do
+  not maintain a parallel `MEMORY.md` authority.
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
