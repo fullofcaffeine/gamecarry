@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,11 +12,19 @@ const chooser = await read(
 );
 const client = await read('src-gen/client/gamecarry/landing/ClientMain.tsx');
 const page = await read('src-gen/server/gamecarry/landing/LandingPage.tsx');
+const downloadPage = await read(
+  'src-gen/server/gamecarry/landing/DownloadPage.tsx',
+);
+const routes = await read('src-gen/server/gamecarry/landing/LandingRoutes.tsx');
 const prerender = await read(
   'src-gen/server/gamecarry/landing/PrerenderMain.tsx',
 );
 const candidateHtml = await read('.site/index.html');
+const candidateDownloadHtml = await read('.site/download/index.html');
 const publicHtml = await read('dist/index.html');
+const publicDownloadHtml = await read('dist/download/index.html');
+const routePlan = JSON.parse(await read('.site/release-route-plan.json'));
+const releaseManifest = JSON.parse(await read('dist/release-manifest.json'));
 
 assert.match(
   prerender,
@@ -24,8 +33,13 @@ assert.match(
 );
 assert.match(
   prerender,
-  /renderToString\(<Page \/>\)/,
-  'The generated server entry must render the Haxe-authored page component.',
+  /renderToString\(route\.render\(\)\)/,
+  'The generated server entry must render each Haxe-authored route component.',
+);
+assert.match(
+  prerender,
+  /gamecarry\.landing-route-plan@1/,
+  'The Haxe host must emit the route authority consumed by the release manifest.',
 );
 assert.match(
   client,
@@ -52,6 +66,16 @@ assert.match(
   /<div id="platform-island"><Chooser \/><\/div>/,
   'The server page must mark the exact subtree that the browser hydrates.',
 );
+assert.match(
+  downloadPage,
+  /<h1 id="download-title"/,
+  'The download page must remain authored as strict generated TSX.',
+);
+assert.match(
+  routes,
+  /"\/download"/,
+  'The typed Haxe route table must own the download path.',
+);
 
 for (const [label, html] of [
   ['private candidate', candidateHtml],
@@ -74,8 +98,81 @@ for (const [label, html] of [
   );
 }
 
+for (const [label, html] of [
+  ['private download candidate', candidateDownloadHtml],
+  ['public download build', publicDownloadHtml],
+]) {
+  assert.match(
+    html,
+    /<h1 id="download-title"[^>]*>Downloads that arrive with <em[^>]*>their receipts\.<\/em><\/h1>/,
+    `${label} must contain useful release-status content before JavaScript runs.`,
+  );
+  assert.match(
+    html,
+    /Public installers are not available yet/,
+    `${label} must state current availability truthfully.`,
+  );
+  assert.doesNotMatch(
+    html,
+    /<script\b|href="[^"]+\.(?:dmg|exe|msi|pkg|zip|tar|deb|rpm|AppImage)"/,
+    `${label} must not hydrate or publish an unverified binary link.`,
+  );
+}
+
+assert.deepEqual(routePlan, {
+  schemaVersion: 'gamecarry.landing-route-plan@1',
+  deployable: 'gamecarry:deployable:web-landing',
+  routes: [
+    { path: '/', document: 'index.html', browserEntry: true },
+    {
+      path: '/download',
+      document: 'download/index.html',
+      browserEntry: false,
+    },
+  ],
+});
+assert.deepEqual(releaseManifest.routes, routePlan.routes);
+assert.equal(releaseManifest.deployable, 'gamecarry:deployable:web-landing');
+assert.equal(
+  releaseManifest.schemaVersion,
+  'gamecarry.static-release-manifest@1',
+);
+
+for (const file of releaseManifest.files) {
+  const contents = await readFile(path.join(root, 'dist', file.path));
+  const metadata = await stat(path.join(root, 'dist', file.path));
+  assert.equal(
+    file.bytes,
+    metadata.size,
+    `${file.path} byte count must match.`,
+  );
+  assert.equal(
+    file.sha256,
+    createHash('sha256').update(contents).digest('hex'),
+    `${file.path} digest must match.`,
+  );
+}
+
+const releasePaths = releaseManifest.files.map((file) => file.path);
+assert.deepEqual(
+  [...releasePaths].sort(),
+  releasePaths,
+  'Release files must be recorded in deterministic path order.',
+);
+assert(releasePaths.includes('index.html'));
+assert(releasePaths.includes('download/index.html'));
+const tailwindCss = releasePaths.find(
+  (relative) => relative.startsWith('assets/') && relative.endsWith('.css'),
+);
+assert(tailwindCss, 'The static release must contain its Tailwind CSS asset.');
+assert.match(
+  await read(`dist/${tailwindCss}`),
+  /\.rotate-\\\[1deg\\\]/,
+  'Tailwind must compile the Haxe-authored utility classes.',
+);
+
 assert.doesNotMatch(
-  `${chooser}\n${client}\n${page}\n${prerender}`,
+  `${chooser}\n${client}\n${page}\n${downloadPage}\n${routes}\n${prerender}`,
   /\bany\b|React\.createElement/,
   'The proof must not weaken types or fall back to createElement wrappers.',
 );
@@ -84,6 +181,8 @@ const haxeMaps = [
   'src-gen/client/gamecarry/landing/ClientMain.tsx.map',
   'src-gen/client/gamecarry/landing/PlatformChooser.tsx.map',
   'src-gen/server/gamecarry/landing/LandingPage.tsx.map',
+  'src-gen/server/gamecarry/landing/DownloadPage.tsx.map',
+  'src-gen/server/gamecarry/landing/LandingRoutes.tsx.map',
   'src-gen/server/gamecarry/landing/PrerenderMain.tsx.map',
 ];
 
@@ -96,6 +195,8 @@ for (const relative of haxeMaps) {
         source.endsWith('ClientMain.hx') ||
         source.endsWith('PlatformChooser.hx') ||
         source.endsWith('LandingPage.hx') ||
+        source.endsWith('DownloadPage.hx') ||
+        source.endsWith('LandingRoutes.hx') ||
         source.endsWith('PrerenderMain.hx'),
     ),
     `${relative} must point to authored Haxe.`,
