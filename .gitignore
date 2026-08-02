@@ -8,6 +8,7 @@
 *.db
 .beads-credential-key
 .beads/proxieddb/
+.beads.gate.lock
 
 node_modules/
 .haxelib/
@@ -18,6 +19,8 @@ dist-server/
 coverage/
 playwright-report/
 src-gen/
+schema-test-gen/
+schema-test-classic-gen/
 test-results/
 *.tsbuildinfo
 

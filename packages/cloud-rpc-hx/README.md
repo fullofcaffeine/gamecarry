@@ -1,12 +1,13 @@
-# GameCarry cloud RPC public-runtime proof
+# GameCarry cloud RPC proof
 
 ## Why
 
-Before GameCarry implements cloud procedures, this package proves the critical
-compatibility seam: Haxe can use tRPC's public server, client, middleware, and
-Fetch-adapter contracts without reimplementing the protocol. Genes emits a real
-nested tRPC router and ordinary public imports, while native TypeScript keeps
-the same `AppRouter` inference it gets from a handwritten router.
+GameCarry is Haxe-first, but its RPC surface should still feel native to people
+and tools in the TypeScript ecosystem. This package proves the critical seam:
+Haxe owns and checks cloud contracts while Genes emits a real nested tRPC
+router, public runtime imports, and classic declarations. A normal TypeScript
+application then keeps the same `AppRouter` inference it gets from handwritten
+tRPC without maintaining a second copy of the contract.
 
 This is deliberately product-local today, but its internal boundary is designed
 for the long-term `hxrpc` extraction: reusable tRPC externs live under `trpc/`,
@@ -36,8 +37,7 @@ configuration are reusable framework contracts.
 ## What
 
 The fixture contains one synthetic authenticated string query and one synthetic
-authenticated integer mutation beneath `archive`. Their only purpose is to
-exercise:
+authenticated integer mutation beneath `archive`. Their purpose is to exercise:
 
 - `initTRPC.context<RpcContext>()` through the public runtime;
 - exact tRPC middleware and `next({ ctx })` context narrowing;
@@ -56,8 +56,9 @@ exercise:
 
 Every runtime input enters as `genes.ts.Unknown` and is narrowed before a
 resolver receives it. Official untyped-client results also return as `Unknown`;
-they cannot be exposed as trusted Haxe values without a later schema decode. The
-real bounded product schemas belong to the next PR.
+they cannot be exposed as trusted Haxe values without a schema decode. The
+explicit product schemas below use that same boundary in both generated
+profiles.
 
 ## Boundary ownership
 
@@ -110,6 +111,79 @@ typed-module caches because those caches are keyed by compilation signature
 rather than classpath identity; the shared Genes macro process still has to
 prove that no request-local router fact leaks between projects.
 
+## Product schemas
+
+The package now also contains four explicit product schemas:
+
+- `CatalogInputRpcSchema` validates a required nullable cursor and a page size
+  from 1 through 100;
+- `CatalogPageRpcSchema` validates at most 100 metadata records;
+- `DeleteArchiveInputRpcSchema` validates the archive ID, expected digest, and
+  lowercase UUID v4 idempotency key; and
+- `DeleteArchiveReceiptRpcSchema` validates the exact v1 receipt and its
+  observed result.
+
+These schemas are deliberately metadata-only. Archive bytes, base64 bundles,
+multipart bodies, and object-storage credentials do not belong in JSON RPC. The
+later host will transfer archive bytes through separately authorized storage
+capabilities with size, digest, expiry, and completion checks.
+
+## How the validation boundary works
+
+Every untrusted runtime value enters one public boundary as `genes.ts.Unknown`.
+A schema then:
+
+1. accepts only a plain data object, including a null-prototype JSON-style
+   object;
+2. reads record fields and array elements through own data-property descriptors
+   without invoking getters;
+3. checks required fields, exact scalar forms, lengths, collection bounds, real
+   UTC calendar dates, and the receipt version;
+4. builds a fresh trusted Haxe value containing only known fields; and
+5. returns `Outcome<T, RpcValidationFailure>` instead of throwing native error
+   text across the boundary.
+
+Ordinary unknown fields are ignored for additive evolution and disappear from
+the trusted result and encoded output. A small closed list of common byte-shaped
+fields is rejected as defense in depth; the schemas' known fields and the later
+host's strict body-size/content-type limits provide the actual metadata-only
+boundary. Accessors, class instances, dates, arrays where a record is expected,
+and proxy traps that fail inspection are rejected before a handler sees them.
+
+The decoder inspects property descriptors, so it does not invoke an accessor
+getter. Arrays are admitted into a fresh bounded list using one descriptor-read
+length and own data elements; later iteration never re-reads a hostile source
+array's length or indexes. JavaScript proxy traps can still execute when any
+code inspects a proxy; validation catches a thrown trap and redacts its text,
+but it is not a process isolation sandbox. Network JSON normally produces plain
+data objects, and callers handling truly hostile in-process JavaScript need a
+separate isolation boundary.
+
+`encode(value)` runs the same rules. Haxe's static types catch field-shape
+mistakes, while the encoder catches value policies that a type alone cannot
+express, such as `limit <= 100` or a canonical digest.
+
+## Native TypeScript consumer fixture
+
+[`test/native-typescript-consumer.test.ts`](test/native-typescript-consumer.test.ts)
+is intentionally TypeScript, not generated Haxe. It is a compile-only consumer
+that independently asks: “Would an ordinary TypeScript developer get the exact
+router and schema API from the generated package?”
+
+That test does not define a parallel interface. It imports the types emitted by
+Genes, proves valid calls compile, and uses `@ts-expect-error` to prove invalid
+procedure names, query/mutation usage, inputs, outputs, and contract versions
+are rejected. Generating this consumer from Haxe would make Haxe check both
+sides of the same seam and would no longer independently prove native TypeScript
+ergonomics.
+
+The complementary Haxe evidence is:
+
+- `test-haxe/` for valid values, boundary cases, hostile JavaScript objects, and
+  runtime decoding; and
+- `test-negative/` for shapes that Haxe itself must reject before Genes emits
+  anything.
+
 ## How to run it
 
 From the repository root:
@@ -122,9 +196,15 @@ Both generated profiles must use public tRPC imports and must not contain
 `AnyRouter`, broad `Dynamic`/`any`, private tRPC imports, batching, or a private
 protocol.
 
-This PR does not claim product schemas, a typed Haxe client facade, Hono auth or
-admission policy, application handlers, error redaction, or a reusable `hxrpc`
-release. Those land in later bounded proofs before extraction is considered.
+The test command builds strict TypeScript, classic JavaScript plus declarations,
+runs the same Haxe schema security matrix through both runtime profiles, checks
+the negative Haxe fixture and native TypeScript consumers, and proves runtime
+parity plus cold/warm compiler-server output.
+
+This proof does not yet claim the real product procedure catalogue, a typed Haxe
+client facade, Hono admission policy, application handlers, production error
+redaction, or a reusable `hxrpc` release. Those land in later bounded proofs
+before extraction is considered.
 
 ## Precommitted performance gates
 

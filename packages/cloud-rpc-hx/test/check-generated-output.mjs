@@ -59,6 +59,28 @@ const classicServerDeclaration = await readFile(
   ),
   'utf8',
 );
+const schemaOutputs = await Promise.all(
+  [
+    '../ts-gen/gamecarry/cloud/rpc/RpcSchema.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/CatalogInputRpcSchema.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/CatalogPageRpcSchema.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/DeleteArchiveInputRpcSchema.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/DeleteArchiveReceiptRpcSchema.ts',
+    '../ts-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.ts',
+    '../classic-gen/gamecarry/cloud/rpc/RpcSchema.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/CatalogInputRpcSchema.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/CatalogPageRpcSchema.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/DeleteArchiveInputRpcSchema.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/DeleteArchiveReceiptRpcSchema.d.ts',
+    '../classic-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.d.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/ExplicitRpcSchema.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/RpcSchemaSupport.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/SafeRpcRecord.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/ExplicitRpcSchema.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/RpcSchemaSupport.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/SafeRpcRecord.d.ts',
+  ].map((relative) => readFile(new URL(relative, import.meta.url), 'utf8')),
+);
 
 for (const output of [tsRoot, classicRoot]) {
   assert.match(output, /createProofRouter/);
@@ -115,6 +137,29 @@ for (const output of [
     /\bany\b|\bDynamic\b|AnyRouter|unstable-core-do-not-import|@ts-ignore|@ts-nocheck/,
   );
 }
+
+for (const output of schemaOutputs) {
+  assert.doesNotMatch(
+    output,
+    /\bany\b|\bDynamic\b|@ts-ignore|@ts-nocheck|unstable-core-do-not-import|httpBatchLink/,
+  );
+}
+assert.match(
+  schemaOutputs[0],
+  /decode\(raw: unknown\): Outcome<T, RpcValidationFailure>/,
+);
+assert.match(
+  schemaOutputs[0],
+  /encode\(value: T\): Outcome<unknown, RpcValidationFailure>/,
+);
+assert.match(
+  schemaOutputs[5],
+  /formatVersion: 'gamecarry\.archive-delete-receipt@1'/,
+);
+assert.match(
+  schemaOutputs[11],
+  /formatVersion: 'gamecarry\.archive-delete-receipt@1'/,
+);
 
 const generatedFactory = await stat(
   new URL(

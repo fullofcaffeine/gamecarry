@@ -27,30 +27,6 @@ export class UnknownNarrow {
 	}
 
 	/**
-	 * Converts every JavaScript number, including NaN and infinities.
-	 */
-	static number(value: unknown): number | null {
-		return typeof (value) === "number" ? (value) : null;
-	}
-
-	/**
-	 * Converts finite JavaScript numbers only.
-	 */
-	static finiteNumber(value: unknown): number | null {
-		return typeof (value) === "number" && Number.isFinite(value) ? (value) : null;
-	}
-
-	/**
-	 * Converts JavaScript safe integers.
-	 *
-	 * The result stays `Float` because JavaScript safe integers are wider than
-	 * Haxe/TypeScript's practical signed 32-bit `Int` range.
-	 */
-	static safeInteger(value: unknown): number | null {
-		return typeof (value) === "number" && Number.isSafeInteger(value) ? (value) : null;
-	}
-
-	/**
 	 * Converts signed 32-bit integer values, the range Haxe `Int` code can rely
 	 * on portably.
 	 */
@@ -73,27 +49,6 @@ export class UnknownNarrow {
 	 */
 	static record(value: unknown): Readonly<Record<string, unknown>> | null {
 		return typeof (value) === "object" && (value) !== null && !Array.isArray(value) ? (value as Readonly<Record<string, unknown>>) : null;
-	}
-
-	/**
-	 * Converts only native JavaScript Error instances.
-	 */
-	static nativeError(value: unknown): globalThis.Error | null {
-		return (value) instanceof globalThis.Error ? (value) : null;
-	}
-
-	/**
-	 * Checks for exact JavaScript null.
-	 */
-	static isNull(value: unknown): boolean {
-		return ((value) === null);
-	}
-
-	/**
-	 * Checks for exact JavaScript undefined.
-	 */
-	static isUndefined(value: unknown): boolean {
-		return ((value) === undefined);
 	}
 	static get __name__(): string {
 		return "genes.ts.UnknownNarrow"
