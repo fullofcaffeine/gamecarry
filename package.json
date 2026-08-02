@@ -18,6 +18,7 @@
     "postinstall": "lix download",
     "test": "pnpm --filter @gamecarry/contracts-hx test && pnpm --filter @gamecarry/cloud-core-hx test && pnpm --filter @gamecarry/platform-node test && pnpm --filter @gamecarry/cloud-auth-hx test && pnpm --filter @gamecarry/cloud-rpc-hx test && pnpm --filter @gamecarry/cli test && pnpm --filter @gamecarry/web-react-proof test && pnpm --filter @gamecarry/web-landing test",
     "test:auth": "pnpm --filter @gamecarry/cloud-auth-hx test",
+    "test:cafetera-contract": "node tools/cafetera-contract/check.mjs",
     "test:contracts": "pnpm --filter @gamecarry/contracts-hx test",
     "test:determinism": "node tools/check-determinism.mjs",
     "test:rpc": "pnpm --filter @gamecarry/cloud-rpc-hx test",
