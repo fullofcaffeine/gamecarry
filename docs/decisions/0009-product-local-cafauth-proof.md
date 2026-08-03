@@ -33,7 +33,9 @@ host verifies a request
 the caller for the current request and bounded the facts that application code
 may inspect. `AuthenticatedContext<TPrincipalId>` is the narrower value passed
 after an authentication guard. Neither value contains a credential or provider
-payload.
+payload. The trusted factory copies the authentication-method list and exposes
+it through `ReadOnlyArray`, preventing ordinary Haxe code and retained adapter
+aliases from rewriting those facts after construction.
 
 `AuthenticationResult<TPrincipalId>` keeps three host outcomes distinct:
 
@@ -66,7 +68,9 @@ succeeded, regardless of what JavaScript can technically instantiate.
 The negative fixtures make the intended source contract executable. They prove
 that ordinary code cannot directly construct a principal or authenticated
 context, call the trusted factory, dereference a nullable context, or pass a
-permission from another domain.
+permission from another domain. They also reject mutation through the public
+session-facts API, while the positive runtime proof mutates the adapter's
+original array and verifies that the authenticated snapshot does not change.
 
 ## Extraction boundary
 

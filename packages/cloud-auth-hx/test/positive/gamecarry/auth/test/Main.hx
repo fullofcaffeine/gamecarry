@@ -1,6 +1,7 @@
 package gamecarry.auth.test;
 
 import gamecarry.auth.AuthenticatedContext;
+import gamecarry.auth.AuthenticationMethod;
 import gamecarry.auth.AuthenticationResult;
 import gamecarry.auth.AuthenticationState;
 import gamecarry.auth.AuthorizationDecision;
@@ -37,16 +38,23 @@ class Main {
   }
 
   static function main():Void {
+    final methods:Array<AuthenticationMethod> = [Password];
     final state = TestVerifiedAdapter.authenticated(("account-1" : AccountId), {
       sessionId: "safe-session-reference",
       authenticatedAtMs: 1000,
       expiresAtMs: 2000,
-      methods: [Password]
+      methods: methods
     });
+
+    methods.push(ApiKey);
 
     final context = switch state {
       case Anonymous: throw "Expected an authenticated fixture.";
-      case Authenticated(principal): TestVerifiedAdapter.context(principal);
+      case Authenticated(principal):
+        if (principal.session.methods.length != 1) {
+          throw "Authenticated facts retained a mutable adapter-owned array.";
+        }
+        TestVerifiedAdapter.context(principal);
     };
 
     final authenticated:AuthenticationResult<AccountId> = gamecarry.auth.AuthenticationResult.Authenticated(context);

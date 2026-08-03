@@ -15,10 +15,12 @@ host authentication runtime verifies a request
 ```
 
 The private constructors and trusted factory prevent ordinary application code
-from accidentally turning an ID into proof of authentication. They are a Haxe
-compile-time safety boundary, not a sandbox against hostile source code. A real
-host adapter must still verify the credential and is responsible for deciding
-when it may call the factory.
+from accidentally turning an ID into proof of authentication. The factory also
+copies the authentication-method list into a read-only snapshot, so later
+changes to adapter-owned storage cannot rewrite facts already handed to policy
+code. These are Haxe compile-time safety boundaries, not a sandbox against
+hostile source code. A real host adapter must still verify the credential and is
+responsible for deciding when it may call the factory.
 
 The Genes output contains ordinary JavaScript constructors because the runtime
 must create these values. Generated target code is therefore not an unforgeable
@@ -34,7 +36,8 @@ must fail for the intended Haxe diagnostic when code tries to:
 - construct a principal or authenticated context directly;
 - call the trusted factory outside the adapter namespace;
 - read an authenticated context while it may still be null; or
-- pass a permission from another domain.
+- pass a permission from another domain; or
+- mutate the authentication methods recorded in session facts.
 
 The boundary check also scans the portable Haxe source, generated TypeScript,
 and declarations for broad escape types and provider/transport imports.

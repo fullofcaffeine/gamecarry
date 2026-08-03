@@ -26,6 +26,10 @@ const fixtures = [
     diagnostic:
       'BillingPermission should be gamecarry.auth.gamecarry.GameCarryPermission',
   },
+  {
+    name: 'mutable-session-methods',
+    diagnostic: 'has no field push',
+  },
 ];
 
 for (const fixture of fixtures) {
