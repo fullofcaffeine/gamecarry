@@ -27,6 +27,13 @@ rendered to useful static HTML during the build, while the browser hydrates only
 one small platform-choice island. It shares semantic tokens with the application
 shell without importing desktop navigation or privileged archive behavior.
 
+The product-local authentication contract lives in
+[`packages/cloud-auth-hx`](packages/cloud-auth-hx/README.md). It gives Haxe code
+distinct anonymous and authenticated values plus exact GameCarry permissions,
+without implementing passwords, cookies, tokens, or a provider runtime. The
+package is deliberately shaped for later `cafauth-core` extraction after a
+second real consumer proves the same boundary.
+
 ## Project authority
 
 [The implementation PRD](gamecarry-implementation-prd.md) is the design
@@ -69,6 +76,7 @@ with:
 ```sh
 pnpm test:strict-diagnostics
 pnpm test:contracts
+pnpm test:auth
 ```
 
 Before proposing a change, run the same clean-build contract used by hosted CI:

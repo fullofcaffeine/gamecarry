@@ -42,6 +42,8 @@ packages/contracts-hx/src-gen
 packages/contracts-hx/dist
 packages/cloud-core-hx/src-gen
 packages/cloud-core-hx/dist
+packages/cloud-auth-hx/src-gen
+packages/cloud-auth-hx/dist
 packages/platform-node/src-gen
 packages/platform-node/dist
 apps/cli/src-gen
@@ -83,6 +85,7 @@ Use focused commands while developing, then finish with `pnpm ci:verify`:
 pnpm build
 pnpm test
 pnpm test:contracts
+pnpm test:auth
 pnpm test:storage
 pnpm test:strict-diagnostics
 pnpm test:determinism

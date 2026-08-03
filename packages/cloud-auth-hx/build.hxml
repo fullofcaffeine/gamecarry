@@ -1,0 +1,11 @@
+-lib genes-ts
+-lib hxnodejs
+-cp src
+-cp test/positive
+--main gamecarry.auth.test.Main
+
+# This package proves only provider-neutral authentication facts and pure
+# authorization policy. It has no Web request, cookie, token, or provider API.
+-js src-gen/index.ts
+-D genes.ts
+-debug
