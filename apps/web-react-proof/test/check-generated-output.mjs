@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../src-gen/', import.meta.url));
+const sourceRoot = fileURLToPath(new URL('../src/', import.meta.url));
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -30,6 +31,44 @@ const entry = await readFile(
   path.join(root, 'gamecarry', 'reactproof', 'Main.tsx'),
   'utf8',
 );
+const authoredComponent = await readFile(
+  path.join(sourceRoot, 'gamecarry', 'reactproof', 'WorldArchive.hx'),
+  'utf8',
+);
+const authoredEntry = await readFile(
+  path.join(sourceRoot, 'gamecarry', 'reactproof', 'Main.hx'),
+  'utf8',
+);
+const buildProfile = await readFile(
+  fileURLToPath(new URL('../build.hxml', import.meta.url)),
+  'utf8',
+);
+
+assert.match(
+  authoredComponent,
+  /@:genes\.reactComponent\s+function WorldArchive\(/,
+  'Expected the product source to use the canonical named module component.',
+);
+assert.doesNotMatch(
+  authoredComponent,
+  /@:jsx_inline_markup|@:genes\.moduleFunction|class WorldArchive|function Component\(/,
+  'The component must not restore redundant markup/module annotations or the old holder class.',
+);
+assert.match(
+  authoredEntry,
+  /import gamecarry\.reactproof\.WorldArchive\.WorldArchive;/,
+  'Expected Main to import the exact same-name module function.',
+);
+assert.doesNotMatch(
+  authoredEntry,
+  /@:jsx_inline_markup|\.Component|final Archive/,
+  'Main must rely on the TSX build profile and render the exact component directly.',
+);
+assert.doesNotMatch(
+  buildProfile,
+  /genes\.react\.inline_markup/,
+  'The genes.ts profile already enables HXX parsing and must not repeat the classic-profile define.',
+);
 
 assert.match(
   generated,
@@ -40,6 +79,16 @@ assert.match(
   generated,
   /from ["']react["']/,
   'Expected the generated component to use React directly.',
+);
+assert.match(
+  generated,
+  /export function WorldArchive\(/,
+  'Expected the Haxe module function to become a direct named React export.',
+);
+assert.doesNotMatch(
+  generated,
+  /export class WorldArchive|WorldArchive\.Component|Register\.setHxClass/,
+  'A module component must not recreate the removed holder class or its static bridge.',
 );
 assert.match(
   generated,
@@ -83,8 +132,18 @@ assert.doesNotMatch(
 );
 assert.match(
   entry,
-  /<Archive bundleName="Minecraft Bedrock" worldCount=\{3\} syncNote=\{null\} \/>/,
-  'Expected the caller to pass null while omitting the optional eyebrow prop.',
+  /import \{WorldArchive\} from ["']\.\/WorldArchive["']/,
+  'Expected one direct ESM import for the named component.',
+);
+assert.match(
+  entry,
+  /<WorldArchive bundleName="Minecraft Bedrock" worldCount=\{3\} syncNote=\{null\} \/>/,
+  'Expected the caller to render the exact named component while omitting the optional eyebrow prop.',
+);
+assert.doesNotMatch(
+  entry,
+  /\bArchive\b|\.Component/,
+  'The call site must not recreate the old component alias or static-field API.',
 );
 assert.doesNotMatch(
   generated,
