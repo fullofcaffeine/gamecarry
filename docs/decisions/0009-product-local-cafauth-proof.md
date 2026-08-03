@@ -1,8 +1,9 @@
-# ADR 0009: Prove portable cafauth types before runtime integration
+# ADR 0009: Prove portable cafauth types and one runtime adapter
 
 - Status: Accepted
 - Date: 2026-08-02
 - Bead: `gc-d5s.3.3.11.1`
+- Runtime Bead: `gc-d5s.3.3.11.2`
 
 ## Why
 
@@ -90,9 +91,62 @@ same types, one additive evolution to pass both consumers, and a mechanical move
 with a shared conformance suite. Provider adapters and GameCarry policy do not
 move into the neutral core.
 
+## First runtime adapter
+
+GameCarry uses Better Auth 1.6.25 as the first web authentication runtime and
+Hono 4.12.33 as its HTTP host. Better Auth remains responsible for passwords,
+session storage and revocation, cookies, bearer-token verification, OAuth,
+origin and CSRF checks, callback validation, and authentication-route policy.
+The product-local adapter mounts Better Auth's official Fetch handler and asks
+its public `api.getSession` operation for a verified session with the cookie
+cache disabled, so a revoked backing session is not accepted from stale cached
+cookie data.
+
+The only facts crossing into Haxe are the verified user ID, session-record ID,
+creation time, and expiry time. The session-record ID is a reference, never the
+session token. Better Auth does not include the original login method in this
+result, so the adapter records no authentication methods rather than guessing.
+Raw requests, cookies, authorization headers, tokens, provider objects, native
+errors, and stacks remain in the host layer.
+
+Browser-cookie routes require the configured session cookie. Safe reads may be
+origin-less; unsafe requests require Better Auth to recognize the `Origin` or
+`Referer` as trusted. Bearer mode is a separate trusted route configuration and
+requires the Better Auth bearer plugin plus an explicit bearer credential.
+Cookies never silently select bearer mode. Device-token and API-key modes are
+closed but unsupported until their own provider adapters and threat models
+exist.
+
+The adapter's TypeScript result is nominal and exposes only safe inspection.
+This protects ordinary application composition from accidentally forging an
+authenticated result; it is not a JavaScript sandbox against code controlling
+the process. Runtime tests use Better Auth's own test instance and real Hono
+requests to prove secure cookie attributes, origin/CSRF and redirect rejection,
+freshness, expiry, revocation, credential-mode isolation, safe diagnostics, and
+that rejected authentication does not reach a protected handler effect.
+
+### Why Better Auth rather than Auth.js
+
+This is a host-adapter choice, not a permanent dependency of the portable Haxe
+contract. Better Auth has a first-party
+[Hono integration](https://better-auth.com/docs/integrations/hono) that mounts
+its standard Fetch handler and retrieves a verified session through
+`auth.api.getSession`. Those are the two exact public seams this proof needs.
+Its installation and API guides also document server-side session access,
+account/session storage, password and social-provider support, and plugin-based
+extensions without requiring GameCarry to implement a second auth engine.
+
+Auth.js remains a credible framework family, but its official
+[framework list and examples](https://authjs.dev/) currently center Next.js,
+SvelteKit, Express, and Qwik rather than a first-party Hono integration.
+Adapting it here would therefore require more framework-neutral glue while
+proving less of the desired Hono path. This decision can be revisited by adding
+another adapter; no Auth.js or Better Auth type enters `packages/cloud-auth-hx`.
+
 ## Deliberately deferred
 
-This decision does not select or implement a password/session runtime, a Hono
-adapter, RPC middleware, cookies, bearer tokens, device flows, API keys, or
-resource authorization. Those security behaviors need separate runtime tests
-before any protected handler is considered safe.
+This decision does not add hxrpc middleware, device-token or API-key providers,
+role-to-permission policy, or resource authorization. The later hxrpc adapter
+may prove authentication and an operation-class permission, but only a Haxe
+application handler may decide whether that principal owns the decoded account
+or archive before any provider effect runs.

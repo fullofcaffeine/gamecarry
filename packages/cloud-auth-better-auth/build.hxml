@@ -1,0 +1,11 @@
+-lib genes-ts
+-lib hxnodejs
+-cp ../cloud-auth-hx/src
+-cp src-hx
+--main gamecarry.auth.adapter.betterauth.BuildMain
+
+# Better Auth remains a native TypeScript host dependency. Haxe owns only the
+# bounded verified-session bridge and portable authentication result.
+-js src-gen/index.ts
+-D genes.ts
+-debug

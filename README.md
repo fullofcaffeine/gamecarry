@@ -34,6 +34,13 @@ without implementing passwords, cookies, tokens, or a provider runtime. The
 package is deliberately shaped for later `cafauth-core` extraction after a
 second real consumer proves the same boundary.
 
+The first runtime proof lives in
+[`packages/cloud-auth-better-auth`](packages/cloud-auth-better-auth/README.md).
+It mounts Better Auth's official Fetch handler in Hono and converts only an
+already-verified session into the portable Haxe contract. Better Auth retains
+password, cookie, token, OAuth, revocation, origin, and CSRF authority; the
+adapter does not duplicate those security systems.
+
 ## Project authority
 
 [The implementation PRD](gamecarry-implementation-prd.md) is the design
@@ -77,6 +84,7 @@ with:
 pnpm test:strict-diagnostics
 pnpm test:contracts
 pnpm test:auth
+pnpm test:auth:better-auth
 ```
 
 Before proposing a change, run the same clean-build contract used by hosted CI:

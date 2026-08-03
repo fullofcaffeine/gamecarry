@@ -31,7 +31,7 @@ make later security reviews less trustworthy.
 | [0006](0006-mobile-handoff-semantics.md)    | Mobile performs verified, sequential native handoff without claiming private-tree access   | Accepted |
 | [0007](0007-product-local-trpc-proof.md)    | Prove Haxe-first RPC through a bounded product-local adapter before extracting a framework | Accepted |
 | [0008](0008-gamecarry-ops-dogfood.md)       | Dogfood product-local Cafops mechanics with a guarded path to Cafetera extraction          | Accepted |
-| [0009](0009-product-local-cafauth-proof.md) | Prove portable cafauth types locally before choosing or integrating a runtime adapter      | Accepted |
+| [0009](0009-product-local-cafauth-proof.md) | Keep cafauth portable while adapting Better Auth through one bounded Hono host             | Accepted |
 
 These records extract durable decisions from the implementation PRD. The PRD
 remains the design baseline, while Beads remains the live work authority.
