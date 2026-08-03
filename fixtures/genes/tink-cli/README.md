@@ -21,12 +21,14 @@ pnpm exec tsc -p fixtures/genes/tink-cli/tsconfig.json --pretty false
 ```
 
 GameCarry pins Genes 1.39.0 to the authoritative
-[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110) squash merge
-`ce8087073f3c27b74ebe0152d82c8991aeb91cdd`. That pin packages the reviewed Haxe
-4.3.7 JavaScript stdlib override described below and preserves the official
-module's `-dce std` behavior from its new package location. It also includes the
-direct-module-function contract from
-[PR #106](https://github.com/fullofcaffeine/genes-ts/pull/106) and includes the
+[PR #127](https://github.com/fullofcaffeine/genes-ts/pull/127) squash merge
+`ea0aaa046638b36506b26ee87d2078a347647bb9`. That merge proves the canonical
+module-level React component used by the browser application. It also retains
+the reviewed Haxe 4.3.7 JavaScript stdlib override from
+[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110), preserving the
+official module's `-dce std` behavior from its packaged location, and includes
+the direct-module-function contract from
+[PR #106](https://github.com/fullofcaffeine/genes-ts/pull/106) together with the
 exact enum-constructor view from
 [PR #104](https://github.com/fullofcaffeine/genes-ts/pull/104) after Haxe proves
 and erases a one-case match. It also includes the per-read non-null facts for
@@ -785,9 +787,10 @@ the correction applies to exactly the standard library Genes actually types.
 
 ### Downstream result
 
-GameCarry pins the authoritative PR #110 squash merge
-`ce8087073f3c27b74ebe0152d82c8991aeb91cdd` through Lix. PR #108 first changes
-the strict fixture from exactly two diagnostics to zero by removing only the two
+GameCarry pins the authoritative PR #127 squash merge
+`ea0aaa046638b36506b26ee87d2078a347647bb9` through Lix. The package still
+contains the PR #110 stdlib correction exercised here: PR #108 first changes the
+strict fixture from exactly two diagnostics to zero by removing only the two
 `haxe/io/Bytes.ts` `TS2345` reports. PR #110 then preserves that clean result
 under ordinary `-dce std`: because the copied module no longer lives in Haxe's
 built-in stdlib directory, it carries class-level `@:dce` so unused fields are

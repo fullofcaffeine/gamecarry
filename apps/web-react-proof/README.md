@@ -49,6 +49,8 @@ mockups, cross-shell ownership table, status vocabulary, and extraction rules.
   omitted. These remain distinct absence contracts.
 - `genes.react.React.useState` becomes React's native `useState` hook.
 - `@:jsRequire("@radix-ui/react-slot", "Slot")` becomes a normal npm import.
+- `@:genes.reactComponent` on the module-level `WorldArchive` function becomes a
+  direct named React export.
 - TypeScript checks the generated tree with `strict`,
   `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, and
   `skipLibCheck: false`.
@@ -71,6 +73,46 @@ remains native React state and recognizable TSX. Genes currently retains a small
 typed HXX property carrier while validating the imported component. Its removal
 is tracked separately by Bead `gc-d5s.1.9`; this application does not patch or
 hide generated output.
+
+## Why the component is a module function
+
+`WorldArchive` is ordinary stateless module-owned behavior, so its Haxe source
+is a named function rather than a class containing one static function:
+
+```haxe
+@:genes.reactComponent
+function WorldArchive(props:WorldArchiveProps):Element {
+  return <div className="app-frame">...</div>;
+}
+```
+
+The module and function intentionally share the name. Haxe distinguishes the
+`WorldArchive` module from the `WorldArchive` field inside that module, while
+Genes can emit the familiar TypeScript shape:
+
+```tsx
+export function WorldArchive(props: WorldArchiveProps): JSX.Element {
+  // ...
+}
+```
+
+The previous `class WorldArchive` was not a React performance setting. It was an
+ordinary Haxe class, so Genes preserved its runtime class identity and the
+static `Component` field in addition to emitting the callable function. Once the
+source no longer asks for that class, the compatibility scaffolding is no longer
+needed.
+
+Only `@:genes.reactComponent` belongs on the component. It tells Genes to
+validate the function as a React component and internally selects direct module
+output. Inline HXX syntax is a build-profile capability: `-D genes.ts` enables
+it for this TSX build, so neither the component nor `Main` needs
+`@:jsx_inline_markup`, and the HXML does not need the redundant classic-profile
+define.
+
+This change deliberately does not promise that every generated expression has
+already reached final handwritten formatting. State-tuple projection, nested
+imported-HXX cleanup, and deterministic JSX layout are separate compiler
+improvements with their own semantic and runtime tests.
 
 ## shadcn/ui and Radix
 
