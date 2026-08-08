@@ -1,0 +1,25 @@
+{
+  "name": "@gamecarry/cloud-auth-better-auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src-ts/index.d.ts",
+      "default": "./dist/src-ts/index.js"
+    }
+  },
+  "scripts": {
+    "build": "haxe build.hxml && tsc -p tsconfig.json && tsc -p tsconfig.consumer.json",
+    "test": "pnpm run build && node test/check-generated-output.mjs && vitest run test/runtime.test.ts"
+  },
+  "dependencies": {
+    "@gamecarry/cloud-auth-hx": "workspace:*",
+    "better-auth": "1.6.25",
+    "hono": "4.12.33"
+  },
+  "devDependencies": {
+    "typescript": "catalog:auth-runtime",
+    "vitest": "catalog:auth-runtime"
+  }
+}
