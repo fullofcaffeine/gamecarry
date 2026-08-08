@@ -114,9 +114,10 @@ The selected revision contains:
 The inventory also records important limits rather than treating every document
 as implemented code:
 
-- action-host descriptors and generated-artifact lineage are implemented, but
-  their selected-revision architecture documents still contain stale
-  future/spec-only posture language;
+- provider binding, action-host descriptors, operations intent, tool/devbox, and
+  generated-artifact lineage are implemented at the bounded schema level, but
+  their selected-revision architecture documents still contain stale future,
+  first-implementation, or spec-only posture language;
 - native operations execution, provider mutation, tool installation, and
   workstation convergence are absent;
 - release, OTA, and store intents are documentation-only; and

@@ -19,15 +19,21 @@ const sourceLockKeys = Object.freeze([
 ]);
 
 /**
- * Parses the source lock as one closed, canonical record.
+ * Parses one canonical JSON value.
  *
  * Requiring its canonical JSON spelling also rejects duplicate keys: JSON.parse
  * would otherwise silently retain only the last duplicate.
  */
-export function parseSourceLock(source) {
+export function parseCanonicalJson(source) {
   const parsed = JSON.parse(source);
-  assert.deepEqual(Object.keys(parsed), sourceLockKeys);
   assert.equal(source, `${JSON.stringify(parsed, null, 2)}\n`);
+  return parsed;
+}
+
+/** Parses the source lock as one closed, canonical record. */
+export function parseSourceLock(source) {
+  const parsed = parseCanonicalJson(source);
+  assert.deepEqual(Object.keys(parsed), sourceLockKeys);
   assert.equal(parsed.schema, 'gamecarry.cafetera-source-lock@1');
   assert.match(parsed.sourceId, /^cafetera:source:[a-z0-9][a-z0-9-]*$/u);
   assert.match(parsed.gitRevision, /^[0-9a-f]{40}$/u);
@@ -82,16 +88,52 @@ function runCheckedBytes(command, args, options = {}) {
   return result.stdout ?? Buffer.alloc(0);
 }
 
-function portablePathIdentity(value) {
+export function portablePathIdentity(value) {
   return value.normalize('NFC').toLowerCase();
+}
+
+/** Validates portable repository-relative identities without touching a host path. */
+export function validatePortableRelativePaths(paths) {
+  const exactPaths = new Set();
+  const portablePaths = new Map();
+
+  for (const value of paths) {
+    assert.equal(value, value.normalize('NFC'));
+    assert.equal(path.posix.isAbsolute(value), false);
+    assert.equal(value.includes('\\'), false);
+    const segments = value.split('/');
+    assert.ok(
+      segments.length > 0 &&
+        segments.every(
+          (segment) =>
+            segment.length > 0 && segment !== '.' && segment !== '..',
+        ),
+      `Unsafe source path ${value}.`,
+    );
+    assert.equal(exactPaths.has(value), false, `Duplicate path ${value}.`);
+    exactPaths.add(value);
+
+    const portableIdentity = portablePathIdentity(value);
+    const previous = portablePaths.get(portableIdentity);
+    assert.equal(
+      previous,
+      undefined,
+      `Portable path collision between ${previous} and ${value}.`,
+    );
+    portablePaths.set(portableIdentity, value);
+  }
+
+  return Object.freeze(
+    [...paths].sort((left, right) =>
+      Buffer.compare(Buffer.from(left), Buffer.from(right)),
+    ),
+  );
 }
 
 /** Validates the complete committed tree before any archive bytes are opened. */
 export function validateSourceTreeEntries(entries) {
   assert.ok(entries.length > 0, 'The selected Cafetera tree is empty.');
-  const exactPaths = new Set();
-  const portablePaths = new Map();
-
+  validatePortableRelativePaths(entries.map((entry) => entry.path));
   for (const entry of entries) {
     assert.equal(
       entry.type,
@@ -103,33 +145,6 @@ export function validateSourceTreeEntries(entries) {
       `Unsupported Git mode ${entry.mode} at ${entry.path}.`,
     );
     assert.match(entry.objectId, /^[0-9a-f]{40}$/u);
-    assert.equal(entry.path, entry.path.normalize('NFC'));
-    assert.equal(path.posix.isAbsolute(entry.path), false);
-    assert.equal(entry.path.includes('\\'), false);
-    const segments = entry.path.split('/');
-    assert.ok(
-      segments.length > 0 &&
-        segments.every(
-          (segment) =>
-            segment.length > 0 && segment !== '.' && segment !== '..',
-        ),
-      `Unsafe source path ${entry.path}.`,
-    );
-    assert.equal(
-      exactPaths.has(entry.path),
-      false,
-      `Duplicate path ${entry.path}.`,
-    );
-    exactPaths.add(entry.path);
-
-    const portableIdentity = portablePathIdentity(entry.path);
-    const previous = portablePaths.get(portableIdentity);
-    assert.equal(
-      previous,
-      undefined,
-      `Portable path collision between ${previous} and ${entry.path}.`,
-    );
-    portablePaths.set(portableIdentity, entry.path);
   }
 
   return Object.freeze(
@@ -259,7 +274,7 @@ export async function withSelectedCafetera(useSource) {
     ]);
     runChecked('tar', ['-xf', archivePath, '-C', sourceRoot]);
     await verifyExtractedManifest(sourceRoot, expectedEntries);
-    return await useSource(sourceRoot);
+    return await useSource(sourceRoot, expectedEntries);
   } finally {
     await rm(temporaryRoot, { force: true, recursive: true });
   }

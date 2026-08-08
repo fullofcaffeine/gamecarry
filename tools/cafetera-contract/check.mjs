@@ -3,9 +3,11 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  parseCanonicalJson,
   runChecked,
   sourceLock,
   toolRoot,
+  validatePortableRelativePaths,
   withSelectedCafetera,
 } from './source.mjs';
 import './source.test.mjs';
@@ -89,19 +91,34 @@ function validateSurfaceInventory(inventory) {
   }
 }
 
-await withSelectedCafetera(async (sourceRoot) => {
-  const surfaceInventory = JSON.parse(
-    await readFile(path.join(toolRoot, 'surface-inventory.json'), 'utf8'),
+await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
+  const surfaceInventoryText = await readFile(
+    path.join(toolRoot, 'surface-inventory.json'),
+    'utf8',
   );
+  const surfaceInventory = parseCanonicalJson(surfaceInventoryText);
   validateSurfaceInventory(surfaceInventory);
+  const referencedPaths = new Set();
   for (const surface of surfaceInventory.surfaces) {
     for (const ref of [
       ...surface.sourceRefs,
       ...surface.testRefs,
       ...surface.docRefs,
     ]) {
-      await readFile(path.join(sourceRoot, ref));
+      referencedPaths.add(ref);
     }
+  }
+  const validatedReferences = validatePortableRelativePaths([
+    ...referencedPaths,
+  ]);
+  const selectedPaths = new Set(sourceManifest.map((entry) => entry.path));
+  for (const ref of validatedReferences) {
+    assert.equal(
+      selectedPaths.has(ref),
+      true,
+      `Surface evidence is not in the selected Git tree: ${ref}.`,
+    );
+    await readFile(path.join(sourceRoot, ref));
   }
 
   const haxeArgs = ['-cp', path.join(toolRoot, 'src')];
