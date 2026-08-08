@@ -48,17 +48,9 @@ class GameCarryAuthenticationResultValue {
 export type GameCarryAuthenticationResult = GameCarryAuthenticationResultValue;
 
 export type GameCarryBetterAuthHostOptions = Readonly<{
+  credentialMode: CredentialMode;
   maxAuthenticationAgeMs: number;
   now?: () => number;
-}>;
-
-type VerifiedBetterAuthSession = Readonly<{
-  session: Readonly<{
-    id: string;
-    createdAt: Date;
-    expiresAt: Date;
-  }>;
-  user: Readonly<{ id: string }>;
 }>;
 
 /** Narrow public Better Auth projection used by the host adapter. */
@@ -67,8 +59,8 @@ export type BetterAuthHostRuntime = Readonly<{
   api: Readonly<{
     getSession(input: {
       headers: Headers;
-      query: { disableCookieCache: true };
-    }): Promise<VerifiedBetterAuthSession | null>;
+      query: { disableCookieCache: true; disableRefresh: true };
+    }): Promise<unknown>;
   }>;
   $context: Promise<
     Readonly<{
@@ -89,6 +81,7 @@ export type BetterAuthHostRuntime = Readonly<{
  */
 export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
   readonly #auth: TAuth;
+  readonly #credentialMode: CredentialMode;
   readonly #maxAuthenticationAgeMs: number;
   readonly #now: () => number;
 
@@ -101,7 +94,11 @@ export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
         'maxAuthenticationAgeMs must be a finite non-negative number',
       );
     }
+    if (!isCredentialMode(options.credentialMode)) {
+      throw new TypeError('credentialMode is not supported');
+    }
     this.#auth = auth;
+    this.#credentialMode = options.credentialMode;
     this.#maxAuthenticationAgeMs = options.maxAuthenticationAgeMs;
     this.#now = options.now ?? Date.now;
   }
@@ -110,21 +107,16 @@ export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
     return this.#auth.handler(request);
   }
 
-  async authenticate(
-    request: Request,
-    mode: CredentialMode,
-  ): Promise<GameCarryAuthenticationResult> {
+  async authenticate(request: Request): Promise<GameCarryAuthenticationResult> {
     try {
-      const credentialSupplied = await this.#validateCredentialEnvelope(
-        request,
-        mode,
-      );
-      if (credentialSupplied !== true) return credentialSupplied;
+      const envelope = await this.#validateCredentialEnvelope(request);
+      if (!envelope.accepted) return envelope.result;
 
-      const verified = await this.#auth.api.getSession({
-        headers: request.headers,
-        query: { disableCookieCache: true },
+      const providerValue = await this.#auth.api.getSession({
+        headers: envelope.headers,
+        query: { disableCookieCache: true, disableRefresh: true },
       });
+      const verified = decodeVerifiedSession(providerValue);
 
       if (!verified) {
         return authenticationResult(
@@ -134,10 +126,10 @@ export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
 
       return authenticationResult(
         fromVerified(
-          verified.user.id,
-          verified.session.id,
-          verified.session.createdAt.getTime(),
-          verified.session.expiresAt.getTime(),
+          verified.userId,
+          verified.sessionId,
+          verified.createdAtMs,
+          verified.expiresAtMs,
           this.#now(),
           this.#maxAuthenticationAgeMs,
         ),
@@ -151,14 +143,13 @@ export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
 
   async #validateCredentialEnvelope(
     request: Request,
-    mode: CredentialMode,
-  ): Promise<true | GameCarryAuthenticationResult> {
-    switch (mode) {
+  ): Promise<CredentialEnvelopeDecision> {
+    switch (this.#credentialMode) {
       case 'browser-cookie': {
         const context = await this.#auth.$context;
         const cookies = parseCookies(request.headers.get('cookie') ?? '');
         if (!cookies.has(context.authCookies.sessionToken.name)) {
-          return authenticationResult(anonymous());
+          return rejectEnvelope(authenticationResult(anonymous()));
         }
 
         const source =
@@ -167,38 +158,116 @@ export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
           (source === null && !isSafeMethod(request.method)) ||
           (source !== null && !context.isTrustedOrigin(source))
         ) {
-          return authenticationResult(
-            rejected(AuthenticationRejection.UntrustedOrigin),
+          return rejectEnvelope(
+            authenticationResult(
+              rejected(AuthenticationRejection.UntrustedOrigin),
+            ),
           );
         }
-        return true;
+        const headers = new Headers(request.headers);
+        headers.delete('authorization');
+        return acceptEnvelope(headers);
       }
       case 'bearer-token': {
         if (!(await this.#auth.$context).hasPlugin('bearer')) {
-          return authenticationResult(
-            rejected(AuthenticationRejection.UnsupportedCredentialMode),
+          return rejectEnvelope(
+            authenticationResult(
+              rejected(AuthenticationRejection.UnsupportedCredentialMode),
+            ),
           );
         }
-        return hasBearerCredential(request)
-          ? true
-          : authenticationResult(
+        if (!hasBearerCredential(request)) {
+          return rejectEnvelope(
+            authenticationResult(
               rejected(AuthenticationRejection.InvalidCredential),
-            );
+            ),
+          );
+        }
+        const headers = new Headers(request.headers);
+        headers.delete('cookie');
+        return acceptEnvelope(headers);
       }
       case 'device-token':
       case 'api-key':
-        return authenticationResult(
-          rejected(AuthenticationRejection.UnsupportedCredentialMode),
-        );
-      default:
-        // TypeScript callers see a closed CredentialMode union, but JavaScript
-        // can still supply any runtime value. Keep that package boundary
-        // fail-closed instead of returning undefined from an exhaustive switch.
-        return authenticationResult(
-          rejected(AuthenticationRejection.UnsupportedCredentialMode),
+        return rejectEnvelope(
+          authenticationResult(
+            rejected(AuthenticationRejection.UnsupportedCredentialMode),
+          ),
         );
     }
   }
+}
+
+type CredentialEnvelopeDecision =
+  | Readonly<{ accepted: true; headers: Headers }>
+  | Readonly<{ accepted: false; result: GameCarryAuthenticationResult }>;
+
+function acceptEnvelope(headers: Headers): CredentialEnvelopeDecision {
+  return { accepted: true, headers };
+}
+
+function rejectEnvelope(
+  result: GameCarryAuthenticationResult,
+): CredentialEnvelopeDecision {
+  return { accepted: false, result };
+}
+
+type DecodedVerifiedSession = Readonly<{
+  userId: string;
+  sessionId: string;
+  createdAtMs: number;
+  expiresAtMs: number;
+}>;
+
+const missingDataProperty = Symbol('missing-data-property');
+
+/** Decodes only inert own data properties from Better Auth's runtime value. */
+function decodeVerifiedSession(value: unknown): DecodedVerifiedSession | null {
+  const session = ownDataProperty(value, 'session');
+  const user = ownDataProperty(value, 'user');
+  const userId = ownDataProperty(user, 'id');
+  const sessionId = ownDataProperty(session, 'id');
+  const createdAt = ownDataProperty(session, 'createdAt');
+  const expiresAt = ownDataProperty(session, 'expiresAt');
+
+  if (
+    !isBoundedIdentifier(userId) ||
+    !isBoundedIdentifier(sessionId) ||
+    !(createdAt instanceof Date) ||
+    !(expiresAt instanceof Date)
+  ) {
+    return null;
+  }
+
+  return {
+    userId,
+    sessionId,
+    createdAtMs: Date.prototype.getTime.call(createdAt),
+    expiresAtMs: Date.prototype.getTime.call(expiresAt),
+  };
+}
+
+function ownDataProperty(value: unknown, name: string): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return missingDataProperty;
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(value, name);
+  return descriptor !== undefined && 'value' in descriptor
+    ? descriptor.value
+    : missingDataProperty;
+}
+
+function isBoundedIdentifier(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 512;
+}
+
+function isCredentialMode(value: unknown): value is CredentialMode {
+  return (
+    value === 'browser-cookie' ||
+    value === 'bearer-token' ||
+    value === 'device-token' ||
+    value === 'api-key'
+  );
 }
 
 function authenticationResult(

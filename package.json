@@ -9,6 +9,11 @@
     "node": "22.22.0",
     "pnpm": "10.13.1"
   },
+  "pnpm": {
+    "overrides": {
+      "nanoid@<3.3.17": "3.3.17"
+    }
+  },
   "scripts": {
     "audit:dependencies": "pnpm audit --prod --audit-level high",
     "build": "pnpm --filter @gamecarry/contracts-hx build && pnpm --filter @gamecarry/cloud-core-hx build && pnpm --filter @gamecarry/platform-node build && pnpm --filter @gamecarry/cloud-auth-hx build && pnpm --filter @gamecarry/cloud-auth-better-auth build && pnpm --filter @gamecarry/cloud-rpc-hx build && pnpm --filter @gamecarry/cli build && pnpm --filter @gamecarry/web-react-proof build && pnpm --filter @gamecarry/web-landing build",

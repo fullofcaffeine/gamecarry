@@ -7,13 +7,14 @@ OAuth, token cryptography, or revocation.
 
 The native host uses Better Auth's public `handler`, `api.getSession`,
 `$context.isTrustedOrigin`, configured cookie metadata, and cookie parser
-surfaces. Haxe sees only four bounded values from a session that Better Auth has
-already verified: user ID, session ID, creation time, and expiry time. It
-validates those values and constructs the otherwise inaccessible authenticated
-context. Better Auth's verified session result does not say whether that session
-originally came from a password, OAuth, or another login mechanism, so the
-portable authentication-method list is deliberately empty. The adapter never
-manufactures a stronger fact than its provider supplied.
+surfaces. The JavaScript value returned by `getSession` is still treated as
+untrusted runtime input: the adapter reads only inert own data properties and
+requires primitive bounded user/session IDs plus real `Date` values. Only those
+four decoded facts cross into Haxe. Better Auth's verified session result does
+not say whether that session originally came from a password, OAuth, or another
+login mechanism, so the portable authentication-method list is deliberately
+empty. The adapter never manufactures a stronger fact than its provider
+supplied.
 
 The Haxe bridge is a set of named module functions, not an all-static holder
 class. Genes therefore emits direct ESM functions without a synthetic bridge
@@ -36,16 +37,35 @@ Credential modes are explicit:
 - device-token and API-key modes fail closed until separately reviewed provider
   adapters exist.
 
-The host chooses the mode from trusted route configuration. It must not select a
-weaker mode from an untrusted request header or query parameter. A cookie is not
-accepted in bearer mode, a bearer token is not accepted in cookie mode, and an
-unknown runtime mode is rejected even when a JavaScript caller bypasses the
-TypeScript union.
+The host chooses one mode when trusted application composition constructs it;
+`authenticate(request)` cannot change that mode per call. Application
+composition must not create a host from an untrusted request header or query
+parameter. Before Better Auth sees a request, cookie mode removes
+`Authorization`, while bearer mode removes `Cookie`. This physical separation
+matters because Better Auth supports both credential mechanisms: merely checking
+that the selected credential exists would still let the provider authenticate
+the other one. Unknown runtime modes fail during host construction even when a
+JavaScript caller bypasses the TypeScript union.
+
+Session lookup sets both `disableCookieCache` and `disableRefresh`. Revocation
+therefore cannot be hidden by a still-valid signed cache cookie, and an
+authentication check cannot rotate or refresh a session before Haxe accepts the
+decoded facts.
 
 Cookie-mode CSRF protection relies on ordinary HTTP semantics: safe reads may
 use `GET`, `HEAD`, or `OPTIONS`, while any state-changing operation must use an
 unsafe method and therefore supply a trusted `Origin` or `Referer`. An hxrpc
 mutation must never be projected as a `GET` request.
+
+This proof supports a static, exact trusted-origin list. Request-dependent
+trusted-origin functions are not part of its contract. In production, a reverse
+proxy must discard client-supplied forwarding headers and write its own trusted
+host, protocol, and client-address values; appending to attacker-controlled
+forwarding headers is unsafe. Request cancellation remains owned by the calling
+Hono/hxrpc guard: it must check the signal before invoking authentication and
+again before starting a protected effect. Better Auth's public `getSession`
+input used here does not expose a cancellation signal, so aborting a request is
+not evidence that an in-flight provider lookup stopped.
 
 Run `pnpm test` in this directory. The runtime suite uses Better Auth's official
 test instance and real Hono requests. Missing, malformed, cross-origin, expired,
@@ -63,6 +83,16 @@ keeps normal strict mode but disables that one option; it never uses
 emitted public declarations with `exactOptionalPropertyTypes` restored, strict
 mode, and `skipLibCheck: false`. This contains the upstream compatibility limit
 without weakening GameCarry-facing types.
+
+The provider-facing adapter/test lane deliberately uses the isolated
+`auth-runtime` catalog (`typescript` 5.9.3). The repository's default generated
+Haxe lane remains on TypeScript 5.5.4; this PR does not silently upgrade it.
+
+The workspace also overrides transitive `nanoid` 3.3.16 with 3.3.17. Better
+Auth's test dependency reaches the older release through Vitest, Vite, and
+PostCSS; 3.3.17 is the compatible patched release for the published
+high-severity predictable-ID advisory. `pnpm audit --prod --audit-level high` is
+part of the repository gate.
 
 Better Auth's shared options mention optional Bun SQLite and Cloudflare D1 types
 even in a Node-only consumer. A local declaration file supplies only those two

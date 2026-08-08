@@ -16,6 +16,7 @@ declare const structuralForgery: {
 
 const mode: CredentialMode = 'browser-cookie';
 const options: GameCarryBetterAuthHostOptions = {
+  credentialMode: mode,
   maxAuthenticationAgeMs: 60_000,
 };
 
@@ -24,6 +25,7 @@ const invalidMode: CredentialMode = 'cookie';
 
 // @ts-expect-error exactOptionalPropertyTypes rejects an explicit undefined.
 const invalidOptions: GameCarryBetterAuthHostOptions = {
+  credentialMode: mode,
   maxAuthenticationAgeMs: 60_000,
   now: undefined,
 };

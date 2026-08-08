@@ -1,9 +1,14 @@
+import { GameCarryBetterAuthHost } from '../src-ts/gamecarry-better-auth-host.js';
+
 /**
- * Calls the public host exactly as an untyped JavaScript consumer can.
+ * Constructs the public host exactly as an untyped JavaScript consumer can.
  *
  * The paired declaration keeps the TypeScript test itself strict while this
- * runtime fixture proves that an unknown mode still fails closed.
+ * runtime fixture proves that an unknown fixed mode fails at composition.
  */
-export function authenticateWithRuntimeMode(host, request, mode) {
-  return host.authenticate(request, mode);
+export function constructWithRuntimeMode(auth, mode) {
+  return new GameCarryBetterAuthHost(auth, {
+    credentialMode: mode,
+    maxAuthenticationAgeMs: 60_000,
+  });
 }

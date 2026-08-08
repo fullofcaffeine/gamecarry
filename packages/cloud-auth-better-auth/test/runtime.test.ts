@@ -10,7 +10,8 @@ import {
   GameCarryBetterAuthHost,
   type GameCarryAuthenticationResult,
 } from '../src-ts/gamecarry-better-auth-host.js';
-import { authenticateWithRuntimeMode } from './javascript-boundary.mjs';
+import type { CredentialMode } from '../src-ts/credential-mode.js';
+import { constructWithRuntimeMode } from './javascript-boundary.mjs';
 import { mountGameCarryAuth } from '../src-ts/mount-gamecarry-auth.js';
 
 const trustedOrigin = 'https://gamecarry.test';
@@ -20,6 +21,7 @@ const require = createRequire(import.meta.url);
 async function fixture(
   maxAuthenticationAgeMs = 60_000,
   now: () => number = Date.now,
+  credentialMode: CredentialMode = 'browser-cookie',
 ) {
   const instance = await getTestInstance({
     baseURL: trustedOrigin,
@@ -34,8 +36,15 @@ async function fixture(
         session_token: { name: sessionCookieName },
       },
     },
+    session: {
+      cookieCache: {
+        enabled: true,
+        maxAge: 300,
+      },
+    },
   });
   const host = new GameCarryBetterAuthHost(instance.auth, {
+    credentialMode,
     maxAuthenticationAgeMs,
     now,
   });
@@ -68,15 +77,18 @@ async function signIn(
   );
   assert.equal(response.status, 200);
 
-  const setCookie = response.headers.get('set-cookie');
-  assert.ok(setCookie);
-  assert.match(setCookie, /HttpOnly/i);
-  assert.match(setCookie, /Secure/i);
-  assert.match(setCookie, /SameSite=Lax/i);
+  const setCookies = response.headers.getSetCookie();
+  assert.ok(setCookies.length > 0);
+  assert.match(setCookies.join('\n'), /HttpOnly/i);
+  assert.match(setCookies.join('\n'), /Secure/i);
+  assert.match(setCookies.join('\n'), /SameSite=Lax/i);
 
-  const cookie = setCookie.split(';', 1)[0];
-  assert.ok(cookie);
-  return new Headers({ cookie });
+  const cookies = setCookies.map((setCookie) => {
+    const cookie = setCookie.split(';', 1)[0];
+    assert.ok(cookie);
+    return cookie;
+  });
+  return new Headers({ cookie: cookies.join('; ') });
 }
 
 function request(headers?: HeadersInit, method = 'POST'): Request {
@@ -116,6 +128,7 @@ test('rejects invalid freshness configuration during host composition', async ()
   assert.throws(
     () =>
       new GameCarryBetterAuthHost(auth, {
+        credentialMode: 'browser-cookie',
         maxAuthenticationAgeMs: Number.NaN,
       }),
     /finite non-negative/,
@@ -180,10 +193,7 @@ test('Better Auth rejects hostile browser origins and callback redirects', async
 
 test('anonymous and malformed browser credentials fail before authority is constructed', async () => {
   const { host } = await fixture();
-  const anonymous = await host.authenticate(
-    request({ origin: trustedOrigin }),
-    'browser-cookie',
-  );
+  const anonymous = await host.authenticate(request({ origin: trustedOrigin }));
   assert.equal(anonymous.isAnonymous(), true);
 
   const malformed = await host.authenticate(
@@ -191,7 +201,6 @@ test('anonymous and malformed browser credentials fail before authority is const
       origin: trustedOrigin,
       cookie: `__Secure-${sessionCookieName}=not-a-session`,
     }),
-    'browser-cookie',
   );
   assertRejected(malformed, 'InvalidCredential');
 });
@@ -201,42 +210,29 @@ test('trusted verified sessions authenticate and hostile origins fail closed', a
   const headers = await signIn();
   headers.set('origin', trustedOrigin);
 
-  const authenticated = await host.authenticate(
-    request(headers),
-    'browser-cookie',
-  );
+  const authenticated = await host.authenticate(request(headers));
   assert.equal(authenticated.isAuthenticated(), true);
   assert.ok(authenticated.principalId());
 
-  const safeRead = await host.authenticate(
-    request(headers, 'GET'),
-    'browser-cookie',
-  );
+  const safeRead = await host.authenticate(request(headers, 'GET'));
   assert.equal(safeRead.isAuthenticated(), true);
 
   headers.delete('origin');
   headers.set('referer', `${trustedOrigin}/archive`);
-  const trustedReferer = await host.authenticate(
-    request(headers),
-    'browser-cookie',
-  );
+  const trustedReferer = await host.authenticate(request(headers));
   assert.equal(trustedReferer.isAuthenticated(), true);
 
   headers.delete('referer');
   const safeReadWithoutOrigin = await host.authenticate(
     request(headers, 'GET'),
-    'browser-cookie',
   );
   assert.equal(safeReadWithoutOrigin.isAuthenticated(), true);
 
-  const unsafeWriteWithoutOrigin = await host.authenticate(
-    request(headers),
-    'browser-cookie',
-  );
+  const unsafeWriteWithoutOrigin = await host.authenticate(request(headers));
   assertRejected(unsafeWriteWithoutOrigin, 'UntrustedOrigin');
 
   headers.set('origin', 'https://attacker.invalid');
-  const rejected = await host.authenticate(request(headers), 'browser-cookie');
+  const rejected = await host.authenticate(request(headers));
   assertRejected(rejected, 'UntrustedOrigin');
 });
 
@@ -246,10 +242,7 @@ test('rejected authentication never invokes the protected handler effect', async
   let handlerEffects = 0;
 
   app.post('/protected', async (context) => {
-    const authentication = await host.authenticate(
-      context.req.raw,
-      'browser-cookie',
-    );
+    const authentication = await host.authenticate(context.req.raw);
     if (!authentication.isAuthenticated()) {
       return context.json({ code: 'AUTH_REQUIRED' }, 401);
     }
@@ -274,7 +267,7 @@ test('revoked, expired, and stale sessions fail closed', async () => {
   const headers = await signIn();
   headers.set('origin', trustedOrigin);
 
-  const stale = await host.authenticate(request(headers), 'browser-cookie');
+  const stale = await host.authenticate(request(headers));
   assertRejected(stale, 'StaleSession');
 
   const expiring = await fixture(
@@ -283,54 +276,86 @@ test('revoked, expired, and stale sessions fail closed', async () => {
   );
   const expiringHeaders = await expiring.signIn();
   expiringHeaders.set('origin', trustedOrigin);
-  const expired = await expiring.host.authenticate(
-    request(expiringHeaders),
-    'browser-cookie',
-  );
+  const expired = await expiring.host.authenticate(request(expiringHeaders));
   assertRejected(expired, 'ExpiredSession');
 
   await auth.api.revokeSessions({ headers });
-  const revoked = await host.authenticate(request(headers), 'browser-cookie');
+  const cachedAfterRevocation = await auth.api.getSession({
+    headers,
+    query: { disableCookieCache: false, disableRefresh: true },
+  });
+  assert.ok(
+    cachedAfterRevocation,
+    'the fixture must retain a provider-cached session so the adapter test proves its bypass',
+  );
+  const revoked = await host.authenticate(request(headers));
   assertRejected(revoked, 'InvalidCredential');
 });
 
-test('non-browser credential modes are explicit and fail closed', async () => {
-  const { host, signIn } = await fixture();
-  const missingBearer = await host.authenticate(request(), 'bearer-token');
-  assertRejected(missingBearer, 'InvalidCredential');
-
-  const cookieHeaders = await signIn();
+test('credential modes are fixed at composition and isolate provider inputs', async () => {
+  const browser = await fixture();
+  const bearerHost = new GameCarryBetterAuthHost(browser.auth, {
+    credentialMode: 'bearer-token',
+    maxAuthenticationAgeMs: 60_000,
+  });
+  const cookieHeaders = await browser.signIn();
   const cookie = cookieHeaders.get('cookie');
   assert.ok(cookie);
-
-  const cookieCannotSelectBearerMode = await host.authenticate(
-    request(cookieHeaders),
-    'bearer-token',
+  const tokenMatch = /(?:^|;\s*)__Secure-gamecarry\.session=([^;]+)/.exec(
+    cookie,
   );
-  assertRejected(cookieCannotSelectBearerMode, 'InvalidCredential');
+  assert.ok(tokenMatch);
+  const token = tokenMatch[1];
+  assert.ok(token);
 
-  const token = cookie.slice(cookie.indexOf('=') + 1);
-  const bearer = await host.authenticate(
+  const missingBearer = await bearerHost.authenticate(request());
+  assertRejected(missingBearer, 'InvalidCredential');
+
+  const cookieCannotSatisfyBearerMode = await bearerHost.authenticate(
+    request({ cookie }),
+  );
+  assertRejected(cookieCannotSatisfyBearerMode, 'InvalidCredential');
+
+  const validBearer = await bearerHost.authenticate(
     request({ authorization: `bEaReR ${token}` }),
-    'bearer-token',
   );
-  assert.equal(bearer.isAuthenticated(), true);
+  assert.equal(validBearer.isAuthenticated(), true);
 
-  const unsupportedDevice = await host.authenticate(request(), 'device-token');
+  const invalidCookieWithValidBearer = await browser.host.authenticate(
+    request({
+      authorization: `Bearer ${token}`,
+      cookie: `__Secure-${sessionCookieName}=not-a-session`,
+      origin: trustedOrigin,
+    }),
+  );
+  assertRejected(invalidCookieWithValidBearer, 'InvalidCredential');
+
+  const validCookieWithInvalidBearer = await bearerHost.authenticate(
+    request({
+      authorization: 'Bearer invalid.invalid',
+      cookie,
+    }),
+  );
+  assertRejected(validCookieWithInvalidBearer, 'InvalidCredential');
+
+  const unsupportedDeviceHost = new GameCarryBetterAuthHost(browser.auth, {
+    credentialMode: 'device-token',
+    maxAuthenticationAgeMs: 60_000,
+  });
+  const unsupportedDevice = await unsupportedDeviceHost.authenticate(request());
   assertRejected(unsupportedDevice, 'UnsupportedCredentialMode');
 
-  const unsupportedApiKey = await host.authenticate(request(), 'api-key');
+  const unsupportedApiKeyHost = new GameCarryBetterAuthHost(browser.auth, {
+    credentialMode: 'api-key',
+    maxAuthenticationAgeMs: 60_000,
+  });
+  const unsupportedApiKey = await unsupportedApiKeyHost.authenticate(request());
   assertRejected(unsupportedApiKey, 'UnsupportedCredentialMode');
 
-  // A plain JavaScript consumer can bypass the TypeScript union at runtime.
-  // Call through the emitted method shape to prove the package still rejects
-  // an unknown value rather than returning undefined or consulting Better Auth.
-  const unknownMode = await authenticateWithRuntimeMode(
-    host,
-    request(),
-    'unknown',
+  assert.throws(
+    () => constructWithRuntimeMode(browser.auth, 'unknown'),
+    /credentialMode is not supported/,
   );
-  assertRejected(unknownMode, 'UnsupportedCredentialMode');
 
   let providerCalls = 0;
   const noBearerPlugin: BetterAuthHostRuntime = {
@@ -350,29 +375,43 @@ test('non-browser credential modes are explicit and fail closed', async () => {
     }),
   };
   const hostWithoutBearer = new GameCarryBetterAuthHost(noBearerPlugin, {
+    credentialMode: 'bearer-token',
     maxAuthenticationAgeMs: 60_000,
   });
   const unavailableBearer = await hostWithoutBearer.authenticate(
     request({ authorization: 'Bearer opaque' }),
-    'bearer-token',
   );
   assertRejected(unavailableBearer, 'UnsupportedCredentialMode');
   assert.equal(providerCalls, 0);
 });
 
 test('rejects malformed verified provider facts before constructing authority', async () => {
-  type VerifiedSession = NonNullable<
-    Awaited<ReturnType<BetterAuthHostRuntime['api']['getSession']>>
-  >;
   const now = Date.now();
-  const invalidSessions: ReadonlyArray<VerifiedSession> = [
+  let accessorReads = 0;
+  const accessorUser = Object.defineProperty({}, 'id', {
+    get() {
+      accessorReads += 1;
+      return 'user-id';
+    },
+  });
+  const inheritedUser = Object.create({ id: 'user-id' }) as object;
+  const invalidSessions: ReadonlyArray<unknown> = [
+    null,
     {
       session: {
         id: 'session-id',
         createdAt: new Date(now),
         expiresAt: new Date(now + 60_000),
       },
-      user: { id: 'x'.repeat(513) },
+      user: { id: 42 },
+    },
+    {
+      session: {
+        id: {},
+        createdAt: new Date(now),
+        expiresAt: new Date(now + 60_000),
+      },
+      user: { id: 'user-id' },
     },
     {
       session: {
@@ -381,6 +420,30 @@ test('rejects malformed verified provider facts before constructing authority', 
         expiresAt: new Date(now + 60_000),
       },
       user: { id: 'user-id' },
+    },
+    {
+      session: {
+        id: 'session-id',
+        createdAt: new Date(now),
+        expiresAt: new Date(now + 60_000),
+      },
+      user: accessorUser,
+    },
+    {
+      session: {
+        id: 'session-id',
+        createdAt: new Date(now),
+        expiresAt: new Date(now + 60_000),
+      },
+      user: inheritedUser,
+    },
+    {
+      session: {
+        id: 'session-id',
+        createdAt: new Date(now),
+        expiresAt: new Date(now + 60_000),
+      },
+      user: { id: 'x'.repeat(513) },
     },
   ];
 
@@ -397,6 +460,7 @@ test('rejects malformed verified provider facts before constructing authority', 
       }),
     };
     const host = new GameCarryBetterAuthHost(runtime, {
+      credentialMode: 'browser-cookie',
       maxAuthenticationAgeMs: 60_000,
       now: () => now,
     });
@@ -405,10 +469,77 @@ test('rejects malformed verified provider facts before constructing authority', 
         cookie: `__Secure-${sessionCookieName}=opaque`,
         origin: trustedOrigin,
       }),
-      'browser-cookie',
     );
     assertRejected(result, 'InvalidCredential');
   }
+  assert.equal(accessorReads, 0);
+});
+
+test('passes only selected credentials and side-effect-free session options to Better Auth', async () => {
+  const now = Date.now();
+  const calls: Array<{ headers: Headers; query: unknown }> = [];
+  const runtime: BetterAuthHostRuntime = {
+    handler: async () => new Response(null, { status: 404 }),
+    api: {
+      getSession: async (input) => {
+        calls.push(input);
+        return {
+          session: {
+            id: 'session-id',
+            createdAt: new Date(now),
+            expiresAt: new Date(now + 60_000),
+          },
+          user: { id: 'user-id' },
+        };
+      },
+    },
+    $context: Promise.resolve({
+      authCookies: {
+        sessionToken: { name: `__Secure-${sessionCookieName}` },
+      },
+      hasPlugin: () => true,
+      isTrustedOrigin: () => true,
+    }),
+  };
+
+  const browserHost = new GameCarryBetterAuthHost(runtime, {
+    credentialMode: 'browser-cookie',
+    maxAuthenticationAgeMs: 60_000,
+    now: () => now,
+  });
+  await browserHost.authenticate(
+    request({
+      authorization: 'Bearer must-not-cross',
+      cookie: `__Secure-${sessionCookieName}=opaque`,
+      origin: trustedOrigin,
+    }),
+  );
+
+  const bearerHost = new GameCarryBetterAuthHost(runtime, {
+    credentialMode: 'bearer-token',
+    maxAuthenticationAgeMs: 60_000,
+    now: () => now,
+  });
+  await bearerHost.authenticate(
+    request({
+      authorization: 'Bearer opaque',
+      cookie: `__Secure-${sessionCookieName}=must-not-cross`,
+    }),
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.headers.has('authorization'), false);
+  assert.equal(calls[0]?.headers.has('cookie'), true);
+  assert.deepEqual(calls[0]?.query, {
+    disableCookieCache: true,
+    disableRefresh: true,
+  });
+  assert.equal(calls[1]?.headers.has('authorization'), true);
+  assert.equal(calls[1]?.headers.has('cookie'), false);
+  assert.deepEqual(calls[1]?.query, {
+    disableCookieCache: true,
+    disableRefresh: true,
+  });
 });
 
 test('provider exceptions become redacted safe failures', async () => {
@@ -429,6 +560,7 @@ test('provider exceptions become redacted safe failures', async () => {
     }),
   };
   const host = new GameCarryBetterAuthHost(runtime, {
+    credentialMode: 'browser-cookie',
     maxAuthenticationAgeMs: 60_000,
   });
 
@@ -437,7 +569,6 @@ test('provider exceptions become redacted safe failures', async () => {
       cookie: `__Secure-${sessionCookieName}=opaque`,
       origin: trustedOrigin,
     }),
-    'browser-cookie',
   );
   assertRejected(result, 'ProviderUnavailable');
   assert.equal(JSON.stringify(result).includes(secretCanary), false);

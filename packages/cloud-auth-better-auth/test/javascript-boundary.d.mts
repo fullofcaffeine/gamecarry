@@ -1,13 +1,9 @@
 import type {
   BetterAuthHostRuntime,
-  GameCarryAuthenticationResult,
   GameCarryBetterAuthHost,
 } from '../src-ts/gamecarry-better-auth-host.js';
 
-export function authenticateWithRuntimeMode<
-  TAuth extends BetterAuthHostRuntime,
->(
-  host: GameCarryBetterAuthHost<TAuth>,
-  request: Request,
+export function constructWithRuntimeMode<TAuth extends BetterAuthHostRuntime>(
+  auth: TAuth,
   mode: string,
-): Promise<GameCarryAuthenticationResult>;
+): GameCarryBetterAuthHost<TAuth>;
