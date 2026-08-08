@@ -95,6 +95,40 @@ assert.match(
   /<Slot[^>]*>[\s\S]*<button/,
   'Expected idiomatic TSX with the imported Slot wrapping one button.',
 );
+const retainedProps = generated.match(
+  /const (tmp\d+) = \{"className": "verify-action", "onClick": runVerification\};/,
+);
+assert.ok(
+  retainedProps,
+  'Expected the retained imported-Slot schedule to use one ordinary property object.',
+);
+const retainedPropsName = retainedProps[1];
+const retainedSlot = generated.match(
+  /const (tmp\d+): JSX\.Element = <Slot className=\{(tmp\d+)\.className\} onClick=\{\2\.onClick\}>/,
+);
+assert.ok(
+  retainedSlot,
+  'Expected Slot to remain in one retained element local.',
+);
+assert.equal(
+  retainedSlot[2],
+  retainedPropsName,
+  'Expected Slot to read both values from the same retained ordinary property object.',
+);
+const firstSlotChildIndex = generated.indexOf('<span className="button-icon"');
+assert.ok(
+  generated.indexOf(retainedProps[0]) < firstSlotChildIndex,
+  'Imported component properties must still be evaluated before the child elements.',
+);
+assert.ok(
+  firstSlotChildIndex < retainedSlot.index,
+  'Child elements must still be evaluated before the imported parent element.',
+);
+assert.doesNotMatch(
+  generated,
+  /__genesJsxProp(?:Name|Value|Next)|__genesJsxPropsEnd/,
+  'Compiler-only linked HXX property fields must not leak into safe source TSX.',
+);
 assert.match(
   generated,
   /useState\(1\)/,
