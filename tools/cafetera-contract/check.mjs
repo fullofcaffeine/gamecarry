@@ -29,6 +29,7 @@ const proofInputPaths = Object.freeze([
   'surface-inventory.json',
   'src/gamecarry/cafops/compat/CompatibilityMain.hx',
   'src/gamecarry/cafops/compat/ContractShape.hx',
+  'src/gamecarry/cafops/compat/ContractShapeWireProbe.hx',
 ]);
 
 function sha256(value) {
@@ -75,6 +76,17 @@ function validateSurfaceInventory(inventory) {
         'absent',
         'docs-only',
       ].includes(surface.implementationStatus),
+    );
+    assert.ok(
+      [
+        'current',
+        'deferred',
+        'partly-stale',
+        'partly-stale-first-implementation-posture',
+        'mismatched-provider-binding-posture',
+        'mismatched-action-host-posture',
+        'mismatched-spec-only-posture',
+      ].includes(surface.documentationStatus),
     );
     for (const refs of [
       surface.sourceRefs,
@@ -138,6 +150,23 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
   const first = runChecked('haxe', haxeArgs, { env: environment });
   const second = runChecked('haxe', haxeArgs, { env: environment });
   assert.equal(second, first, 'Cold Cafetera compatibility output changed.');
+  const changedWireValue = runChecked(
+    'haxe',
+    [
+      ...haxeArgs.slice(0, -3),
+      '-D',
+      'gamecarry_cafops_changed_wire_probe',
+      ...haxeArgs.slice(-3),
+    ],
+    { env: environment },
+  );
+  assert.notEqual(
+    changedWireValue,
+    first,
+    'Changing only an enum-abstract wire value did not change compatibility output.',
+  );
+  assert.match(first, /constant=string\("stable"\)/u);
+  assert.match(changedWireValue, /constant=string\("changed"\)/u);
 
   const proofManifest = {
     schema: 'gamecarry.cafetera-compatibility-proof@1',

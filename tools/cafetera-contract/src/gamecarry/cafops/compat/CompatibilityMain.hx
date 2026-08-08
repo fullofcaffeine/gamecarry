@@ -90,7 +90,8 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.tool_plan.ToolPlan"),
 			ContractShape.describe("caf.system.tool_plan.DevboxProfile"),
 			ContractShape.describe("caf.system.tool_plan.ToolPlanSchema"),
-			ContractShape.describe("caf.system.tool_plan.ToolOperationKind")
+			ContractShape.describe("caf.system.tool_plan.ToolOperationKind"),
+			ContractShape.describe("gamecarry.cafops.compat.ContractShapeWireProbe")
 		];
 
 		Sys.println(inventory.join("\n"));

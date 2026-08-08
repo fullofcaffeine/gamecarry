@@ -45,7 +45,7 @@ class ContractShape {
 					"underlying=" + TypeTools.toString(abstractType.type)
 				];
 				if (abstractType.impl != null) {
-					abstractLines.concat(fieldLines("static", abstractType.impl.get().statics.get()));
+					abstractLines.concat(fieldLines("static", abstractType.impl.get().statics.get(), true));
 				} else {
 					abstractLines;
 				}
@@ -76,22 +76,22 @@ class ContractShape {
 		};
 	}
 
-	static function fieldLines(prefix:String, fields:Array<ClassField>):Array<String> {
+	static function fieldLines(prefix:String, fields:Array<ClassField>, includeConstantValue:Bool = false):Array<String> {
 		final lines = new Array<String>();
 		for (field in fields) {
 			if (!field.isPublic) {
 				continue;
 			}
-			lines.push(fieldLine(prefix, field));
+			lines.push(fieldLine(prefix, field, includeConstantValue));
 			for (overloadField in field.overloads.get()) {
-				lines.push(fieldLine(prefix + ".overload", overloadField));
+				lines.push(fieldLine(prefix + ".overload", overloadField, includeConstantValue));
 			}
 		}
 		lines.sort(Reflect.compare);
 		return lines;
 	}
 
-	static function fieldLine(prefix:String, field:ClassField):String {
+	static function fieldLine(prefix:String, field:ClassField, includeConstantValue:Bool):String {
 		final metadata = field.meta.get().map(entry -> entry.name);
 		metadata.sort(Reflect.compare);
 		return prefix
@@ -110,7 +110,30 @@ class ContractShape {
 			+ ":final="
 			+ field.isFinal
 			+ ":abstract="
-			+ field.isAbstract;
+			+ field.isAbstract
+			+ (includeConstantValue ? ":constant=" + constantValue(field) : "");
+	}
+
+	static function constantValue(field:ClassField):String {
+		return switch field.kind {
+			case FMethod(_): "not-applicable";
+			case FVar(_, _):
+				final expression = field.expr();
+				expression == null ? "missing" : constantExpression(expression);
+		};
+	}
+
+	static function constantExpression(expression:TypedExpr):String {
+		return switch expression.expr {
+			case TConst(TInt(value)): "int(" + value + ")";
+			case TConst(TFloat(value)): "float(" + value + ")";
+			case TConst(TString(value)): "string(" + haxe.Json.stringify(value) + ")";
+			case TConst(TBool(value)): "bool(" + value + ")";
+			case TConst(TNull): "null";
+			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, null): constantExpression(inner);
+			case _:
+				Context.error("A selected abstract value is not a compile-time constant.", expression.pos);
+		};
 	}
 
 	static function fieldKind(kind:FieldKind):String {
