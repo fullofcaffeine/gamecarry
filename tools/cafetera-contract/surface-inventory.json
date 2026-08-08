@@ -1,0 +1,144 @@
+{
+  "schema": "gamecarry.cafetera-surface-inventory@1",
+  "cafeteraRevision": "6e27e1e8eac00298d3da65a4bc88d4014a002163",
+  "surfaces": [
+    {
+      "id": "protocol-and-source-locks",
+      "implementationStatus": "implemented",
+      "documentationStatus": "partly-stale",
+      "sourceRefs": [
+        "src/caf/protocol/Action.hx",
+        "src/caf/protocol/Artifact.hx",
+        "src/caf/protocol/Receipt.hx",
+        "src/caf/module/WorkspaceLockWire.hx",
+        "src/caf/module/LocalSourceBindingsWire.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/WorkspaceLockWireTest.hx",
+        "tests/unit/caf/tests/LocalSourceBindingsWireTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/module-workspace-lock.md"
+      ],
+      "consumerDisposition": "Reuse the implemented envelopes and codecs. Treat stale future-test wording as documentation drift, not an absent API."
+    },
+    {
+      "id": "materialization-contract",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "src/caf/materialize/MaterializeFilesPlan.hx",
+        "src/caf/materialize/MaterializeFilesActionContract.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/MaterializeFilesActionContractTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/materialization-binding-boundary.md"
+      ],
+      "consumerDisposition": "Reuse the repository-relative plan and action contract. Native source-file materialization remains deferred."
+    },
+    {
+      "id": "infra-profile-and-provider-binding",
+      "implementationStatus": "implemented-no-effect-schemas",
+      "documentationStatus": "mismatched-provider-binding-posture",
+      "sourceRefs": [
+        "modules/system/infra_profile/src/caf/system/infra_profile/InfraProfileSchema.hx",
+        "modules/system/infra_provider_binding/src/caf/system/infra_provider_binding/InfraProviderBindingSchema.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/InfraProfileModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/infra-profile-v0.md",
+        "docs/architecture/infra-provider-binding-v0.md"
+      ],
+      "consumerDisposition": "Reuse the portable no-effect schemas. Provider adapters and end-to-end apply remain absent."
+    },
+    {
+      "id": "action-host-and-effect-policy",
+      "implementationStatus": "implemented",
+      "documentationStatus": "mismatched-action-host-posture",
+      "sourceRefs": [
+        "modules/system/action_host/src/caf/system/action_host/ActionHostSchema.hx",
+        "modules/system/effect_policy/src/caf/system/effect_policy/EffectPolicyContracts.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/ActionHostSchemaTest.hx",
+        "tests/unit/caf/tests/EffectPolicyModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/action-host.md"
+      ],
+      "consumerDisposition": "Reuse descriptors and pure policy evaluation. Do not reuse the application-public-action planner as a deployment planner."
+    },
+    {
+      "id": "operations-intent",
+      "implementationStatus": "implemented-no-effect-schemas",
+      "documentationStatus": "partly-stale-first-implementation-posture",
+      "sourceRefs": [
+        "modules/system/ops_intent/src/caf/system/ops_intent/OpsIntentSchema.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/OpsIntentModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/ops-deploy-health-rollback-build-v0.md"
+      ],
+      "consumerDisposition": "Reuse deploy, health, rollback, and build intent schemas. Release, OTA, store, and native execution remain outside this proof."
+    },
+    {
+      "id": "tool-plan-and-devbox-profile",
+      "implementationStatus": "implemented-no-effect-schemas",
+      "documentationStatus": "partly-stale-first-implementation-posture",
+      "sourceRefs": [
+        "modules/system/tool_plan/src/caf/system/tool_plan/ToolPlanSchema.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/ToolPlanModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/tool-plan-devbox-v0.md"
+      ],
+      "consumerDisposition": "Reuse intent schemas. Tool installation, process state, and workstation mutation are absent and stay native/product-local."
+    },
+    {
+      "id": "generated-artifact-lineage",
+      "implementationStatus": "implemented",
+      "documentationStatus": "mismatched-spec-only-posture",
+      "sourceRefs": [
+        "modules/system/generated_artifact_lineage/src/caf/system/generated_artifact_lineage/GeneratedArtifactLineageSchema.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/GeneratedArtifactLineageModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/generated-artifact-lineage-v0.md"
+      ],
+      "consumerDisposition": "Reuse the implemented schema and codec. The selected documentation's spec-only wording is stale."
+    },
+    {
+      "id": "native-operations-execution",
+      "implementationStatus": "absent",
+      "documentationStatus": "deferred",
+      "sourceRefs": [],
+      "testRefs": [],
+      "docRefs": [
+        "docs/architecture/infra-profile-v0.md",
+        "docs/architecture/tool-plan-devbox-v0.md"
+      ],
+      "consumerDisposition": "Keep GameCarry planning, adapters, observations, approvals, and outcome validation under gamecarry.ops until extraction evidence exists."
+    },
+    {
+      "id": "release-ota-store-intents",
+      "implementationStatus": "docs-only",
+      "documentationStatus": "deferred",
+      "sourceRefs": [],
+      "testRefs": [],
+      "docRefs": [
+        "docs/architecture/ops-deploy-health-rollback-build-v0.md"
+      ],
+      "consumerDisposition": "Do not model or claim these surfaces in the first GameCarry Cafops proof."
+    }
+  ]
+}
