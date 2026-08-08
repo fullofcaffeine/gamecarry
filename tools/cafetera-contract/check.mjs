@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   runChecked,
@@ -7,20 +8,102 @@ import {
   toolRoot,
   withSelectedCafetera,
 } from './source.mjs';
+import './source.test.mjs';
 
-assert.match(sourceLock.fixtureSha256, /^(?:PENDING|[0-9a-f]{64})$/u);
+const classPaths = Object.freeze([
+  'src',
+  'modules/system/action_host/src',
+  'modules/system/effect_policy/src',
+  'modules/system/generated_artifact_lineage/src',
+  'modules/system/infra_profile/src',
+  'modules/system/infra_provider_binding/src',
+  'modules/system/ops_intent/src',
+  'modules/system/tool_plan/src',
+]);
+const proofInputPaths = Object.freeze([
+  'check.mjs',
+  'source.mjs',
+  'source.test.mjs',
+  'surface-inventory.json',
+  'src/gamecarry/cafops/compat/CompatibilityMain.hx',
+  'src/gamecarry/cafops/compat/ContractShape.hx',
+]);
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+async function proofInputs() {
+  const inputs = [];
+  for (const relative of proofInputPaths) {
+    const bytes = await readFile(path.join(toolRoot, relative));
+    inputs.push({ path: relative, sha256: sha256(bytes) });
+  }
+  return inputs;
+}
+
+function validateSurfaceInventory(inventory) {
+  assert.deepEqual(Object.keys(inventory), [
+    'schema',
+    'cafeteraRevision',
+    'surfaces',
+  ]);
+  assert.equal(inventory.schema, 'gamecarry.cafetera-surface-inventory@1');
+  assert.equal(inventory.cafeteraRevision, sourceLock.gitRevision);
+  assert.ok(Array.isArray(inventory.surfaces) && inventory.surfaces.length > 0);
+  const ids = new Set();
+  for (const surface of inventory.surfaces) {
+    assert.deepEqual(Object.keys(surface), [
+      'id',
+      'implementationStatus',
+      'documentationStatus',
+      'sourceRefs',
+      'testRefs',
+      'docRefs',
+      'consumerDisposition',
+    ]);
+    assert.match(surface.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+    assert.equal(ids.has(surface.id), false);
+    ids.add(surface.id);
+    assert.ok(
+      [
+        'implemented',
+        'implemented-narrow-contract',
+        'implemented-no-effect-schemas',
+        'absent',
+        'docs-only',
+      ].includes(surface.implementationStatus),
+    );
+    for (const refs of [
+      surface.sourceRefs,
+      surface.testRefs,
+      surface.docRefs,
+    ]) {
+      assert.ok(Array.isArray(refs));
+      for (const ref of refs) {
+        assert.equal(path.posix.isAbsolute(ref), false);
+        assert.equal(ref.split('/').includes('..'), false);
+      }
+    }
+    assert.ok(surface.consumerDisposition.length > 0);
+  }
+}
 
 await withSelectedCafetera(async (sourceRoot) => {
-  const classPaths = [
-    'src',
-    'modules/system/action_host/src',
-    'modules/system/effect_policy/src',
-    'modules/system/generated_artifact_lineage/src',
-    'modules/system/infra_profile/src',
-    'modules/system/infra_provider_binding/src',
-    'modules/system/ops_intent/src',
-    'modules/system/tool_plan/src',
-  ];
+  const surfaceInventory = JSON.parse(
+    await readFile(path.join(toolRoot, 'surface-inventory.json'), 'utf8'),
+  );
+  validateSurfaceInventory(surfaceInventory);
+  for (const surface of surfaceInventory.surfaces) {
+    for (const ref of [
+      ...surface.sourceRefs,
+      ...surface.testRefs,
+      ...surface.docRefs,
+    ]) {
+      await readFile(path.join(sourceRoot, ref));
+    }
+  }
+
   const haxeArgs = ['-cp', path.join(toolRoot, 'src')];
   for (const relative of classPaths) {
     haxeArgs.push('-cp', path.join(sourceRoot, relative));
@@ -39,7 +122,19 @@ await withSelectedCafetera(async (sourceRoot) => {
   const second = runChecked('haxe', haxeArgs, { env: environment });
   assert.equal(second, first, 'Cold Cafetera compatibility output changed.');
 
-  const fixtureSha256 = createHash('sha256').update(first).digest('hex');
+  const proofManifest = {
+    schema: 'gamecarry.cafetera-compatibility-proof@1',
+    source: {
+      sourceId: sourceLock.sourceId,
+      gitRevision: sourceLock.gitRevision,
+      gitTree: sourceLock.gitTree,
+      haxeVersion: sourceLock.haxeVersion,
+    },
+    classPaths,
+    proofInputs: await proofInputs(),
+    compilerOutput: first,
+  };
+  const fixtureSha256 = sha256(`${JSON.stringify(proofManifest)}\n`);
   if (sourceLock.fixtureSha256 === 'PENDING') {
     process.stdout.write(`Cafetera fixture SHA-256: ${fixtureSha256}\n`);
     process.exitCode = 2;

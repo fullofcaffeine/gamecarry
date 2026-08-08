@@ -1,15 +1,47 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdtemp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { TextDecoder } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 export const toolRoot = fileURLToPath(new URL('./', import.meta.url));
 export const projectRoot = path.resolve(toolRoot, '../..');
-export const sourceLock = JSON.parse(
-  await readFile(path.join(toolRoot, 'source.lock.json'), 'utf8'),
+const sourceLockKeys = Object.freeze([
+  'schema',
+  'sourceId',
+  'gitRevision',
+  'gitTree',
+  'haxeVersion',
+  'fixtureSha256',
+]);
+
+/**
+ * Parses the source lock as one closed, canonical record.
+ *
+ * Requiring its canonical JSON spelling also rejects duplicate keys: JSON.parse
+ * would otherwise silently retain only the last duplicate.
+ */
+export function parseSourceLock(source) {
+  const parsed = JSON.parse(source);
+  assert.deepEqual(Object.keys(parsed), sourceLockKeys);
+  assert.equal(source, `${JSON.stringify(parsed, null, 2)}\n`);
+  assert.equal(parsed.schema, 'gamecarry.cafetera-source-lock@1');
+  assert.match(parsed.sourceId, /^cafetera:source:[a-z0-9][a-z0-9-]*$/u);
+  assert.match(parsed.gitRevision, /^[0-9a-f]{40}$/u);
+  assert.match(parsed.gitTree, /^[0-9a-f]{40}$/u);
+  assert.match(parsed.haxeVersion, /^[0-9]+\.[0-9]+\.[0-9]+$/u);
+  assert.match(parsed.fixtureSha256, /^(?:PENDING|[0-9a-f]{64})$/u);
+  return Object.freeze(parsed);
+}
+
+export const sourceLockText = await readFile(
+  path.join(toolRoot, 'source.lock.json'),
+  'utf8',
 );
+export const sourceLock = parseSourceLock(sourceLockText);
 
 /**
  * Runs one native command and returns stdout, failing with the original output.
@@ -22,6 +54,9 @@ export function runChecked(command, args, options = {}) {
     encoding: 'utf8',
     ...options,
   });
+  if (result.error) {
+    throw result.error;
+  }
   if (result.status !== 0) {
     process.stderr.write(result.stdout ?? '');
     process.stderr.write(result.stderr ?? '');
@@ -30,16 +65,161 @@ export function runChecked(command, args, options = {}) {
   return (result.stdout ?? '').trimEnd();
 }
 
+function runCheckedBytes(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: projectRoot,
+    encoding: null,
+    ...options,
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    process.stderr.write(result.stdout ?? Buffer.alloc(0));
+    process.stderr.write(result.stderr ?? Buffer.alloc(0));
+    throw new Error(`${command} failed with exit code ${result.status ?? 1}`);
+  }
+  return result.stdout ?? Buffer.alloc(0);
+}
+
+function portablePathIdentity(value) {
+  return value.normalize('NFC').toLowerCase();
+}
+
+/** Validates the complete committed tree before any archive bytes are opened. */
+export function validateSourceTreeEntries(entries) {
+  assert.ok(entries.length > 0, 'The selected Cafetera tree is empty.');
+  const exactPaths = new Set();
+  const portablePaths = new Map();
+
+  for (const entry of entries) {
+    assert.equal(
+      entry.type,
+      'blob',
+      `Unsupported Git object at ${entry.path}.`,
+    );
+    assert.ok(
+      entry.mode === '100644' || entry.mode === '100755',
+      `Unsupported Git mode ${entry.mode} at ${entry.path}.`,
+    );
+    assert.match(entry.objectId, /^[0-9a-f]{40}$/u);
+    assert.equal(entry.path, entry.path.normalize('NFC'));
+    assert.equal(path.posix.isAbsolute(entry.path), false);
+    assert.equal(entry.path.includes('\\'), false);
+    const segments = entry.path.split('/');
+    assert.ok(
+      segments.length > 0 &&
+        segments.every(
+          (segment) =>
+            segment.length > 0 && segment !== '.' && segment !== '..',
+        ),
+      `Unsafe source path ${entry.path}.`,
+    );
+    assert.equal(
+      exactPaths.has(entry.path),
+      false,
+      `Duplicate path ${entry.path}.`,
+    );
+    exactPaths.add(entry.path);
+
+    const portableIdentity = portablePathIdentity(entry.path);
+    const previous = portablePaths.get(portableIdentity);
+    assert.equal(
+      previous,
+      undefined,
+      `Portable path collision between ${previous} and ${entry.path}.`,
+    );
+    portablePaths.set(portableIdentity, entry.path);
+  }
+
+  return Object.freeze(
+    [...entries].sort((left, right) =>
+      Buffer.compare(Buffer.from(left.path), Buffer.from(right.path)),
+    ),
+  );
+}
+
+function readSourceTreeEntries(sourceRepository) {
+  const output = runCheckedBytes('git', [
+    '-C',
+    sourceRepository,
+    'ls-tree',
+    '-rz',
+    '--full-tree',
+    sourceLock.gitRevision,
+  ]);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const entries = [];
+  let start = 0;
+  for (let index = 0; index < output.length; index += 1) {
+    if (output[index] !== 0) continue;
+    const row = decoder.decode(output.subarray(start, index));
+    start = index + 1;
+    if (row.length === 0) continue;
+    const separator = row.indexOf('\t');
+    assert.notEqual(separator, -1, 'Malformed git ls-tree row.');
+    const [mode, type, objectId] = row.slice(0, separator).split(' ');
+    entries.push({
+      mode,
+      type,
+      objectId,
+      path: row.slice(separator + 1),
+    });
+  }
+  assert.equal(start, output.length, 'Unterminated git ls-tree output.');
+  return validateSourceTreeEntries(entries);
+}
+
+function gitBlobId(bytes) {
+  return createHash('sha1')
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest('hex');
+}
+
+async function readExtractedManifest(root, relative = '') {
+  const directory = path.join(root, relative);
+  const entries = await readdir(directory, { withFileTypes: true });
+  const manifest = [];
+  for (const entry of entries) {
+    const childRelative = relative
+      ? path.posix.join(relative, entry.name)
+      : entry.name;
+    const childPath = path.join(root, childRelative);
+    const stats = await lstat(childPath);
+    if (stats.isDirectory()) {
+      manifest.push(...(await readExtractedManifest(root, childRelative)));
+      continue;
+    }
+    assert.equal(
+      stats.isFile(),
+      true,
+      `Unsafe extracted entry ${childRelative}.`,
+    );
+    const bytes = await readFile(childPath);
+    manifest.push({
+      mode: stats.mode & 0o111 ? '100755' : '100644',
+      objectId: gitBlobId(bytes),
+      path: childRelative,
+      type: 'blob',
+    });
+  }
+  return manifest;
+}
+
+async function verifyExtractedManifest(sourceRoot, expectedEntries) {
+  const actualEntries = validateSourceTreeEntries(
+    await readExtractedManifest(sourceRoot),
+  );
+  assert.deepEqual(actualEntries, expectedEntries);
+}
+
 /**
  * Exports the exact locked Cafetera Git object and supplies its temporary root.
  * The sibling checkout is only a lookup binding: its branch, dirty files, and
  * absolute path never become source identity or generated provenance.
  */
 export async function withSelectedCafetera(useSource) {
-  assert.equal(sourceLock.schema, 'gamecarry.cafetera-source-lock@1');
-  assert.match(sourceLock.gitRevision, /^[0-9a-f]{40}$/u);
-  assert.match(sourceLock.gitTree, /^[0-9a-f]{40}$/u);
-
   const sourceRepository = process.env.CAFETERA_SOURCE_REPOSITORY
     ? path.resolve(process.env.CAFETERA_SOURCE_REPOSITORY)
     : path.resolve(projectRoot, '../cafetera');
@@ -58,6 +238,7 @@ export async function withSelectedCafetera(useSource) {
   assert.equal(selectedCommit, sourceLock.gitRevision);
   assert.equal(selectedTree, sourceLock.gitTree);
   assert.equal(runChecked('haxe', ['--version']), sourceLock.haxeVersion);
+  const expectedEntries = readSourceTreeEntries(sourceRepository);
 
   const temporaryRoot = await mkdtemp(
     path.join(tmpdir(), 'gamecarry-cafetera-source-'),
@@ -77,6 +258,7 @@ export async function withSelectedCafetera(useSource) {
       sourceLock.gitRevision,
     ]);
     runChecked('tar', ['-xf', archivePath, '-C', sourceRoot]);
+    await verifyExtractedManifest(sourceRoot, expectedEntries);
     return await useSource(sourceRoot);
   } finally {
     await rm(temporaryRoot, { force: true, recursive: true });

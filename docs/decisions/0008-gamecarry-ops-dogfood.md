@@ -93,19 +93,39 @@ without pretending that a workstation is a server deployable.
 object. The local checkout is only a binding; its path and uncommitted work do
 not enter source identity.
 
-The fixture proves these public type surfaces are available:
+The fixture emits a canonical inventory of the selected record fields and public
+schema/codec signatures, rather than merely importing type names. A field or
+signature change therefore changes the locked compatibility digest.
+`tools/cafetera-contract/surface-inventory.json` records the exact source, test,
+and documentation evidence behind each classification.
+
+The selected revision contains:
 
 - protocol `Action`, `Artifact`, and `Receipt` envelopes;
 - workspace locks, locked module sources, and local source-binding codecs;
 - infra profile and provider-binding schemas;
 - action-host target/attempt descriptors;
 - the pure target-scoped effect-policy evaluator;
-- deploy, health, rollback, build, tool, and devbox schemas;
+- implemented no-effect deploy, health, rollback, build, tool, and devbox
+  schemas;
 - generated-artifact lineage; and
 - repository-relative materialization plans.
 
-This is compile-time compatibility evidence, not proof that the contracts are
-sufficient for every later GameCarry operation.
+The inventory also records important limits rather than treating every document
+as implemented code:
+
+- action-host descriptors and generated-artifact lineage are implemented, but
+  their selected-revision architecture documents still contain stale
+  future/spec-only posture language;
+- native operations execution, provider mutation, tool installation, and
+  workstation convergence are absent;
+- release, OTA, and store intents are documentation-only; and
+- the materialization surface is a narrow repository-relative plan/action
+  contract, not a general native filesystem executor.
+
+This remains compile-time API compatibility evidence. Cafetera's own tests own
+the behavior behind those signatures, and neither the fixture nor a successful
+codec call would prove a deployment, health result, or native effect.
 
 ## Product-local seams retained deliberately
 

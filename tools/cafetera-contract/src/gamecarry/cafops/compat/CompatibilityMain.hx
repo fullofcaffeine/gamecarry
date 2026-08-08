@@ -1,18 +1,10 @@
 package gamecarry.cafops.compat;
 
-import caf.materialize.MaterializeFilesPlan;
-import caf.module.LocalSourceBindings;
 import caf.module.LocalSourceBindingsWire;
-import caf.module.LockedModuleSource;
-import caf.module.WorkspaceLock;
 import caf.module.WorkspaceLockWire;
 import caf.protocol.Action;
-import caf.protocol.Artifact;
-import caf.protocol.Receipt;
 import caf.protocol.SchemaRef;
-import caf.system.action_host.ActionHostAdapterAttemptPlan;
 import caf.system.action_host.ActionHostSchema;
-import caf.system.action_host.ActionHostTarget;
 import caf.system.effect_policy.EffectPolicyApproval;
 import caf.system.effect_policy.EffectPolicyContracts.evaluateEffectPolicy;
 import caf.system.effect_policy.EffectPolicyDecision;
@@ -53,7 +45,38 @@ class CompatibilityMain {
 			"protocol.receipt=typed",
 			"materialize.files-plan=typed",
 			"module.locked-source=typed",
-			"effect-policy.evaluate=typed"
+			effectPolicyEvaluatorSignature(),
+			ContractShape.describe("caf.protocol.Action"),
+			ContractShape.describe("caf.protocol.Artifact"),
+			ContractShape.describe("caf.protocol.Receipt"),
+			ContractShape.describe("caf.materialize.MaterializeFilesPlan"),
+			ContractShape.describe("caf.materialize.MaterializeFilesActionContract"),
+			ContractShape.describe("caf.module.LockedModuleSource"),
+			ContractShape.describe("caf.module.WorkspaceLock"),
+			ContractShape.describe("caf.module.WorkspaceLockWire"),
+			ContractShape.describe("caf.module.LocalSourceBindings"),
+			ContractShape.describe("caf.module.LocalSourceBindingsWire"),
+			ContractShape.describe("caf.system.action_host.ActionHostTarget"),
+			ContractShape.describe("caf.system.action_host.ActionHostAdapterAttemptPlan"),
+			ContractShape.describe("caf.system.action_host.ActionHostSchema"),
+			ContractShape.describe("caf.system.effect_policy.EffectPolicyRule"),
+			ContractShape.describe("caf.system.effect_policy.EffectPolicyApproval"),
+			ContractShape.describe("caf.system.effect_policy.EffectPolicySatisfier"),
+			ContractShape.describe("caf.system.effect_policy.EffectPolicyDecision"),
+			ContractShape.describe("caf.system.generated_artifact_lineage.GeneratedArtifactLineage"),
+			ContractShape.describe("caf.system.generated_artifact_lineage.GeneratedArtifactLineageSchema"),
+			ContractShape.describe("caf.system.infra_profile.InfraProfile"),
+			ContractShape.describe("caf.system.infra_profile.InfraProfileSchema"),
+			ContractShape.describe("caf.system.infra_provider_binding.InfraProviderBinding"),
+			ContractShape.describe("caf.system.infra_provider_binding.InfraProviderBindingSchema"),
+			ContractShape.describe("caf.system.ops_intent.OpsDeployIntent"),
+			ContractShape.describe("caf.system.ops_intent.OpsHealthCheckIntent"),
+			ContractShape.describe("caf.system.ops_intent.OpsRollbackIntent"),
+			ContractShape.describe("caf.system.ops_intent.OpsBuildProfile"),
+			ContractShape.describe("caf.system.ops_intent.OpsIntentSchema"),
+			ContractShape.describe("caf.system.tool_plan.ToolPlan"),
+			ContractShape.describe("caf.system.tool_plan.DevboxProfile"),
+			ContractShape.describe("caf.system.tool_plan.ToolPlanSchema")
 		];
 
 		Sys.println(inventory.join("\n"));
@@ -63,44 +86,10 @@ class CompatibilityMain {
 		return label + "=" + schema.id.toString() + "@" + schema.version;
 	}
 
-	static function acceptAction(value:Action):Action {
-		return value;
+	static function effectPolicyEvaluatorSignature():String {
+		final evaluator:(Action, Array<EffectPolicyRule>, Array<EffectPolicyApproval>, Array<EffectPolicySatisfier>)->EffectPolicyDecision =
+			evaluateEffectPolicy;
+		return evaluator == null ? "effect-policy.evaluate=missing" : "effect-policy.evaluate=typed";
 	}
 
-	static function acceptArtifact(value:Artifact):Artifact {
-		return value;
-	}
-
-	static function acceptReceipt(value:Receipt):Receipt {
-		return value;
-	}
-
-	static function acceptMaterializePlan(value:MaterializeFilesPlan):MaterializeFilesPlan {
-		return value;
-	}
-
-	static function acceptLockedSource(value:LockedModuleSource):LockedModuleSource {
-		return value;
-	}
-
-	static function acceptWorkspaceLock(value:WorkspaceLock):WorkspaceLock {
-		return value;
-	}
-
-	static function acceptLocalBindings(value:LocalSourceBindings):LocalSourceBindings {
-		return value;
-	}
-
-	static function acceptActionHostTarget(value:ActionHostTarget):ActionHostTarget {
-		return value;
-	}
-
-	static function acceptActionHostAttempt(value:ActionHostAdapterAttemptPlan):ActionHostAdapterAttemptPlan {
-		return value;
-	}
-
-	static function decideEffects(action:Action, rules:Array<EffectPolicyRule>, approvals:Array<EffectPolicyApproval>,
-			satisfiers:Array<EffectPolicySatisfier>):EffectPolicyDecision {
-		return evaluateEffectPolicy(action, rules, approvals, satisfiers);
-	}
 }

@@ -14,10 +14,20 @@ Git tree, Haxe version, and expected fixture digest. It contains no checkout
 path.
 
 The verifier needs a local Git repository containing the selected commit. That
-repository is only a machine-local binding. By default it uses the sibling
-`../cafetera` checkout; set `CAFETERA_SOURCE_REPOSITORY` to use another local
-repository. The verifier exports the pinned commit into a temporary directory,
-so unrelated edits in the local checkout cannot enter the proof.
+repository is only a machine-local object lookup. By default it uses the sibling
+`../cafetera` checkout; set `CAFETERA_SOURCE_REPOSITORY` to use another local or
+bare repository.
+
+A dirty lookup worktree is allowed deliberately. The verifier resolves and
+exports the exact locked Git object, so modified and untracked working-tree
+files cannot enter the proof. Before extraction it inventories the committed
+tree and rejects symlinks, submodules, special modes, unsafe paths, non-NFC
+names, and portable case collisions. After extraction it checks every regular
+file's Git blob ID and executable mode against that inventory.
+
+The lock itself is closed canonical JSON. Unknown or duplicate keys, alternate
+spellings, path-bearing additions, and malformed values fail before source
+selection.
 
 ## Run it
 
@@ -25,9 +35,21 @@ so unrelated edits in the local checkout cannot enter the proof.
 pnpm test:cafetera-contract
 ```
 
-The command performs two cold Haxe interpreter compilations and requires their
-canonical output to match the digest in the lock. It fails before compilation if
-the commit, tree, or Haxe version differs.
+The command first runs negative controls for malformed locks and unsafe Git tree
+entries. It then performs two cold Haxe interpreter compilations and requires
+their canonical output to match the digest in the lock. It fails before
+compilation if the commit, tree, extracted manifest, or Haxe version differs.
+
+The fixture emits the actual fields of selected record types and the public
+signatures of selected schema/codec classes. A renamed `Action` field or changed
+codec signature therefore changes the proof. The digest also binds the ordered
+classpath list and the verifier, negative tests, inventory, macro, and fixture
+source—not only the compiler's stdout.
+
+`surface-inventory.json` separately records which selected-revision surfaces are
+implemented, narrow or no-effect only, documentation-mismatched, docs-only, or
+absent. This keeps a compiled schema distinct from a native adapter or completed
+operations framework.
 
 The fixture covers:
 
@@ -42,3 +64,7 @@ The fixture covers:
 The test intentionally does not reuse Cafetera's application-public-action
 planner for deployment. GameCarry needs a product-local operations planner whose
 input is the future typed GameCarry change plan.
+
+This is API compatibility evidence. Cafetera's own tests remain authoritative
+for codec, planner, evaluator, and conformance behavior; GameCarry does not copy
+those suites into this repository.
