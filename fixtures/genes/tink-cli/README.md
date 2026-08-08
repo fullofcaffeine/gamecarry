@@ -21,10 +21,12 @@ pnpm exec tsc -p fixtures/genes/tink-cli/tsconfig.json --pretty false
 ```
 
 GameCarry pins Genes 1.39.0 to the authoritative
-[PR #127](https://github.com/fullofcaffeine/genes-ts/pull/127) squash merge
-`ea0aaa046638b36506b26ee87d2078a347647bb9`. That merge proves the canonical
-module-level React component used by the browser application. It also retains
-the reviewed Haxe 4.3.7 JavaScript stdlib override from
+[PR #132](https://github.com/fullofcaffeine/genes-ts/pull/132) squash merge
+`6bc5e5dd32becf39aff7ae7f11ece6b7c62d4f13`. That merge makes retained nested HXX
+properties readable without changing their evaluation schedule. It also includes
+[PR #127](https://github.com/fullofcaffeine/genes-ts/pull/127), which proves the
+canonical module-level React component used by the browser application, and
+retains the reviewed Haxe 4.3.7 JavaScript stdlib override from
 [PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110), preserving the
 official module's `-dce std` behavior from its packaged location, and includes
 the direct-module-function contract from
@@ -787,8 +789,8 @@ the correction applies to exactly the standard library Genes actually types.
 
 ### Downstream result
 
-GameCarry pins the authoritative PR #127 squash merge
-`ea0aaa046638b36506b26ee87d2078a347647bb9` through Lix. The package still
+GameCarry pins the authoritative PR #132 squash merge
+`6bc5e5dd32becf39aff7ae7f11ece6b7c62d4f13` through Lix. The package still
 contains the PR #110 stdlib correction exercised here: PR #108 first changes the
 strict fixture from exactly two diagnostics to zero by removing only the two
 `haxe/io/Bytes.ts` `TS2345` reports. PR #110 then preserves that clean result

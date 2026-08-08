@@ -70,9 +70,30 @@ final passState = useState(1);
 ```
 
 remains native React state and recognizable TSX. Genes currently retains a small
-typed HXX property carrier while validating the imported component. Its removal
-is tracked separately by Bead `gc-d5s.1.9`; this application does not patch or
-hide generated output.
+property object because the imported `Slot` properties must be evaluated before
+its child elements. The object is now ordinary TSX scaffolding:
+
+```tsx
+const slotProps = {
+  className: 'verify-action',
+  onClick: runVerification,
+};
+const slot = (
+  <Slot className={slotProps.className} onClick={slotProps.onClick}>
+    {/* child elements */}
+  </Slot>
+);
+```
+
+The temporary does not mean that every `<Slot ...>` compiles to a separate
+`const props`. Genes keeps it only when Haxe's evaluated order requires a value
+to exist before later children are created. Before the retained-props fix, the
+same temporary exposed compiler-only linked fields such as `__genesJsxPropValue`
+in generated TSX. The merged compiler now changes that safe single-consumer case
+to normal property names, while keeping the temporary and therefore the runtime
+order. If the object is shared, malformed, or used in an unsupported way, Genes
+leaves the internal representation alone rather than guessing that a rewrite is
+safe.
 
 ## Why the component is a module function
 
@@ -110,9 +131,18 @@ it for this TSX build, so neither the component nor `Main` needs
 define.
 
 This change deliberately does not promise that every generated expression has
-already reached final handwritten formatting. State-tuple projection, nested
-imported-HXX cleanup, and deterministic JSX layout are separate compiler
-improvements with their own semantic and runtime tests.
+already reached final handwritten formatting. State-tuple projection and
+deterministic JSX layout are separate compiler improvements with their own
+semantic and runtime tests.
+
+## Reviewed Genes pin
+
+GameCarry consumes the reviewed squash merge of Genes
+[PR #132](https://github.com/fullofcaffeine/genes-ts/pull/132), commit
+`6bc5e5dd32becf39aff7ae7f11ece6b7c62d4f13` with Git tree
+`0b94378d69714a12f07cfa6359d2f7965b97d328`. The Lix descriptor and
+`config/toolchain.json` both name that immutable commit; a sibling checkout or
+branch name is never dependency authority.
 
 ## shadcn/ui and Radix
 
