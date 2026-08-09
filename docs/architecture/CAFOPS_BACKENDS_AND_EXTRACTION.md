@@ -5,9 +5,9 @@ adapters without making any of them the source of truth. It also records which
 parts are candidates for a later Cafetera module.
 
 The current implementation does **not** deploy a server. It proves typed intent,
-deterministic plans and generated candidates, a bounded local bootstrap, and
-read-only developer-environment reporting. Beads records the live status of the
-later apply work.
+deterministic plans, secure action admission, immutable action evidence, a
+bounded local bootstrap, and read-only developer-environment reporting. Beads
+records the live status of the later apply work.
 
 ## The short version
 
@@ -46,6 +46,42 @@ reviewed Haxe/CML intent
 
 The graph or status screen is a rebuildable explanation of this evidence. It
 cannot approve, execute, or prove an operation.
+
+### What admission means
+
+Suppose an operator wants to publish release `A` to server `B`. A login alone
+does not permit that operation. A matching approval string alone does not permit
+it either.
+
+Cafops accepts the attempt only after these checks succeed:
+
+1. The authentication adapter reports one active, verified session.
+2. Product policy grants that operator the required operations permission.
+3. The approval names the same actor, plan, target, observation, artifacts, and
+   effects.
+4. Cafetera effect policy permits every effect on that exact target.
+
+The result is a `BoundedAttemptPlan`. This record permits one adapter attempt
+with one idempotency key. It does not state that the attempt started, completed,
+or changed the server.
+
+### What durable evidence means
+
+Before an adapter starts, the native store publishes one exclusive claim. Two
+processes cannot create two different histories for the same action and
+idempotency key.
+
+During the attempt, the store accepts events in sequence and stores artifacts by
+their content digest. It rejects changed duplicates, symbolic links, unlisted
+event files, obvious credentials, and machine-local paths.
+
+At completion, the product validator checks the full action, effect, artifact,
+actor, plan, approval, and output relationship. Cafetera then creates one
+canonical terminal bundle that can rebuild the action result.
+
+If a claim exists without a valid terminal bundle, a retry reports
+`recovery-required`. This status means that Cafops must observe the target. It
+does not mean that no effect occurred.
 
 ## What each layer owns
 
@@ -147,20 +183,23 @@ Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
 
 ## Current implementation status
 
-| Capability                                                         | Current state                                           |
-| ------------------------------------------------------------------ | ------------------------------------------------------- |
-| GameCarry topology and operations CML                              | Implemented and deterministically validated             |
-| Desired state, target observation, and change planning             | Implemented as pure product-local Haxe                  |
-| Structural plan-bound approval candidate                           | Implemented; it does not authenticate the claimed actor |
-| Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates                 |
-| Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                           |
-| Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect       |
-| `cafops dev setup/inspect/plan/verify`                             | Implemented; ambient PATH tools remain unverified       |
-| General Caf Action/event/effect/terminal-receipt path              | Not implemented                                         |
-| Ansible host apply                                                 | Not implemented                                         |
-| Pulumi provider apply                                              | Not implemented and not yet required                    |
-| Disposable server apply, second-apply proof, rollback, and destroy | Not implemented                                         |
-| DNS/TLS staging and production cutover                             | Not implemented                                         |
+| Capability                                                         | Current state                                       |
+| ------------------------------------------------------------------ | --------------------------------------------------- |
+| GameCarry topology and operations CML                              | Implemented and deterministically validated         |
+| Desired state, target observation, and change planning             | Implemented as pure product-local Haxe              |
+| Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission |
+| Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates             |
+| Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                       |
+| Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect   |
+| `cafops dev setup/inspect/plan/verify`                             | Implemented. Ambient PATH tools remain unverified   |
+| Bounded Caf Action and target-scoped effect-policy admission       | Implemented as pure product-local Haxe              |
+| Event, artifact, effect-receipt, and terminal-bundle validation    | Implemented with Cafetera protocol contracts        |
+| Native exclusive claim and immutable action-run store              | Implemented. Full crash recovery remains GCOPS-8    |
+| Public Cafops apply command and native mutation adapter            | Not implemented                                     |
+| Ansible host apply                                                 | Not implemented                                     |
+| Pulumi provider apply                                              | Not implemented and not yet required                |
+| Disposable server apply, second-apply proof, rollback, and destroy | Not implemented                                     |
+| DNS/TLS staging and production cutover                             | Not implemented                                     |
 
 ## What may later belong in Cafetera
 

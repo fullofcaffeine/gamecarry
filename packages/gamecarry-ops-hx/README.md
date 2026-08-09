@@ -33,10 +33,30 @@ candidate reusable seam without pretending it is already a Cafetera framework:
   and validity window.
 
 That approval is a pure structural candidate, not proof of identity or
-permission. A future trusted action host must authenticate the actor, admit the
-approval through policy, and bind the resulting authority to the attempted Caf
-`Action`. This package deliberately cannot turn a matching string into
-permission to mutate a machine.
+permission. GCOPS-6 now admits it through a separate security path:
+
+```text
+verified login session
+  -> product permission
+  -> exact plan-bound approval
+  -> bounded Caf Action
+  -> target-scoped Caf effect policy
+```
+
+For example, an operator can approve one exact static-release plan for one exact
+server. Cafops rejects the request if the session expired, the actor changed,
+the plan changed, or the effect list changed. The same rejection occurs when a
+native adapter is available but policy did not permit its effect.
+
+An admitted `BoundedAttemptPlan` is permission to start one bounded attempt. It
+is not proof that an adapter ran or that the server changed. The plan has no
+command, path, environment, provider ID, credential, or open metadata object.
+
+The evidence validator then requires the same action, actor identity, effects,
+plan digest, approval digest, artifacts, and terminal output. It uses Cafetera's
+generic event, artifact, effect-receipt, receipt, replay, and canonical bundle
+contracts. A deterministic guard rejects obvious credentials and machine-local
+paths before any event or artifact can enter durable storage.
 
 The desired-state schema calls the reviewed thing a `subjectRef`. A static-site
 deployment supplies its deployable ID; devbox convergence supplies the exact Caf
@@ -100,6 +120,13 @@ round-trips untrusted wire data, and runs a systematic property-mutation matrix.
 Those mutations prove that stale evidence, forged artifacts, target drift,
 changed workspace or implementation input, changed artifact or effects, and
 expired or mismatched approval all fail closed.
+
+The action fixture authenticates a typed operator, applies the product
+permission rule, admits one exact approval, and lowers it to a Caf `Action`. It
+also creates and replays one canonical terminal evidence bundle. Negative
+fixtures cover expired sessions, changed actors, unknown effects, stale approval
+input, mismatched events and receipts, missing lineage, and unsafe durable text.
+The fixture proves that adapter availability never grants permission.
 
 It also creates desired devbox tools and matching/mismatching evidence fixtures
 twice, round-trips both untrusted wire shapes, proves fully admitted matching

@@ -51,10 +51,27 @@ The reports contain semantic IDs, digests, versions, and freshness facts. They
 do not contain local paths, commands, credentials, or a deployment/readiness
 receipt.
 
-There is deliberately no `dev apply` command yet. GCOPS-6 must first supply the
-closed Caf `Action`, authenticated and exact plan-bound approval, effect
-ceiling, append-only events, immutable artifacts, terminal receipt, and
-independent postcondition validation. Until those authorities exist,
+There is deliberately no `dev apply` command yet. GCOPS-6 supplies the security
+and evidence foundation for that future command, but it does not supply a host
+adapter.
+
+The pure core now admits an authenticated operator, a product permission, and
+one exact approval. It then creates a bounded Caf `Action` and applies
+target-scoped effect policy. Availability of Ansible, Pulumi, or another adapter
+never grants permission.
+
+The native `ActionRunStore` records one action lifecycle in a disposable or
+configured state root. It publishes an exclusive claim before an adapter can
+start. It then stores append-only events, content-addressed artifacts, and one
+canonical terminal evidence bundle.
+
+An exact retry with a terminal bundle returns the stored result. A claim with no
+valid terminal bundle reports `recovery-required`. Cafops must inspect the
+native target before it can decide whether to resume or recover. It never starts
+a blind second attempt.
+
+This store is not connected to a public apply command. GCOPS-7 must add the
+bounded Ansible adapter and independent server observations. Until then,
 `cafops dev apply` fails as an unknown command instead of offering a shell or
 optimistic installer shortcut.
 
@@ -76,20 +93,26 @@ reports do not leak native paths, and the unimplemented apply boundary stays
 closed. A setup failure is reported as possibly partial rather than falsely
 claiming no effect.
 
+The same test compiles the action store from Haxe to strict TypeScript. It
+proves exclusive claims, exact retries, interruption handling, event order,
+immutable artifact bytes, terminal reuse, and symbolic-link rejection. It also
+rejects secret-like durable evidence, extra event files, and a corrupt terminal
+record before those records can authorize another attempt.
+
 ## Extraction boundary
 
 The app owns native process APIs, machine-local bindings, CLI lifecycle, and
 GameCarry policy. Those do not automatically move to Cafetera.
 
-The candidate reusable seams live in the pure package: canonical devbox
-toolset/inspection schemas, deterministic convergence planning, structurally
-exact approval binding, and generated-artifact lineage. The current approval
-record binds a claimed actor and exact digests; it does not authenticate that
-actor or grant mutation authority. General action, identity admission, and
-receipt validation are deliberately deferred to GCOPS-6. After a second real
-product passes the same conformance corpus and one additive evolution, a focused
-Cafetera pull request may move only the product-neutral seam. GameCarry tool
-versions, IDs, topology, paths, adapters, and operator policy remain here.
+The candidate reusable seams live in the pure package. They include the devbox
+schemas, deterministic planning, exact approval admission, action lowering,
+effect-policy composition, and evidence validation. The native immutable-store
+pattern is also a candidate after recovery work proves its full lifecycle.
+
+After a second real product passes the same conformance corpus and one additive
+evolution, a focused Cafetera pull request can move only the product-neutral
+seam. GameCarry tool versions, IDs, topology, paths, adapters, and operator
+policy remain here.
 
 The repository-wide
 [backend and extraction contract](../../docs/architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
