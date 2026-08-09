@@ -200,17 +200,21 @@ They may admit an exact managed executable or a separately trusted bounded
 adapter; otherwise the tool remains absent/unverified and planning reports the
 missing evidence honestly.
 
-## Extraction gate
+## Cafetera contribution and extraction gates
 
-Extraction is progressive. As soon as GameCarry proves one genuinely neutral
-missing seam with a real composition and fail-closed fixtures, that seam may
-move through a focused pull request in Cafetera's private repository. After the
-PR merges, GameCarry updates its exact Cafetera commit/tree lock, reruns the
-compatibility and downstream CML evidence, and deletes the local candidate. This
-keeps GameCarry as the testing ground without accumulating a second framework.
+Contributing a missing neutral Cafetera contract and extracting existing
+GameCarry implementation are different operations.
 
-Promoting or presenting the complete operations framework as a settled reusable
-module still requires all of the following:
+As soon as one real GameCarry composition proves a genuinely neutral missing
+contract with fail-closed fixtures, that contract may be added through a focused
+pull request in Cafetera's private repository. This is a dependency
+contribution, not promotion of the GameCarry operations framework. After the PR
+merges, GameCarry updates its exact Cafetera commit/tree lock, reruns the
+compatibility and downstream CML evidence, and removes any superseded local
+bridge.
+
+Moving existing GameCarry implementation—whether one seam or a larger operations
+module—into Cafetera requires all of the following:
 
 - a second real non-GameCarry consumer;
 - one meaningful product or host variation;
@@ -219,7 +223,7 @@ module still requires all of the following:
   tests without product conditionals;
 - a product-neutrality scan; and
 - a mechanical move/import/schema migration that leaves a smaller GameCarry
-  wrapper.
+  wrapper and acceptance of the authority boundary by the Cafetera owner.
 
 GameCarry topology, domains, routes, bindings, credentials, approvers, rollout
 windows, health policy, release policy, and production operations remain
