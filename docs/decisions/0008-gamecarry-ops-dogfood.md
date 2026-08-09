@@ -171,6 +171,13 @@ to read-only probes, the secret boundary, orchestration, evidence, and receipt
 validation. The separate developer bootstrap is an explicit local effect and
 does not imply deployment authority.
 
+The maintained
+[backend and extraction contract](../architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
+defines the complete authority flow. Ansible is the first host backend. Pulumi
+is added only for an actual provider-managed resource requirement; it is not a
+mandatory layer. Neither backend may mint approval, expand the effect ceiling,
+or turn its own exit status into a verified Cafops outcome.
+
 ## Devbox bootstrap boundary
 
 The planned tiny stage-zero shell launcher will exist only to acquire the

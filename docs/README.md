@@ -11,6 +11,9 @@
   non-evidence behind that decision.
 - [Package and authority ownership](architecture/PACKAGE_OWNERSHIP.md) — where
   semantics, platform facts, effects, and compiler work belong.
+- [Cafops backends and Cafetera extraction](architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
+  — how Ansible, optional Pulumi, native verification, receipts, and later
+  product-neutral extraction fit together.
 - [Threat model](threat-model/THREAT_MODEL.md) — assets, boundaries, required
   controls, truthful outcome states, and validation evidence.
 - [Clean-build and CI contract](CI.md) — deterministic local/hosted gates.

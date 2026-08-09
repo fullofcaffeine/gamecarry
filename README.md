@@ -59,7 +59,10 @@ pnpm dev:ops -- dev plan
 
 This product-local split is the test bed for a later Cafetera module. Only a
 product-neutral seam proven by a second real consumer moves to Cafetera;
-GameCarry topology, versions, paths, effects, and operator policy stay here.
+GameCarry topology, versions, paths, effects, and operator policy stay here. The
+[backend and extraction contract](docs/architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
+explains why Ansible is the first host backend, when Pulumi is appropriate, and
+why Cafops must verify backend results independently.
 
 ## Project authority
 

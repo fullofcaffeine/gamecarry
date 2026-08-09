@@ -90,3 +90,8 @@ receipt validation are deliberately deferred to GCOPS-6. After a second real
 product passes the same conformance corpus and one additive evolution, a focused
 Cafetera pull request may move only the product-neutral seam. GameCarry tool
 versions, IDs, topology, paths, adapters, and operator policy remain here.
+
+The repository-wide
+[backend and extraction contract](../../docs/architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
+defines Ansible as the first host backend, keeps Pulumi optional for real
+provider resources, and records which pure seams may later move to Cafetera.

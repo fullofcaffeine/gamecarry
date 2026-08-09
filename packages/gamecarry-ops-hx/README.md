@@ -161,3 +161,8 @@ namespace/API move plus conformance-fixture reuse, not a planner redesign.
 
 The complete operations framework is not considered reusable until a second real
 product and an additive schema evolution pass the same conformance suite.
+
+See the
+[backend and extraction contract](../../docs/architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
+for the exact Ansible/Pulumi/native-adapter authority split and the mechanical
+Cafetera promotion process.

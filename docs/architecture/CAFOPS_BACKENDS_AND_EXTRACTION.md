@@ -1,0 +1,216 @@
+# Cafops backends and Cafetera extraction
+
+This document explains how Cafops may use Ansible, Pulumi, and small native
+adapters without making any of them the source of truth. It also records which
+parts are candidates for a later Cafetera module.
+
+The current implementation does **not** deploy a server. It proves typed intent,
+deterministic plans and generated candidates, a bounded local bootstrap, and
+read-only developer-environment reporting. Beads records the live status of the
+later apply work.
+
+## The short version
+
+- **Ansible is the first host-mutation backend.** It will configure one Linux
+  server, stage an immutable release, install nginx configuration, and switch
+  the active release.
+- **Pulumi is optional.** Add it only when Cafops must provision a host or
+  manage provider resources such as DNS, certificates, or object storage.
+- **Cafops remains the authority.** It owns the typed plan, authenticated
+  approval admission, effect limits, evidence requirements, receipts, and
+  truthful outcome.
+- **Independent probes verify the result.** An Ansible or Pulumi exit code is
+  evidence from an attempted effect; it is not proof that the deployment is
+  healthy.
+
+## One authority flow
+
+```text
+reviewed Haxe/CML intent
+  -> canonical desired state
+  -> fresh admitted observation
+  -> deterministic change plan
+  -> generated and digest-locked backend inputs
+  -> preview evidence
+  -> authenticated approval of the exact plan, target, and effects
+  -> bounded Caf Action
+  -> Ansible, Pulumi, or native adapter attempt
+  -> append-only events and immutable evidence
+  -> independent postcondition observations
+  -> validated terminal receipt and truthful outcome
+```
+
+The graph or status screen is a rebuildable explanation of this evidence. It
+cannot approve, execute, or prove an operation.
+
+## What each layer owns
+
+| Layer                  | Owns                                                                                                            | Must not claim                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Product CML            | Apps, relationships, intended origin and routes, requirements, and policy references                            | Live server/provider state, credentials, or successful execution                  |
+| Pure Cafops core       | Canonical schemas, desired/observed diff, effect ceiling, deterministic backend inputs, and evidence validation | Filesystem, process, network, provider, or secret authority                       |
+| Action host            | Authenticated operator identity, exact approval admission, idempotency, and lifecycle orchestration             | An effect outside the approved plan or a result it did not observe                |
+| Ansible/Pulumi adapter | One bounded native attempt using exact generated inputs                                                         | Permission, broader desired state, independent health, or a Caf receipt by itself |
+| Native observer        | File digests, nginx checks, HTTP/DNS/TLS observations, freshness, and provenance                                | That an attempted change caused every observed fact                               |
+| Receipt validator      | A scoped outcome supported by the exact action, effect, artifact, and observation evidence                      | Facts outside the receipt's cited scope                                           |
+
+## Ansible: first host backend
+
+The first disposable-server proof will use generated, locked Ansible inputs for
+bounded host work such as:
+
+- admitting the expected Linux/nginx prerequisites;
+- creating the product-owned release directories;
+- transferring and verifying one immutable static release;
+- installing the reviewed nginx site configuration;
+- switching the active release atomically; and
+- reloading nginx only after its native configuration check succeeds.
+
+The authored CML contains no `command`, `shell`, `argv`, SSH user, host path, or
+inventory bag. The adapter owns fixed native commands and machine-local
+bindings. Its generated playbook digest, inventory-binding digest, output, and
+exit status become redacted evidence.
+
+Ansible `check`/`diff` is a preview, not approval. Ansible reporting `ok` or
+`changed` is not a health receipt. Cafops must separately verify deployed file
+digests, nginx configuration, local Host-header responses, and external HTTPS
+before it can say `verified`.
+
+## Pulumi: optional provider backend
+
+Pulumi is not required merely because Cafops is an operations tool. Add it only
+when a real plan needs provider-managed resources, for example:
+
+- creating or replacing the disposable/production host;
+- DNS records;
+- provider-managed certificates;
+- object storage; or
+- another reviewed cloud resource.
+
+If added, Pulumi will receive a closed, generated projection of one approved
+change plan. Its stack state and preview will be native backend evidence, not
+authored CML, approval, or receipt truth. Provider IDs, account/zone
+identifiers, credentials, and local state paths remain native bindings and
+redacted observations.
+
+DNS, TLS, host provisioning, and static release publication remain separate Caf
+actions with separate effect scopes. A successful Pulumi operation must not
+silently authorize the later Ansible deployment.
+
+If the first production slice uses a pre-existing host and a smaller bounded
+DNS/TLS adapter, Pulumi remains absent. We should not add it only to make the
+architecture look more complete.
+
+## Small native adapters
+
+Native GameCarry code initially complements the generated backends instead of
+reimplementing them. Its useful responsibilities are:
+
+- resolve a symbolic secret at the last trusted boundary;
+- calculate and compare file/artifact digests;
+- validate native nginx configuration;
+- make local and external HTTP/DNS/TLS observations;
+- persist append-only events, immutable artifacts, and terminal receipts; and
+- render the exact manual/debug procedure for an operator.
+
+There is no public `run`, `exec`, `shell`, or arbitrary remote-command action. A
+new native mutation requires its own closed input, effect ceiling, negative
+fixtures, failure outcomes, independent postcondition check, and receipt
+contract.
+
+## Rules every backend must obey
+
+An admitted backend must:
+
+1. receive an exact plan, target, artifact set, and effect ceiling;
+2. run only after an unexpired authenticated approval matches those exact
+   values;
+3. keep secrets out of CML, generated files, logs, events, artifacts, graph
+   projections, and receipts;
+4. emit append-only progress evidence without calling progress a terminal
+   result;
+5. preserve idempotency and report uncertainty after interruption instead of
+   repeating a possibly completed effect blindly;
+6. support an operator-readable native fallback using the same reviewed inputs;
+7. allow independent postcondition observation; and
+8. produce no `verified` or `rolled-back-and-verified` claim without the
+   matching fresh evidence.
+
+Cancellation means that a cancellation request was made. It does not prove an
+Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
+
+## Current implementation status
+
+| Capability                                                         | Current state                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------- |
+| GameCarry topology and operations CML                              | Implemented and deterministically validated             |
+| Desired state, target observation, and change planning             | Implemented as pure product-local Haxe                  |
+| Structural plan-bound approval candidate                           | Implemented; it does not authenticate the claimed actor |
+| Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates                 |
+| Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                           |
+| Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect       |
+| `cafops dev setup/inspect/plan/verify`                             | Implemented; ambient PATH tools remain unverified       |
+| General Caf Action/event/effect/terminal-receipt path              | Not implemented                                         |
+| Ansible host apply                                                 | Not implemented                                         |
+| Pulumi provider apply                                              | Not implemented and not yet required                    |
+| Disposable server apply, second-apply proof, rollback, and destroy | Not implemented                                         |
+| DNS/TLS staging and production cutover                             | Not implemented                                         |
+
+## What may later move to Cafetera
+
+GameCarry is the proving ground, not the permanent owner of every generic
+mechanic. A future focused Cafetera PR may move a seam when a second real
+product has proved the same contract.
+
+Likely extraction candidates include:
+
+- generic desired-state, observation, and change-plan relationships;
+- plan/target/effect-bound approval and action-attempt contracts;
+- backend capability and effect-ceiling vocabulary;
+- deterministic generated-artifact and lineage helpers;
+- generic evidence, receipt, idempotency, recovery, and outcome validators; and
+- the product-neutral conformance and failure-injection corpus.
+
+Backend extraction is a separate decision from pure-core extraction. A generic
+planner may move to Cafetera while GameCarry's Ansible, DNS, or TLS composition
+stays here. A native adapter moves only after two products use the same adapter
+contract and pass the same effect, receipt, failure, and idempotency tests.
+
+## What remains GameCarry-owned
+
+These are product or production decisions and do not become generic Cafetera
+vocabulary:
+
+- `gamecarry.f12.co`, `/`, `/download`, and application/deployable IDs;
+- GameCarry release contents, channels, retention, signing, and health markers;
+- selected tool versions and developer-environment policy;
+- production host, provider, DNS, TLS, and secret bindings;
+- provider and backend selection for a GameCarry environment;
+- effect policy, approvers, maintenance windows, and rollback disposition;
+- product runbooks, status wording, and incident decisions; and
+- Beads task state and GameCarry evidence retention.
+
+## Extraction gate and process
+
+Extraction requires all of the following:
+
+- a second non-GameCarry product runs a production-like disposable proof;
+- both products use the same canonical schema, planner, validator, and
+  conformance corpus without product conditionals;
+- one additive schema evolution works for both;
+- the candidate contains no GameCarry domain, route, ID, tool version, provider
+  choice, path, policy, or diagnostic wording;
+- the move is mechanical and leaves a smaller GameCarry wrapper; and
+- the Cafetera owner accepts the authority boundary.
+
+When the gate is met, make the change in a dedicated Cafetera worktree and
+private-repository pull request. After that PR is reviewed, green, and merged,
+GameCarry updates its exact Cafetera commit/tree lock, reruns the neutral
+compatibility fixture and affected product gates, and deletes the local
+duplicate. A sibling checkout path or unmerged branch never becomes durable
+identity.
+
+Until then, keep the implementation product-named as GameCarry Ops with the
+`cafops` executable. Designing for extraction means preserving clean authority
+seams and conformance tests; it does not mean publishing a generic framework
+before repeated use proves one.
