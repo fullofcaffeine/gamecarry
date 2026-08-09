@@ -138,11 +138,13 @@ semantic and runtime tests.
 ## Reviewed Genes pin
 
 GameCarry consumes the reviewed squash merge of Genes
-[PR #132](https://github.com/fullofcaffeine/genes-ts/pull/132), commit
-`6bc5e5dd32becf39aff7ae7f11ece6b7c62d4f13` with Git tree
-`0b94378d69714a12f07cfa6359d2f7965b97d328`. The Lix descriptor and
-`config/toolchain.json` both name that immutable commit; a sibling checkout or
-branch name is never dependency authority.
+[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136), commit
+`c9a406bd4c9308fcb806c5033b40ffb3951d3624` with Git tree
+`0606e3e04e3a2576460e37f872244bf74c05b676`. This pin also includes
+[PR #132](https://github.com/fullofcaffeine/genes-ts/pull/132), which owns the
+retained nested HXX props behavior exercised by this application. The Lix
+descriptor and `config/toolchain.json` both name that immutable commit; a
+sibling checkout or branch name is never dependency authority.
 
 ## shadcn/ui and Radix
 
