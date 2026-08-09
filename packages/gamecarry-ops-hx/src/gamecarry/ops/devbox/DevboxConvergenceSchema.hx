@@ -85,46 +85,61 @@ class DevboxConvergenceSchema {
 
 	public static function decodeToolset(value:WireValue):Outcome<DevboxToolset, Array<Diagnostic>> {
 		final diagnostics = validateToolset(value);
-		if (diagnostics.length > 0) return Err(diagnostics);
+		if (diagnostics.length > 0)
+			return Err(diagnostics);
 		return switch value {
 			case ObjectValue(fields): Ok({
-				id: idField(fields, "id"),
-				profileRef: idField(fields, "profileRef"),
-				platform: textField(fields, "platform"),
-				architecture: textField(fields, "architecture"),
-				bootstrapLockDigest: digestField(fields, "bootstrapLockDigest"),
-				tools: requirementArrayField(fields, "tools"),
-				provenance: provenanceArrayField(fields, "provenance")
-			});
-			case _: Err([DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-toolset must be an object")]);
+					id: idField(fields, "id"),
+					profileRef: idField(fields, "profileRef"),
+					platform: textField(fields, "platform"),
+					architecture: textField(fields, "architecture"),
+					bootstrapLockDigest: digestField(fields, "bootstrapLockDigest"),
+					tools: requirementArrayField(fields, "tools"),
+					provenance: provenanceArrayField(fields, "provenance")
+				});
+			case _: Err([
+					DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-toolset must be an object")
+				]);
 		}
 	}
 
 	public static function decodeInspection(value:WireValue):Outcome<DevboxInspection, Array<Diagnostic>> {
 		final diagnostics = validateInspection(value);
-		if (diagnostics.length > 0) return Err(diagnostics);
+		if (diagnostics.length > 0)
+			return Err(diagnostics);
 		return switch value {
 			case ObjectValue(fields): Ok({
-				id: idField(fields, "id"),
-				target: scopeField(fields, "target"),
-				targetFingerprint: digestField(fields, "targetFingerprint"),
-				platform: textField(fields, "platform"),
-				architecture: textField(fields, "architecture"),
-				observedAt: timestampField(fields, "observedAt"),
-				validUntil: timestampField(fields, "validUntil"),
-				tools: factArrayField(fields, "tools"),
-				provenance: provenanceArrayField(fields, "provenance")
-			});
-			case _: Err([DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-inspection must be an object")]);
+					id: idField(fields, "id"),
+					target: scopeField(fields, "target"),
+					targetFingerprint: digestField(fields, "targetFingerprint"),
+					platform: textField(fields, "platform"),
+					architecture: textField(fields, "architecture"),
+					observedAt: timestampField(fields, "observedAt"),
+					validUntil: timestampField(fields, "validUntil"),
+					tools: factArrayField(fields, "tools"),
+					provenance: provenanceArrayField(fields, "provenance")
+				});
+			case _: Err([
+					DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-inspection must be an object")
+				]);
 		}
 	}
 
 	public static function validateToolset(value:WireValue):Array<Diagnostic> {
 		final diagnostics:Array<Diagnostic> = [];
+		validateDurableValues(value, "gamecarry.ops.devbox-toolset", diagnostics);
 		validateNoDuplicateFields(value, "gamecarry.ops.devbox-toolset", codes(), diagnostics);
 		switch value {
 			case ObjectValue(fields):
-				final names = ["architecture", "bootstrapLockDigest", "id", "platform", "profileRef", "provenance", "tools"];
+				final names = [
+					"architecture",
+					"bootstrapLockDigest",
+					"id",
+					"platform",
+					"profileRef",
+					"provenance",
+					"tools"
+				];
 				validateAllowedFields(fields, names, "gamecarry.ops.devbox-toolset", codes(), diagnostics);
 				requireFields(fields, names, "gamecarry.ops.devbox-toolset", codes(), diagnostics);
 				validateCafIdValue(fieldValue(fields, "id"), "gamecarry.ops.devbox-toolset.id", codes(), diagnostics);
@@ -142,10 +157,21 @@ class DevboxConvergenceSchema {
 
 	public static function validateInspection(value:WireValue):Array<Diagnostic> {
 		final diagnostics:Array<Diagnostic> = [];
+		validateDurableValues(value, "gamecarry.ops.devbox-inspection", diagnostics);
 		validateNoDuplicateFields(value, "gamecarry.ops.devbox-inspection", codes(), diagnostics);
 		switch value {
 			case ObjectValue(fields):
-				final names = ["architecture", "id", "observedAt", "platform", "provenance", "target", "targetFingerprint", "tools", "validUntil"];
+				final names = [
+					"architecture",
+					"id",
+					"observedAt",
+					"platform",
+					"provenance",
+					"target",
+					"targetFingerprint",
+					"tools",
+					"validUntil"
+				];
 				validateAllowedFields(fields, names, "gamecarry.ops.devbox-inspection", codes(), diagnostics);
 				requireFields(fields, names, "gamecarry.ops.devbox-inspection", codes(), diagnostics);
 				validateCafIdValue(fieldValue(fields, "id"), "gamecarry.ops.devbox-inspection.id", codes(), diagnostics);
@@ -220,26 +246,29 @@ class DevboxConvergenceSchema {
 	static function validateRequirements(value:Null<WireValue>, diagnostics:Array<Diagnostic>):Void {
 		switch value {
 			case ArrayValue(items):
-				if (items.length == 0) diagnostics.push(DiagnosticTools.errorCode(ArrayEmpty, "gamecarry.ops.devbox-toolset.tools must not be empty"));
+				if (items.length == 0)
+					diagnostics.push(DiagnosticTools.errorCode(ArrayEmpty, "gamecarry.ops.devbox-toolset.tools must not be empty"));
 				final seen:Array<String> = [];
-				for (index in 0...items.length) switch items[index] {
-					case ObjectValue(fields):
-						final label = "gamecarry.ops.devbox-toolset.tools[" + index + "]";
-						final names = ["expectedValue", "familyRef", "id", "management", "rule", "sourceDigest"];
-						validateAllowedFields(fields, names, label, codes(), diagnostics);
-						requireFields(fields, names, label, codes(), diagnostics);
-						validateCafIdValue(fieldValue(fields, "id"), label + ".id", codes(), diagnostics);
-						validateCafIdValue(fieldValue(fields, "familyRef"), label + ".familyRef", codes(), diagnostics);
-						final key = optionalText(fieldValue(fields, "id"));
-						if (key != null) rejectDuplicate(key, seen, label, diagnostics);
-						final management = validateManagement(fieldValue(fields, "management"), label, diagnostics);
-						final rule = validateRule(fieldValue(fields, "rule"), label, diagnostics);
-						validateSafeOptionalText(fieldValue(fields, "expectedValue"), label + ".expectedValue", diagnostics);
-						validateDigest(fieldValue(fields, "sourceDigest"), label + ".sourceDigest", true, diagnostics);
-						validateRequirementRelation(fields, management, rule, label, diagnostics);
-					case _:
-						diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-toolset.tools entries must be objects"));
-				}
+				for (index in 0...items.length)
+					switch items[index] {
+						case ObjectValue(fields):
+							final label = "gamecarry.ops.devbox-toolset.tools[" + index + "]";
+							final names = ["expectedValue", "familyRef", "id", "management", "rule", "sourceDigest"];
+							validateAllowedFields(fields, names, label, codes(), diagnostics);
+							requireFields(fields, names, label, codes(), diagnostics);
+							validateCafIdValue(fieldValue(fields, "id"), label + ".id", codes(), diagnostics);
+							validateCafIdValue(fieldValue(fields, "familyRef"), label + ".familyRef", codes(), diagnostics);
+							final key = optionalText(fieldValue(fields, "id"));
+							if (key != null)
+								rejectDuplicate(key, seen, label, diagnostics);
+							final management = validateManagement(fieldValue(fields, "management"), label, diagnostics);
+							final rule = validateRule(fieldValue(fields, "rule"), label, diagnostics);
+							validateSafeOptionalText(fieldValue(fields, "expectedValue"), label + ".expectedValue", diagnostics);
+							validateDigest(fieldValue(fields, "sourceDigest"), label + ".sourceDigest", true, diagnostics);
+							validateRequirementRelation(fields, management, rule, label, diagnostics);
+						case _:
+							diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-toolset.tools entries must be objects"));
+					}
 			case null:
 			case _:
 				diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-toolset.tools must be an array"));
@@ -249,39 +278,44 @@ class DevboxConvergenceSchema {
 	static function validateFacts(value:Null<WireValue>, diagnostics:Array<Diagnostic>):Void {
 		switch value {
 			case ArrayValue(items):
-				if (items.length == 0) diagnostics.push(DiagnosticTools.errorCode(ArrayEmpty, "gamecarry.ops.devbox-inspection.tools must not be empty"));
+				if (items.length == 0)
+					diagnostics.push(DiagnosticTools.errorCode(ArrayEmpty, "gamecarry.ops.devbox-inspection.tools must not be empty"));
 				final seen:Array<String> = [];
-				for (index in 0...items.length) switch items[index] {
-					case ObjectValue(fields):
-						final label = "gamecarry.ops.devbox-inspection.tools[" + index + "]";
-						final names = ["observedValue", "present", "requirementRef", "sourceDigest"];
-						validateAllowedFields(fields, names, label, codes(), diagnostics);
-						requireFields(fields, names, label, codes(), diagnostics);
-						validateCafIdValue(fieldValue(fields, "requirementRef"), label + ".requirementRef", codes(), diagnostics);
-						final key = optionalText(fieldValue(fields, "requirementRef"));
-						if (key != null) rejectDuplicate(key, seen, label, diagnostics);
-						validateSafeOptionalText(fieldValue(fields, "observedValue"), label + ".observedValue", diagnostics);
-						validateDigest(fieldValue(fields, "sourceDigest"), label + ".sourceDigest", true, diagnostics);
-						switch fieldValue(fields, "present") {
-							case BoolValue(false):
-								if (fieldValue(fields, "observedValue") != NullValue || fieldValue(fields, "sourceDigest") != NullValue)
-									diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + " must not carry observed values when the tool is absent"));
-							case BoolValue(true):
-							case null:
-							case _:
-								diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + ".present must be boolean"));
-						}
-					case _:
-						diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-inspection.tools entries must be objects"));
-				}
+				for (index in 0...items.length)
+					switch items[index] {
+						case ObjectValue(fields):
+							final label = "gamecarry.ops.devbox-inspection.tools[" + index + "]";
+							final names = ["observedValue", "present", "requirementRef", "sourceDigest"];
+							validateAllowedFields(fields, names, label, codes(), diagnostics);
+							requireFields(fields, names, label, codes(), diagnostics);
+							validateCafIdValue(fieldValue(fields, "requirementRef"), label + ".requirementRef", codes(), diagnostics);
+							final key = optionalText(fieldValue(fields, "requirementRef"));
+							if (key != null)
+								rejectDuplicate(key, seen, label, diagnostics);
+							validateSafeOptionalText(fieldValue(fields, "observedValue"), label + ".observedValue", diagnostics);
+							validateDigest(fieldValue(fields, "sourceDigest"), label + ".sourceDigest", true, diagnostics);
+							switch fieldValue(fields, "present") {
+								case BoolValue(false):
+									if (fieldValue(fields, "observedValue") != NullValue
+										|| fieldValue(fields,
+											"sourceDigest") != NullValue) diagnostics.push(DiagnosticTools.errorCode(FieldInvalid,
+											label + " must not carry observed values when the tool is absent"));
+								case BoolValue(true):
+								case null:
+								case _:
+									diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + ".present must be boolean"));
+							}
+						case _:
+							diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-inspection.tools entries must be objects"));
+					}
 			case null:
 			case _:
 				diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "gamecarry.ops.devbox-inspection.tools must be an array"));
 		}
 	}
 
-	static function validateRequirementRelation(fields:Array<WireField>, management:Null<DevboxManagement>, rule:Null<DevboxRequirementRule>,
-			label:String, diagnostics:Array<Diagnostic>):Void {
+	static function validateRequirementRelation(fields:Array<WireField>, management:Null<DevboxManagement>, rule:Null<DevboxRequirementRule>, label:String,
+			diagnostics:Array<Diagnostic>):Void {
 		final expected = fieldValue(fields, "expectedValue");
 		final digest = fieldValue(fields, "sourceDigest");
 		if (rule == Present && (expected != NullValue || digest != NullValue))
@@ -300,12 +334,14 @@ class DevboxConvergenceSchema {
 		switch fieldValue(fields, "platform") {
 			case StringValue("darwin") | StringValue("linux"):
 			case null:
-			case _: diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "devbox platform must be darwin or linux"));
+			case _:
+				diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "devbox platform must be darwin or linux"));
 		}
 		switch fieldValue(fields, "architecture") {
 			case StringValue("arm64") | StringValue("x64"):
 			case null:
-			case _: diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "devbox architecture must be arm64 or x64"));
+			case _:
+				diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, "devbox architecture must be arm64 or x64"));
 		}
 	}
 
@@ -313,7 +349,8 @@ class DevboxConvergenceSchema {
 		return switch value {
 			case StringValue(raw):
 				final parsed = DevboxManagement.fromString(raw);
-				if (parsed == null) diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + ".management is not recognized"));
+				if (parsed == null)
+					diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + ".management is not recognized"));
 				parsed;
 			case null: null;
 			case _:
@@ -326,7 +363,8 @@ class DevboxConvergenceSchema {
 		return switch value {
 			case StringValue(raw):
 				final parsed = DevboxRequirementRule.fromString(raw);
-				if (parsed == null) diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + ".rule is not recognized"));
+				if (parsed == null)
+					diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + ".rule is not recognized"));
 				parsed;
 			case null: null;
 			case _:
@@ -348,9 +386,27 @@ class DevboxConvergenceSchema {
 		}
 	}
 
+	/** Scans every durable string, including nested provenance labels and URIs. **/
+	static function validateDurableValues(value:WireValue, label:String, diagnostics:Array<Diagnostic>):Void {
+		switch value {
+			case StringValue(raw):
+				if (looksLikeSecret(raw.toLowerCase()) || looksLikeLocalPath(raw)) {
+					diagnostics.push(DiagnosticTools.errorCode(SensitiveValueRejected, label + " must not contain a secret or machine-local path"));
+				}
+			case ArrayValue(values):
+				for (index in 0...values.length)
+					validateDurableValues(values[index], label + "[" + index + "]", diagnostics);
+			case ObjectValue(fields):
+				for (nested in fields)
+					validateDurableValues(nested.value, label + "." + nested.name, diagnostics);
+			case NullValue | BoolValue(_) | NumberValue(_):
+		}
+	}
+
 	static function validateDigest(value:Null<WireValue>, label:String, allowNull:Bool, diagnostics:Array<Diagnostic>):Void {
 		switch value {
-			case StringValue(raw): switch Digest.create(raw) {
+			case StringValue(raw):
+				switch Digest.create(raw) {
 					case Ok(_):
 					case Err(errors): append(diagnostics, errors);
 				}
@@ -363,7 +419,8 @@ class DevboxConvergenceSchema {
 
 	static function validateTimestamp(value:Null<WireValue>, label:String, diagnostics:Array<Diagnostic>):Void {
 		switch value {
-			case StringValue(raw): switch Rfc3339Timestamp.create(raw) {
+			case StringValue(raw):
+				switch Rfc3339Timestamp.create(raw) {
 					case Ok(_):
 					case Err(errors): append(diagnostics, errors);
 				}
@@ -383,13 +440,13 @@ class DevboxConvergenceSchema {
 	static function requirementField(value:WireValue):DevboxToolRequirement {
 		return switch value {
 			case ObjectValue(fields): {
-				id: idField(fields, "id"),
-				familyRef: idField(fields, "familyRef"),
-				management: managementField(fields, "management"),
-				rule: ruleField(fields, "rule"),
-				expectedValue: optionalText(fieldValue(fields, "expectedValue")),
-				sourceDigest: digestFieldOrNull(fieldValue(fields, "sourceDigest"))
-			};
+					id: idField(fields, "id"),
+					familyRef: idField(fields, "familyRef"),
+					management: managementField(fields, "management"),
+					rule: ruleField(fields, "rule"),
+					expectedValue: optionalText(fieldValue(fields, "expectedValue")),
+					sourceDigest: digestFieldOrNull(fieldValue(fields, "sourceDigest"))
+				};
 			case _: throw "invalid devbox requirement";
 		}
 	}
@@ -404,26 +461,26 @@ class DevboxConvergenceSchema {
 	static function factField(value:WireValue):DevboxToolFact {
 		return switch value {
 			case ObjectValue(fields): {
-				requirementRef: idField(fields, "requirementRef"),
-				present: switch fieldValue(fields, "present") {
-					case BoolValue(raw): raw;
-					case _: false;
-				},
-				observedValue: optionalText(fieldValue(fields, "observedValue")),
-				sourceDigest: digestFieldOrNull(fieldValue(fields, "sourceDigest"))
-			};
+					requirementRef: idField(fields, "requirementRef"),
+					present: switch fieldValue(fields, "present") {
+						case BoolValue(raw): raw;
+						case _: false;
+					},
+					observedValue: optionalText(fieldValue(fields, "observedValue")),
+					sourceDigest: digestFieldOrNull(fieldValue(fields, "sourceDigest"))
+				};
 			case _: throw "invalid devbox fact";
 		}
 	}
 
 	static function managementField(fields:Array<WireField>, name:String):DevboxManagement {
 		final value = DevboxManagement.fromString(textField(fields, name));
-		return value == null ? throw "invalid devbox management" : value;
+		return value == null ?throw "invalid devbox management":value;
 	}
 
 	static function ruleField(fields:Array<WireField>, name:String):DevboxRequirementRule {
 		final value = DevboxRequirementRule.fromString(textField(fields, name));
-		return value == null ? throw "invalid devbox requirement rule" : value;
+		return value == null ?throw "invalid devbox requirement rule":value;
 	}
 
 	static function textField(fields:Array<WireField>, name:String):String {
@@ -442,7 +499,7 @@ class DevboxConvergenceSchema {
 
 	static function digestField(fields:Array<WireField>, name:String):Digest {
 		final value = digestFieldOrNull(fieldValue(fields, name));
-		return value == null ? throw "invalid devbox digest" : value;
+		return value == null ?throw "invalid devbox digest":value;
 	}
 
 	static function digestFieldOrNull(value:Null<WireValue>):Null<Digest> {
@@ -457,7 +514,7 @@ class DevboxConvergenceSchema {
 
 	static function timestampField(fields:Array<WireField>, name:String):Rfc3339Timestamp {
 		final value = optionalTimestamp(fieldValue(fields, name));
-		return value == null ? throw "invalid devbox timestamp" : value;
+		return value == null ?throw "invalid devbox timestamp":value;
 	}
 
 	static function optionalTimestamp(value:Null<WireValue>):Null<Rfc3339Timestamp> {
@@ -471,15 +528,22 @@ class DevboxConvergenceSchema {
 	}
 
 	static function rejectDuplicate(value:String, seen:Array<String>, label:String, diagnostics:Array<Diagnostic>):Void {
-		if (seen.indexOf(value) >= 0) diagnostics.push(DiagnosticTools.errorCode(DuplicateRef, label + " repeats requirement: " + value));
+		if (seen.indexOf(value) >= 0)
+			diagnostics.push(DiagnosticTools.errorCode(DuplicateRef, label + " repeats requirement: " + value));
 		seen.push(value);
 	}
 
 	static function append(target:Array<Diagnostic>, source:Array<Diagnostic>):Void {
-		for (diagnostic in source) target.push(diagnostic);
+		for (diagnostic in source)
+			target.push(diagnostic);
 	}
 
 	static function codes():SchemaWireDiagnosticSet {
-		return {fieldMissing: FieldMissing, fieldInvalid: FieldInvalid, arrayEmpty: ArrayEmpty, duplicateRef: DuplicateRef};
+		return {
+			fieldMissing: FieldMissing,
+			fieldInvalid: FieldInvalid,
+			arrayEmpty: ArrayEmpty,
+			duplicateRef: DuplicateRef
+		};
 	}
 }

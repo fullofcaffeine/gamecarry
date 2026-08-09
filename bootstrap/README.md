@@ -26,6 +26,12 @@ checks. The previous release remains available if a later upgrade is
 interrupted. Repeating `apply` leaves the managed runtime, release, and current
 link unchanged; it appends an `already-converged` evidence receipt.
 
+Only one `apply` may publish into a bootstrap root at a time. The launcher takes
+an atomic directory lock before checking or changing managed state. A live owner
+makes a competing apply fail closed; a lock owned by a dead process is removed
+and recovered. Private attempt directories are removed on success, failure, or
+interruption.
+
 Each installed Node directory also carries the SHA-256 identity of the signed
 archive that admitted it. The lock separately pins the `bin/node` digest from
 each archive, so a later repair or release switch re-hashes the executable
@@ -73,9 +79,13 @@ utilities. `apply` fails with the name of a missing command. It does not install
 with `sudo`, mutate a system package manager, or choose a `latest` release.
 
 Set `CAFOPS_BOOTSTRAP_ROOT` to use another absolute, non-system installation
-root. System prefixes, a symbolic-link root, and symbolic links at managed
-cache/version/release/receipt boundaries are rejected. Local paths are shown to
-the operator but never copied into the receipt.
+root. The launcher resolves the nearest existing ancestor to one physical
+canonical path before it creates anything. System prefixes, lexical aliases such
+as `/tmp/../etc`, shell-syntax characters, a symbolic-link ancestor, and
+symbolic links at managed cache/version/release/receipt boundaries are rejected.
+The installed `cafops` launcher finds Node and its bundle relative to its own
+release directory; it never embeds the operator-supplied root as shell source.
+Local paths are shown to the operator but never copied into the receipt.
 
 ## Receipt boundary
 
@@ -97,13 +107,15 @@ converged.
 pnpm test:bootstrap
 ```
 
-The routine test is network-free. It checks shell syntax, verifies that `plan`
-and failed `verify` do not create state, rejects a changed bundle and an unknown
-lock record, rejects unsafe and symbolic-link managed roots, rejects a changed
-Node executable even when it reports the expected version, proves a second apply
-does not rewrite managed state, exercises an atomic switch away from a previous
-release, scans the receipt for a secret canary and local path, and runs an
-independent verification.
+The routine test is network-free. It checks shell syntax and executable mode,
+runs the documented launcher directly, verifies that `plan` and failed `verify`
+do not create state, rejects a changed bundle and an unknown lock record,
+rejects unsafe, aliased, shell-shaped, and symbolic-link managed roots, rejects
+a changed Node executable even when it reports the expected version, proves a
+second apply does not rewrite managed state, exercises an atomic switch away
+from a previous release, rejects a competing live writer, recovers a dead-owner
+lock, removes failed attempt state, scans the receipt for a secret canary and
+local path, and runs an independent verification.
 
 The initial real-host proof additionally downloaded the official macOS arm64
 archive, verified the pinned PGP chain, installed it in an isolated `/tmp` root,

@@ -20,16 +20,26 @@ class GeneratedArtifactFactory {
 	public static function build(spec:GeneratedArtifactSpec, content:Bytes):Outcome<GeneratedOutput, Array<Diagnostic>> {
 		final contentDigest = digestBytes(content);
 		if (spec.artifactAuthority != AuthorityClass.Derived) {
-			return Err([DiagnosticTools.errorCode(LineageInvalid, "generated artifact authority must be derived")]);
+			return Err([
+				DiagnosticTools.errorCode(LineageInvalid, "generated artifact authority must be derived")
+			]);
 		}
 		if (spec.inputRefs.length != 1 || spec.inputDigests.length != 1 || spec.inputRoleRefs.length != 1) {
-			return Err([DiagnosticTools.errorCode(LineageInvalid,
-				"one generated lineage record must bind exactly one input identity, digest, and role")]);
+			return Err([
+				DiagnosticTools.errorCode(LineageInvalid, "one generated lineage record must bind exactly one input identity, digest, and role")
+			]);
 		}
 		final sourceUri = spec.artifactSource.uri == null ? "" : spec.artifactSource.uri.toString();
-		if (looksLikeSecret(spec.artifactSource.label) || looksLikeSecret(sourceUri) || looksLikeLocalPath(spec.artifactSource.label)
-			|| looksLikeLocalPath(sourceUri) || looksLikeSecret(spec.artifactLocator.toString()) || looksLikeLocalPath(spec.artifactLocator.toString())) {
-			return Err([DiagnosticTools.errorCode(LineageInvalid, "generated artifact metadata contains a secret-like or machine-local value")]);
+		if (looksLikeSecret(spec.artifactSource.label)
+			|| looksLikeSecret(sourceUri)
+			|| looksLikeLocalPath(spec.artifactSource.label)
+			|| looksLikeLocalPath(sourceUri)
+			|| looksLikeSecret(spec.artifactLocator.toString())
+			|| looksLikeLocalPath(spec.artifactLocator.toString())
+			|| hasUnsafeProvenance(spec.artifactProvenance)) {
+			return Err([
+				DiagnosticTools.errorCode(LineageInvalid, "generated artifact metadata contains a secret-like or machine-local value")
+			]);
 		}
 		final lineage:GeneratedArtifactLineage = {
 			id: spec.lineageId,
@@ -60,9 +70,9 @@ class GeneratedArtifactFactory {
 		};
 		final lineageBytes = switch GeneratedArtifactLineageSchema.lineage().encode(lineage) {
 			case Ok(wire): switch CanonicalJsonCodec.stringifyDocument(wire) {
-				case Ok(json): Bytes.ofString(json);
-				case Err(diagnostics): return Err(diagnostics);
-			}
+					case Ok(json): Bytes.ofString(json);
+					case Err(diagnostics): return Err(diagnostics);
+				}
 			case Err(diagnostics): return Err(diagnostics);
 		};
 		final lineageDigest = digestBytes(lineageBytes);
@@ -80,12 +90,24 @@ class GeneratedArtifactFactory {
 		};
 		return switch ArtifactBytes.create(artifact, content) {
 			case Ok(verified): Ok({
-				artifact: verified,
-				lineage: lineage,
-				lineageBytes: copied(lineageBytes),
-				lineageDigest: lineageDigest
-			});
+					artifact: verified,
+					lineage: lineage,
+					lineageBytes: copied(lineageBytes),
+					lineageDigest: lineageDigest
+				});
 			case Err(diagnostics): Err(diagnostics);
 		}
+	}
+
+	static function hasUnsafeProvenance(values:Array<caf.protocol.ProvenanceRef>):Bool {
+		for (value in values) {
+			final uri = value.source.uri == null ? "" : value.source.uri.toString();
+			if (looksLikeSecret(value.source.label.toLowerCase())
+				|| looksLikeLocalPath(value.source.label)
+				|| looksLikeSecret(uri.toLowerCase())
+				|| looksLikeLocalPath(uri))
+				return true;
+		}
+		return false;
 	}
 }

@@ -3,6 +3,7 @@ package gamecarry.ops.test;
 import caf.protocol.Diagnostic;
 import caf.protocol.DiagnosticCode;
 import caf.protocol.Outcome;
+import caf.protocol.ProvenanceRef;
 import caf.protocol.WireValue;
 import caf.schema.SchemaWireTools.field;
 import gamecarry.ops.devbox.DevboxConvergencePlanner;
@@ -58,20 +59,17 @@ class DevboxNegativeMain {
 
 		final invalidPortable = copyRequirements(desired.value.tools);
 		invalidPortable[0] = copyRequirement(invalidPortable[0], null, null, null, null);
-		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, invalidPortable)), FieldInvalid,
-			"portable tool without source digest");
+		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, invalidPortable)), FieldInvalid, "portable tool without source digest");
 		fixtures++;
 
 		final invalidSystem = copyRequirements(desired.value.tools);
 		invalidSystem[2] = copyRequirement(invalidSystem[2], null, null, null, digest("9"));
-		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, invalidSystem)), FieldInvalid,
-			"system tool with managed source digest");
+		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, invalidSystem)), FieldInvalid, "system tool with managed source digest");
 		fixtures++;
 
 		final invalidPresent = copyRequirements(desired.value.tools);
 		invalidPresent[2] = copyRequirement(invalidPresent[2], null, DevboxRequirementRule.Present, "git version 2.50.1", null);
-		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, invalidPresent)), FieldInvalid,
-			"present-only rule with expected value");
+		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, invalidPresent)), FieldInvalid, "present-only rule with expected value");
 		fixtures++;
 
 		final absentWithValue = matchingFacts();
@@ -92,10 +90,19 @@ class DevboxNegativeMain {
 			"machine-local path observation");
 		fixtures++;
 
+		final secretProvenance = taintedProvenance(desired.value.provenance[0], "token=not-a-real-secret", null);
+		expectCode(DevboxConvergenceSchema.toolsetArtifact(copyToolset(desired.value, desired.value.tools, [secretProvenance])), SensitiveValueRejected,
+			"secret-bearing desired provenance label");
+		fixtures++;
+
+		final localProvenance = taintedProvenance(observed.value.provenance[0], "native observation", "caf://artifact/Users/example/private-observation");
+		expectCode(DevboxConvergenceSchema.inspectionArtifact(copyInspection(observed.value, observed.value.tools, [localProvenance])),
+			SensitiveValueRejected, "machine-local observation provenance URI");
+		fixtures++;
+
 		final duplicateFacts = matchingFacts();
 		duplicateFacts.push(duplicateFacts[0]);
-		expectCode(DevboxConvergenceSchema.inspectionArtifact(copyInspection(observed.value, duplicateFacts)), DuplicateRef,
-			"duplicate native observation");
+		expectCode(DevboxConvergenceSchema.inspectionArtifact(copyInspection(observed.value, duplicateFacts)), DuplicateRef, "duplicate native observation");
 		fixtures++;
 
 		final encoded = require(DevboxConvergenceSchema.encodeToolset(desired.value), "encoded toolset");
@@ -109,13 +116,14 @@ class DevboxNegativeMain {
 		final mismatched = matchingFacts();
 		mismatched[0] = fact("node", true, "22.22.0", digest("8"));
 		final mismatchEvaluation = require(DevboxConvergencePlanner.evaluate(desired, inspection(mismatched)), "source mismatch evaluation");
-		if (mismatchEvaluation.changes.length != 1) throw "source digest mismatch must plan one bounded change";
+		if (mismatchEvaluation.changes.length != 1)
+			throw "source digest mismatch must plan one bounded change";
 		fixtures++;
 
 		Sys.print("devbox-negative=" + fixtures);
 	}
 
-	static function copyToolset(value:DevboxToolset, tools:Array<DevboxToolRequirement>):DevboxToolset {
+	static function copyToolset(value:DevboxToolset, tools:Array<DevboxToolRequirement>, ?provenance:Array<ProvenanceRef>):DevboxToolset {
 		return {
 			id: value.id,
 			profileRef: value.profileRef,
@@ -123,16 +131,19 @@ class DevboxNegativeMain {
 			architecture: value.architecture,
 			bootstrapLockDigest: value.bootstrapLockDigest,
 			tools: tools,
-			provenance: value.provenance
+			provenance: provenance == null ? value.provenance : provenance
 		};
 	}
 
 	static function copyRequirements(values:Array<DevboxToolRequirement>):Array<DevboxToolRequirement> {
-		return [for (value in values) copyRequirement(value, null, null, null, value.sourceDigest)];
+		return [
+			for (value in values)
+				copyRequirement(value, null, null, null, value.sourceDigest)
+		];
 	}
 
-	static function copyRequirement(value:DevboxToolRequirement, ?management:DevboxManagement, ?rule:DevboxRequirementRule,
-			?expectedValue:String, ?sourceDigest:caf.protocol.Digest):DevboxToolRequirement {
+	static function copyRequirement(value:DevboxToolRequirement, ?management:DevboxManagement, ?rule:DevboxRequirementRule, ?expectedValue:String,
+			?sourceDigest:caf.protocol.Digest):DevboxToolRequirement {
 		return {
 			id: value.id,
 			familyRef: value.familyRef,
@@ -143,7 +154,7 @@ class DevboxNegativeMain {
 		};
 	}
 
-	static function copyInspection(value:DevboxInspection, tools:Array<DevboxToolFact>):DevboxInspection {
+	static function copyInspection(value:DevboxInspection, tools:Array<DevboxToolFact>, ?provenance:Array<ProvenanceRef>):DevboxInspection {
 		return {
 			id: value.id,
 			target: value.target,
@@ -153,7 +164,21 @@ class DevboxNegativeMain {
 			observedAt: value.observedAt,
 			validUntil: value.validUntil,
 			tools: tools,
-			provenance: value.provenance
+			provenance: provenance == null ? value.provenance : provenance
+		};
+	}
+
+	static function taintedProvenance(value:ProvenanceRef, label:String, ?uriValue:String):ProvenanceRef {
+		return {
+			source: {
+				label: label,
+				uri: uriValue == null ? null : switch caf.protocol.CafUri.create(uriValue) {
+					case Ok(uri): uri;
+					case Err(_): throw "invalid tainted fixture URI";
+				}
+			},
+			role: value.role,
+			digest: value.digest
 		};
 	}
 
@@ -163,14 +188,18 @@ class DevboxNegativeMain {
 
 	static function expectDiagnostics<T>(outcome:Outcome<T, Array<Diagnostic>>, code:DiagnosticCode, label:String):Void {
 		switch outcome {
-			case Ok(_): throw label + " unexpectedly succeeded";
+			case Ok(_):
+				throw label + " unexpectedly succeeded";
 			case Err(diagnostics):
-				if (!hasCode(diagnostics, code)) throw label + " did not report " + code.toString();
+				if (!hasCode(diagnostics, code))
+					throw label + " did not report " + code.toString();
 		}
 	}
 
 	static function hasCode(diagnostics:Array<Diagnostic>, code:DiagnosticCode):Bool {
-		for (diagnostic in diagnostics) if (diagnostic.code.toString() == code.toString()) return true;
+		for (diagnostic in diagnostics)
+			if (diagnostic.code.toString() == code.toString())
+				return true;
 		return false;
 	}
 }

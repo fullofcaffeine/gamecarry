@@ -28,9 +28,15 @@ candidate reusable seam without pretending it is already a Cafetera framework:
   evidence outside authored CML;
 - `gamecarry.ops.change-plan@1` records either an effect-free `no-change` result
   or an approval-required `apply` proposal; and
-- `gamecarry.ops.approval@1` binds an operator disposition to the exact plan,
-  desired state, target fingerprint, observation, artifact set, effects, and
-  validity window.
+- `gamecarry.ops.approval@1` binds a claimed operator disposition to the exact
+  plan, desired state, target fingerprint, observation, artifact set, effects,
+  and validity window.
+
+That approval is a pure structural candidate, not proof of identity or
+permission. A future trusted action host must authenticate the actor, admit the
+approval through policy, and bind the resulting authority to the attempted Caf
+`Action`. This package deliberately cannot turn a matching string into
+permission to mutate a machine.
 
 The desired-state schema calls the reviewed thing a `subjectRef`. A static-site
 deployment supplies its deployable ID; devbox convergence supplies the exact Caf
@@ -57,15 +63,17 @@ devbox profile:
 
 - `gamecarry.ops.devbox-toolset@1` is the canonical desired set derived from
   reviewed repository and bootstrap locks; and
-- `gamecarry.ops.devbox-inspection@1` is a fresh, redacted native observation of
-  the exact required tools on one workstation.
+- `gamecarry.ops.devbox-inspection@1` is a fresh, redacted observation of which
+  required tool facts were actually admitted on one workstation.
 
 `DevboxConvergencePlanner` compares those artifacts and emits only bounded
 change meanings: acquire a portable tool, reconcile a workspace-managed tool, or
 ask the operator to satisfy a system prerequisite. It contains no command, path,
 package-manager invocation, or secret. A matching inspection binds the desired
 toolset digest into the existing target observation; a mismatch feeds the same
-approval-bound `ChangePlanner` used by deployment.
+approval-shaped `ChangePlanner` used by deployment. A `sourceDigest` means the
+observation cites admitted source evidence; a matching version string without
+that evidence is not convergence.
 
 The generated Ansible artifact is forcibly `check_mode`/`diff` preview-only in
 this slice. It cannot become the apply backend by changing a command-line flag.
@@ -93,12 +101,17 @@ Those mutations prove that stale evidence, forged artifacts, target drift,
 changed workspace or implementation input, changed artifact or effects, and
 expired or mismatched approval all fail closed.
 
-It also creates desired devbox tools and matching/mismatching inspections twice,
-round-trips both untrusted wire shapes, proves an unchanged workstation becomes
-an effect-free no-change plan, and proves a changed workstation requests only
-the one declared devbox mutation effect. Negative fixtures reject platform
-drift, missing or extra facts, forged artifacts, duplicate requirements, invalid
-management/rule combinations, secret-like values, and machine-local paths.
+It also creates desired devbox tools and matching/mismatching evidence fixtures
+twice, round-trips both untrusted wire shapes, proves fully admitted matching
+evidence becomes an effect-free no-change plan, and proves missing or changed
+evidence requests only the one declared devbox mutation effect. The real native
+composition currently admits only a digest-verified managed Node runtime. It
+does not execute PATH-selected pnpm, Lix, Haxe, Git, or Beads merely to read a
+version, so those requirements remain absent until a managed receipt or bounded
+trusted-system adapter exists. Negative fixtures reject platform drift, missing
+or extra facts, forged artifacts, duplicate requirements, invalid
+management/rule combinations, secret-like values, machine-local paths, and
+secret or local-path data hidden in provenance.
 
 It also generates the release archive, nginx template, Ansible preview, and
 their Cafetera lineage twice. Adversarial fixtures reject traversal, absolute

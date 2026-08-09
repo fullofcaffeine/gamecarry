@@ -32,6 +32,32 @@ bootstrap_sha256_stream() {
   fi
 }
 
+bootstrap_launcher_bytes() {
+  printf '%s\n' \
+    '#!/bin/sh' \
+    'case "$0" in */*) cafops_release_parent=${0%/*} ;; *) cafops_release_parent=. ;; esac' \
+    'cafops_release_directory=$(CDPATH= cd -- "$cafops_release_parent" && pwd -P) || exit 1' \
+    'exec "$cafops_release_directory/node/bin/node" "$cafops_release_directory/bundle/cafops-bootstrap.mjs" "$@"'
+}
+
+bootstrap_canonical_path() {
+  bootstrap_path_probe=$1
+  bootstrap_path_suffix=
+  while [ ! -d "$bootstrap_path_probe" ]; do
+    [ ! -L "$bootstrap_path_probe" ] || bootstrap_die 'bootstrap install root must not traverse a symbolic link'
+    bootstrap_path_component=$(basename "$bootstrap_path_probe")
+    [ -n "$bootstrap_path_component" ] && [ "$bootstrap_path_component" != . ] && [ "$bootstrap_path_component" != .. ] \
+      || bootstrap_die 'bootstrap install root is malformed'
+    bootstrap_path_suffix=/$bootstrap_path_component$bootstrap_path_suffix
+    bootstrap_path_parent=$(dirname "$bootstrap_path_probe")
+    [ "$bootstrap_path_parent" != "$bootstrap_path_probe" ] || bootstrap_die 'bootstrap install root has no existing directory ancestor'
+    bootstrap_path_probe=$bootstrap_path_parent
+  done
+  bootstrap_path_physical=$(CDPATH= cd -- "$bootstrap_path_probe" && pwd -P) \
+    || bootstrap_die 'bootstrap install root cannot be resolved'
+  printf '%s%s\n' "$bootstrap_path_physical" "$bootstrap_path_suffix"
+}
+
 bootstrap_verify_file() {
   bootstrap_verify_path=$1
   bootstrap_verify_size=$2
@@ -183,18 +209,40 @@ bootstrap_verify_file "$bootstrap_bundle_path" "$bootstrap_bundle_size" "$bootst
 
 bootstrap_data_home=${XDG_DATA_HOME:-${HOME:-}/.local/share}
 [ -n "$bootstrap_data_home" ] || bootstrap_die 'HOME or XDG_DATA_HOME is required for the default install root'
-bootstrap_install_root=${CAFOPS_BOOTSTRAP_ROOT:-$bootstrap_data_home/cafops-bootstrap}
-case "$bootstrap_install_root" in
+bootstrap_requested_install_root=${CAFOPS_BOOTSTRAP_ROOT:-$bootstrap_data_home/cafops-bootstrap}
+case "$bootstrap_requested_install_root" in
   /*) ;;
   *) bootstrap_die 'bootstrap install root must be absolute' ;;
 esac
+[ ! -L "$bootstrap_requested_install_root" ] || bootstrap_die 'bootstrap install root must not be a symbolic link'
+case "$bootstrap_requested_install_root" in
+  *'$'*|*'`'*|*'"'*|*'\'*|*'('*|*')'*) bootstrap_die 'bootstrap install root contains unsafe shell syntax' ;;
+esac
+bootstrap_install_root=$(bootstrap_canonical_path "$bootstrap_requested_install_root")
+case "$bootstrap_requested_install_root:$bootstrap_install_root" in
+  /tmp/*:/private/tmp/*)
+    [ "${bootstrap_requested_install_root#/tmp}" = "${bootstrap_install_root#/private/tmp}" ] \
+      || bootstrap_die 'bootstrap install root must not contain aliases or symbolic-link ancestors'
+    ;;
+  /var/folders/*:/private/var/folders/*)
+    [ "${bootstrap_requested_install_root#/var/folders}" = "${bootstrap_install_root#/private/var/folders}" ] \
+      || bootstrap_die 'bootstrap install root must not contain aliases or symbolic-link ancestors'
+    ;;
+  *)
+    [ "$bootstrap_requested_install_root" = "$bootstrap_install_root" ] \
+      || bootstrap_die 'bootstrap install root must not contain aliases or symbolic-link ancestors'
+    ;;
+esac
+bootstrap_home_root=
+if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
+  bootstrap_home_root=$(CDPATH= cd -- "$HOME" && pwd -P)
+fi
 case "$bootstrap_install_root" in
-	/var/folders/*) ;;
-  ''|/|/bin|/bin/*|/etc|/etc/*|/opt|/opt/*|/sbin|/sbin/*|/usr|/usr/*|/var|/var/*|/System|/System/*|/Library|/Library/*|"${HOME:-}")
+	/var/folders/*|/private/var/folders/*) ;;
+  ''|/|/bin|/bin/*|/etc|/etc/*|/opt|/opt/*|/sbin|/sbin/*|/usr|/usr/*|/var|/var/*|/private/etc|/private/etc/*|/private/var|/private/var/*|/System|/System/*|/Library|/Library/*|"$bootstrap_home_root")
     bootstrap_die 'refusing an unsafe bootstrap install root'
     ;;
 esac
-[ ! -L "$bootstrap_install_root" ] || bootstrap_die 'bootstrap install root must not be a symbolic link'
 
 bootstrap_node_directory="$bootstrap_install_root/versions/node-v$bootstrap_node_version-$bootstrap_platform-$bootstrap_architecture"
 bootstrap_bundle_directory="$bootstrap_install_root/versions/cafops-bootstrap-$bootstrap_bundle_sha"
@@ -203,6 +251,39 @@ bootstrap_release_directory="$bootstrap_install_root/releases/$bootstrap_release
 bootstrap_current="$bootstrap_install_root/current"
 bootstrap_receipts="$bootstrap_install_root/receipts"
 bootstrap_node_source_marker="$bootstrap_node_directory/.cafops-source-sha256"
+bootstrap_apply_lock="$bootstrap_install_root/.apply.lock"
+bootstrap_lock_owned=false
+bootstrap_work_directory=
+
+bootstrap_cleanup() {
+  if [ -n "$bootstrap_work_directory" ] && [ -d "$bootstrap_work_directory" ]; then
+    rm -rf "$bootstrap_work_directory"
+  fi
+  if [ "$bootstrap_lock_owned" = true ]; then
+    rm -f "$bootstrap_apply_lock/owner-pid"
+    rmdir "$bootstrap_apply_lock" >/dev/null 2>&1 || true
+  fi
+}
+
+bootstrap_acquire_apply_lock() {
+  if ! mkdir "$bootstrap_apply_lock" 2>/dev/null; then
+    [ -f "$bootstrap_apply_lock/owner-pid" ] || bootstrap_die 'bootstrap apply lock exists without recoverable owner evidence'
+    bootstrap_previous_pid=$(cat "$bootstrap_apply_lock/owner-pid")
+    case "$bootstrap_previous_pid" in
+      ''|*[!0-9]*) bootstrap_die 'bootstrap apply lock owner evidence is malformed' ;;
+    esac
+    if kill -0 "$bootstrap_previous_pid" 2>/dev/null; then
+      bootstrap_die 'another bootstrap apply still owns this install root'
+    fi
+    rm -f "$bootstrap_apply_lock/owner-pid"
+    rmdir "$bootstrap_apply_lock" 2>/dev/null || bootstrap_die 'stale bootstrap apply lock could not be recovered safely'
+    mkdir "$bootstrap_apply_lock" 2>/dev/null || bootstrap_die 'another bootstrap apply acquired this install root'
+  fi
+  printf '%s\n' "$$" > "$bootstrap_apply_lock/owner-pid"
+  chmod 700 "$bootstrap_apply_lock"
+  bootstrap_lock_owned=true
+  trap bootstrap_cleanup 0 1 2 3 15
+}
 
 bootstrap_reject_managed_link() {
   [ ! -L "$1" ] || bootstrap_die "managed bootstrap path must not be a symbolic link: $2"
@@ -239,8 +320,7 @@ bootstrap_release_directory_is_valid() {
 	[ -L "$bootstrap_release_directory/bundle" ] || return 1
 	[ "$(readlink "$bootstrap_release_directory/node")" = "$bootstrap_node_directory" ] || return 1
 	[ "$(readlink "$bootstrap_release_directory/bundle")" = "$bootstrap_bundle_directory" ] || return 1
-	bootstrap_expected_launcher_sha=$(printf '#!/bin/sh\nexec "%s/bin/node" "%s/cafops-bootstrap.mjs" "$@"\n' \
-	  "$bootstrap_node_directory" "$bootstrap_bundle_directory" | bootstrap_sha256_stream)
+	bootstrap_expected_launcher_sha=$(bootstrap_launcher_bytes | bootstrap_sha256_stream)
 	[ "$(bootstrap_sha256 "$bootstrap_release_directory/cafops")" = "$bootstrap_expected_launcher_sha" ] || return 1
 }
 
@@ -287,18 +367,37 @@ if [ "$bootstrap_command" = verify ]; then
   exit 0
 fi
 
-if bootstrap_release_is_valid; then
-  bootstrap_emit_receipt already-converged
-  exit 0
-fi
-
 bootstrap_require_command chmod
+bootstrap_require_command cat
 bootstrap_require_command cp
 bootstrap_require_command cut
 bootstrap_require_command ln
 bootstrap_require_command mkdir
 bootstrap_require_command mktemp
 bootstrap_require_command mv
+bootstrap_require_command rm
+bootstrap_require_command rmdir
+
+mkdir -p "$bootstrap_install_root"
+chmod 700 "$bootstrap_install_root"
+[ ! -L "$bootstrap_install_root" ] \
+  && [ "$(CDPATH= cd -- "$bootstrap_install_root" && pwd -P)" = "$bootstrap_install_root" ] \
+  || bootstrap_die 'bootstrap install root changed after validation'
+bootstrap_acquire_apply_lock
+
+# Repeat the link checks under the lifetime writer lock.
+bootstrap_reject_managed_link "$bootstrap_install_root/cache" cache
+bootstrap_reject_managed_link "$bootstrap_install_root/releases" releases
+bootstrap_reject_managed_link "$bootstrap_install_root/versions" versions
+bootstrap_reject_managed_link "$bootstrap_receipts" receipts
+bootstrap_reject_managed_link "$bootstrap_node_directory" node-runtime
+bootstrap_reject_managed_link "$bootstrap_bundle_directory" bootstrap-bundle
+bootstrap_reject_managed_link "$bootstrap_release_directory" release
+
+if bootstrap_release_is_valid; then
+  bootstrap_emit_receipt already-converged
+  exit 0
+fi
 
 if [ -e "$bootstrap_node_directory" ] && ! bootstrap_node_directory_is_valid; then
 	bootstrap_die 'the installed Node directory does not match its admitted archive'
@@ -367,6 +466,7 @@ if [ ! -e "$bootstrap_node_directory" ]; then
 	[ "$("$bootstrap_extract_root/$bootstrap_node_top_directory/bin/node" --version)" = "v$bootstrap_node_version" ] || bootstrap_die 'the extracted Node runtime reported the wrong version'
 	printf '%s\n' "$bootstrap_node_archive_sha" > "$bootstrap_extract_root/$bootstrap_node_top_directory/.cafops-source-sha256"
 	chmod 400 "$bootstrap_extract_root/$bootstrap_node_top_directory/.cafops-source-sha256"
+	[ ! -e "$bootstrap_node_directory" ] && [ ! -L "$bootstrap_node_directory" ] || bootstrap_die 'Node publication destination appeared during apply'
 	mv "$bootstrap_extract_root/$bootstrap_node_top_directory" "$bootstrap_node_directory"
 fi
 bootstrap_node_directory_is_valid || bootstrap_die 'the installed Node runtime failed source verification'
@@ -377,6 +477,7 @@ if [ ! -e "$bootstrap_bundle_directory" ]; then
   cp "$bootstrap_bundle_path" "$bootstrap_bundle_candidate/cafops-bootstrap.mjs"
   chmod 500 "$bootstrap_bundle_candidate/cafops-bootstrap.mjs"
   bootstrap_verify_file "$bootstrap_bundle_candidate/cafops-bootstrap.mjs" "$bootstrap_bundle_size" "$bootstrap_bundle_sha"
+	[ ! -e "$bootstrap_bundle_directory" ] && [ ! -L "$bootstrap_bundle_directory" ] || bootstrap_die 'bundle publication destination appeared during apply'
 	mv "$bootstrap_bundle_candidate" "$bootstrap_bundle_directory"
 fi
 bootstrap_bundle_directory_is_valid || bootstrap_die 'the installed Cafops bootstrap bundle failed verification'
@@ -386,9 +487,9 @@ if [ ! -e "$bootstrap_release_directory" ]; then
   mkdir "$bootstrap_release_candidate"
   ln -s "$bootstrap_node_directory" "$bootstrap_release_candidate/node"
   ln -s "$bootstrap_bundle_directory" "$bootstrap_release_candidate/bundle"
-  printf '#!/bin/sh\nexec "%s/bin/node" "%s/cafops-bootstrap.mjs" "$@"\n' \
-    "$bootstrap_node_directory" "$bootstrap_bundle_directory" > "$bootstrap_release_candidate/cafops"
+  bootstrap_launcher_bytes > "$bootstrap_release_candidate/cafops"
   chmod 500 "$bootstrap_release_candidate/cafops"
+	[ ! -e "$bootstrap_release_directory" ] && [ ! -L "$bootstrap_release_directory" ] || bootstrap_die 'release publication destination appeared during apply'
 	mv "$bootstrap_release_candidate" "$bootstrap_release_directory"
 fi
 bootstrap_release_directory_is_valid || bootstrap_die 'the assembled Cafops bootstrap release failed verification'

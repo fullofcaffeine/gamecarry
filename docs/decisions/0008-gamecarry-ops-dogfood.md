@@ -146,10 +146,12 @@ The first desired/observation/change/approval implementation will reuse
 Cafetera's canonical protocol primitives directly. Its reusable candidate seam
 is the pure relationship among exact artifacts: desired state binds reviewed
 inputs and an effect ceiling; native observation binds fresh target evidence; a
-change plan either carries no effects or the declared effects; and approval is
-valid only for the exact current plan, target fingerprint, observation, artifact
-set, effects, and time window. Product schema IDs and product effect choices
-remain GameCarry-owned until extraction.
+change plan either carries no effects or the declared effects; and an approval
+candidate is structurally valid only for the exact current plan, target
+fingerprint, observation, artifact set, effects, and time window. This pure
+record does not authenticate its claimed actor or grant permission. A later
+trusted action host must admit identity and policy separately. Product schema
+IDs and product effect choices remain GameCarry-owned until extraction.
 
 The existing Cafetera `ActionHostAdapterAttemptPlanner` consumes an application
 public-action request. Deployment will not be disguised as that application
@@ -164,8 +166,10 @@ are inspectable and operators can run the same inputs manually.
 
 Ansible output and exit status are evidence, not success. Cafops independently
 observes deployed files, nginx configuration, HTTP routes, DNS, and TLS before
-it may produce a verified outcome. Native code is initially limited to read-only
-probes, the secret boundary, orchestration, evidence, and receipt validation.
+it may produce a verified outcome. Native deployment code is initially limited
+to read-only probes, the secret boundary, orchestration, evidence, and receipt
+validation. The separate developer bootstrap is an explicit local effect and
+does not imply deployment authority.
 
 ## Devbox bootstrap boundary
 
@@ -181,6 +185,13 @@ before Node, Python, or `jq` can be assumed. The launcher will validate the
 complete closed shape and never execute it. Its bounded bootstrap receipt will
 record only artifact identities, signer, platform, and result; full mutation
 authority and general Caf `Action`/`Receipt` integration remain GCOPS-6 work.
+
+The product-local `cafops dev setup` command creates only a pseudonymous binding
+inside the admitted `.caf/**` state boundary. Its inspect/plan/verify commands
+must not execute ambient PATH-selected tools and call that read-only evidence.
+They may admit an exact managed executable or a separately trusted bounded
+adapter; otherwise the tool remains absent/unverified and planning reports the
+missing evidence honestly.
 
 ## Extraction gate
 

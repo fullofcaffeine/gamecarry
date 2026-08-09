@@ -9,6 +9,7 @@ import {
   mkdtemp,
   readFile,
   readlink,
+  realpath,
   readdir,
   rm,
   symlink,
@@ -29,14 +30,31 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function runLauncher(command, installRoot, launcher = launcherPath) {
+function runLauncher(
+  command,
+  installRoot,
+  launcher = launcherPath,
+  environment = {},
+) {
   return spawnSync('sh', [launcher, command], {
     cwd: bootstrapRoot,
     encoding: 'utf8',
     env: {
       ...process.env,
+      ...environment,
       CAFOPS_BOOTSTRAP_ROOT: installRoot,
       CAFOPS_TEST_SECRET_CANARY: 'cafops-secret-canary-must-not-escape',
+    },
+  });
+}
+
+function runLauncherDirect(command, installRoot) {
+  return spawnSync(launcherPath, [command], {
+    cwd: bootstrapRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      CAFOPS_BOOTSTRAP_ROOT: installRoot,
     },
   });
 }
@@ -102,6 +120,7 @@ async function inventory(root) {
 }
 
 async function buildConvergedFixture(root, lock) {
+  root = await realpath(root);
   const [, bundleName, bundleSize, bundleSha] = lock.bundle;
   const selectedPlatform = process.platform;
   const selectedArchitecture = process.arch;
@@ -147,7 +166,10 @@ async function buildConvergedFixture(root, lock) {
   const launcher = path.join(releaseDirectory, 'cafops');
   await writeFile(
     launcher,
-    `#!/bin/sh\nexec "${nodeDirectory}/bin/node" "${bundleDirectory}/cafops-bootstrap.mjs" "$@"\n`,
+    '#!/bin/sh\n' +
+      'case "$0" in */*) cafops_release_parent=${0%/*} ;; *) cafops_release_parent=. ;; esac\n' +
+      'cafops_release_directory=$(CDPATH= cd -- "$cafops_release_parent" && pwd -P) || exit 1\n' +
+      'exec "$cafops_release_directory/node/bin/node" "$cafops_release_directory/bundle/cafops-bootstrap.mjs" "$@"\n',
     { mode: 0o500 },
   );
   await symlink(releaseDirectory, path.join(root, 'current'));
@@ -163,6 +185,11 @@ try {
 
   const syntax = spawnSync('sh', ['-n', launcherPath], { encoding: 'utf8' });
   requireSuccess(syntax, 'stage-zero shell syntax check');
+  assert.notEqual(
+    (await lstat(launcherPath)).mode & 0o111,
+    0,
+    'the documented bootstrap launcher must be executable',
+  );
 
   const planRoot = await makeTemporaryRoot('gamecarry-cafops-plan-root');
   await rm(planRoot, { recursive: true });
@@ -174,9 +201,50 @@ try {
     'bootstrap plan created its install root',
   );
 
+  const directPlanRoot = await makeTemporaryRoot(
+    'gamecarry-cafops-direct-plan-root',
+  );
+  await rm(directPlanRoot, { recursive: true });
+  requireSuccess(
+    runLauncherDirect('plan', directPlanRoot),
+    'documented direct bootstrap command',
+  );
+  await assert.rejects(
+    lstat(directPlanRoot),
+    'direct bootstrap plan created its install root',
+  );
+
   const systemRoot = runLauncher('plan', '/etc/gamecarry-cafops');
   assert.notEqual(systemRoot.status, 0);
-  assert.match(systemRoot.stderr, /unsafe bootstrap install root/u);
+  assert.match(
+    systemRoot.stderr,
+    /must not contain aliases|unsafe bootstrap install root/u,
+  );
+
+  for (const aliasedSystemRoot of [
+    '/tmp/../etc/cafops-review',
+    '//etc/cafops-review',
+  ]) {
+    const result = runLauncher('plan', aliasedSystemRoot);
+    assert.notEqual(result.status, 0);
+    assert.match(
+      result.stderr,
+      /must not contain aliases|unsafe bootstrap install root/u,
+    );
+  }
+
+  const commandMarker = path.join(
+    await makeTemporaryRoot('gamecarry-cafops-command-marker'),
+    'executed',
+  );
+  const commandRoot = `/tmp/cafops-$(touch ${commandMarker})`;
+  const commandSyntax = runLauncher('plan', commandRoot);
+  assert.notEqual(commandSyntax.status, 0);
+  assert.match(commandSyntax.stderr, /unsafe shell syntax/u);
+  await assert.rejects(
+    lstat(commandMarker),
+    'install-root text was evaluated as shell code',
+  );
 
   const linkedParent = await makeTemporaryRoot('gamecarry-cafops-linked-root');
   const linkedTarget = path.join(linkedParent, 'target');
@@ -249,11 +317,50 @@ try {
   assert.notEqual(malformed.status, 0);
   assert.match(malformed.stderr, /invalid or incomplete schema/u);
 
+  const failedApplyRoot = await makeTemporaryRoot(
+    'gamecarry-cafops-failed-apply-root',
+  );
+  const failedApplyBin = await makeTemporaryRoot(
+    'gamecarry-cafops-failed-apply-bin',
+  );
+  const failingCurl = path.join(failedApplyBin, 'curl');
+  await writeFile(failingCurl, '#!/bin/sh\nexit 9\n');
+  await chmod(failingCurl, 0o700);
+  const failedApply = runLauncher('apply', failedApplyRoot, launcherPath, {
+    PATH: `${failedApplyBin}:${process.env.PATH}`,
+  });
+  assert.notEqual(failedApply.status, 0);
+  const failedCacheEntries = await readdir(path.join(failedApplyRoot, 'cache'));
+  assert.deepEqual(
+    failedCacheEntries.filter((name) => name.startsWith('attempt.')),
+    [],
+    'failed bootstrap retained a private attempt directory',
+  );
+  await assert.rejects(
+    lstat(path.join(failedApplyRoot, '.apply.lock')),
+    'failed bootstrap retained its writer lock',
+  );
+
   const convergedRoot = await makeTemporaryRoot(
     'gamecarry-cafops-converged-root',
   );
   const fixture = await buildConvergedFixture(convergedRoot, lock);
   const before = await inventory(convergedRoot);
+
+  const applyLock = path.join(convergedRoot, '.apply.lock');
+  await mkdir(applyLock);
+  await writeFile(path.join(applyLock, 'owner-pid'), `${process.pid}\n`);
+  const competingApply = runLauncher('apply', convergedRoot);
+  assert.notEqual(competingApply.status, 0);
+  assert.match(competingApply.stderr, /still owns this install root/u);
+  await rm(applyLock, { recursive: true });
+
+  await mkdir(applyLock);
+  await writeFile(path.join(applyLock, 'owner-pid'), '999999999\n');
+  const recoveredApply = runLauncher('apply', convergedRoot);
+  requireSuccess(recoveredApply, 'stale bootstrap writer-lock recovery');
+  await assert.rejects(lstat(applyLock), 'bootstrap apply lock was retained');
+
   const apply = runLauncher('apply', convergedRoot);
   requireSuccess(apply, 'already-converged bootstrap apply');
   const after = await inventory(convergedRoot);
@@ -276,6 +383,17 @@ try {
   assert.equal(
     JSON.stringify(receipt).includes('cafops-secret-canary-must-not-escape'),
     false,
+  );
+  const cacheEntries = await readdir(path.join(convergedRoot, 'cache')).catch(
+    (error) => {
+      if (error?.code === 'ENOENT') return [];
+      throw error;
+    },
+  );
+  assert.deepEqual(
+    cacheEntries.filter((name) => name.startsWith('attempt.')),
+    [],
+    'bootstrap retained a private attempt directory',
   );
   assert.equal(JSON.stringify(receipt).includes(convergedRoot), false);
   assert.equal(

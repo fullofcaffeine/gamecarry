@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  chmod,
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
   rm,
   symlink,
+  writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,7 +66,41 @@ const unsafeState = run(['dev', 'setup'], {
   GAMECARRY_PROJECT_ROOT: projectRoot,
 });
 assert.equal(unsafeState.status, 1);
-assert.match(unsafeState.stderr, /failed closed; no effect was attempted/u);
+assert.match(unsafeState.stderr, /local setup state may need inspection/u);
+
+const sourceDirectoryState = run(['dev', 'setup'], {
+  ...process.env,
+  CAFOPS_STATE_ROOT: path.join(projectRoot, 'apps'),
+  GAMECARRY_PROJECT_ROOT: projectRoot,
+});
+assert.equal(sourceDirectoryState.status, 1);
+assert.match(
+  sourceDirectoryState.stderr,
+  /local setup state may need inspection/u,
+);
+
+const linkedAncestorParent = await mkdtemp(
+  path.join(os.tmpdir(), 'gamecarry-cafops-linked-ancestor-'),
+);
+try {
+  const outside = path.join(linkedAncestorParent, 'outside');
+  const linkedParent = path.join(linkedAncestorParent, 'linked-parent');
+  await mkdir(outside);
+  await symlink(outside, linkedParent);
+  const linkedAncestorSetup = run(['dev', 'setup'], {
+    ...process.env,
+    CAFOPS_STATE_ROOT: path.join(linkedParent, 'state'),
+    GAMECARRY_PROJECT_ROOT: projectRoot,
+  });
+  assert.equal(linkedAncestorSetup.status, 1);
+  assert.match(
+    linkedAncestorSetup.stderr,
+    /local setup state may need inspection/u,
+  );
+  assert.deepEqual(await stateEntries(outside), []);
+} finally {
+  await rm(linkedAncestorParent, { force: true, recursive: true });
+}
 
 const linkedStateParent = await mkdtemp(
   path.join(os.tmpdir(), 'gamecarry-cafops-linked-state-'),
@@ -79,6 +116,10 @@ try {
     GAMECARRY_PROJECT_ROOT: projectRoot,
   });
   assert.equal(linkedStateSetup.status, 1);
+  assert.match(
+    linkedStateSetup.stderr,
+    /local setup state may need inspection/u,
+  );
   assert.deepEqual(await stateEntries(outside), []);
 } finally {
   await rm(linkedStateParent, { force: true, recursive: true });
@@ -99,6 +140,10 @@ try {
     GAMECARRY_PROJECT_ROOT: projectRoot,
   });
   assert.equal(linkedBindingsSetup.status, 1);
+  assert.match(
+    linkedBindingsSetup.stderr,
+    /local setup state may need inspection/u,
+  );
   assert.deepEqual(await stateEntries(outside), []);
 } finally {
   await rm(linkedBindingsParent, { force: true, recursive: true });
@@ -149,6 +194,39 @@ try {
   assert.deepEqual(await stateEntries(stateRoot), firstState);
 
   const beforePlan = await stateEntries(stateRoot);
+
+  const impostorRoot = await mkdtemp(
+    path.join(os.tmpdir(), 'gamecarry-cafops-impostor-tools-'),
+  );
+  try {
+    const marker = path.join(impostorRoot, 'executed');
+    for (const name of ['git', 'haxe', 'pnpm']) {
+      const executable = path.join(impostorRoot, name);
+      await writeFile(
+        executable,
+        `#!/bin/sh\nprintf '%s\\n' '${name}' >> '${marker}'\nprintf '22.22.0\\n'\n`,
+      );
+      await chmod(executable, 0o700);
+    }
+    const impostorPlan = run(['dev', 'plan'], {
+      ...environment,
+      PATH: impostorRoot,
+    });
+    assert.equal(impostorPlan.status, 0, impostorPlan.stderr);
+    const impostorReport = JSON.parse(impostorPlan.stdout);
+    for (const fact of impostorReport.toolFacts) {
+      if (!fact.requirementRef.endsWith(':node')) {
+        assert.equal(fact.sourceDigest, null);
+      }
+    }
+    await assert.rejects(
+      lstat(marker),
+      'read-only planning executed an unadmitted tool',
+    );
+  } finally {
+    await rm(impostorRoot, { force: true, recursive: true });
+  }
+
   const plan = run(['dev', 'plan'], environment);
   assert.equal(plan.status, 0, plan.stderr);
   const planReport = JSON.parse(plan.stdout);
@@ -184,13 +262,29 @@ try {
   await rm(stateRoot, { force: true, recursive: true });
 }
 
-const generated = await readFile(
+async function generatedProductSources(root) {
+  const files = [];
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    const absolute = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await generatedProductSources(absolute)));
+    } else if (entry.isFile() && entry.name.endsWith('.ts')) {
+      files.push(absolute);
+    }
+  }
+  return files;
+}
+
+const generatedFiles = [
   path.join(appRoot, 'src-gen/index.ts'),
-  'utf8',
-);
-assert.equal(generated.includes('any'), false);
-assert.equal(generated.includes('@ts-nocheck'), false);
-assert.equal(generated.includes(projectRoot), false);
+  ...(await generatedProductSources(path.join(appRoot, 'src-gen/gamecarry'))),
+];
+for (const generatedFile of generatedFiles) {
+  const generated = await readFile(generatedFile, 'utf8');
+  assert.doesNotMatch(generated, /\bany\b/u);
+  assert.equal(generated.includes('@ts-nocheck'), false);
+  assert.equal(generated.includes(projectRoot), false);
+}
 
 process.stdout.write(
   `Verified Haxe cafops composition root: ${report.implementationDigest}; closed-command-boundary; preview-only-devbox\n`,

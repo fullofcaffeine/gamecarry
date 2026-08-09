@@ -72,7 +72,9 @@ function verifyArtifact<T>(candidate:PlanningArtifact<T>, encode:T->Outcome<Wire
 	return switch artifact(candidate.value, encode) {
 		case Ok(expected):
 			if (candidate.digest.toString() != expected.digest.toString() || candidate.bytes.compare(expected.bytes) != 0) {
-				Err([DiagnosticTools.errorCode(ArtifactInvalid, "planning artifact bytes or digest do not match its typed value")]);
+				Err([
+					DiagnosticTools.errorCode(ArtifactInvalid, "planning artifact bytes or digest do not match its typed value")
+				]);
 			} else {
 				Ok(candidate);
 			}
@@ -224,14 +226,16 @@ function effectArrayField(fields:Array<WireField>, name:String):Array<EffectRef>
 		case ArrayValue(items): [
 				for (item in items)
 					switch item {
-						case ObjectValue(effectFields): {
-							id: switch EffectId.create(stringValue(fieldValue(effectFields, "id"))) {
-								case Ok(value): value;
-								case Err(_): throw "invalid effect ID";
-							},
-							target: scopeField(effectFields, "target")
-						};
-						case _: throw "invalid effect reference";
+						case ObjectValue(effectFields):
+							{
+								id: switch EffectId.create(stringValue(fieldValue(effectFields, "id"))) {
+									case Ok(value): value;
+									case Err(_): throw "invalid effect ID";
+								},
+								target: scopeField(effectFields, "target")
+							};
+						case _:
+							throw "invalid effect reference";
 					}
 			];
 		case _: [];
@@ -252,8 +256,7 @@ function validateProvenanceField(fields:Array<WireField>, name:String, label:Str
 		case ObjectValue(provenanceFields):
 			validateProvenanceArray(ArrayValue([ObjectValue(provenanceFields)]), label + "." + name, true, wireCodes(), diagnostics);
 			if (fieldValue(provenanceFields, "digest") == NullValue) {
-				diagnostics.push(DiagnosticTools.errorCode(FieldInvalid,
-					label + "." + name + " must bind authenticated identity evidence to a digest"));
+				diagnostics.push(DiagnosticTools.errorCode(FieldInvalid, label + "." + name + " must bind its claimed identity evidence to a digest"));
 			}
 		case null:
 		case _:
@@ -318,8 +321,7 @@ private function validateDurableValues(value:WireValue, label:String, diagnostic
 	switch value {
 		case StringValue(text):
 			if (looksLikeSecret(text.toLowerCase()) || looksLikeLocalPath(text)) {
-				diagnostics.push(DiagnosticTools.errorCode(SensitiveValueRejected,
-					label + " must contain a redacted portable value"));
+				diagnostics.push(DiagnosticTools.errorCode(SensitiveValueRejected, label + " must contain a redacted portable value"));
 			}
 		case ArrayValue(values):
 			for (index in 0...values.length) {

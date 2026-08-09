@@ -10,9 +10,9 @@ import caf.protocol.ScopeRef;
 /**
 	Owner disposition bound to one exact change plan and validity window.
 
-	The approver provenance is an auditable fact supplied by the trusted host. It
-	does not authenticate itself; the future action boundary must establish the
-	operator identity before constructing this value.
+	The approver provenance is a digest-bound claim, not authentication. A future
+	trusted action host must establish and admit the operator identity before an
+	executor may treat this value as permission.
 **/
 typedef PlanBoundApproval = {
 	final id:CafId;

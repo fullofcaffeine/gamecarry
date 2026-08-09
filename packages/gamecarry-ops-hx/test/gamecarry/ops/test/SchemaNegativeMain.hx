@@ -2,14 +2,12 @@ package gamecarry.ops.test;
 
 import caf.Workspace;
 import caf.apps.GameCarryApps;
-import caf.cml.CmlCompiler;
 import caf.modules.CafeteraSources;
 import caf.protocol.AuthoredDeclaration;
 import caf.protocol.AuthoredDocument;
 import caf.protocol.AuthorityClass;
 import caf.protocol.Diagnostic;
 import caf.protocol.DiagnosticCode;
-import caf.protocol.Outcome;
 import caf.protocol.WireField;
 import caf.protocol.WireValue;
 import caf.schema.SchemaRegistry;
@@ -20,7 +18,7 @@ import gamecarry.ops.cml.GameCarryOpsDiagnosticCodes.ReferenceMissing;
 import gamecarry.ops.cml.GameCarryOpsDiagnosticCodes.ReferenceSchemaMismatch;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
-import gamecarry.ops.cml.GameCarryWorkspaceValidator;
+import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 
 /** Fail-closed controls for untrusted authored wire and workspace relationships. **/
 class SchemaNegativeMain {
@@ -41,12 +39,10 @@ class SchemaNegativeMain {
 		}
 		expectCode(GameCarrySystemSchema.validate(addField(systemWire, {name: "rawSecret", value: StringValue("token=not-a-real-secret")})),
 			PortableValueRequired, "raw secret");
-		expectCode(GameCarrySystemSchema.validate(addField(systemWire, {name: "hostPath", value: StringValue("/etc/gamecarry")})),
-			PortableValueRequired, "host path");
-		expectCode(GameCarrySystemSchema.validate(addField(systemWire, {name: "hostIp", value: StringValue("192.0.2.10")})),
-			PortableValueRequired, "host IP");
-		expectRejected(GameCarrySystemSchema.validate(replaceRouteTarget(systemWire, "/download", "caf:gamecarry:deployable:missing")),
-			"unknown route target");
+		expectCode(GameCarrySystemSchema.validate(addField(systemWire, {name: "hostPath", value: StringValue("/etc/gamecarry")})), PortableValueRequired,
+			"host path");
+		expectCode(GameCarrySystemSchema.validate(addField(systemWire, {name: "hostIp", value: StringValue("192.0.2.10")})), PortableValueRequired, "host IP");
+		expectRejected(GameCarrySystemSchema.validate(replaceRouteTarget(systemWire, "/download", "caf:gamecarry:deployable:missing")), "unknown route target");
 		expectRejected(GameCarrySystemSchema.validate(addCliDeployable(systemWire)), "CLI deployable");
 
 		final profileWire = switch GameCarryOpsProfileSchema.codec().encode(caf.infra.GameCarryOperations.profile()) {
@@ -56,18 +52,17 @@ class SchemaNegativeMain {
 		expectCode(GameCarryOpsProfileSchema.validate(addField(profileWire, {name: "rawSecret", value: StringValue("password=not-real")})),
 			PortableValueRequired, "profile raw secret");
 
-		final missing = compileWithBuildSelection("caf:gamecarry:build-profile:missing", registry);
-		expectCode(GameCarryWorkspaceValidator.validate(missing.document), ReferenceMissing, "missing selected declaration");
-		final mismatch = compileWithBuildSelection("caf:gamecarry:infra-profile:production", registry);
-		expectCode(GameCarryWorkspaceValidator.validate(mismatch.document), ReferenceSchemaMismatch, "selected declaration schema mismatch");
-		final wrongTarget = compileWithDeclarationField("caf.ops.build-profile", "targetRef", StringValue("caf:gamecarry:system:main"), registry);
-		expectCode(GameCarryWorkspaceValidator.validate(wrongTarget.document), ReferenceSchemaMismatch, "operation target mismatch");
-		final missingDownload = compileWithoutDownload(registry);
-		expectCode(GameCarryWorkspaceValidator.validate(missingDownload.document), ReferenceMissing, "missing /download route");
+		expectWorkspaceCode(documentWithBuildSelection("caf:gamecarry:build-profile:missing"), registry, ReferenceMissing, "missing selected declaration");
+		expectWorkspaceCode(documentWithBuildSelection("caf:gamecarry:infra-profile:production"), registry, ReferenceSchemaMismatch,
+			"selected declaration schema mismatch");
+		expectWorkspaceCode(documentWithDeclarationField("caf.ops.build-profile", "targetRef", StringValue("caf:gamecarry:system:main")), registry,
+			ReferenceSchemaMismatch, "operation target mismatch");
+		expectWorkspaceCode(documentWithoutDownload(), registry, ReferenceMissing, "missing /download route");
 
 		final nativeDocument = replaceFirstAuthority(Workspace.document(), AuthorityClass.Native);
-		switch CmlCompiler.compile(nativeDocument, registry) {
-			case Ok(_): throw "native authority must not compile as authored CML";
+		switch GameCarryWorkspaceCompiler.compile(nativeDocument, registry) {
+			case Ok(_):
+				throw "native authority must not compile as authored CML";
 			case Err(_):
 		}
 		Sys.print('{"negativeFixtures":18}');
@@ -87,61 +82,63 @@ class SchemaNegativeMain {
 		};
 	}
 
-	static function compileWithBuildSelection(selected:String, registry:SchemaRegistry):caf.protocol.CompiledDocumentArtifact {
-		final document = replaceProfileBuildSelection(Workspace.document(), selected);
-		return switch CmlCompiler.compile(document, registry) {
-			case Ok(value): value;
-			case Err(diagnostics): throw "selection fixture did not compile: " + diagnostics.map(item -> item.code.toString()).join(",");
+	static function documentWithBuildSelection(selected:String):AuthoredDocument {
+		return replaceProfileBuildSelection(Workspace.document(), selected);
+	}
+
+	static function documentWithDeclarationField(schemaId:String, fieldName:String, replacement:WireValue):AuthoredDocument {
+		final document = Workspace.document();
+		final declarations = [
+			for (declaration in document.declarations)
+				declaration.schema.id.toString() == schemaId ? copyDeclaration(declaration, replaceField(declaration.value, fieldName, replacement),
+					declaration.authority) : declaration
+		];
+		return {
+			schema: document.schema,
+			id: document.id,
+			imports: document.imports,
+			declarations: declarations
 		};
 	}
 
-	static function compileWithDeclarationField(schemaId:String, fieldName:String, replacement:WireValue,
-			registry:SchemaRegistry):caf.protocol.CompiledDocumentArtifact {
+	static function documentWithoutDownload():AuthoredDocument {
 		final document = Workspace.document();
 		final declarations = [
 			for (declaration in document.declarations)
-				declaration.schema.id.toString() == schemaId
-					? copyDeclaration(declaration, replaceField(declaration.value, fieldName, replacement), declaration.authority)
-					: declaration
+				if (declaration.schema.id.toString() == "gamecarry.system") copyDeclaration(declaration,
+					replaceField(declaration.value, "routes", removeDownloadRoute(declaration.value)), declaration.authority) else declaration
 		];
-		return compileDocument({schema: document.schema, id: document.id, imports: document.imports, declarations: declarations}, registry);
-	}
-
-	static function compileWithoutDownload(registry:SchemaRegistry):caf.protocol.CompiledDocumentArtifact {
-		final document = Workspace.document();
-		final declarations = [
-			for (declaration in document.declarations)
-				if (declaration.schema.id.toString() == "gamecarry.system")
-					copyDeclaration(declaration, replaceField(declaration.value, "routes", removeDownloadRoute(declaration.value)), declaration.authority)
-				else
-					declaration
-		];
-		return compileDocument({schema: document.schema, id: document.id, imports: document.imports, declarations: declarations}, registry);
-	}
-
-	static function compileDocument(document:AuthoredDocument, registry:SchemaRegistry):caf.protocol.CompiledDocumentArtifact {
-		return switch CmlCompiler.compile(document, registry) {
-			case Ok(value): value;
-			case Err(diagnostics): throw "relationship fixture did not compile: " + diagnostics.map(item -> item.code.toString()).join(",");
+		return {
+			schema: document.schema,
+			id: document.id,
+			imports: document.imports,
+			declarations: declarations
 		};
 	}
 
 	static function replaceProfileBuildSelection(document:AuthoredDocument, selected:String):AuthoredDocument {
 		final declarations = [
 			for (declaration in document.declarations)
-				if (declaration.schema.id.toString() == "gamecarry.ops.profile")
-					copyDeclaration(declaration, replaceField(declaration.value, "buildProfileRefs", ArrayValue([StringValue(selected)])),
-						declaration.authority)
-				else
-					declaration
+				if (declaration.schema.id.toString() == "gamecarry.ops.profile") copyDeclaration(declaration,
+					replaceField(declaration.value, "buildProfileRefs", ArrayValue([StringValue(selected)])), declaration.authority) else declaration
 		];
-		return {schema: document.schema, id: document.id, imports: document.imports, declarations: declarations};
+		return {
+			schema: document.schema,
+			id: document.id,
+			imports: document.imports,
+			declarations: declarations
+		};
 	}
 
 	static function replaceFirstAuthority(document:AuthoredDocument, authority:AuthorityClass):AuthoredDocument {
 		final declarations = document.declarations.copy();
 		declarations[0] = copyDeclaration(declarations[0], declarations[0].value, authority);
-		return {schema: document.schema, id: document.id, imports: document.imports, declarations: declarations};
+		return {
+			schema: document.schema,
+			id: document.id,
+			imports: document.imports,
+			declarations: declarations
+		};
 	}
 
 	static function copyDeclaration(declaration:AuthoredDeclaration, value:WireValue, authority:AuthorityClass):AuthoredDeclaration {
@@ -189,10 +186,7 @@ class SchemaNegativeMain {
 		return switch value {
 			case ArrayValue(routes): ArrayValue([
 					for (route in routes)
-						if (fieldString(route, "path") == path)
-							replaceField(route, "targetDeployableRef", StringValue(target))
-						else
-							route
+						if (fieldString(route, "path") == path) replaceField(route, "targetDeployableRef", StringValue(target)) else route
 				]);
 			case _: throw "routes fixture must be an array";
 		};
@@ -224,10 +218,9 @@ class SchemaNegativeMain {
 		return switch value {
 			case ArrayValue(applications): ArrayValue([
 					for (application in applications)
-						if (fieldString(application, "kind") == "local-cli")
-							replaceField(application, "deployableRef", StringValue("caf:gamecarry:deployable:cli-server"))
-						else
-							application
+						if (fieldString(application,
+							"kind") == "local-cli") replaceField(application, "deployableRef",
+								StringValue("caf:gamecarry:deployable:cli-server")) else application
 				]);
 			case _: throw "applications fixture must be an array";
 		};
@@ -263,5 +256,14 @@ class SchemaNegativeMain {
 			}
 		}
 		throw label + " should emit " + code.toString();
+	}
+
+	static function expectWorkspaceCode(document:AuthoredDocument, registry:SchemaRegistry, code:DiagnosticCode, label:String):Void {
+		switch GameCarryWorkspaceCompiler.compile(document, registry) {
+			case Ok(_):
+				throw label + " should be rejected by the production compiler";
+			case Err(diagnostics):
+				expectCode(diagnostics, code, label);
+		}
 	}
 }

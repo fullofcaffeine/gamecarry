@@ -1,7 +1,6 @@
 package gamecarry.ops.test;
 
 import caf.Workspace;
-import caf.cml.CmlCompiler;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
 import caf.protocol.CafId;
@@ -19,7 +18,7 @@ import caf.system.tool_plan.ToolPlanHeadlessProjection;
 import caf.system.tool_plan.ToolPlanModule;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
-import gamecarry.ops.cml.GameCarryWorkspaceValidator;
+import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 
 /** Cold deterministic compile proof for the actual GameCarry CML workspace. **/
 class SchemaCompileMain {
@@ -28,7 +27,7 @@ class SchemaCompileMain {
 			case Ok(value): value;
 			case Err(diagnostics): throw "schema registry failed: " + diagnostics.length;
 		};
-		final artifact = switch CmlCompiler.compile(Workspace.document(), registry) {
+		final artifact = switch GameCarryWorkspaceCompiler.compile(Workspace.document(), registry) {
 			case Ok(value): value;
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
@@ -36,11 +35,6 @@ class SchemaCompileMain {
 		if (artifact.document.declarations.length != 8) {
 			throw "expected eight compiled declarations";
 		}
-		final workspaceDiagnostics = GameCarryWorkspaceValidator.validate(artifact.document);
-		if (workspaceDiagnostics.length > 0) {
-			throw "workspace relationship validation failed: " + workspaceDiagnostics.map(item -> item.code.toString()).join(",");
-		}
-
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		if (system.applications.length != 3 || system.routes.length != 2) {
 			throw "unexpected application or route count";
@@ -58,7 +52,9 @@ class SchemaCompileMain {
 			case Ok(value): value;
 			case Err(diagnostics): throw "compiled operations profile failed to decode: " + diagnostics.length;
 		};
-		if (profile.systemRef.toString() != system.id.toString() || profile.deployIntentRefs.length != 1 || profile.devboxProfileRefs.length != 1) {
+		if (profile.systemRef.toString() != system.id.toString()
+			|| profile.deployIntentRefs.length != 1
+			|| profile.devboxProfileRefs.length != 1) {
 			throw "operations profile does not select the intended declarations";
 		}
 

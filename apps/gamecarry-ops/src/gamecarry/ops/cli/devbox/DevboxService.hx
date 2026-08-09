@@ -1,7 +1,6 @@
 package gamecarry.ops.cli.devbox;
 
 import caf.Workspace;
-import caf.cml.CmlCompiler;
 import caf.modules.CafeteraSources;
 import caf.protocol.Digest;
 import caf.protocol.EffectId;
@@ -12,6 +11,7 @@ import gamecarry.ops.cli.BuildProvenance;
 import gamecarry.ops.cli.devbox.DevboxTargetBinding.DevboxBinding;
 import gamecarry.ops.cli.devbox.DevboxTargetBinding.DevboxBindingResult;
 import gamecarry.ops.cli.native.ProjectLayout.ProjectLayoutPaths;
+import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 import gamecarry.ops.devbox.DevboxConvergencePlanner;
 import gamecarry.ops.devbox.DevboxEvaluation;
 import gamecarry.ops.devbox.DevboxInspection;
@@ -46,7 +46,7 @@ class DevboxService {
 		final binding = DevboxTargetBinding.load(layout.bindingPath);
 		final locks = RepositoryLocks.read(layout.projectRoot, platform, architecture);
 		final toolset = require(GameCarryDevboxSelections.build(locks.selections), "desired devbox toolset failed validation");
-		final inspection = DevboxNativeInspector.inspect(layout.projectRoot, binding, locks, toolset);
+		final inspection = DevboxNativeInspector.inspect(binding, locks, toolset);
 		final evaluation = require(DevboxConvergencePlanner.evaluate(toolset, inspection), "devbox inspection did not match its desired toolset");
 		final workspaceDigest = compileWorkspace();
 		final implementationDigest = digest(BuildProvenance.current().implementationDigest);
@@ -59,8 +59,7 @@ class DevboxService {
 			artifactSetDigest: toolset.digest,
 			allowedEffects: [devboxEffect(target)]
 		}), "devbox desired-state plan failed validation");
-		final change = require(ChangePlanner.build(desired, evaluation.targetObservation, inspection.value.observedAt),
-			"devbox change plan failed validation");
+		final change = require(ChangePlanner.build(desired, evaluation.targetObservation, inspection.value.observedAt), "devbox change plan failed validation");
 		return {
 			binding: binding,
 			workspaceDigest: workspaceDigest,
@@ -75,7 +74,7 @@ class DevboxService {
 
 	static function compileWorkspace():Digest {
 		final registry = require(SchemaRegistry.create(CafeteraSources.schemaHandlers()), "GameCarry CML schema registry failed");
-		return require(CmlCompiler.compile(Workspace.document(), registry), "GameCarry CML workspace failed validation").digest;
+		return require(GameCarryWorkspaceCompiler.compile(Workspace.document(), registry), "GameCarry CML workspace failed validation").digest;
 	}
 
 	static function devboxEffect(target:caf.protocol.ScopeRef):EffectRef {

@@ -12,6 +12,7 @@ import caf.schema.SchemaWireTools.fieldValue;
 import gamecarry.ops.cli.native.NodeNative.NativeFs;
 import haxe.crypto.Sha256;
 import js.node.Crypto;
+import js.node.Fs;
 import js.node.Path;
 
 typedef DevboxBinding = {
@@ -29,17 +30,20 @@ class DevboxTargetBinding {
 	static inline final Schema = "gamecarry.ops.devbox-target-binding@1";
 
 	public static function load(path:String):DevboxBinding {
-		if (!NativeFs.existsSync(path)) throw "devbox target binding is absent; run: cafops dev setup";
+		if (!NativeFs.existsSync(path))
+			throw "devbox target binding is absent; run: cafops dev setup";
 		final bytes = NativeFs.readFileSync(path, "utf8");
 		final wire = require(CanonicalJsonCodec.parse(bytes), "devbox target binding is not valid JSON");
 		final binding = decode(wire);
 		final canonical = require(CanonicalJsonCodec.stringifyDocument(encode(binding)), "devbox target binding cannot be canonicalized");
-		if (canonical != bytes) throw "devbox target binding is not canonical";
+		if (canonical != bytes)
+			throw "devbox target binding is not canonical";
 		return binding;
 	}
 
 	public static function setup(path:String):DevboxBindingResult {
-		if (NativeFs.existsSync(path)) return {binding: load(path), created: false};
+		if (NativeFs.existsSync(path))
+			return {binding: load(path), created: false};
 		final fingerprint = digest("sha256:" + Sha256.encode(Crypto.randomBytes(32).toString("hex")));
 		final binding:DevboxBinding = {
 			targetId: id("caf:gamecarry:devbox-target:" + fingerprint.toString().substr("sha256:".length, 32)),
@@ -48,13 +52,19 @@ class DevboxTargetBinding {
 		final canonical = require(CanonicalJsonCodec.stringifyDocument(encode(binding)), "devbox target binding cannot be encoded");
 		final directory = Path.dirname(path);
 		NativeFs.mkdirSync(directory, {recursive: true, mode: 448});
+		if (Fs.lstatSync(directory).isSymbolicLink()
+			|| !Fs.lstatSync(directory).isDirectory()
+			|| NativeFs.realpathSync(directory) != directory) {
+			throw "devbox binding directory must remain one ordinary canonical directory";
+		}
 		final candidate = Path.join(directory, ".devbox-target." + js.Node.process.pid + ".candidate");
 		NativeFs.writeFileSync(candidate, canonical, {encoding: "utf8", flag: "wx", mode: 384});
 		try {
 			NativeFs.linkSync(candidate, path);
 		} catch (error:haxe.Exception) {
 			NativeFs.unlinkSync(candidate);
-			if (NativeFs.existsSync(path)) return {binding: load(path), created: false};
+			if (NativeFs.existsSync(path))
+				return {binding: load(path), created: false};
 			throw error;
 		}
 		NativeFs.unlinkSync(candidate);
@@ -77,7 +87,8 @@ class DevboxTargetBinding {
 		return switch value {
 			case ObjectValue(fields) if (fields.length == 3):
 				final schema = string(fieldValue(fields, "schema"));
-				if (schema != Schema) throw "devbox target binding schema is not recognized";
+				if (schema != Schema)
+					throw "devbox target binding schema is not recognized";
 				{
 					targetId: id(string(fieldValue(fields, "targetId"))),
 					targetFingerprint: digest(string(fieldValue(fields, "targetFingerprint")))

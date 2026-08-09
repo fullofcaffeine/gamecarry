@@ -5,7 +5,6 @@ import caf.protocol.Outcome;
 import caf.protocol.ProvenanceRef;
 import caf.protocol.ProvenanceRoleId;
 import caf.protocol.Rfc3339Timestamp;
-import gamecarry.ops.cli.native.NodeNative;
 import gamecarry.ops.cli.devbox.DevboxTargetBinding.DevboxBinding;
 import gamecarry.ops.cli.devbox.RepositoryLocks.RepositoryLockFacts;
 import gamecarry.ops.devbox.DevboxConvergenceSchema;
@@ -23,28 +22,24 @@ private extern class NativeDate {
 	static function now():Float;
 }
 
-/** Fixed-command native observation; paths and command lines never enter facts. **/
+/** Admits only digest-backed managed-tool evidence; ambient PATH tools stay absent. **/
 class DevboxNativeInspector {
-	public static function inspect(projectRoot:String, binding:DevboxBinding, locks:RepositoryLockFacts,
+	public static function inspect(binding:DevboxBinding, locks:RepositoryLockFacts,
 			toolset:PlanningArtifact<gamecarry.ops.devbox.DevboxToolset>):PlanningArtifact<DevboxInspection> {
 		final platform = locks.selections.platform;
 		final architecture = locks.selections.architecture;
 		final nodeVersion = Node.process.versions.get("node");
-		final pnpmVersion = NodeNative.pnpmVersion(projectRoot);
-		final lixVersion = NodeNative.lixVersion(projectRoot);
-		final haxeVersion = NodeNative.haxeVersion(projectRoot);
-		final gitVersion = NodeNative.gitVersion(projectRoot);
-		final beadsIdentity = NodeNative.beadsVersion(projectRoot);
 		final facts:Array<DevboxToolFact> = [
-			fact("node", nodeVersion,
-				nodeVersion == GameCarryDevboxSelections.NodeVersion
-					&& ManagedBootstrap.runningNodeMatches(platform, architecture, locks.bootstrap.bundleSha256,
-						locks.bootstrap.nodeExecutableDigest) ? locks.bootstrap.nodeArchiveDigest : null),
-			fact("pnpm", pnpmVersion, pnpmVersion == null ? null : locks.selections.pnpmLockDigest),
-			fact("lix", lixVersion, lixVersion == null ? null : locks.selections.pnpmLockDigest),
-			fact("haxe", haxeVersion, haxeVersion == null ? null : locks.selections.toolchainDigest),
-			fact("git", gitVersion, null),
-			fact("beads", beadsIdentity, beadsIdentity == null ? null : locks.selections.beadsToolchainDigest)
+			fact("node", nodeVersion, nodeVersion == GameCarryDevboxSelections.NodeVersion && ManagedBootstrap.runningNodeMatches(platform, architecture,
+				locks.bootstrap.bundleSha256, locks.bootstrap.nodeExecutableDigest) ? locks.bootstrap.nodeArchiveDigest : null),
+			// An unadmitted PATH entry is executable code, not a read-only fact.
+			// These remain absent until a later managed-install receipt or a bounded
+			// trusted-system adapter proves the exact selected executable.
+			fact("pnpm", null, null),
+			fact("lix", null, null),
+			fact("haxe", null, null),
+			fact("git", null, null),
+			fact("beads", null, null)
 		];
 		final nowMilliseconds = NativeDate.now();
 		final observedAt = timestamp(new NativeDate(nowMilliseconds).toISOString());
@@ -72,8 +67,8 @@ class DevboxNativeInspector {
 		};
 	}
 
-	static function inspectionEvidence(binding:DevboxBinding, toolset:PlanningArtifact<gamecarry.ops.devbox.DevboxToolset>,
-			observedAt:Rfc3339Timestamp, facts:Array<DevboxToolFact>):Digest {
+	static function inspectionEvidence(binding:DevboxBinding, toolset:PlanningArtifact<gamecarry.ops.devbox.DevboxToolset>, observedAt:Rfc3339Timestamp,
+			facts:Array<DevboxToolFact>):Digest {
 		final rows = [
 			"gamecarry.native-devbox-inspection@1",
 			binding.targetFingerprint.toString(),
