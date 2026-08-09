@@ -41,6 +41,26 @@ already-verified session into the portable Haxe contract. Better Auth retains
 password, cookie, token, OAuth, revocation, origin, and CSRF authority; the
 adapter does not duplicate those security systems.
 
+The operations proving ground is split between the pure
+[`packages/gamecarry-ops-hx`](packages/gamecarry-ops-hx/README.md) package and
+the native [`apps/gamecarry-ops`](apps/gamecarry-ops/README.md) command. The
+pure package owns deterministic schemas, plans, and generated artifact
+candidates; the app owns machine-local inspection and the `cafops` lifecycle.
+The current devbox flow can set up a pseudonymous local binding, inspect, plan,
+and verify, but it deliberately cannot apply changes yet.
+
+Run the operator command in development with:
+
+```sh
+pnpm dev:ops -- --help
+pnpm dev:ops -- dev setup
+pnpm dev:ops -- dev plan
+```
+
+This product-local split is the test bed for a later Cafetera module. Only a
+product-neutral seam proven by a second real consumer moves to Cafetera;
+GameCarry topology, versions, paths, effects, and operator policy stay here.
+
 ## Project authority
 
 [The implementation PRD](gamecarry-implementation-prd.md) is the design
@@ -99,13 +119,16 @@ secrets, checks formatting, and audits production dependencies. The exact gates
 and their safe cleanup scope are documented in [docs/CI.md](docs/CI.md).
 
 Genes is pinned to the authoritative merge of
-[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110). It includes the
-compiler-owned Haxe 4.3.7 JavaScript `Bytes` typing correction introduced by
-[PR #108](https://github.com/fullofcaffeine/genes-ts/pull/108) and preserves the
-standard library's normal field-level dead-code elimination when that module is
-packaged inside Genes. The override is selected automatically by
-`-lib genes-ts`; GameCarry does not patch standard-library files or fork the
-Haxe compiler.
+[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136). That release
+uses one typed compiler plan for strict TypeScript array reads and indexed
+updates, including nullable receivers, without changing classic JavaScript
+behavior. It also retains the compiler-owned Haxe 4.3.7 JavaScript `Bytes`
+typing correction from
+[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110) and
+[PR #108](https://github.com/fullofcaffeine/genes-ts/pull/108), including normal
+field-level dead-code elimination when that module is packaged inside Genes. The
+override is selected automatically by `-lib genes-ts`; GameCarry does not patch
+standard-library files or fork the Haxe compiler.
 
 ### Maintained dependency forks
 

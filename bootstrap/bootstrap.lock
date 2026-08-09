@@ -1,0 +1,10 @@
+# gamecarry.cafops-bootstrap-lock@1
+# Record<TAB>fields. This file is data; the launcher never sources it.
+node-version	22.22.0
+release-key	https://raw.githubusercontent.com/nodejs/release-keys/b28073028e6d6855cfb53bf7fa0137599c01f967/keys/CC68F5A3106FF448322E48ED27F5E38D5B0A215F.asc	3163	e31e1aa40a8331f01d753cef475f7b9eab934fc25f5f0b36995bfd80bd66ad27	CC68F5A3106FF448322E48ED27F5E38D5B0A215F
+signed-checksums	https://nodejs.org/dist/v22.22.0/SHASUMS256.txt.asc	4659	3e0f63b7bbd0c462fcb697f65ef4abab17a1fddeca20efa9815afa4b7a8b5fb9	CC68F5A3106FF448322E48ED27F5E38D5B0A215F
+bundle	cafops-bootstrap.mjs	3883	344e0efbe6af8ee607670ff00eaf75023d24daafad7d759abaf251c4fb4b5de9
+platform	darwin	arm64	https://nodejs.org/dist/v22.22.0/node-v22.22.0-darwin-arm64.tar.xz	25648332	2bd596bbfc4a275ceb8721a5954ee97daea5ebe673e96a185ebd732f6fb023ac	node-v22.22.0-darwin-arm64	913b144fdb40638b1acef7974ab3c33fbd527cc0974cb5da467ab1e6ac51b4d4
+platform	darwin	x64	https://nodejs.org/dist/v22.22.0/node-v22.22.0-darwin-x64.tar.xz	27204100	48bc437e00e0c1483da34c21dca196efcb8d22e5dcb0bc7c65386afb00fabb85	node-v22.22.0-darwin-x64	bf0e0ff20d4e5a16436d1ec372e47161e52be8e487db8070ae3f06b01efbba0c
+platform	linux	arm64	https://nodejs.org/dist/v22.22.0/node-v22.22.0-linux-arm64.tar.xz	29977428	1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f	node-v22.22.0-linux-arm64	8eeefcacdf48f58541a651016e604055d14a992e39df98636b76495bc7244395
+platform	linux	x64	https://nodejs.org/dist/v22.22.0/node-v22.22.0-linux-x64.tar.xz	30779824	9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37	node-v22.22.0-linux-x64	1bec56ef7cfa9a76f3e0b7c0a87f220eb73f23102b9c0b4c7529a3f7c3ce7c31

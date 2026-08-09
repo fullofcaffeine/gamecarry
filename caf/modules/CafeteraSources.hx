@@ -1,0 +1,29 @@
+package caf.modules;
+
+import caf.schema.SchemaHandler;
+import caf.system.infra_profile.InfraProfileSchema;
+import caf.system.ops_intent.OpsIntentSchema;
+import caf.system.tool_plan.ToolPlanSchema;
+import gamecarry.ops.cml.GameCarryOpsProfileSchema;
+import gamecarry.ops.cml.GameCarrySystemSchema;
+
+/**
+	The schema seam selected from the exact Cafetera source lock.
+
+	`tools/cafetera-contract/source.lock.json` owns revision selection. A local
+	checkout is only a lookup binding and never durable identity.
+**/
+class CafeteraSources {
+	public static function schemaHandlers():Array<SchemaHandler> {
+		return [
+			GameCarrySystemSchema.codec(),
+			GameCarryOpsProfileSchema.codec(),
+			InfraProfileSchema.profileHandler(),
+			OpsIntentSchema.buildProfileHandler(),
+			OpsIntentSchema.deployIntentHandler(),
+			OpsIntentSchema.healthCheckIntentHandler(),
+			OpsIntentSchema.rollbackIntentHandler(),
+			ToolPlanSchema.devboxProfileHandler()
+		];
+	}
+}

@@ -1,0 +1,53 @@
+package caf;
+
+import caf.GameCarryCmlSupport.declaration;
+import caf.GameCarryCmlSupport.id;
+import caf.apps.GameCarryApps;
+import caf.infra.GameCarryOperations;
+import caf.infra.GameCarryProduction;
+import caf.protocol.AuthoredDocument;
+import caf.schema.SchemaWireTools.schemaRef;
+import caf.system.infra_profile.InfraProfileSchema;
+import caf.system.ops_intent.OpsIntentSchema;
+import caf.system.tool_plan.ToolPlanSchema;
+import caf.workspace.GameCarryDevbox;
+import gamecarry.ops.cml.GameCarryOpsProfileSchema;
+import gamecarry.ops.cml.GameCarrySystemSchema;
+
+/** Explicit, no-effect GameCarry CML composition root. **/
+class Workspace {
+	public static function document():AuthoredDocument {
+		final system = GameCarryApps.cml();
+		final profile = GameCarryOperations.profile();
+		final infra = GameCarryProduction.profile();
+		final build = GameCarryOperations.buildProfile();
+		final deploy = GameCarryOperations.deployIntent();
+		final health = GameCarryOperations.healthIntent();
+		final rollback = GameCarryOperations.rollbackIntent();
+		final devbox = GameCarryDevbox.profile();
+
+		return {
+			schema: schemaRef("caf.cml", 1),
+			id: id("caf:gamecarry:workspace:main"),
+			imports: [],
+			declarations: [
+				declaration(system.id, GameCarrySystemSchema.ref(), system.owner, system.scope, system.provenance,
+					GameCarrySystemSchema.codec().encode(system)),
+				declaration(profile.id, GameCarryOpsProfileSchema.ref(), profile.owner, profile.scope, profile.provenance,
+					GameCarryOpsProfileSchema.codec().encode(profile)),
+				declaration(infra.id, InfraProfileSchema.profileRef(), infra.owner, infra.scope, infra.provenance,
+					InfraProfileSchema.encodeProfile(infra)),
+				declaration(build.id, OpsIntentSchema.buildProfileRef(), build.owner, build.scope, build.provenance,
+					OpsIntentSchema.encodeBuildProfile(build)),
+				declaration(deploy.id, OpsIntentSchema.deployIntentRef(), deploy.owner, deploy.scope, deploy.provenance,
+					OpsIntentSchema.encodeDeployIntent(deploy)),
+				declaration(health.id, OpsIntentSchema.healthCheckIntentRef(), health.owner, health.scope, health.provenance,
+					OpsIntentSchema.encodeHealthCheckIntent(health)),
+				declaration(rollback.id, OpsIntentSchema.rollbackIntentRef(), rollback.owner, rollback.scope, rollback.provenance,
+					OpsIntentSchema.encodeRollbackIntent(rollback)),
+				declaration(devbox.id, ToolPlanSchema.devboxProfileRef(), devbox.owner, devbox.scope, devbox.provenance,
+					ToolPlanSchema.encodeDevboxProfile(devbox))
+			]
+		};
+	}
+}

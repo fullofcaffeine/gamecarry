@@ -1,0 +1,150 @@
+# GameCarry Ops Haxe core
+
+This package is the pure, no-effect proving ground for the operations layer that
+may later become a reusable Cafetera module. It is deliberately named and scoped
+to GameCarry while only one product has exercised the design.
+
+## Why it exists
+
+GameCarry needs typed answers to questions such as “what belongs in the public
+site?”, “which operation declarations are selected?”, and “what evidence would a
+later deployment need?” Those answers should compile deterministically before
+any process, provider, workstation, or server can be changed.
+
+The package does **not** implement a parallel infrastructure framework. Its
+authored CML surface owns only two product-specific schemas:
+
+- `gamecarry.system@1` describes GameCarry applications, its public origin, and
+  the `/` and `/download` route ownership; and
+- `gamecarry.ops.profile@1` selects declarations implemented by Cafetera's
+  infra-profile, operations-intent, tool-plan, graph, and headless modules.
+
+Its runtime planning surface adds four product-local schemas that exercise a
+candidate reusable seam without pretending it is already a Cafetera framework:
+
+- `gamecarry.ops.desired-plan@1` binds reviewed workspace, implementation,
+  target, subject, artifact-set, and effect-ceiling facts;
+- `gamecarry.ops.target-observation@1` records fresh, provenance-backed native
+  evidence outside authored CML;
+- `gamecarry.ops.change-plan@1` records either an effect-free `no-change` result
+  or an approval-required `apply` proposal; and
+- `gamecarry.ops.approval@1` binds an operator disposition to the exact plan,
+  desired state, target fingerprint, observation, artifact set, effects, and
+  validity window.
+
+The desired-state schema calls the reviewed thing a `subjectRef`. A static-site
+deployment supplies its deployable ID; devbox convergence supplies the exact Caf
+`DevboxProfile` ID. This keeps the shared planner honest without inventing a
+second planner for workstations.
+
+All four reuse Cafetera's `Digest`, `ScopeRef`, `EffectRef`, `Rfc3339Timestamp`,
+`ProvenanceRef`, canonical JSON, and ordering contracts. GameCarry does not
+maintain substitute primitives.
+
+GCOPS-4 adds a deliberately smaller generation seam:
+
+- a deterministic store-only ZIP builder that accepts only caller-supplied,
+  digest-verified regular files under strict portable relative paths;
+- bounded nginx and Ansible projections with no host path, command, inventory,
+  provider, or secret input;
+- Cafetera `ArtifactBytes` for exact content identity; and
+- one `caf.generated.artifact-lineage@1` record per output. Keeping each lineage
+  record one-to-one preserves the association between its artifact URI, digest,
+  media type, and role instead of relying on the ordering of parallel arrays.
+
+GCOPS-5 adds two product-local evidence schemas around Cafetera's no-effect
+devbox profile:
+
+- `gamecarry.ops.devbox-toolset@1` is the canonical desired set derived from
+  reviewed repository and bootstrap locks; and
+- `gamecarry.ops.devbox-inspection@1` is a fresh, redacted native observation of
+  the exact required tools on one workstation.
+
+`DevboxConvergencePlanner` compares those artifacts and emits only bounded
+change meanings: acquire a portable tool, reconcile a workspace-managed tool, or
+ask the operator to satisfy a system prerequisite. It contains no command, path,
+package-manager invocation, or secret. A matching inspection binds the desired
+toolset digest into the existing target observation; a mismatch feeds the same
+approval-bound `ChangePlanner` used by deployment.
+
+The generated Ansible artifact is forcibly `check_mode`/`diff` preview-only in
+this slice. It cannot become the apply backend by changing a command-line flag.
+GCOPS-7 must introduce and verify the separately approved mutation plan,
+staging, native nginx validation, publication, and postcondition evidence.
+
+## What the proof covers
+
+`caf/Workspace.hx` composes eight authored declarations:
+
+- the GameCarry system and thin operations selection;
+- one Cafetera infrastructure profile;
+- Cafetera build, deploy, health-check, and rollback intents; and
+- one Cafetera devbox profile.
+
+The check compiles that workspace twice from a clean archive of the exact
+Cafetera Git revision. It verifies identical canonical bytes, validates
+cross-declaration selections, projects Cafetera-owned graph and headless views,
+and runs fail-closed fixtures for dangerous or misplaced authored data.
+
+The same check creates the four planning artifacts twice, compares them with a
+checked-in canonical golden, verifies the exact effect-free no-change behavior,
+round-trips untrusted wire data, and runs a systematic property-mutation matrix.
+Those mutations prove that stale evidence, forged artifacts, target drift,
+changed workspace or implementation input, changed artifact or effects, and
+expired or mismatched approval all fail closed.
+
+It also creates desired devbox tools and matching/mismatching inspections twice,
+round-trips both untrusted wire shapes, proves an unchanged workstation becomes
+an effect-free no-change plan, and proves a changed workstation requests only
+the one declared devbox mutation effect. Negative fixtures reject platform
+drift, missing or extra facts, forged artifacts, duplicate requirements, invalid
+management/rule combinations, secret-like values, and machine-local paths.
+
+It also generates the release archive, nginx template, Ansible preview, and
+their Cafetera lineage twice. Adversarial fixtures reject traversal, absolute
+and platform-aliased paths, reserved names, links, special files, case
+collisions, digest mismatch, unsafe routes, duplicate routes, and mismatched
+artifact metadata. These results prove deterministic candidate bytes only—not
+that nginx or Ansible is installed, a preview ran, a file was materialized, a
+server changed, or a route is healthy.
+
+When `ansible-playbook` is present, the check runs the exact generated playbook
+through native syntax validation and an in-process localhost `--check --diff`
+preview, then proves that its publication targets remain absent. When `nginx` is
+present, it renders only the symbolic release-root binding into a disposable
+directory and runs native `nginx -t`. A missing native tool is skipped, never
+reported as a successful receipt; GCOPS-5 owns pinned prerequisite convergence.
+
+The separate [`bootstrap` guide](../../bootstrap/README.md) documents the
+minimal stage-zero launcher. That launcher admits a signed, digest-pinned Node
+runtime and an exact bootstrap bundle into a user-local side-by-side release. It
+does not claim the full developer environment is ready; typed inspection and
+later Caf action receipts own that stronger conclusion.
+
+```bash
+pnpm test:cafops-cml
+```
+
+The output reports content digests and projection sizes. They are evidence of
+deterministic no-effect planning, not evidence that software is installed, a
+server was changed, a route is live, an operator is authenticated, or a receipt
+exists.
+
+## Extraction boundary
+
+Keep GameCarry application IDs, hostname, routes, selected tool versions,
+production policy, and environment bindings in this repository. When a fixture
+proves a genuinely neutral missing seam, move that seam through a focused
+Cafetera pull request, merge it, update the exact source lock here, and delete
+the local candidate. Do not accumulate duplicate generic host, operation,
+devbox, graph, or canonicalization models in this package.
+
+The planning algorithms are intentionally parameterized by Cafetera value
+objects and exact canonical artifacts. They contain no hostname, route,
+provider, local-path, command, or GameCarry string recognition. The temporary
+`gamecarry.ops.*` schema IDs and derived-ID prefixes are the product wrapper;
+after a second consumer proves the same semantics, promotion should be a
+namespace/API move plus conformance-fixture reuse, not a planner redesign.
+
+The complete operations framework is not considered reusable until a second real
+product and an additive schema evolution pass the same conformance suite.

@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const appRoot = fileURLToPath(new URL('./', import.meta.url));
+const projectRoot = path.resolve(appRoot, '../..');
+
+function run(args, environment = process.env) {
+  return spawnSync(
+    process.execPath,
+    [path.join(appRoot, 'dist/index.js'), ...args],
+    {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      env: environment,
+    },
+  );
+}
+
+async function stateEntries(root) {
+  return (await readdir(root, { recursive: true })).sort();
+}
+
+const build = spawnSync('pnpm', ['run', 'build'], {
+  cwd: appRoot,
+  encoding: 'utf8',
+});
+assert.equal(build.status, 0, `${build.stdout}\n${build.stderr}`);
+
+const version = run(['version']);
+assert.equal(version.status, 0, version.stderr);
+const report = JSON.parse(version.stdout);
+assert.equal(report.schema, 'gamecarry.cafops-version@1');
+assert.match(report.implementationDigest, /^sha256:[0-9a-f]{64}$/u);
+assert.match(report.cafeteriaRevision, /^[0-9a-f]{40}$/u);
+assert.equal(JSON.stringify(report).includes(projectRoot), false);
+
+const help = run(['--help']);
+assert.equal(help.status, 0, help.stderr);
+assert.match(help.stdout, /cafops dev plan/u);
+
+const packageManagerHelp = run(['--', '--help']);
+assert.equal(packageManagerHelp.status, 0, packageManagerHelp.stderr);
+assert.equal(packageManagerHelp.stdout, help.stdout);
+
+const unknown = run(['shell']);
+assert.equal(unknown.status, 2);
+assert.match(unknown.stderr, /unrecognized command/u);
+
+const unsafeState = run(['dev', 'setup'], {
+  ...process.env,
+  CAFOPS_STATE_ROOT: '/etc/gamecarry-cafops',
+  GAMECARRY_PROJECT_ROOT: projectRoot,
+});
+assert.equal(unsafeState.status, 1);
+assert.match(unsafeState.stderr, /failed closed; no effect was attempted/u);
+
+const linkedStateParent = await mkdtemp(
+  path.join(os.tmpdir(), 'gamecarry-cafops-linked-state-'),
+);
+try {
+  const outside = path.join(linkedStateParent, 'outside');
+  const linkedState = path.join(linkedStateParent, 'state');
+  await mkdir(outside);
+  await symlink(outside, linkedState);
+  const linkedStateSetup = run(['dev', 'setup'], {
+    ...process.env,
+    CAFOPS_STATE_ROOT: linkedState,
+    GAMECARRY_PROJECT_ROOT: projectRoot,
+  });
+  assert.equal(linkedStateSetup.status, 1);
+  assert.deepEqual(await stateEntries(outside), []);
+} finally {
+  await rm(linkedStateParent, { force: true, recursive: true });
+}
+
+const linkedBindingsParent = await mkdtemp(
+  path.join(os.tmpdir(), 'gamecarry-cafops-linked-bindings-'),
+);
+try {
+  const state = path.join(linkedBindingsParent, 'state');
+  const outside = path.join(linkedBindingsParent, 'outside');
+  await mkdir(state);
+  await mkdir(outside);
+  await symlink(outside, path.join(state, 'bindings'));
+  const linkedBindingsSetup = run(['dev', 'setup'], {
+    ...process.env,
+    CAFOPS_STATE_ROOT: state,
+    GAMECARRY_PROJECT_ROOT: projectRoot,
+  });
+  assert.equal(linkedBindingsSetup.status, 1);
+  assert.deepEqual(await stateEntries(outside), []);
+} finally {
+  await rm(linkedBindingsParent, { force: true, recursive: true });
+}
+
+const stateRoot = await mkdtemp(
+  path.join(os.tmpdir(), 'gamecarry-cafops-test-'),
+);
+try {
+  const environment = {
+    ...process.env,
+    CAFOPS_STATE_ROOT: stateRoot,
+    GAMECARRY_PROJECT_ROOT: projectRoot,
+  };
+
+  const missingBinding = run(['dev', 'plan'], environment);
+  assert.equal(missingBinding.status, 1);
+  assert.match(
+    missingBinding.stderr,
+    /failed closed; no effect was attempted/u,
+  );
+  assert.deepEqual(await stateEntries(stateRoot), []);
+
+  const firstSetup = run(['dev', 'setup'], environment);
+  assert.equal(firstSetup.status, 0, firstSetup.stderr);
+  const firstSetupReport = JSON.parse(firstSetup.stdout);
+  assert.equal(firstSetupReport.schema, 'gamecarry.cafops-devbox-setup@1');
+  assert.equal(firstSetupReport.status, 'binding-created');
+  assert.match(firstSetupReport.target, /^caf:gamecarry:devbox-target:/u);
+  assert.match(firstSetupReport.targetFingerprint, /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(firstSetup.stdout.includes(projectRoot), false);
+  assert.equal(firstSetup.stdout.includes(stateRoot), false);
+
+  const bindingPath = path.join(stateRoot, 'bindings', 'devbox-target.json');
+  const firstBinding = await readFile(bindingPath, 'utf8');
+  const firstState = await stateEntries(stateRoot);
+
+  const secondSetup = run(['dev', 'setup'], environment);
+  assert.equal(secondSetup.status, 0, secondSetup.stderr);
+  const secondSetupReport = JSON.parse(secondSetup.stdout);
+  assert.equal(secondSetupReport.status, 'already-configured');
+  assert.equal(secondSetupReport.target, firstSetupReport.target);
+  assert.equal(
+    secondSetupReport.targetFingerprint,
+    firstSetupReport.targetFingerprint,
+  );
+  assert.equal(await readFile(bindingPath, 'utf8'), firstBinding);
+  assert.deepEqual(await stateEntries(stateRoot), firstState);
+
+  const beforePlan = await stateEntries(stateRoot);
+  const plan = run(['dev', 'plan'], environment);
+  assert.equal(plan.status, 0, plan.stderr);
+  const planReport = JSON.parse(plan.stdout);
+  assert.equal(planReport.schema, 'gamecarry.cafops-devbox-plan-report@1');
+  assert.ok(
+    ['no-change', 'changes-require-approval'].includes(planReport.status),
+  );
+  assert.match(planReport.changePlanDigest, /^sha256:[0-9a-f]{64}$/u);
+  assert.match(planReport.inspectionDigest, /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(plan.stdout.includes(projectRoot), false);
+  assert.equal(plan.stdout.includes(stateRoot), false);
+  assert.deepEqual(await stateEntries(stateRoot), beforePlan);
+
+  const inspection = run(['dev', 'inspect'], environment);
+  assert.equal(inspection.status, 0, inspection.stderr);
+  assert.equal(JSON.parse(inspection.stdout).status, 'observed');
+  assert.deepEqual(await stateEntries(stateRoot), beforePlan);
+
+  const verification = run(['dev', 'verify'], environment);
+  const verificationReport = JSON.parse(verification.stdout);
+  assert.ok([0, 1].includes(verification.status));
+  assert.equal(
+    verificationReport.status,
+    verification.status === 0 ? 'converged' : 'not-converged',
+  );
+  assert.deepEqual(await stateEntries(stateRoot), beforePlan);
+
+  const unavailableApply = run(['dev', 'apply'], environment);
+  assert.equal(unavailableApply.status, 2);
+  assert.match(unavailableApply.stderr, /unrecognized command/u);
+  assert.deepEqual(await stateEntries(stateRoot), beforePlan);
+} finally {
+  await rm(stateRoot, { force: true, recursive: true });
+}
+
+const generated = await readFile(
+  path.join(appRoot, 'src-gen/index.ts'),
+  'utf8',
+);
+assert.equal(generated.includes('any'), false);
+assert.equal(generated.includes('@ts-nocheck'), false);
+assert.equal(generated.includes(projectRoot), false);
+
+process.stdout.write(
+  `Verified Haxe cafops composition root: ${report.implementationDigest}; closed-command-boundary; preview-only-devbox\n`,
+);
