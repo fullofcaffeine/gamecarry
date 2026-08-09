@@ -12,6 +12,8 @@ import gamecarry.contracts.cloud.RpcApplicationError;
 import gamecarry.contracts.cloud.RpcErrorCode;
 import gamecarry.contracts.cloud.RpcErrorFormatVersion;
 import gamecarry.contracts.cloud.RpcRetry;
+import genes.ts.Unknown;
+import haxe.DynamicAccess;
 import js.node.Fs;
 
 private typedef GoldenCase = {
@@ -23,6 +25,44 @@ private typedef GoldenCase = {
 
 private typedef GoldenSuite = {
   final cases:Array<GoldenCase>;
+}
+
+/** Mutable raw JSON shape used only to construct rejected plugin fixtures. */
+private typedef MutablePluginFixture = {
+  var capabilities:Array<String>;
+  var artifactRules:Array<MutableArtifactRuleFixture>;
+  final extensions:MutableUnknownRecord;
+}
+
+private typedef UnknownFieldPluginFixture = {
+  final artifactRules:Array<MutableUnknownRecord>;
+}
+
+private typedef MutableArtifactRuleFixture = {
+  var rootId:String;
+  var includes:Array<String>;
+  final transforms:Array<MutableTransformFixture>;
+  final restoreTargets:Array<MutableRestoreTargetFixture>;
+}
+
+private typedef MutableTransformFixture = {
+  var id:String;
+}
+
+private typedef MutableRestoreTargetFixture = {
+  var relativePath:String;
+}
+
+/**
+ * Writable view used only while constructing deliberately invalid JSON input.
+ * Values remain `unknown`, so adding one adversarial field cannot make the
+ * rest of the fixture weakly typed.
+ */
+@:ts.type("Record<string, unknown>")
+private abstract MutableUnknownRecord(DynamicAccess<Unknown>) from DynamicAccess<Unknown> {
+  public inline function setUnknown(name:String, value:Unknown):Void {
+    this.set(name, value);
+  }
 }
 
 class Main {
@@ -130,8 +170,8 @@ class Main {
       "malicious traversal plugin"
     );
 
-    final unknownField = cloneJson(validJson);
-    Reflect.setField(unknownField.artifactRules[0], "incldue", ["saves/*"]);
+    final unknownField = cloneUnknownFieldPluginFixture(validJson);
+    unknownField.artifactRules[0].setUnknown("incldue", Unknown.fromBoundary(["saves/*"]));
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(unknownField)),
       "plugin.field.unknown",
@@ -139,7 +179,7 @@ class Main {
       "unknown operational field"
     );
 
-    final unknownCapability = cloneJson(validJson);
+    final unknownCapability = clonePluginFixture(validJson);
     unknownCapability.capabilities.push("shell.exec");
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(unknownCapability)),
@@ -148,7 +188,7 @@ class Main {
       "executable capability"
     );
 
-    final rootWide = cloneJson(validJson);
+    final rootWide = clonePluginFixture(validJson);
     first(rootWide.artifactRules).includes = ["**/*"];
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(rootWide)),
@@ -157,7 +197,7 @@ class Main {
       "root-wide include"
     );
 
-    final absolute = cloneJson(validJson);
+    final absolute = clonePluginFixture(validJson);
     first(first(absolute.artifactRules).restoreTargets).relativePath = "C:/Users/owner";
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(absolute)),
@@ -166,7 +206,7 @@ class Main {
       "absolute restore path"
     );
 
-    final danglingRoot = cloneJson(validJson);
+    final danglingRoot = clonePluginFixture(validJson);
     first(danglingRoot.artifactRules).rootId = "ambient-home";
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(danglingRoot)),
@@ -175,7 +215,7 @@ class Main {
       "ungranted artifact root"
     );
 
-    final missingCapability = cloneJson(validJson);
+    final missingCapability = clonePluginFixture(validJson);
     missingCapability.capabilities = missingCapability.capabilities.filter((capability:String) -> capability != "filesystem.read");
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(missingCapability)),
@@ -184,7 +224,7 @@ class Main {
       "undeclared read capability"
     );
 
-    final executableTransform = cloneJson(validJson);
+    final executableTransform = clonePluginFixture(validJson);
     first(first(executableTransform.artifactRules).transforms).id = "javascript";
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(executableTransform)),
@@ -193,7 +233,7 @@ class Main {
       "executable transform"
     );
 
-    final missingTransformCapability = cloneJson(validJson);
+    final missingTransformCapability = clonePluginFixture(validJson);
     first(first(missingTransformCapability.artifactRules).transforms).id = "zipProjection";
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(missingTransformCapability)),
@@ -202,8 +242,8 @@ class Main {
       "undeclared transform capability"
     );
 
-    final badExtension = cloneJson(validJson);
-    Reflect.setField(badExtension.extensions, "futureMetadata", {enabled: true});
+    final badExtension = clonePluginFixture(validJson);
+    badExtension.extensions.setUnknown("futureMetadata", Unknown.fromBoundary({enabled: true}));
     assertRejectedAt(
       ContractCodec.pluginManifest(haxe.Json.stringify(badExtension)),
       "plugin.extension.namespace",
@@ -212,7 +252,20 @@ class Main {
     );
   }
 
-  static function cloneJson(json:String):Dynamic
+  /**
+   * Parses the already-validated plugin example into its concrete mutable test
+   * shape. The parser's `Dynamic` result is contained at this boundary;
+   * malformed variants are added only after the trusted fixture has passed the
+   * real plugin decoder near the start of `validatePluginExamples`.
+   */
+  static function clonePluginFixture(json:String):MutablePluginFixture
+    return haxe.Json.parse(json);
+
+  /**
+   * Parses the same validated example through the one deliberately open shape
+   * needed to add an unknown operational field.
+   */
+  static function cloneUnknownFieldPluginFixture(json:String):UnknownFieldPluginFixture
     return haxe.Json.parse(json);
 
   static function first<T>(values:Array<T>):T {

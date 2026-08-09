@@ -15,7 +15,7 @@
   "genes": {
     "version": "1.39.0",
     "repository": "https://github.com/fullofcaffeine/genes-ts.git",
-    "revision": "6bc5e5dd32becf39aff7ae7f11ece6b7c62d4f13"
+    "revision": "c9a406bd4c9308fcb806c5033b40ffb3951d3624"
   },
   "tinkChunk": {
     "version": "0.4.0",
