@@ -229,9 +229,21 @@ try {
     assert.notEqual(result.status, 0);
     assert.match(
       result.stderr,
-      /must not contain aliases|unsafe bootstrap install root/u,
+      /dot-component aliases|must not contain aliases|unsafe bootstrap install root/u,
     );
   }
+
+  const dotAliasParent = await makeTemporaryRoot(
+    'gamecarry-cafops-dot-alias-root',
+  );
+  const dotAliasRoot = `${dotAliasParent}/missing/../outside/install`;
+  const dotAlias = runLauncher('plan', dotAliasRoot);
+  assert.notEqual(dotAlias.status, 0);
+  assert.match(dotAlias.stderr, /dot-component aliases/u);
+  await assert.rejects(
+    lstat(path.join(dotAliasParent, 'missing')),
+    'dot-component validation created an intermediate directory',
+  );
 
   const commandMarker = path.join(
     await makeTemporaryRoot('gamecarry-cafops-command-marker'),
@@ -340,6 +352,39 @@ try {
     lstat(path.join(failedApplyRoot, '.apply.lock')),
     'failed bootstrap retained its writer lock',
   );
+
+  const linkedLockRoot = await makeTemporaryRoot(
+    'gamecarry-cafops-linked-lock-root',
+  );
+  const linkedLockOutside = await makeTemporaryRoot(
+    'gamecarry-cafops-linked-lock-outside',
+  );
+  const linkedLockOwner = path.join(linkedLockOutside, 'owner-pid');
+  await writeFile(linkedLockOwner, '999999999\n');
+  await symlink(linkedLockOutside, path.join(linkedLockRoot, '.apply.lock'));
+  const linkedLockApply = runLauncher('apply', linkedLockRoot);
+  assert.notEqual(linkedLockApply.status, 0);
+  assert.match(linkedLockApply.stderr, /lock must be one ordinary directory/u);
+  assert.equal(await readFile(linkedLockOwner, 'utf8'), '999999999\n');
+
+  const linkedOwnerRoot = await makeTemporaryRoot(
+    'gamecarry-cafops-linked-owner-root',
+  );
+  const linkedOwnerOutside = await makeTemporaryRoot(
+    'gamecarry-cafops-linked-owner-outside',
+  );
+  const linkedOwnerEvidence = path.join(linkedOwnerOutside, 'owner-pid');
+  await writeFile(linkedOwnerEvidence, '999999999\n');
+  const linkedOwnerLock = path.join(linkedOwnerRoot, '.apply.lock');
+  await mkdir(linkedOwnerLock);
+  await symlink(linkedOwnerEvidence, path.join(linkedOwnerLock, 'owner-pid'));
+  const linkedOwnerApply = runLauncher('apply', linkedOwnerRoot);
+  assert.notEqual(linkedOwnerApply.status, 0);
+  assert.match(
+    linkedOwnerApply.stderr,
+    /owner evidence must not be a symbolic link/u,
+  );
+  assert.equal(await readFile(linkedOwnerEvidence, 'utf8'), '999999999\n');
 
   const convergedRoot = await makeTemporaryRoot(
     'gamecarry-cafops-converged-root',

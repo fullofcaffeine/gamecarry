@@ -2,6 +2,7 @@
 
 set -eu
 set -f
+umask 077
 
 bootstrap_die() {
   printf 'cafops bootstrap: %s\n' "$1" >&2
@@ -214,6 +215,9 @@ case "$bootstrap_requested_install_root" in
   /*) ;;
   *) bootstrap_die 'bootstrap install root must be absolute' ;;
 esac
+case "$bootstrap_requested_install_root/" in
+  */./*|*/../*) bootstrap_die 'bootstrap install root must not contain dot-component aliases' ;;
+esac
 [ ! -L "$bootstrap_requested_install_root" ] || bootstrap_die 'bootstrap install root must not be a symbolic link'
 case "$bootstrap_requested_install_root" in
   *'$'*|*'`'*|*'"'*|*'\'*|*'('*|*')'*) bootstrap_die 'bootstrap install root contains unsafe shell syntax' ;;
@@ -260,13 +264,23 @@ bootstrap_cleanup() {
     rm -rf "$bootstrap_work_directory"
   fi
   if [ "$bootstrap_lock_owned" = true ]; then
-    rm -f "$bootstrap_apply_lock/owner-pid"
-    rmdir "$bootstrap_apply_lock" >/dev/null 2>&1 || true
+    if [ ! -L "$bootstrap_apply_lock" ] && [ -d "$bootstrap_apply_lock" ] \
+      && [ ! -L "$bootstrap_apply_lock/owner-pid" ] && [ -f "$bootstrap_apply_lock/owner-pid" ] \
+      && [ "$(cat "$bootstrap_apply_lock/owner-pid")" = "$$" ]; then
+      rm -f "$bootstrap_apply_lock/owner-pid"
+      rmdir "$bootstrap_apply_lock" >/dev/null 2>&1 || true
+    else
+      printf '%s\n' 'cafops bootstrap: writer lock changed before cleanup; leaving it untouched' >&2
+    fi
   fi
 }
 
 bootstrap_acquire_apply_lock() {
   if ! mkdir "$bootstrap_apply_lock" 2>/dev/null; then
+    [ ! -L "$bootstrap_apply_lock" ] && [ -d "$bootstrap_apply_lock" ] \
+      || bootstrap_die 'bootstrap apply lock must be one ordinary directory'
+    [ ! -L "$bootstrap_apply_lock/owner-pid" ] \
+      || bootstrap_die 'bootstrap apply lock owner evidence must not be a symbolic link'
     [ -f "$bootstrap_apply_lock/owner-pid" ] || bootstrap_die 'bootstrap apply lock exists without recoverable owner evidence'
     bootstrap_previous_pid=$(cat "$bootstrap_apply_lock/owner-pid")
     case "$bootstrap_previous_pid" in
@@ -279,8 +293,10 @@ bootstrap_acquire_apply_lock() {
     rmdir "$bootstrap_apply_lock" 2>/dev/null || bootstrap_die 'stale bootstrap apply lock could not be recovered safely'
     mkdir "$bootstrap_apply_lock" 2>/dev/null || bootstrap_die 'another bootstrap apply acquired this install root'
   fi
-  printf '%s\n' "$$" > "$bootstrap_apply_lock/owner-pid"
   chmod 700 "$bootstrap_apply_lock"
+  [ ! -e "$bootstrap_apply_lock/owner-pid" ] && [ ! -L "$bootstrap_apply_lock/owner-pid" ] \
+    || bootstrap_die 'bootstrap apply lock owner evidence appeared during acquisition'
+  printf '%s\n' "$$" > "$bootstrap_apply_lock/owner-pid"
   bootstrap_lock_owned=true
   trap bootstrap_cleanup 0 1 2 3 15
 }
