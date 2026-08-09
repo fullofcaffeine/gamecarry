@@ -1,0 +1,12 @@
+{
+  "approvalDigest": "sha256:7b2053ea5d22934c5a61afb8f71bc1cefd42b1ea70fe9f432cdfcdfbf3020a60",
+  "changedKinds": ["manual-prerequisite", "acquire-portable"],
+  "changedPlanDigest": "sha256:757d19a18a08d8aaef4ce72bf285db6705748bd3589208c503b325bc79018ad7",
+  "inspectionDigest": "sha256:b543aa3050c82a160ed1f40cd3cfb86817ab03f0868a86b8dbc835376bf4e610",
+  "noChangePlanDigest": "sha256:1785c54f44bfc26adfb7f0f18aacd33f126afc831cc32ca1577c404762080a17",
+  "schemas": [
+    "gamecarry.ops.devbox-toolset@1",
+    "gamecarry.ops.devbox-inspection@1"
+  ],
+  "toolsetDigest": "sha256:57b5e726af7044622ba3c09eaf9eaa3c4e44c738c11452bfd354b271d4db9a82"
+}

@@ -80,6 +80,8 @@ importers:
 
   apps/cli: {}
 
+  apps/gamecarry-ops: {}
+
   apps/web-landing:
     dependencies:
       '@gamecarry/design-tokens':
@@ -199,6 +201,8 @@ importers:
   packages/contracts-hx: {}
 
   packages/design-tokens: {}
+
+  packages/gamecarry-ops-hx: {}
 
   packages/platform-node: {}
 

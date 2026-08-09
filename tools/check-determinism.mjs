@@ -24,6 +24,8 @@ const outputs = [
   'packages/platform-node/dist',
   'apps/cli/src-gen',
   'apps/cli/dist',
+  'apps/gamecarry-ops/src-gen',
+  'apps/gamecarry-ops/dist',
   'apps/web-react-proof/src-gen',
   'apps/web-react-proof/dist',
   'apps/web-landing/src-gen',

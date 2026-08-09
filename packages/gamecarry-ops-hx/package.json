@@ -1,0 +1,10 @@
+{
+  "name": "@gamecarry/gamecarry-ops-hx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node check.mjs",
+    "test": "node check.mjs"
+  }
+}

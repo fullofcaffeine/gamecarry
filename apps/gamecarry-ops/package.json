@@ -1,0 +1,14 @@
+{
+  "name": "@gamecarry/gamecarry-ops",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "cafops": "dist/index.js"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "pnpm run build && node dist/index.js",
+    "test": "node check.mjs"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "approvalDigest": "sha256:a60ccd5725366029cd0827ceef78aff10c4491fdd2f97022da75ef96e3c9b685",
+  "changeDigest": "sha256:cca9b952e0474787187c6abb0eb4a19462ee4f13ee89932f5a72aa4b33e9d257",
+  "changeEffects": 2,
+  "desiredDigest": "sha256:3ab12dd78768a807a118f409dbb6c5fe08687b5f44fd31477e9b6fc4dfb8fd7c",
+  "noChangeDigest": "sha256:093480e950b6c99628e9b3d2ba2c4e6070162478541facf3a021b17e8af10ad8",
+  "noChangeEffects": 0,
+  "observationDigest": "sha256:741bf0e8ebd678b7c481fab5ad52e5bf6ba69ff8c899864af8ec17ee8ff6cdf0",
+  "schemas": [
+    "gamecarry.ops.desired-plan@1",
+    "gamecarry.ops.target-observation@1",
+    "gamecarry.ops.change-plan@1",
+    "gamecarry.ops.approval@1"
+  ]
+}

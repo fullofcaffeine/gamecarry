@@ -1,0 +1,123 @@
+package gamecarry.ops.test;
+
+import caf.Workspace;
+import caf.graph.GraphProjection;
+import caf.modules.CafeteraSources;
+import caf.protocol.CafId;
+import caf.protocol.CompiledDeclaration;
+import caf.protocol.Outcome;
+import caf.protocol.WireValue;
+import caf.protocol.json.CanonicalJsonCodec;
+import caf.schema.SchemaRegistry;
+import caf.schema.SchemaWireTools.field;
+import caf.system.infra_profile.InfraProfileHeadlessProjection;
+import caf.system.infra_profile.InfraProfileModule;
+import caf.system.ops_intent.OpsIntentHeadlessProjection;
+import caf.system.ops_intent.OpsIntentModule;
+import caf.system.tool_plan.ToolPlanHeadlessProjection;
+import caf.system.tool_plan.ToolPlanModule;
+import gamecarry.ops.cml.GameCarryOpsProfileSchema;
+import gamecarry.ops.cml.GameCarrySystemSchema;
+import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
+
+/** Cold deterministic compile proof for the actual GameCarry CML workspace. **/
+class SchemaCompileMain {
+	static function main():Void {
+		final registry = switch SchemaRegistry.create(CafeteraSources.schemaHandlers()) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "schema registry failed: " + diagnostics.length;
+		};
+		final artifact = switch GameCarryWorkspaceCompiler.compile(Workspace.document(), registry) {
+			case Ok(value): value;
+			case Err(diagnostics):
+				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
+		};
+		if (artifact.document.declarations.length != 8) {
+			throw "expected eight compiled declarations";
+		}
+		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
+		if (system.applications.length != 3 || system.routes.length != 2) {
+			throw "unexpected application or route count";
+		}
+		if (system.routes[0].targetDeployableRef.toString() != system.routes[1].targetDeployableRef.toString()) {
+			throw "root and download routes must share one deployable";
+		}
+		for (application in system.applications) {
+			if (application.kind != gamecarry.ops.cml.ApplicationKind.StaticWeb && application.deployableRef != null) {
+				throw "only the static landing may be a server deployable";
+			}
+		}
+
+		final profile = switch GameCarryOpsProfileSchema.decode(findDeclaration(artifact.document.declarations, "gamecarry.ops.profile").value) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "compiled operations profile failed to decode: " + diagnostics.length;
+		};
+		if (profile.systemRef.toString() != system.id.toString()
+			|| profile.deployIntentRefs.length != 1
+			|| profile.devboxProfileRefs.length != 1) {
+			throw "operations profile does not select the intended declarations";
+		}
+
+		final graph = switch GraphProjection.build(artifact, [
+			{owner: moduleBuild(InfraProfileModule.manifest()), projector: InfraProfileModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(OpsIntentModule.manifest()), projector: OpsIntentModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector}
+		]) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "graph projection failed: " + diagnostics.map(item -> item.code.toString()).join(",");
+		};
+		final project = cafId("caf:gamecarry:project:main");
+		final client = cafId("caf:gamecarry:client:cafops-headless");
+		final infraHeadless = headlessDigest(InfraProfileHeadlessProjection.build(project, client, artifact), "infra");
+		final opsHeadless = headlessDigest(OpsIntentHeadlessProjection.build(project, client, artifact), "ops");
+		final toolHeadless = headlessDigest(ToolPlanHeadlessProjection.build(project, client, artifact), "tool");
+		final summary:WireValue = ObjectValue([
+			field("compiledDigest", StringValue(artifact.digest.toString())),
+			field("declarationCount", NumberValue(Std.string(artifact.document.declarations.length))),
+			field("graphDigest", StringValue(graph.digest.toString())),
+			field("graphEdgeCount", NumberValue(Std.string(graph.snapshot.edges.length))),
+			field("graphNodeCount", NumberValue(Std.string(graph.snapshot.nodes.length))),
+			field("infraHeadlessDigest", StringValue(infraHeadless)),
+			field("opsHeadlessDigest", StringValue(opsHeadless)),
+			field("toolHeadlessDigest", StringValue(toolHeadless))
+		]);
+		Sys.print(switch CanonicalJsonCodec.stringifyDocument(summary) {
+			case Ok(json): json;
+			case Err(diagnostics): throw "summary encoding failed: " + diagnostics.length;
+		});
+	}
+
+	static function decodeSystem(declaration:CompiledDeclaration):gamecarry.ops.cml.GameCarrySystem {
+		return switch GameCarrySystemSchema.decode(declaration.value) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "compiled system failed to decode: " + diagnostics.length;
+		};
+	}
+
+	static function findDeclaration(declarations:Array<CompiledDeclaration>, schemaId:String):CompiledDeclaration {
+		for (declaration in declarations) {
+			if (declaration.schema.id.toString() == schemaId) {
+				return declaration;
+			}
+		}
+		throw "missing compiled declaration for " + schemaId;
+	}
+
+	static function moduleBuild(manifest:caf.module.ModuleManifest):caf.graph.ModuleBuildRef {
+		return {id: manifest.id, version: manifest.version};
+	}
+
+	static function headlessDigest(outcome:Outcome<caf.system.headless.HeadlessReadModelPacket, Array<caf.protocol.Diagnostic>>, label:String):String {
+		return switch outcome {
+			case Ok(packet): packet.readModelDigest.toString();
+			case Err(diagnostics): throw label + " headless projection failed: " + diagnostics.map(item -> item.code.toString()).join(",");
+		};
+	}
+
+	static function cafId(value:String):CafId {
+		return switch CafId.create(value) {
+			case Ok(id): id;
+			case Err(_): throw "invalid fixture CafId: " + value;
+		}
+	}
+}
