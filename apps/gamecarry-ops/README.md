@@ -67,7 +67,8 @@ GameCarry policy. Those do not automatically move to Cafetera.
 
 The candidate reusable seams live in the pure package: canonical devbox
 toolset/inspection schemas, deterministic convergence planning, exact approval
-binding, and receipt validation. After a second real product passes the same
+binding, and generated-artifact lineage. General action and receipt validation
+is deliberately deferred to GCOPS-6. After a second real product passes the same
 conformance corpus and one additive evolution, a focused Cafetera pull request
 may move only the product-neutral seam. GameCarry tool versions, IDs, topology,
 paths, adapters, and operator policy remain here.
