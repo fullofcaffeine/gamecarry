@@ -13,13 +13,16 @@ import js.lib.Error;
  * runtime wrapper and never imports tRPC's private implementation modules.
  */
 
-@:ts.type("'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PRECONDITION_FAILED' | 'INTERNAL_SERVER_ERROR'")
+@:ts.type("'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PRECONDITION_FAILED' | 'SERVICE_UNAVAILABLE' | 'CLIENT_CLOSED_REQUEST' | 'INTERNAL_SERVER_ERROR'")
 enum abstract TrpcErrorCode(String) to String {
+  final BadRequest = "BAD_REQUEST";
   final Unauthorized = "UNAUTHORIZED";
   final Forbidden = "FORBIDDEN";
   final NotFound = "NOT_FOUND";
   final Conflict = "CONFLICT";
   final PreconditionFailed = "PRECONDITION_FAILED";
+  final ServiceUnavailable = "SERVICE_UNAVAILABLE";
+  final ClientClosedRequest = "CLIENT_CLOSED_REQUEST";
   final InternalServerError = "INTERNAL_SERVER_ERROR";
 }
 

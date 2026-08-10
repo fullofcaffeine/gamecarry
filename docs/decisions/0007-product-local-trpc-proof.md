@@ -99,13 +99,15 @@ typedef TrpcProcedureDef<I, O> = {
   final input:RpcSchema<I>;
   final output:RpcSchema<O>;
   final access:RpcAccess;
-  final businessErrors:Array<RpcErrorCode>;
+  final businessErrorSet:RpcBusinessErrorSet;
 }
 ```
 
 The descriptor contains only facts shared by the generated server adapter and
-the Haxe client. Handlers are supplied separately, so client code never carries
-server authority.
+the Haxe client. A closed error-set value names the admitted codes. It avoids a
+mutable JavaScript allowlist array.
+
+Handlers are supplied separately. Client code never carries server authority.
 
 The first proof constructs the two descriptors and the nested tRPC router
 explicitly. It does not introduce reflection or a macro that crawls an interface

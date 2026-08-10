@@ -2,7 +2,7 @@ import {Register} from "../../../../genes/Register.js"
 
 export type TrpcErrorOptions = {
 	cause?: unknown,
-	code: 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PRECONDITION_FAILED' | 'INTERNAL_SERVER_ERROR',
+	code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PRECONDITION_FAILED' | 'SERVICE_UNAVAILABLE' | 'CLIENT_CLOSED_REQUEST' | 'INTERNAL_SERVER_ERROR',
 	message?: string | undefined
 }
 

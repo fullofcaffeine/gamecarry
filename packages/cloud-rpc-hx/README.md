@@ -36,8 +36,19 @@ configuration are reusable framework contracts.
 
 ## What
 
-The fixture contains one synthetic authenticated string query and one synthetic
-authenticated integer mutation beneath `archive`. Their purpose is to exercise:
+The package now contains the first real GameCarry router. It has two procedures
+under `archive`:
+
+- `archive.catalog` reads one bounded page of archive metadata.
+- `archive.delete` requests deletion of one exact archive version.
+
+Both procedures require an authenticated account. Each handler receives a typed
+input, the account ID, the request ID, and the request cancellation signal. Each
+handler returns a `Promise<Outcome<Output, RpcApplicationError>>`.
+
+The package also retains a small synthetic router. That router uses a string
+query and an integer mutation. It remains a compiler and runtime comparison
+fixture for these functions:
 
 - `initTRPC.context<RpcContext>()` through the public runtime;
 - exact tRPC middleware and `next({ ctx })` context narrowing;
@@ -77,12 +88,41 @@ The projection imports only documented package entry points. It has no
 `AnyRouter`, private `unstable-core-do-not-import` import, batch link,
 subscription, transformer, streaming API, protocol parser, or Hono dependency.
 
-Authentication in this proof is intentionally structural: a middleware checks
-the nullable principal and narrows the context before protected resolvers can
-access a non-null principal. It demonstrates the safe integration point, not a
-reusable identity or role framework. A later `cafauth`-style library may supply
-verified principals and reusable policy vocabulary, while GameCarry handlers
-retain object-level authorization.
+The real router accepts `AuthenticationState<String>` from the host adapter. The
+middleware rejects `Anonymous` with a fixed `UNAUTHORIZED` error. For an
+authenticated request, it passes the verified principal ID to the handler.
+
+The native runtime test acts as a trusted host and supplies fixed session facts.
+Haxe application code cannot call the private `Principal` constructor. The
+future Hono host will supply the same state after Better Auth verifies a
+session.
+
+This PR does not add role or object authorization. A later auth change will
+apply `PermissionPolicy` before handlers access an archive. Handlers will still
+own checks that depend on the requested archive.
+
+## How the real router protects the boundary
+
+The router uses the four existing `RpcSchema` values as tRPC input and output
+parsers. Invalid input becomes one fixed `BAD_REQUEST` error. Invalid handler
+output becomes one fixed internal error.
+
+Handlers can return only the application error codes declared for their
+procedure. The router replaces each admitted error with fixed public text and an
+empty detail list. It does not expose text, details, issues, paths, or native
+errors supplied by a handler.
+
+For example, `archive.delete` can report `ARCHIVE_NOT_FOUND`. It cannot report
+`INVALID_INPUT`, because input validation already owns that error. An undeclared
+code becomes one fixed internal error and one redacted report.
+
+The failure reporter receives only three facts: the procedure ID, the request
+ID, and the failure phase. It cannot receive input data, credentials, native
+error text, or a stack.
+
+The ordinary [`runtime/app-router.ts`](runtime/app-router.ts) file creates the
+eager router value. It also exports `AppRouter = typeof appRouter`. Native tRPC
+clients therefore infer the exact Haxe-authored procedure inputs and outputs.
 
 ## Why some tests are TypeScript
 
@@ -201,10 +241,14 @@ runs the same Haxe schema security matrix through both runtime profiles, checks
 the negative Haxe fixture and native TypeScript consumers, and proves runtime
 parity plus cold/warm compiler-server output.
 
-This proof does not yet claim the real product procedure catalogue, a typed Haxe
-client facade, Hono admission policy, application handlers, production error
-redaction, or a reusable `hxrpc` release. Those land in later bounded proofs
-before extraction is considered.
+This proof now contains the real two-procedure catalogue, router factory,
+authentication narrowing, input and output validation, and safe application
+error mapping. Its deterministic handlers are test fixtures, not production
+storage handlers.
+
+The package does not yet contain the typed Haxe client, the Hono host, role
+authorization, provider handlers, or a reusable `hxrpc` release. Each item has a
+separate bounded task.
 
 ## Precommitted performance gates
 

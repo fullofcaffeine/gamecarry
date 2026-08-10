@@ -2,11 +2,19 @@ import { createTRPCClient, httpLink } from '@trpc/client';
 
 import { CatalogInputRpcSchema } from '../classic-gen/gamecarry/cloud/rpc/schema/CatalogInputRpcSchema.js';
 import type { DeleteArchiveReceipt } from '../classic-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.js';
-import { createProofRouter } from '../classic-gen/index.js';
+import {
+  createGameCarryRouter,
+  createProofRouter,
+} from '../classic-gen/index.js';
+import type { GameCarryRpcHandlers } from '../classic-gen/gamecarry/cloud/rpc/server/GameCarryRpcTypes.js';
 
 type ClassicAppRouter = ReturnType<typeof createProofRouter>;
+type ClassicProductRouter = ReturnType<typeof createGameCarryRouter>;
 
 const client = createTRPCClient<ClassicAppRouter>({
+  links: [httpLink({ url: 'http://127.0.0.1/trpc' })],
+});
+const productClient = createTRPCClient<ClassicProductRouter>({
   links: [httpLink({ url: 'http://127.0.0.1/trpc' })],
 });
 
@@ -24,9 +32,28 @@ async function compileOnly(): Promise<void> {
 
   // @ts-expect-error classic declarations preserve query versus mutation.
   await client.archive.delete.query(3);
+
+  const productCatalog = await productClient.archive.catalog.query({
+    cursor: null,
+    limit: 25,
+  });
+  const productDeletion = await productClient.archive.delete.mutate({
+    archiveId: 'archive-1',
+    expectedManifestDigest: `sha256:${'a'.repeat(64)}`,
+    idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+  });
+  const nextCursor: string | null = productCatalog.nextCursor;
+  const deleted: boolean = productDeletion.deleted;
+  void nextCursor;
+  void deleted;
+
+  // @ts-expect-error the real catalog procedure requires a typed record.
+  await productClient.archive.catalog.query('classic');
 }
 
 void compileOnly;
+declare const handlers: GameCarryRpcHandlers;
+createGameCarryRouter(handlers, { reportFailure: () => undefined });
 
 CatalogInputRpcSchema.instance.encode({ cursor: null, limit: 25 });
 

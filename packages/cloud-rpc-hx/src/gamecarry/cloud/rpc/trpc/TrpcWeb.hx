@@ -10,7 +10,9 @@ package gamecarry.cloud.rpc.trpc;
  */
 
 @:ts.type("globalThis.AbortSignal")
-extern class TrpcAbortSignal {}
+extern class TrpcAbortSignal {
+  final aborted:Bool;
+}
 
 @:ts.type("globalThis.Headers")
 extern class TrpcHeaders {}

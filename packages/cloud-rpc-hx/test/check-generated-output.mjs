@@ -27,6 +27,36 @@ const tsFactory = await readFile(
   ),
   'utf8',
 );
+const tsProductFactory = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const tsProductTypes = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRpcTypes.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicProductFactoryDeclaration = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const productFactoryMap = JSON.parse(
+  await readFile(
+    new URL(
+      '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.ts.map',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+);
 const tsPublicSurface = await readFile(
   new URL(
     '../ts-gen/gamecarry/cloud/rpc/proof/PublicSurface.ts',
@@ -99,6 +129,26 @@ assert.match(tsFactory, /new TRPCError/);
 assert.match(classicFactoryDeclaration, /TRPCBuiltRouter/);
 assert.match(classicDeclaration, /createProofRouter/);
 
+assert.match(tsRoot, /createGameCarryRouter/);
+assert.match(tsProductFactory, /export function createGameCarryRouter/);
+assert.match(tsProductFactory, /\.input\(GameCarryRouterRuntime\.inputParser/);
+assert.match(
+  tsProductFactory,
+  /\.output\(GameCarryRouterRuntime\.outputParser/,
+);
+assert.match(tsProductFactory, /"UNAUTHORIZED"/);
+assert.match(tsProductFactory, /"undeclaredApplicationError"/);
+assert.match(tsProductFactory, /"handlerRejected"/);
+assert.match(tsProductTypes, /Promise<Outcome<Output, RpcApplicationError>>/);
+assert.match(tsProductTypes, /principalId: string/);
+assert.match(classicProductFactoryDeclaration, /createGameCarryRouter/);
+assert(
+  productFactoryMap.sources.some((source) =>
+    source.endsWith('GameCarryRouterFactory.hx'),
+  ),
+  'the product router map must retain its Haxe source',
+);
+
 for (const output of [tsPublicSurface, classicPublicSurface]) {
   assert.match(output, /createTRPCUntypedClient/);
   assert.match(output, /httpLink/);
@@ -131,6 +181,9 @@ for (const output of [
   tsServerSurface,
   classicPublicDeclaration,
   classicServerDeclaration,
+  tsProductFactory,
+  tsProductTypes,
+  classicProductFactoryDeclaration,
 ]) {
   assert.doesNotMatch(
     output,
@@ -170,6 +223,17 @@ const generatedFactory = await stat(
 assert(
   generatedFactory.size <= 25 * 1024,
   `generated router factory exceeded 25 KiB: ${generatedFactory.size}`,
+);
+
+const generatedProductFactory = await stat(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.ts',
+    import.meta.url,
+  ),
+);
+assert(
+  generatedProductFactory.size <= 25 * 1024,
+  `generated product router factory exceeded 25 KiB: ${generatedProductFactory.size}`,
 );
 
 console.log('dual-output tRPC type seam and 25 KiB budget verified');
