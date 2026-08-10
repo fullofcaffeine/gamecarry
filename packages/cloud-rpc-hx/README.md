@@ -87,8 +87,8 @@ runtime projection:
   declared procedures, validates successful results, and classifies failures.
 - `client/RpcCallError.hx` defines the safe failure values that application code
   can receive.
-- `TrpcFetch.hx` owns only `fetchRequestHandler` and its raw Fetch facts. Hono
-  will pass its `Request` here later but remains responsible for host policy.
+- `TrpcFetch.hx` owns only `fetchRequestHandler` and its raw Fetch facts. The
+  Hono host passes its admitted `Request` to this official adapter.
 
 The projection imports only documented package entry points. It has no
 `AnyRouter`, private `unstable-core-do-not-import` import, batch link,
@@ -116,17 +116,57 @@ or a stale session with fixed `FORBIDDEN` text. It checks cancellation before
 policy and again before the handler. A policy exception becomes a fixed internal
 error and one redacted failure report.
 
-The native runtime test acts as a trusted host and supplies fixed session facts.
-Haxe application code cannot call the private `Principal` constructor. The
-future Hono host will supply the same state after Better Auth verifies a
-session. `Principal` is retained during DCE because its safe fields are part of
-the native handler contract.
+Haxe application code cannot call the private `Principal` constructor. The Hono
+host supplies a principal only after Better Auth verifies the session.
+`Principal` is retained during DCE because its safe fields are part of the
+native handler contract.
 
 Permission is not ownership. The permission policy can allow the operation class
 `DeleteArchive`, but it cannot prove that the caller owns the archive ID inside
 the decoded request. The Haxe application handler must check that resource
 relationship before it invokes a storage provider. The runtime proof includes a
 cross-account deletion and verifies that no provider effect occurs.
+
+## Secure Hono host
+
+[`runtime/gamecarry-rpc-host.ts`](runtime/gamecarry-rpc-host.ts) is the small
+HTTP composition boundary. It does not implement another RPC protocol. After it
+admits a request, it passes the real Web `Request` from `c.req.raw` to tRPC's
+official Fetch adapter.
+
+The host performs work in this order:
+
+1. It creates and validates a request ID.
+2. It rejects an unsupported method, batch request, long URL, unsupported
+   content type, or invalid declared length.
+3. It asks the required rate limiter for admission.
+4. It reads a POST body through a hard byte limit. This check also protects
+   requests that do not declare `Content-Length`.
+5. Better Auth verifies the credential and browser origin.
+6. The official tRPC adapter parses the protocol and invokes the Haxe router.
+7. The response receives private-cache and security headers.
+
+Authentication crosses one explicit generated-package boundary. The Better Auth
+package returns an inert snapshot of verified fields. The RPC package accepts
+only the exact expected keys, bounded identifiers, finite times, and the empty
+login-method list that Better Auth can truthfully prove here. It then creates
+its own local nominal `Principal`. It does not use a cast to pretend that two
+separately generated classes have the same TypeScript identity.
+
+For example, a POST request that claims to be JSON but exceeds the body limit is
+rejected with `413` before Better Auth, the Haxe handler, or a storage provider
+runs. A request with a valid account but another account's archive ID reaches
+the Haxe authorization check, but it causes no provider effect.
+
+Host reports contain only the request ID, phase, closed error code, known
+procedure ID, and status. They cannot contain cookies, request bodies, native
+errors, stacks, or provider text. Authenticated responses use
+`Cache-Control: private, no-store` and vary on authorization, cookie, and
+origin.
+
+The host deliberately rejects batching, multipart bodies, octet streams, and
+archive bytes in JSON. Large archive data must use a separate scoped object
+transfer flow.
 
 ## How the real router protects the boundary
 
@@ -325,14 +365,13 @@ the negative Haxe fixture and native TypeScript consumers, and proves runtime
 parity plus cold/warm compiler-server output.
 
 This proof now contains the real two-procedure catalogue, router factory, typed
-Haxe client, authentication and permission narrowing, input and output
-validation, resource-ownership pressure, and safe application error mapping. Its
-deterministic handlers and permission policy are test fixtures, not production
-storage policy or handlers.
+Haxe client, secure Hono host, authentication and permission narrowing, input
+and output validation, resource-ownership pressure, and safe application error
+mapping. Its deterministic handlers, rate limiter, and permission policy are
+test fixtures, not production storage policy or handlers.
 
-The package does not yet contain the Hono host, a real role-to-permission
-policy, provider handlers, or a reusable `hxrpc` release. Each item has a
-separate bounded task.
+The package does not yet contain a real role-to-permission policy, provider
+handlers, or a reusable `hxrpc` release. Each item has a separate bounded task.
 
 ## Precommitted performance gates
 

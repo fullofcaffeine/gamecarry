@@ -245,6 +245,17 @@ Hono does not duplicate procedure schemas, archive policy, tRPC request parsing,
 or object-level authorization. Haxe handlers decide whether an authenticated
 account may act on a particular archive.
 
+The implemented host also treats separately generated Haxe packages as a real
+type boundary. Better Auth returns an inert snapshot of verified session facts.
+The RPC package validates the exact snapshot shape and creates its own local
+nominal principal. It does not join two generated class identities with an
+unchecked TypeScript cast.
+
+The host rejects batching, multipart and octet-stream bodies, ambiguous or
+dishonest lengths, and bodies over the configured limit before a procedure runs.
+Reports contain only closed safe facts. Authenticated responses are private and
+not cacheable.
+
 ## Compatibility claim
 
 The proof may claim only this bounded level:

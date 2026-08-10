@@ -76,6 +76,24 @@ const tsCallError = await readFile(
   ),
   'utf8',
 );
+const tsAuthenticationBridge = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicAuthenticationBridgeDeclaration = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const hostSource = await readFile(
+  new URL('../runtime/gamecarry-rpc-host.ts', import.meta.url),
+  'utf8',
+);
 const productFactoryMap = JSON.parse(
   await readFile(
     new URL(
@@ -240,6 +258,22 @@ assert.match(tsCallError, /Transport/);
 assert.match(tsCallError, /Protocol/);
 assert.match(tsCallError, /InvalidResponse/);
 assert.match(tsCallError, /Application/);
+assert.match(tsAuthenticationBridge, /export function adoptRpcAuthentication/);
+assert.match(tsAuthenticationBridge, /hasExactKeys/);
+assert.match(tsAuthenticationBridge, /VerifiedPrincipalFactory\.authenticated/);
+assert.match(
+  classicAuthenticationBridgeDeclaration,
+  /adoptRpcAuthentication: \(raw: unknown\)/,
+);
+assert.match(hostSource, /fetchRequestHandler/);
+assert.match(hostSource, /allowBatching: false/);
+assert.match(hostSource, /context\.req\.raw/);
+assert.match(hostSource, /private, no-store/);
+assert.match(hostSource, /readBoundedBody/);
+assert.doesNotMatch(
+  hostSource,
+  /httpBatchLink|multipart\/form-data|application\/octet-stream|\bany\b|\bDynamic\b|@ts-ignore|@ts-nocheck/,
+);
 await assert.rejects(
   stat(new URL('../classic-gen/js/html/', import.meta.url)),
   'the narrow web-value projection must not publish Haxe DOM declarations',
@@ -261,6 +295,8 @@ for (const output of [
   classicTypedClient,
   classicTypedClientDeclaration,
   tsCallError,
+  tsAuthenticationBridge,
+  classicAuthenticationBridgeDeclaration,
 ]) {
   assert.doesNotMatch(
     output,

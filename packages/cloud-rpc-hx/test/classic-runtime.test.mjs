@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { TRPCClientError } from '@trpc/client';
 import { TRPCError } from '@trpc/server';
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { GameCarryBetterAuthHost } from '@gamecarry/cloud-auth-better-auth';
 
 import {
   createGameCarryRouter,
@@ -20,6 +21,7 @@ import { GameCarryPermission } from '../classic-gen/gamecarry/auth/gamecarry/Gam
 import { Principal } from '../classic-gen/gamecarry/auth/Principal.js';
 import { GameCarryRpcClient } from '../classic-gen/gamecarry/cloud/rpc/client/GameCarryRpcClient.js';
 import { Outcome } from '../classic-gen/tink/core/Outcome.js';
+import { createGameCarryRpcHost } from '../dist/runtime/gamecarry-rpc-host.js';
 
 const digest = `sha256:${'a'.repeat(64)}`;
 const reports = [];
@@ -114,6 +116,59 @@ assert.equal(
 assert.deepEqual(reports, []);
 assert.deepEqual(productHandlerCalls, { catalog: 1, deleteArchive: 1 });
 
+const classicAuthentication = new GameCarryBetterAuthHost(
+  {
+    handler: () => Promise.resolve(new Response(null, { status: 404 })),
+    api: {
+      getSession: () =>
+        Promise.resolve({
+          user: { id: 'account-classic' },
+          session: {
+            id: 'session-classic',
+            createdAt: new Date(1),
+            expiresAt: new Date(4_000_000_000_000),
+          },
+        }),
+    },
+    $context: Promise.resolve({
+      authCookies: { sessionToken: { name: 'gamecarry.session' } },
+      hasPlugin: () => false,
+      isTrustedOrigin: (origin) => origin === 'https://gamecarry.test',
+    }),
+  },
+  {
+    credentialMode: 'browser-cookie',
+    maxAuthenticationAgeMs: 4_000_000_000_000,
+    now: () => 2,
+  },
+);
+const classicHost = createGameCarryRpcHost({
+  router: productRouter,
+  authentication: classicAuthentication,
+  rateLimiter: { admit: () => true },
+  requestId: () => 'request-classic-host',
+  report: () => {},
+  maxUrlBytes: 2_048,
+  maxBodyBytes: 8_192,
+});
+const classicHostResponse = await classicHost.request(
+  `https://gamecarry.test/trpc/archive.catalog?input=${encodeURIComponent(
+    JSON.stringify({ cursor: null, limit: 25 }),
+  )}`,
+  {
+    headers: {
+      cookie: 'gamecarry.session=valid',
+      origin: 'https://gamecarry.test',
+    },
+  },
+);
+assert.equal(
+  classicHostResponse.status,
+  200,
+  await classicHostResponse.clone().text(),
+);
+assert.match(await classicHostResponse.text(), /archive-account-classic/);
+
 await assert.rejects(
   () =>
     productRouter
@@ -135,7 +190,7 @@ await assert.rejects(
       }),
   (error) => error instanceof TRPCError && error.code === 'FORBIDDEN',
 );
-assert.deepEqual(productHandlerCalls, { catalog: 1, deleteArchive: 1 });
+assert.deepEqual(productHandlerCalls, { catalog: 2, deleteArchive: 1 });
 
 const caller = createProofRouter().createCaller({
   requestId: 'request-classic',

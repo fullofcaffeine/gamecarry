@@ -175,6 +175,9 @@ importers:
 
   packages/cloud-rpc-hx:
     dependencies:
+      '@gamecarry/cloud-auth-better-auth':
+        specifier: workspace:*
+        version: link:../cloud-auth-better-auth
       '@trpc/client':
         specifier: 'catalog:'
         version: 11.18.0(@trpc/server@11.18.0(typescript@5.9.3))(typescript@5.9.3)

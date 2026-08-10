@@ -38,6 +38,21 @@ abstract SafeRpcRecord(UnknownRecord) {
     return readOwn(Unknown.fromBoundary(this), name);
   }
 
+  /** Returns true only when the record has this complete set of own keys. */
+  public function hasExactKeys(expected:Array<String>):Bool {
+    try {
+      final actual:Array<String> = js.Syntax.code("Object.keys({0})", this);
+      if (actual.length != expected.length)
+        return false;
+      for (name in expected)
+        if (actual.indexOf(name) == -1)
+          return false;
+      return true;
+    } catch (_:Dynamic) {
+      return false;
+    }
+  }
+
   /**
    * Reads one own data property from an already admitted container.
    *

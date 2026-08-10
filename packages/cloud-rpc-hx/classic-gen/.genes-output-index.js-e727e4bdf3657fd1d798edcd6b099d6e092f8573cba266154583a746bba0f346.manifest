@@ -16,6 +16,8 @@ StdTypes.d.ts
 StdTypes.d.ts.map
 gamecarry/auth/AuthenticationMethod.d.ts
 gamecarry/auth/AuthenticationMethod.d.ts.map
+gamecarry/auth/AuthenticationMethod.js
+gamecarry/auth/AuthenticationMethod.js.map
 gamecarry/auth/AuthenticationState.d.ts
 gamecarry/auth/AuthenticationState.d.ts.map
 gamecarry/auth/AuthenticationState.js
@@ -38,10 +40,18 @@ gamecarry/auth/Principal.js
 gamecarry/auth/Principal.js.map
 gamecarry/auth/SessionFacts.d.ts
 gamecarry/auth/SessionFacts.d.ts.map
+gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.d.ts
+gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.d.ts.map
+gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.js
+gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.js.map
 gamecarry/auth/gamecarry/GameCarryPermission.d.ts
 gamecarry/auth/gamecarry/GameCarryPermission.d.ts.map
 gamecarry/auth/gamecarry/GameCarryPermission.js
 gamecarry/auth/gamecarry/GameCarryPermission.js.map
+gamecarry/auth/trusted/VerifiedPrincipalFactory.d.ts
+gamecarry/auth/trusted/VerifiedPrincipalFactory.d.ts.map
+gamecarry/auth/trusted/VerifiedPrincipalFactory.js
+gamecarry/auth/trusted/VerifiedPrincipalFactory.js.map
 gamecarry/cloud/rpc/RpcSchema.d.ts
 gamecarry/cloud/rpc/RpcSchema.d.ts.map
 gamecarry/cloud/rpc/RpcSchema.js

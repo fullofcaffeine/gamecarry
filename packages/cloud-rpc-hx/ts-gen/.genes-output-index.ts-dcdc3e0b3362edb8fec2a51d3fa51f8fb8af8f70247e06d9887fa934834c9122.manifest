@@ -21,8 +21,12 @@ gamecarry/auth/Principal.ts
 gamecarry/auth/Principal.ts.map
 gamecarry/auth/SessionFacts.ts
 gamecarry/auth/SessionFacts.ts.map
+gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.ts
+gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.ts.map
 gamecarry/auth/gamecarry/GameCarryPermission.ts
 gamecarry/auth/gamecarry/GameCarryPermission.ts.map
+gamecarry/auth/trusted/VerifiedPrincipalFactory.ts
+gamecarry/auth/trusted/VerifiedPrincipalFactory.ts.map
 gamecarry/cloud/rpc/RpcSchema.ts
 gamecarry/cloud/rpc/RpcSchema.ts.map
 gamecarry/cloud/rpc/RpcValidationFailure.ts

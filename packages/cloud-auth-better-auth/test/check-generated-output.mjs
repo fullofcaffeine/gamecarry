@@ -16,6 +16,7 @@ for (const name of [
   'isAuthenticated',
   'rejectionCode',
   'principalId',
+  'authenticationSnapshot',
   'fromVerified',
 ]) {
   assert.match(
@@ -29,6 +30,8 @@ assert.doesNotMatch(generated, /class BetterAuthSessionBridge/);
 assert.doesNotMatch(generated, /BetterAuthSessionBridge_Fields_/);
 assert.doesNotMatch(generated, /setHxClass\([^\n]*BetterAuthSessionBridge/);
 assert.match(generated, /Number\.isFinite\(createdAtMs\)/);
+assert.match(generated, /"kind": "authenticated"/);
+assert.doesNotMatch(generated, /AuthenticationState\.Authenticated/);
 
 process.stdout.write(
   'Verified direct, class-free Better Auth bridge output.\n',

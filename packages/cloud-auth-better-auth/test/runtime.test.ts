@@ -195,6 +195,10 @@ test('anonymous and malformed browser credentials fail before authority is const
   const { host } = await fixture();
   const anonymous = await host.authenticate(request({ origin: trustedOrigin }));
   assert.equal(anonymous.isAnonymous(), true);
+  assert.deepEqual(anonymous.authenticationSnapshot(), {
+    kind: 'anonymous',
+    principal: null,
+  });
 
   const malformed = await host.authenticate(
     request({
@@ -213,6 +217,15 @@ test('trusted verified sessions authenticate and hostile origins fail closed', a
   const authenticated = await host.authenticate(request(headers));
   assert.equal(authenticated.isAuthenticated(), true);
   assert.ok(authenticated.principalId());
+  const snapshot = authenticated.authenticationSnapshot();
+  assert.equal(snapshot?.kind, 'authenticated');
+  assert.equal(snapshot?.principal?.id, authenticated.principalId());
+  assert.ok(snapshot?.principal?.session.sessionId);
+  assert.ok(snapshot?.principal?.session.authenticatedAtMs);
+  assert.ok(snapshot?.principal?.session.expiresAtMs);
+  assert.deepEqual(snapshot?.principal?.session.methods, []);
+  assert.equal(await host.isTrustedOrigin(trustedOrigin), true);
+  assert.equal(await host.isTrustedOrigin('https://attacker.invalid'), false);
 
   const safeRead = await host.authenticate(request(headers, 'GET'));
   assert.equal(safeRead.isAuthenticated(), true);

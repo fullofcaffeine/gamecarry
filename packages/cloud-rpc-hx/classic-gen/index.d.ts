@@ -1,4 +1,5 @@
 
+export {adoptRpcAuthentication} from "./gamecarry/auth/adapter/rpc/RpcAuthenticationBridge.js"
 export {createProofClient} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
 export {queryProofClient} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
 export {mutateProofClient} from "./gamecarry/cloud/rpc/proof/PublicSurface.js"
