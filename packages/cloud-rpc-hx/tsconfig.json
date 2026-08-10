@@ -20,6 +20,7 @@
     "ts-gen/**/*.ts",
     "schema-test-gen/**/*.ts",
     "runtime/**/*.ts",
+    "test/handwritten-product-router.ts",
     "test/native-typescript-consumer.test.ts",
     "test/host-runtime.test.ts",
     "test/runtime.test.ts"

@@ -11,7 +11,7 @@
     "build": "pnpm build:haxe:ts && pnpm build:haxe:classic && pnpm build:haxe:schema-test && pnpm build:haxe:schema-test:classic && tsc -p tsconfig.json && tsc -p tsconfig.classic.json",
     "test:output": "node test/check-generated-output.mjs",
     "test:negative": "node test/check-haxe-negative.mjs && node test/negative-type-check.test.mjs",
-    "test": "pnpm build && pnpm test:output && pnpm test:negative && node dist/schema-test-gen/index.js && node schema-test-classic-gen/index.js && node dist/test/runtime.test.js && node dist/test/host-runtime.test.js && node test/classic-runtime.test.mjs && node test/compiler-server.test.mjs"
+    "test": "pnpm build && pnpm test:output && pnpm test:negative && node dist/schema-test-gen/index.js && node schema-test-classic-gen/index.js && node dist/test/runtime.test.js && node dist/test/host-runtime.test.js && node test/classic-runtime.test.mjs && node test/convergence.test.mjs && node test/compiler-server.test.mjs && node test/performance.test.mjs"
   },
   "dependencies": {
     "@gamecarry/cloud-auth-better-auth": "workspace:*",

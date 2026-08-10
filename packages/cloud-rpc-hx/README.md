@@ -373,11 +373,25 @@ test fixtures, not production storage policy or handlers.
 The package does not yet contain a real role-to-permission policy, provider
 handlers, or a reusable `hxrpc` release. Each item has a separate bounded task.
 
-## Precommitted performance gates
+## Convergence evidence
 
-The later convergence PR compares the completed two-procedure adapter with the
-same handwritten runtime. Before observing that implementation, the project
-adopts these Oracle-recommended limits:
+The package now proves that the two output profiles use the same public RPC
+contract. The convergence test makes these two calls through the official tRPC
+Fetch adapter:
+
+- the strict TypeScript Haxe client calls the classic JavaScript Haxe server;
+- the classic JavaScript Haxe client calls the strict TypeScript Haxe server.
+
+Both calls use the same Haxe-authored procedures, wire records, validation,
+authentication context, and application outcomes. The test also checks that the
+generated client and router source maps point back to their Haxe modules in both
+profiles. This is stronger than comparing generated text: it proves that the
+opposite profiles can communicate through the real runtime.
+
+## Performance gates
+
+Before the router, host, and client were implemented, the project adopted these
+Oracle-recommended limits:
 
 - warm in-process p95 overhead: no more than the larger of 10% or 0.5 ms;
 - retained heap over 10,000 calls: no more than the larger of 10% or 2 MiB;
@@ -386,6 +400,22 @@ adopts these Oracle-recommended limits:
 - cold compile time: no more than 15% above the same package without router
   generation on the same stable runner.
 
-PR0 enforces the source-size limit and records the handwritten baseline. The
-runtime, heap, and compile-time comparisons become blocking in the convergence
-PR after the real schemas, server, client, and host exist.
+The package test now enforces all four limits. The runtime comparison uses an
+ordinary handwritten tRPC assembly of the same Haxe schemas, handlers, policy,
+context, and error mapping. It does not define a second protocol or application
+implementation. Each side warms up for 1,000 calls, measures 10,000 calls in a
+separate Node process, and reports the median of three samples.
+
+The cold-compile comparison copies the same package source and removes only the
+router projection from the baseline. It measures the complete strict build: Haxe
+and Genes generate TypeScript, then TypeScript checks that output with the
+package's strict options. Five fresh builds run in alternating order, and the
+test compares their medians. This complete build is the supported product
+boundary. A Haxe-only timing can vary differently and is not used to redefine
+the precommitted limit after measurement.
+
+One representative local Node 22.22.0 run measured approximately 0.023 ms p95
+for both routers, about 0.28 MiB retained heap for both routers, and 6.7 seconds
+for the generated strict build versus 6.4 seconds without the router projection.
+These numbers describe that machine and run; the limits above are the stable
+acceptance contract.
