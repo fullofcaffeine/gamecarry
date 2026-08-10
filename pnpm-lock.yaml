@@ -206,6 +206,8 @@ importers:
 
   packages/platform-node: {}
 
+  packages/storage-dropbox-hx: {}
+
 packages:
   '@better-auth/core@1.6.25':
     resolution:

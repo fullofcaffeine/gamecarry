@@ -107,7 +107,9 @@ private function verifyRoundTrip(
             state: Final
           };
           return expectFailure(provider.stat(foreignReference), InvalidReference, Never);
-        });
+        }).then(_ -> expect(provider.deleteFinal(publication.object)))
+          .then(_ -> expectFailure(provider.stat(publication.object), NotFound, Never))
+          .then(_ -> expectFailure(provider.deleteFinal(publication.object), NotFound, Never));
       });
   });
 }
@@ -181,6 +183,7 @@ private function checkCapabilities(
   assert(capabilities.canList, "A GameCarry storage provider must support list.");
   assert(capabilities.canStat, "A GameCarry storage provider must support stat.");
   assert(capabilities.canDeletePartial, "A GameCarry storage provider must support partial cleanup.");
+  assert(capabilities.canDeleteFinal, "A GameCarry storage provider must support final-object deletion.");
   assert(capabilities.streamsBytes, "A GameCarry storage provider must stream bytes.");
   assert(capabilities.finalizeAtomicity == expected.finalizeAtomicity,
     "The provider must report the expected finalization guarantee.");

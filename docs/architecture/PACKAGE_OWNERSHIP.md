@@ -68,7 +68,9 @@ provider SDK types.
 | Dependency forks                | `fullofcaffeine/*` maintained forks       | Focused release-line compatibility deltas                                                                      | GameCarry-specific APIs disguised as upstream library behavior                               |
 
 Directories are created only when their Bead needs them. This map is an
-ownership contract, not a requirement to scaffold every future package now.
+ownership contract, not a requirement to scaffold every future package now. The
+first implementations are local storage in `packages/platform-node` and Dropbox
+semantics in `packages/storage-dropbox-hx`.
 
 ## What Haxe owns
 

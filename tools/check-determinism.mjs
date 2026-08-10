@@ -11,6 +11,8 @@ const outputs = [
   'packages/contracts-hx/dist',
   'packages/cloud-core-hx/src-gen',
   'packages/cloud-core-hx/dist',
+  'packages/storage-dropbox-hx/src-gen',
+  'packages/storage-dropbox-hx/dist',
   'packages/cloud-auth-hx/src-gen',
   'packages/cloud-auth-hx/dist',
   'packages/cloud-auth-better-auth/src-gen',

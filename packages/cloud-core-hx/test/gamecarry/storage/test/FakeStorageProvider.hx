@@ -52,6 +52,7 @@ class FakeStorageProvider implements StorageProvider {
       canList: true,
       canStat: true,
       canDeletePartial: true,
+      canDeleteFinal: true,
       streamsBytes: true,
       partialsDiscoverable: true,
       finalizeAtomicity: AtomicCreateIfAbsent
@@ -103,7 +104,6 @@ class FakeStorageProvider implements StorageProvider {
       if ((record.reference.state == Final && options.includeFinal)
         || (record.reference.state == Partial && options.includePartial))
         result.push(toStat(record));
-    result.sort((left, right) -> Reflect.compare(left.object.displayName, right.object.displayName));
     return StorageResults.success(result);
   }
 
@@ -128,6 +128,22 @@ class FakeStorageProvider implements StorageProvider {
           StorageResults.failure(error(InvalidReference, DeletePartial, Never, "Only partial objects can be deleted.", partial.objectId));
         else {
           records.remove(partial.objectId);
+          StorageResults.success(Done);
+        }
+    }
+  }
+
+  public function deleteFinal(object:StorageObjectRef):StoragePromise<StorageAck> {
+    final failure = takeFailure(DeleteFinal);
+    if (failure != null)
+      return StorageResults.failure(failure);
+    return switch find(object, DeleteFinal) {
+      case Failure(problem): StorageResults.failure(problem);
+      case Success(record):
+        if (record.reference.state != Final)
+          StorageResults.failure(error(InvalidReference, DeleteFinal, Never, "Only final objects can be deleted.", object.objectId));
+        else {
+          records.remove(object.objectId);
           StorageResults.success(Done);
         }
     }

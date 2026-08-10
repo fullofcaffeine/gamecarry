@@ -37,10 +37,11 @@ port without obtaining filesystem or network authority.
 
 `test-support/gamecarry/storage/conformance/StorageProviderConformance.hx`
 contains the behavior that all GameCarry storage adapters must preserve. The
-same Haxe scenarios run against the in-memory provider and the privileged local
-filesystem adapter. They verify streaming, bounded reads, exact byte counts,
-partial visibility, create-only publication, collision safety, cleanup, logical
-reference ownership, and closed-session errors.
+same Haxe scenarios run against the in-memory provider, the privileged local
+filesystem adapter, and the Dropbox adapter. They verify streaming, bounded
+reads, exact byte counts, partial visibility, create-only publication, collision
+safety, partial cleanup, final deletion, logical reference ownership, and
+closed-session errors.
 
 An adapter test supplies an isolated, initially empty provider namespace and its
 expected publication guarantee:
@@ -54,7 +55,7 @@ verifyStorageProvider(provider, {
 });
 ```
 
-Native setup stays outside the shared suite. A future Dropbox, Google Drive, or
-GameCarry Cloud test owns its temporary account, credentials, provider SDK, and
-cleanup, then passes only the typed `StorageProvider` boundary to this suite.
-Provider-specific fault tests remain beside that adapter.
+Native setup stays outside the shared suite. A remote-adapter test owns its
+temporary account, credentials, provider SDK, and cleanup. It passes only the
+typed `StorageProvider` boundary to this suite. Provider-specific fault tests
+remain beside that adapter.

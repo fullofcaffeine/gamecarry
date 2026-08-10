@@ -1,0 +1,10 @@
+{
+  "name": "@gamecarry/storage-dropbox-hx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "haxe build.hxml && tsc -p tsconfig.json",
+    "test": "pnpm run build && node test/check-generated-output.mjs && node dist/index.js"
+  }
+}
