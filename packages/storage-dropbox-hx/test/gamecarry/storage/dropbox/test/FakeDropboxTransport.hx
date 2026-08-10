@@ -38,6 +38,7 @@ class FakeDropboxTransport implements DropboxTransport {
   var nextFailure:Null<DropboxFailure>;
   var nextSpace:Null<DropboxSpace>;
   var duplicateNextList = false;
+  var interruptAfterNextAppend = false;
 
   public function new() {}
 
@@ -49,6 +50,9 @@ class FakeDropboxTransport implements DropboxTransport {
 
   public function duplicateListEntryOnce():Void
     duplicateNextList = true;
+
+  public function acknowledgeThenInterruptNextAppend():Void
+    interruptAfterNextAppend = true;
 
   public function removeMetadataId(objectId:String):Bool {
     final record = files[objectId];
@@ -105,9 +109,13 @@ class FakeDropboxTransport implements DropboxTransport {
     if (record == null)
       return fail(NotFound);
     if (offsetBytes != Std.string(record.offset))
-      return fail(InvalidOffset);
+      return success(Std.string(record.offset));
     record.chunks.push(bytes);
     record.offset += bytes.length;
+    if (interruptAfterNextAppend) {
+      interruptAfterNextAppend = false;
+      return fail(Interrupted);
+    }
     return success(Std.string(record.offset));
   }
 

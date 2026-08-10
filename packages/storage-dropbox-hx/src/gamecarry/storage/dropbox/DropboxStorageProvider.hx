@@ -211,10 +211,10 @@ class DropboxStorageProvider implements StorageProvider {
   public function append(pending:PendingUpload, bytes:Chunk):StoragePromise<StorageAck> {
     if (pending.closed)
       return StorageResults.failure(error(SessionClosed, Write, Never, "The write session is closed.", pending.reference.objectId));
+    final expectedOffset = pending.offsetBytes + bytes.length;
     return transport.appendUpload(pending.uploadId, Std.string(pending.offsetBytes), bytes).then(result -> switch result {
       case Failure(problem): Failure(toError(problem, Write, pending.reference.objectId));
       case Success(nextOffset):
-        final expectedOffset = pending.offsetBytes + bytes.length;
         if (nextOffset != Std.string(expectedOffset))
           Failure(error(Io, Write, Never, "Dropbox returned an unexpected upload offset.", pending.reference.objectId));
         else {

@@ -7,6 +7,9 @@ import gamecarry.storage.StorageTypes.StorageObjectRef;
 import gamecarry.storage.StorageTypes.StoragePromise;
 import gamecarry.storage.conformance.StorageProviderConformance.verifyStorageProvider;
 import gamecarry.storage.dropbox.DropboxStorageProvider;
+// Type these exported bridge modules; the Node host owns their runtime calls.
+import gamecarry.storage.dropbox.DropboxHostBridge.dropboxSuccess;
+import gamecarry.storage.dropbox.test.DropboxSdkHostConformance.verifyDropboxSdkHost;
 import gamecarry.storage.dropbox.DropboxTypes.DropboxFailure;
 import js.lib.Promise;
 import tink.core.Outcome;
@@ -23,6 +26,7 @@ class Main {
       .then(_ -> verifyTamperedDownload(provider, transport))
       .then(_ -> verifyHostileMetadata(provider, transport))
       .then(_ -> verifyInterruptedResume(provider, transport))
+      .then(_ -> verifyLostAppendResponse(provider, transport))
       .then(_ -> {
       trace("Verified the shared storage-provider contract and Dropbox failure mapping.");
       Done;
@@ -84,6 +88,23 @@ class Main {
         .then(_ -> expect(provider.atomicFinalize(session.partial)))
         .then(publication -> expect(provider.stat(publication.object)).then(stat -> {
           assert(stat.sizeBytes == "8", "A resumed upload must retain only acknowledged bytes.");
+          return expect(provider.deleteFinal(publication.object));
+        }));
+    });
+  }
+
+  static function verifyLostAppendResponse(
+    provider:DropboxStorageProvider,
+    transport:FakeDropboxTransport
+  ):Promise<StorageAck> {
+    return expect(provider.create({finalName: "lost-response.gpb", expectedSizeBytes: "4"})).then(session -> {
+      transport.acknowledgeThenInterruptNextAppend();
+      return expectFailure(session.write("safe"), Interrupted, Immediate)
+        .then(_ -> expect(session.write("safe")))
+        .then(_ -> expect(session.close()))
+        .then(_ -> expect(provider.atomicFinalize(session.partial)))
+        .then(publication -> expect(provider.stat(publication.object)).then(stat -> {
+          assert(stat.sizeBytes == "4", "Offset recovery must not upload an acknowledged chunk twice.");
           return expect(provider.deleteFinal(publication.object));
         }));
     });
