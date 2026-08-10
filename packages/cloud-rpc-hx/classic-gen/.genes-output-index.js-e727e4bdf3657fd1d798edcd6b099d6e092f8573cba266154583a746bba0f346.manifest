@@ -48,6 +48,14 @@ gamecarry/cloud/rpc/RpcSchema.js
 gamecarry/cloud/rpc/RpcSchema.js.map
 gamecarry/cloud/rpc/RpcValidationFailure.d.ts
 gamecarry/cloud/rpc/RpcValidationFailure.d.ts.map
+gamecarry/cloud/rpc/client/GameCarryRpcClient.d.ts
+gamecarry/cloud/rpc/client/GameCarryRpcClient.d.ts.map
+gamecarry/cloud/rpc/client/GameCarryRpcClient.js
+gamecarry/cloud/rpc/client/GameCarryRpcClient.js.map
+gamecarry/cloud/rpc/client/RpcCallError.d.ts
+gamecarry/cloud/rpc/client/RpcCallError.d.ts.map
+gamecarry/cloud/rpc/client/RpcCallError.js
+gamecarry/cloud/rpc/client/RpcCallError.js.map
 gamecarry/cloud/rpc/proof/PublicSurface.d.ts
 gamecarry/cloud/rpc/proof/PublicSurface.d.ts.map
 gamecarry/cloud/rpc/proof/PublicSurface.js
@@ -78,6 +86,10 @@ gamecarry/cloud/rpc/schema/ExplicitRpcSchema.d.ts
 gamecarry/cloud/rpc/schema/ExplicitRpcSchema.d.ts.map
 gamecarry/cloud/rpc/schema/ExplicitRpcSchema.js
 gamecarry/cloud/rpc/schema/ExplicitRpcSchema.js.map
+gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.d.ts
+gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.d.ts.map
+gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.js
+gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.js.map
 gamecarry/cloud/rpc/schema/RpcSchemaSupport.d.ts
 gamecarry/cloud/rpc/schema/RpcSchemaSupport.d.ts.map
 gamecarry/cloud/rpc/schema/RpcSchemaSupport.js

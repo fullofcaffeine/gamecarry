@@ -6,6 +6,8 @@ import gamecarry.auth.Principal;
 import gamecarry.auth.gamecarry.GameCarryPermission;
 import gamecarry.cloud.rpc.RpcSchema;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcBuiltRouter;
+import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcErrorCode;
+import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcErrorCodeNumber;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcMutationProcedure;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcQueryProcedure;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcRootTypes;
@@ -28,6 +30,34 @@ enum abstract GameCarryProcedureId(String) to String {
 enum abstract GameCarryProcedureKind(String) to String {
   final Query = "query";
   final Mutation = "mutation";
+}
+
+@:ts.type("'gamecarry.rpc-call-error@1'")
+enum abstract GameCarryRpcErrorFormatVersion(String) to String {
+  final V1 = "gamecarry.rpc-call-error@1";
+}
+
+/** Safe product facts added to every tRPC error response. */
+typedef GameCarryRpcErrorExtension = {
+  final formatVersion:GameCarryRpcErrorFormatVersion;
+  final requestId:Null<String>;
+  final procedure:Null<GameCarryProcedureId>;
+  final application:Null<RpcApplicationError>;
+}
+
+/** tRPC's public error data with one bounded GameCarry extension. */
+typedef GameCarryRpcErrorData = {
+  final code:TrpcErrorCode;
+  final httpStatus:Int;
+  final path:Undefinable<String>;
+  final gamecarry:GameCarryRpcErrorExtension;
+}
+
+/** Exact error shape inferred by the official native tRPC client. */
+typedef GameCarryRpcErrorShape = {
+  final message:String;
+  final code:TrpcErrorCodeNumber;
+  final data:GameCarryRpcErrorData;
 }
 
 /** Closed error sets prevent runtime mutation of an allowlist array. */
@@ -147,11 +177,11 @@ typedef GameCarryArchiveProcedureRecord = {
 }
 
 typedef GameCarryArchiveRouter =
-  TrpcBuiltRouter<TrpcRootTypes<GameCarryRpcContext>, GameCarryArchiveProcedureRecord>;
+  TrpcBuiltRouter<TrpcRootTypes<GameCarryRpcContext, GameCarryRpcErrorShape>, GameCarryArchiveProcedureRecord>;
 
 typedef GameCarryRouterRecord = {
   final archive:GameCarryArchiveProcedureRecord;
 }
 
 typedef GameCarryAppRouter =
-  TrpcBuiltRouter<TrpcRootTypes<GameCarryRpcContext>, GameCarryRouterRecord>;
+  TrpcBuiltRouter<TrpcRootTypes<GameCarryRpcContext, GameCarryRpcErrorShape>, GameCarryRouterRecord>;

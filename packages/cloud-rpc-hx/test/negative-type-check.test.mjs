@@ -52,10 +52,15 @@ try {
   await compile('negative.WrongAccessContext', 'wrong-access-context');
   await compile('negative.PublicContextPrincipal', 'public-context-principal');
   await compile('negative.WrongAccessPermission', 'wrong-access-permission');
+  await compile('negative.WrongTypedClientInput', 'wrong-typed-client-input');
+  await compile(
+    'negative.UncheckedTypedClientOutcome',
+    'unchecked-typed-client-outcome',
+  );
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
 }
 
 console.log(
-  'Haxe rejects wrong product output, access context, permission, and unchecked client data',
+  'Haxe rejects wrong product output, access, permissions, client input, and unchecked outcomes',
 );

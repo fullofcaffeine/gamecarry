@@ -16,6 +16,7 @@ export declare class RpcSchemaSupport {
 	static bool(object: Readonly<Record<string, unknown>>, name: string, path: string): boolean
 	static array(object: Readonly<Record<string, unknown>>, name: string, path: string, maximumLength: number): unknown[]
 	static exactString(object: Readonly<Record<string, unknown>>, name: string, path: string, expected: string): string
+	static reject<T>(code: string, path: string, message: string): T
 }
 
 //# sourceMappingURL=RpcSchemaSupport.d.ts.map

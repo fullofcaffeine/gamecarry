@@ -48,6 +48,34 @@ const classicProductFactoryDeclaration = await readFile(
   ),
   'utf8',
 );
+const tsTypedClient = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/client/GameCarryRpcClient.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicTypedClient = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/client/GameCarryRpcClient.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicTypedClientDeclaration = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/client/GameCarryRpcClient.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const tsCallError = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/client/RpcCallError.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
 const productFactoryMap = JSON.parse(
   await readFile(
     new URL(
@@ -96,12 +124,14 @@ const schemaOutputs = await Promise.all(
     '../ts-gen/gamecarry/cloud/rpc/schema/CatalogPageRpcSchema.ts',
     '../ts-gen/gamecarry/cloud/rpc/schema/DeleteArchiveInputRpcSchema.ts',
     '../ts-gen/gamecarry/cloud/rpc/schema/DeleteArchiveReceiptRpcSchema.ts',
+    '../ts-gen/gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.ts',
     '../ts-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.ts',
     '../classic-gen/gamecarry/cloud/rpc/RpcSchema.d.ts',
     '../classic-gen/gamecarry/cloud/rpc/schema/CatalogInputRpcSchema.d.ts',
     '../classic-gen/gamecarry/cloud/rpc/schema/CatalogPageRpcSchema.d.ts',
     '../classic-gen/gamecarry/cloud/rpc/schema/DeleteArchiveInputRpcSchema.d.ts',
     '../classic-gen/gamecarry/cloud/rpc/schema/DeleteArchiveReceiptRpcSchema.d.ts',
+    '../classic-gen/gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.d.ts',
     '../classic-gen/gamecarry/contracts/cloud/DeleteArchiveReceipt.d.ts',
     '../ts-gen/gamecarry/cloud/rpc/schema/ExplicitRpcSchema.ts',
     '../ts-gen/gamecarry/cloud/rpc/schema/RpcSchemaSupport.ts',
@@ -153,6 +183,9 @@ assert.match(tsProductTypes, /PermissionPolicy<string, GameCarryPermission>/);
 assert.match(tsProductTypes, /static publicProcedure/);
 assert.match(tsProductTypes, /static authenticatedProcedure/);
 assert.match(classicProductFactoryDeclaration, /createGameCarryRouter/);
+assert.match(tsProductTypes, /gamecarry: GameCarryRpcErrorExtension/);
+assert.match(tsProductFactory, /errorFormatter/);
+assert.doesNotMatch(tsProductFactory, /"stack":|stack: options\.shape/);
 assert(
   productFactoryMap.sources.some((source) =>
     source.endsWith('GameCarryRouterFactory.hx'),
@@ -178,6 +211,35 @@ assert.match(classicPublicDeclaration, /createTRPCUntypedClient</);
 assert.match(classicPublicDeclaration, /TRPCClientError</);
 assert.match(tsServerSurface, /TRPCMiddlewareFunction/);
 assert.match(classicServerDeclaration, /TRPCMiddlewareFunction/);
+
+for (const output of [tsTypedClient, classicTypedClient]) {
+  assert.match(output, /createTRPCUntypedClient/);
+  assert.match(output, /httpLink/);
+  assert.match(output, /GameCarryProcedureCatalog\.catalog/);
+  assert.match(output, /GameCarryProcedureCatalog\.deleteArchive/);
+  assert.match(output, /RpcCallError\.InvalidRequest/);
+  assert.match(output, /RpcCallError\.InvalidResponse/);
+  assert.match(output, /RpcCallError\.Application/);
+  assert.doesNotMatch(
+    output,
+    /httpBatchLink|responseJSON|clientError\.message|rejection\.message|cause\.message/,
+  );
+}
+assert.match(
+  classicTypedClientDeclaration,
+  /Promise<Outcome<CatalogPage, RpcCallError>>/,
+);
+assert.match(
+  classicTypedClientDeclaration,
+  /Promise<Outcome<DeleteArchiveReceipt, RpcCallError>>/,
+);
+assert.doesNotMatch(classicTypedClientDeclaration, /RpcDispatch|RpcWireError/);
+assert.match(tsCallError, /InvalidRequest/);
+assert.match(tsCallError, /Cancelled/);
+assert.match(tsCallError, /Transport/);
+assert.match(tsCallError, /Protocol/);
+assert.match(tsCallError, /InvalidResponse/);
+assert.match(tsCallError, /Application/);
 await assert.rejects(
   stat(new URL('../classic-gen/js/html/', import.meta.url)),
   'the narrow web-value projection must not publish Haxe DOM declarations',
@@ -195,6 +257,10 @@ for (const output of [
   tsProductFactory,
   tsProductTypes,
   classicProductFactoryDeclaration,
+  tsTypedClient,
+  classicTypedClient,
+  classicTypedClientDeclaration,
+  tsCallError,
 ]) {
   assert.doesNotMatch(
     output,
@@ -217,11 +283,11 @@ assert.match(
   /encode\(value: T\): Outcome<unknown, RpcValidationFailure>/,
 );
 assert.match(
-  schemaOutputs[5],
+  schemaOutputs[6],
   /formatVersion: 'gamecarry\.archive-delete-receipt@1'/,
 );
 assert.match(
-  schemaOutputs[11],
+  schemaOutputs[13],
   /formatVersion: 'gamecarry\.archive-delete-receipt@1'/,
 );
 

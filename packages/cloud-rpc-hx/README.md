@@ -68,10 +68,10 @@ fixture for these functions:
   Fetch requests, client cancellation, and rejected batched requests.
 
 Every runtime input enters as `genes.ts.Unknown` and is narrowed before a
-resolver receives it. Official untyped-client results also return as `Unknown`;
-they cannot be exposed as trusted Haxe values without a schema decode. The
-explicit product schemas below use that same boundary in both generated
-profiles.
+resolver receives it. The official client also returns each result through an
+`Unknown` boundary. The typed Haxe client validates that result before the
+application receives it. The explicit product schemas below apply the same rule
+in both generated profiles.
 
 ## Boundary ownership
 
@@ -81,8 +81,12 @@ runtime projection:
 - `TrpcServer.hx` owns only the server builder, procedure, middleware, public
   error, parser, context, cancellation, and exact router type shapes;
 - `TrpcClient.hx` owns only `createTRPCUntypedClient`, `httpLink`, request
-  cancellation, and the safe `TRPCClientError` facts needed by a future typed
-  wrapper; and
+  cancellation, and the small set of `TRPCClientError` facts that the typed
+  client can inspect.
+- `client/GameCarryRpcClient.hx` validates product inputs, dispatches the two
+  declared procedures, validates successful results, and classifies failures.
+- `client/RpcCallError.hx` defines the safe failure values that application code
+  can receive.
 - `TrpcFetch.hx` owns only `fetchRequestHandler` and its raw Fetch facts. Hono
   will pass its `Request` here later but remains responsible for host policy.
 
@@ -147,6 +151,60 @@ The ordinary [`runtime/app-router.ts`](runtime/app-router.ts) file creates the
 eager router value. It also exports `AppRouter = typeof appRouter`. Native tRPC
 clients therefore infer the exact Haxe-authored procedure inputs and outputs.
 
+## Typed Haxe client
+
+`GameCarryRpcClient` gives Haxe applications one typed entry point for the two
+product procedures. It uses tRPC's official `httpLink`. It does not implement a
+second wire protocol.
+
+For example, a caller can handle every result without an unchecked cast:
+
+```haxe
+final client = GameCarryRpcClient.connect("https://gamecarry.example/trpc");
+
+return client.catalog({
+  cursor: null,
+  limit: 25
+}).then(result -> switch result {
+  case Success(page):
+    showArchives(page.items);
+  case Failure(error):
+    showCatalogFailure(error);
+});
+```
+
+Before a request, the client encodes the Haxe input with the procedure's input
+schema. If this validation fails, the client returns `InvalidRequest` and sends
+no HTTP request.
+
+After a successful response, the client decodes the value with the procedure's
+output schema. If the server returns a malformed success value, the client
+returns `InvalidResponse`. Unchecked network data never becomes a trusted Haxe
+record.
+
+The client reports six closed error variants:
+
+- `InvalidRequest` means that local input failed its schema before dispatch.
+- `Cancelled` means that the caller aborted the request.
+- `Transport` means that no usable HTTP response arrived.
+- `Protocol` means that an HTTP or tRPC response broke the expected contract.
+- `InvalidResponse` means that a successful result failed its output schema.
+- `Application` means that the server returned a declared product error for that
+  procedure.
+
+The server adds a small `gamecarry` field to each tRPC error response. This
+field contains only the request ID, procedure ID, format version, and an
+optional validated application error. The client validates this field before it
+returns `Application`.
+
+The safe client error does not contain a raw response body, native exception,
+stack, cause, credential, provider value, or arbitrary transport message. For
+example, an HTML error page becomes `Protocol`. A network exception becomes
+`Transport`, but its native message does not cross the boundary.
+
+This proof supports default JSON and `httpLink` only. It does not support batch
+links, custom transformers, subscriptions, streaming, or archive-byte transfer.
+
 ## Why some tests are TypeScript
 
 The TypeScript tests are intentional even though Haxe is the authored source.
@@ -176,7 +234,7 @@ prove that no request-local router fact leaks between projects.
 
 ## Product schemas
 
-The package now also contains four explicit product schemas:
+The package contains four procedure schemas and one public-error schema:
 
 - `CatalogInputRpcSchema` validates a required nullable cursor and a page size
   from 1 through 100;
@@ -185,6 +243,8 @@ The package now also contains four explicit product schemas:
   lowercase UUID v4 idempotency key; and
 - `DeleteArchiveReceiptRpcSchema` validates the exact v1 receipt and its
   observed result.
+- `RpcApplicationErrorRpcSchema` validates the versioned, bounded application
+  errors that the server can return to the typed client.
 
 These schemas are deliberately metadata-only. Archive bytes, base64 bundles,
 multipart bodies, and object-storage credentials do not belong in JSON RPC. The
@@ -264,15 +324,15 @@ runs the same Haxe schema security matrix through both runtime profiles, checks
 the negative Haxe fixture and native TypeScript consumers, and proves runtime
 parity plus cold/warm compiler-server output.
 
-This proof now contains the real two-procedure catalogue, router factory,
-authentication and permission narrowing, input and output validation,
-resource-ownership pressure, and safe application error mapping. Its
+This proof now contains the real two-procedure catalogue, router factory, typed
+Haxe client, authentication and permission narrowing, input and output
+validation, resource-ownership pressure, and safe application error mapping. Its
 deterministic handlers and permission policy are test fixtures, not production
 storage policy or handlers.
 
-The package does not yet contain the typed Haxe client, the Hono host, a real
-role-to-permission policy, provider handlers, or a reusable `hxrpc` release.
-Each item has a separate bounded task.
+The package does not yet contain the Hono host, a real role-to-permission
+policy, provider handlers, or a reusable `hxrpc` release. Each item has a
+separate bounded task.
 
 ## Precommitted performance gates
 

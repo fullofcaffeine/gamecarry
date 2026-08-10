@@ -14,6 +14,7 @@ import {
 } from '../runtime/app-router.js';
 import { AuthenticationState } from '../ts-gen/gamecarry/auth/AuthenticationState.js';
 import { Principal } from '../ts-gen/gamecarry/auth/Principal.js';
+import { GameCarryRpcClient } from '../ts-gen/gamecarry/cloud/rpc/client/GameCarryRpcClient.js';
 import {
   createGameCarryRouter,
   GameCarryAccessMiddleware,
@@ -404,6 +405,178 @@ try {
   globalThis.fetch = originalFetch;
 }
 
+function successValue<T, F>(outcome: {
+  _hx_index: number;
+  data?: T;
+  failure?: F;
+}): T {
+  assert.equal(outcome._hx_index, 0);
+  assert.ok('data' in outcome);
+  return outcome.data;
+}
+
+function failureValue<T, F>(outcome: {
+  _hx_index: number;
+  data?: T;
+  failure?: F;
+}): F {
+  assert.equal(outcome._hx_index, 1);
+  assert.ok('failure' in outcome);
+  return outcome.failure;
+}
+
+let typedFetchCount = 0;
+const typedRequestUrls: string[] = [];
+const fetchThroughProductRouter: typeof fetch = async (input, init) => {
+  typedFetchCount += 1;
+  const request = input instanceof Request ? input : new Request(input, init);
+  typedRequestUrls.push(request.url);
+  return fetchRequestHandler({
+    endpoint: '/trpc',
+    req: request,
+    router: appRouter,
+    createContext: () => context,
+  });
+};
+
+try {
+  globalThis.fetch = fetchThroughProductRouter;
+  const typedClient = GameCarryRpcClient.connect(
+    'http://gamecarry.invalid/trpc',
+  );
+
+  const typedCatalog = successValue(
+    await typedClient.catalog({ cursor: null, limit: 25 }),
+  );
+  assert.equal(typedCatalog.items[0]?.archiveId, 'archive-account-proof');
+
+  const typedDeletion = successValue(
+    await typedClient.deleteArchive({
+      archiveId: 'archive-account-proof',
+      expectedManifestDigest: digest,
+      idempotencyKey,
+    }),
+  );
+  assert.equal(typedDeletion.deleted, true);
+  assert.match(typedRequestUrls[0] ?? '', /\/archive\.catalog\?/);
+  assert.match(typedRequestUrls[1] ?? '', /\/archive\.delete$/);
+
+  const callsBeforeLocalFailure = typedFetchCount;
+  const localFailure = failureValue(
+    await typedClient.catalog({ cursor: null, limit: 0 }),
+  );
+  assert.equal(localFailure._hx_index, 0);
+  assert.equal(localFailure.failure.issues[0]?.code, 'field.integer');
+  assert.equal(typedFetchCount, callsBeforeLocalFailure);
+
+  const applicationFailure = failureValue(
+    await typedClient.catalog({
+      cursor: 'catalog-unavailable',
+      limit: 25,
+    }),
+  );
+  assert.equal(applicationFailure._hx_index, 5);
+  assert.deepEqual(applicationFailure.failure, {
+    procedure: 'archive.catalog',
+    requestId: 'request-pr3',
+    error: {
+      formatVersion: 'gamecarry.rpc-error@1',
+      code: 'CATALOG_UNAVAILABLE',
+      message: 'The archive catalog is temporarily unavailable.',
+      retry: 'backoff',
+      details: [],
+      issues: [],
+    },
+  });
+
+  const serverProtocolFailure = failureValue(
+    await typedClient.catalog({ cursor: 'undeclared-error', limit: 25 }),
+  );
+  assert.equal(serverProtocolFailure._hx_index, 3);
+  assert.equal(serverProtocolFailure.failure.code, 'INTERNAL_SERVER_ERROR');
+
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        result: {
+          data: {
+            items: [{ archiveId: 'malformed-provider-secret' }],
+            nextCursor: null,
+          },
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  const invalidSuccess = failureValue(
+    await typedClient.catalog({ cursor: null, limit: 25 }),
+  );
+  assert.equal(invalidSuccess._hx_index, 4);
+  assert.doesNotMatch(JSON.stringify(invalidSuccess), /provider-secret/i);
+
+  globalThis.fetch = async () =>
+    new Response('<html>gateway-provider-secret</html>', {
+      status: 502,
+      headers: { 'content-type': 'text/html' },
+    });
+  const htmlFailure = failureValue(
+    await typedClient.catalog({ cursor: null, limit: 25 }),
+  );
+  assert.equal(htmlFailure._hx_index, 3);
+  assert.doesNotMatch(JSON.stringify(htmlFailure), /provider-secret|html/i);
+
+  globalThis.fetch = async () => {
+    throw new Error('transport-provider-secret');
+  };
+  const transportFailure = failureValue(
+    await typedClient.catalog({ cursor: null, limit: 25 }),
+  );
+  assert.equal(transportFailure._hx_index, 2);
+  assert.doesNotMatch(JSON.stringify(transportFailure), /provider-secret/i);
+
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          message: 'safe but wrong procedure error',
+          code: -32004,
+          data: {
+            code: 'NOT_FOUND',
+            httpStatus: 404,
+            path: 'archive.catalog',
+            gamecarry: {
+              formatVersion: 'gamecarry.rpc-call-error@1',
+              requestId: 'request-wrong-code',
+              procedure: 'archive.catalog',
+              application: {
+                formatVersion: 'gamecarry.rpc-error@1',
+                code: 'ARCHIVE_NOT_FOUND',
+                message: 'The archive was not found.',
+                retry: 'never',
+                details: [],
+                issues: [],
+              },
+            },
+          },
+        },
+      }),
+      { status: 404, headers: { 'content-type': 'application/json' } },
+    );
+  const undeclaredApplication = failureValue(
+    await typedClient.catalog({ cursor: null, limit: 25 }),
+  );
+  assert.equal(undeclaredApplication._hx_index, 3);
+  assert.equal(undeclaredApplication.failure.code, 'NOT_FOUND');
+
+  const cancelled = new AbortController();
+  cancelled.abort();
+  const cancelledFailure = failureValue(
+    await typedClient.catalog({ cursor: null, limit: 25 }, cancelled.signal),
+  );
+  assert.equal(cancelledFailure._hx_index, 1);
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
 console.log(
-  'real Haxe product procedures validate auth, input, output, and safe errors',
+  'real Haxe product procedures and typed client validate every RPC boundary',
 );

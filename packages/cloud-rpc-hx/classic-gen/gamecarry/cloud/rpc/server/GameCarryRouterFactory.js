@@ -1,5 +1,8 @@
 import {AuthorizationDenial} from "../../../auth/AuthorizationDenial.js"
 import {TRPCError, initTRPC} from "@trpc/server"
+import {SafeRpcRecord} from "../schema/SafeRpcRecord.js"
+import {RpcApplicationErrorRpcSchema} from "../schema/RpcApplicationErrorRpcSchema.js"
+import {UnknownNarrow} from "../../../../genes/ts/UnknownNarrow.js"
 import {GameCarryProcedureCatalog} from "./GameCarryProcedureCatalog.js"
 import {Register} from "../../../../genes/Register.js"
 
@@ -122,6 +125,13 @@ class GameCarryAccessMiddleware {
 
 export const GameCarryRouterRuntime = Register.hxClasses()["gamecarry.cloud.rpc.server.GameCarryRouterRuntime"] =
 class GameCarryRouterRuntime {
+	static formatError(options) {
+		const context = options.ctx ?? null;
+		const applicationCause = GameCarryRouterRuntime.readApplicationCause(options.error.cause);
+		const procedure = GameCarryRouterRuntime.procedureForPath(options.path ?? null);
+		const extension = (applicationCause != null && applicationCause.procedure == procedure) ? GameCarryRouterRuntime.applicationExtension(applicationCause) : GameCarryRouterRuntime.protocolExtension(procedure, (context == null) ? null : context.requestId);
+		return {"message": options.shape.message, "code": options.shape.code, "data": {"code": options.shape.data.code, "httpStatus": options.shape.data.httpStatus, "path": options.shape.data.path, "gamecarry": extension}};
+	}
 	static inputParser(schema) {
 		return GameCarryRouterRuntime.parser(schema, true);
 	}
@@ -176,7 +186,7 @@ class GameCarryRouterRuntime {
 			return GameCarryRouterRuntime.internalError();
 		};
 		const safe = GameCarryRouterRuntime.normalizedError(error.code);
-		return new TRPCError({"code": GameCarryRouterRuntime.trpcCode(error.code), "message": safe.message, "cause": safe});
+		return new TRPCError({"code": GameCarryRouterRuntime.trpcCode(error.code), "message": safe.message, "cause": {"formatVersion": "gamecarry.rpc-call-error@1", "procedure": procedure.id, "requestId": requestId, "application": safe}});
 	}
 	static rejectUnexpected(procedure, requestId, signal, reportFailure) {
 		if (GameCarryRouterRuntime.isAborted(signal)) {
@@ -248,6 +258,79 @@ class GameCarryRouterRuntime {
 		};
 		return {"formatVersion": "gamecarry.rpc-error@1", "code": code, "message": facts.message, "retry": facts.retry, "details": [], "issues": []};
 	}
+	static procedureForPath(path) {
+		if (path == null) {
+			return null;
+		} else {
+			switch (path) {
+				case "archive.catalog":
+					return "archive.catalog";
+					break
+				case "archive.delete":
+					return "archive.delete";
+					break
+				default:
+				return null;
+			};
+		};
+	}
+	static applicationExtension(cause) {
+		return {"formatVersion": "gamecarry.rpc-call-error@1", "requestId": cause.requestId, "procedure": cause.procedure, "application": cause.application};
+	}
+	static protocolExtension(procedure, requestId) {
+		return {"formatVersion": "gamecarry.rpc-call-error@1", "requestId": requestId, "procedure": procedure, "application": null};
+	}
+	static readApplicationCause(raw) {
+		const value = raw ?? null;
+		if (value == null) {
+			return null;
+		};
+		const container = value;
+		const formatVersion = GameCarryRouterRuntime.ownString(container, "formatVersion");
+		const procedureText = GameCarryRouterRuntime.ownString(container, "procedure");
+		const requestId = GameCarryRouterRuntime.ownString(container, "requestId");
+		let applicationRaw;
+		const _g = SafeRpcRecord.readOwn(container, "application");
+		switch (_g._hx_index) {
+			case 0:case 1:
+				return null;
+				break
+			case 2:
+				const application = _g.value;
+				applicationRaw = application;
+				break
+		};
+		if (formatVersion != "gamecarry.rpc-call-error@1" || requestId == null) {
+			return null;
+		};
+		const procedure = GameCarryRouterRuntime.procedureForPath(procedureText);
+		if (procedure == null) {
+			return null;
+		};
+		const _g1 = RpcApplicationErrorRpcSchema.instance.decode(applicationRaw);
+		switch (_g1._hx_index) {
+			case 0:
+				const application1 = _g1.data;
+				return {"procedure": procedure, "requestId": requestId, "application": application1};
+				break
+			case 1:
+				const _g2 = _g1.failure;
+				return null;
+				break
+		};
+	}
+	static ownString(container, name) {
+		const _g = SafeRpcRecord.readOwn(container, name);
+		switch (_g._hx_index) {
+			case 0:case 1:
+				return null;
+				break
+			case 2:
+				const value = _g.value;
+				return UnknownNarrow.string(value);
+				break
+		};
+	}
 	static trpcCode(code) {
 		switch (code) {
 			case "ARCHIVE_ACCESS_DENIED":
@@ -283,7 +366,9 @@ class GameCarryRouterRuntime {
  */
 export function createGameCarryRouter(handlers, options) {
 	const contextBuilder = initTRPC.context();
-	const t = contextBuilder.create();
+	const t = contextBuilder.create({"errorFormatter": function (formatterOptions) {
+		return GameCarryRouterRuntime.formatError(formatterOptions);
+	}});
 	const catalog = GameCarryProcedureCatalog.catalog();
 	const deleteArchive = GameCarryProcedureCatalog.deleteArchive();
 	const reportFailure = options.reportFailure;

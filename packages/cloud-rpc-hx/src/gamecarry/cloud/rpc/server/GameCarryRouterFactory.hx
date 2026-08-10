@@ -6,6 +6,9 @@ import gamecarry.auth.AuthorizationDenial;
 import gamecarry.auth.PermissionPolicy;
 import gamecarry.auth.gamecarry.GameCarryPermission;
 import gamecarry.cloud.rpc.RpcSchema;
+import gamecarry.cloud.rpc.schema.RpcApplicationErrorRpcSchema;
+import gamecarry.cloud.rpc.schema.SafeRpcRecord;
+import gamecarry.cloud.rpc.schema.SafeRpcRecord.RpcPropertyRead;
 import gamecarry.cloud.rpc.server.GameCarryProcedureCatalog;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryAppRouter;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryArchiveRouter;
@@ -14,6 +17,9 @@ import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryAuthenticatedRpcCon
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryAuthorizedRpcContext;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryProcedureDef;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryProcedureId;
+import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryRpcErrorExtension;
+import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryRpcErrorFormatVersion;
+import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryRpcErrorShape;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryRpcAccess;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryRpcAccessRule;
 import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryRpcContext;
@@ -25,7 +31,9 @@ import gamecarry.cloud.rpc.server.GameCarryRpcTypes.GameCarryPublicRpcContext;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcContextBuilder;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcError;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcErrorCode;
+import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcErrorFormatterOptions;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcMiddlewareBuilder;
+import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcRoot;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcParser;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcServerBindings;
 import gamecarry.cloud.rpc.trpc.TrpcWeb.TrpcAbortSignal;
@@ -38,6 +46,7 @@ import gamecarry.contracts.cloud.RpcErrorCode;
 import gamecarry.contracts.cloud.RpcErrorFormatVersion;
 import gamecarry.contracts.cloud.RpcRetry;
 import genes.ts.Unknown;
+import genes.ts.UnknownNarrow;
 import genes.ts.Undefinable;
 import js.lib.Promise;
 import tink.core.Outcome;
@@ -54,7 +63,10 @@ function createGameCarryRouter(
 ):GameCarryAppRouter {
   final contextBuilder:TrpcContextBuilder<GameCarryRpcContext> =
     TrpcServerBindings.context();
-  final t = contextBuilder.create();
+  final t = contextBuilder.create({
+    errorFormatter: formatterOptions ->
+      GameCarryRouterRuntime.formatError(formatterOptions)
+  });
 
   final catalog = GameCarryProcedureCatalog.catalog();
   final deleteArchive = GameCarryProcedureCatalog.deleteArchive();
@@ -104,8 +116,8 @@ function createGameCarryRouter(
 /** Builds the three access forms without changing product resource policy. */
 @:keep
 final class GameCarryAccessMiddleware {
-  public static function publicProcedure(
-    t:gamecarry.cloud.rpc.trpc.TrpcServer.TrpcRoot<GameCarryRpcContext>,
+  public static function publicProcedure<ErrorShape>(
+    t:TrpcRoot<GameCarryRpcContext, ErrorShape>,
     access:GameCarryRpcAccess<GameCarryPublicRpcContext>
   ):TrpcMiddlewareBuilder<GameCarryRpcContext, GameCarryPublicRpcContext> {
     switch access.rule() {
@@ -121,8 +133,8 @@ final class GameCarryAccessMiddleware {
     });
   }
 
-  public static function authenticatedProcedure(
-    t:gamecarry.cloud.rpc.trpc.TrpcServer.TrpcRoot<GameCarryRpcContext>,
+  public static function authenticatedProcedure<ErrorShape>(
+    t:TrpcRoot<GameCarryRpcContext, ErrorShape>,
     access:GameCarryRpcAccess<GameCarryAuthenticatedRpcContext>
   ):TrpcMiddlewareBuilder<GameCarryRpcContext, GameCarryAuthenticatedRpcContext> {
     switch access.rule() {
@@ -141,8 +153,8 @@ final class GameCarryAccessMiddleware {
     });
   }
 
-  public static function requires(
-    t:gamecarry.cloud.rpc.trpc.TrpcServer.TrpcRoot<GameCarryRpcContext>,
+  public static function requires<ErrorShape>(
+    t:TrpcRoot<GameCarryRpcContext, ErrorShape>,
     procedure:GameCarryProcedureId,
     access:GameCarryRpcAccess<GameCarryAuthorizedRpcContext>,
     policy:PermissionPolicy<String, GameCarryPermission>,
@@ -222,6 +234,34 @@ final class GameCarryAccessMiddleware {
 
 @:noCompletion
 final class GameCarryRouterRuntime {
+  public static function formatError(
+    options:TrpcErrorFormatterOptions<GameCarryRpcContext>
+  ):GameCarryRpcErrorShape {
+    final context = options.ctx.orNull();
+    final applicationCause = readApplicationCause(options.error.cause);
+    final procedure = procedureForPath(options.path.orNull());
+    final extension = applicationCause != null
+      && applicationCause.procedure == procedure
+      ? applicationExtension(applicationCause)
+      : protocolExtension(
+          procedure,
+          context == null ? null : context.requestId
+        );
+
+    // Construct a new data object instead of spreading the default shape.
+    // The default development shape can contain a native stack trace.
+    return {
+      message: options.shape.message,
+      code: options.shape.code,
+      data: {
+        code: options.shape.data.code,
+        httpStatus: options.shape.data.httpStatus,
+        path: options.shape.data.path,
+        gamecarry: extension
+      }
+    };
+  }
+
   public static function inputParser<Value>(schema:RpcSchema<Value>):TrpcParser<Value>
     return parser(schema, true);
 
@@ -302,7 +342,12 @@ final class GameCarryRouterRuntime {
     return new TrpcError({
       code: trpcCode(error.code),
       message: safe.message,
-      cause: Unknown.fromBoundary(safe)
+      cause: Unknown.fromBoundary({
+        formatVersion: GameCarryRpcErrorFormatVersion.V1,
+        procedure: procedure.id,
+        requestId: requestId,
+        application: safe
+      })
     });
   }
 
@@ -398,6 +443,83 @@ final class GameCarryRouterRuntime {
       retry: facts.retry,
       details: [],
       issues: []
+    };
+  }
+
+  static function procedureForPath(path:Null<String>):Null<GameCarryProcedureId> {
+    return switch path {
+      case GameCarryProcedureId.ArchiveCatalog:
+        GameCarryProcedureId.ArchiveCatalog;
+      case GameCarryProcedureId.ArchiveDelete:
+        GameCarryProcedureId.ArchiveDelete;
+      case _:
+        null;
+    };
+  }
+
+  static function applicationExtension(cause:{
+    final procedure:GameCarryProcedureId;
+    final requestId:String;
+    final application:RpcApplicationError;
+  }):GameCarryRpcErrorExtension {
+    return {
+      formatVersion: GameCarryRpcErrorFormatVersion.V1,
+      requestId: cause.requestId,
+      procedure: cause.procedure,
+      application: cause.application
+    };
+  }
+
+  static function protocolExtension(
+    procedure:Null<GameCarryProcedureId>,
+    requestId:Null<String>
+  ):GameCarryRpcErrorExtension {
+    return {
+      formatVersion: GameCarryRpcErrorFormatVersion.V1,
+      requestId: requestId,
+      procedure: procedure,
+      application: null
+    };
+  }
+
+  static function readApplicationCause(
+    raw:Undefinable<js.lib.Error>
+  ):Null<{
+    final procedure:GameCarryProcedureId;
+    final requestId:String;
+    final application:RpcApplicationError;
+  }> {
+    final value = raw.orNull();
+    if (value == null)
+      return null;
+    final container = Unknown.fromBoundary(value);
+    final formatVersion = ownString(container, "formatVersion");
+    final procedureText = ownString(container, "procedure");
+    final requestId = ownString(container, "requestId");
+    final applicationRaw = switch SafeRpcRecord.readOwn(container, "application") {
+      case Present(application): application;
+      case Missing | Unsafe: return null;
+    };
+    if (formatVersion != GameCarryRpcErrorFormatVersion.V1
+      || requestId == null)
+      return null;
+    final procedure = procedureForPath(procedureText);
+    if (procedure == null)
+      return null;
+    return switch RpcApplicationErrorRpcSchema.instance.decode(applicationRaw) {
+      case Success(application): {
+          procedure: procedure,
+          requestId: requestId,
+          application: application
+        };
+      case Failure(_): null;
+    };
+  }
+
+  static function ownString(container:Unknown, name:String):Null<String> {
+    return switch SafeRpcRecord.readOwn(container, name) {
+      case Present(value): UnknownNarrow.string(value);
+      case Missing | Unsafe: null;
     };
   }
 

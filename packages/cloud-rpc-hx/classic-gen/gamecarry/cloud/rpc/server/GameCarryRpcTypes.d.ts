@@ -37,6 +37,35 @@ export declare type GameCarryRpcAccessRule =
 	| GameCarryRpcAccessRule.Authenticated
 
 /**
+ * Safe product facts added to every tRPC error response.
+ */
+export type GameCarryRpcErrorExtension = {
+	application: RpcApplicationError | null,
+	formatVersion: 'gamecarry.rpc-call-error@1',
+	procedure: string | null,
+	requestId: string | null
+}
+
+/**
+ * tRPC's public error data with one bounded GameCarry extension.
+ */
+export type GameCarryRpcErrorData = {
+	code: import('@trpc/server').TRPC_ERROR_CODE_KEY,
+	gamecarry: GameCarryRpcErrorExtension,
+	httpStatus: number,
+	path: string | undefined
+}
+
+/**
+ * Exact error shape inferred by the official native tRPC client.
+ */
+export type GameCarryRpcErrorShape = {
+	code: import('@trpc/server').TRPC_ERROR_CODE_NUMBER,
+	data: GameCarryRpcErrorData,
+	message: string
+}
+
+/**
  * Haxe-owned description shared by server construction and the later client.
  *
  * It contains no transport callback or native tRPC value. The schema and
@@ -111,12 +140,12 @@ export type GameCarryArchiveProcedureRecord = {
 	delete: import('@trpc/server').TRPCMutationProcedure<{ meta: object; input: DeleteArchiveInput; output: DeleteArchiveReceipt }>
 }
 
-export type GameCarryArchiveRouter = import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: GameCarryRpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, GameCarryArchiveProcedureRecord>
+export type GameCarryArchiveRouter = import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: GameCarryRpcContext; readonly meta: object; readonly errorShape: GameCarryRpcErrorShape; readonly transformer: false }, GameCarryArchiveProcedureRecord>
 
 export type GameCarryRouterRecord = {
 	archive: GameCarryArchiveProcedureRecord
 }
 
-export type GameCarryAppRouter = import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: GameCarryRpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, GameCarryRouterRecord>
+export type GameCarryAppRouter = import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: GameCarryRpcContext; readonly meta: object; readonly errorShape: GameCarryRpcErrorShape; readonly transformer: false }, GameCarryRouterRecord>
 
 //# sourceMappingURL=GameCarryRpcTypes.d.ts.map

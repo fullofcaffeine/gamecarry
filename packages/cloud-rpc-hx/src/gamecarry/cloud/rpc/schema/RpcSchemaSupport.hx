@@ -197,6 +197,6 @@ class RpcSchemaSupport {
   static function isLeapYear(year:Int):Bool
     return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0);
 
-  static function reject<T>(code:String, path:String, message:String):T
+  public static function reject<T>(code:String, path:String, message:String):T
     throw new RpcSchemaAbort({code: code, path: path, message: message});
 }

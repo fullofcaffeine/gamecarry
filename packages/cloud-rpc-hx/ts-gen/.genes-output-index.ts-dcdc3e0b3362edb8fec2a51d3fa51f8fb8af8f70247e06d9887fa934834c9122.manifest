@@ -27,6 +27,10 @@ gamecarry/cloud/rpc/RpcSchema.ts
 gamecarry/cloud/rpc/RpcSchema.ts.map
 gamecarry/cloud/rpc/RpcValidationFailure.ts
 gamecarry/cloud/rpc/RpcValidationFailure.ts.map
+gamecarry/cloud/rpc/client/GameCarryRpcClient.ts
+gamecarry/cloud/rpc/client/GameCarryRpcClient.ts.map
+gamecarry/cloud/rpc/client/RpcCallError.ts
+gamecarry/cloud/rpc/client/RpcCallError.ts.map
 gamecarry/cloud/rpc/proof/PublicSurface.ts
 gamecarry/cloud/rpc/proof/PublicSurface.ts.map
 gamecarry/cloud/rpc/proof/RouterFactory.ts
@@ -43,6 +47,8 @@ gamecarry/cloud/rpc/schema/DeleteArchiveReceiptRpcSchema.ts
 gamecarry/cloud/rpc/schema/DeleteArchiveReceiptRpcSchema.ts.map
 gamecarry/cloud/rpc/schema/ExplicitRpcSchema.ts
 gamecarry/cloud/rpc/schema/ExplicitRpcSchema.ts.map
+gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.ts
+gamecarry/cloud/rpc/schema/RpcApplicationErrorRpcSchema.ts.map
 gamecarry/cloud/rpc/schema/RpcSchemaSupport.ts
 gamecarry/cloud/rpc/schema/RpcSchemaSupport.ts.map
 gamecarry/cloud/rpc/schema/SafeRpcRecord.ts

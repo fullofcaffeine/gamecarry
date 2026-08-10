@@ -9,6 +9,18 @@ class HxOverrides {
 		};
 		return x;
 	}
+	static substr(s, pos, len) {
+		if (len == null) {
+			len = s.length;
+		} else if (len < 0) {
+			if (pos == 0) {
+				len = s.length + len;
+			} else {
+				return "";
+			};
+		};
+		return s.substr(pos, len);
+	}
 	static now() {
 		return Date.now();
 	}

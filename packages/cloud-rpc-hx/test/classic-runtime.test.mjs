@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { TRPCClientError } from '@trpc/client';
 import { TRPCError } from '@trpc/server';
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 
 import {
   createGameCarryRouter,
@@ -17,6 +18,7 @@ import { AuthorizationDecision } from '../classic-gen/gamecarry/auth/Authorizati
 import { AuthorizationDenial } from '../classic-gen/gamecarry/auth/AuthorizationDenial.js';
 import { GameCarryPermission } from '../classic-gen/gamecarry/auth/gamecarry/GameCarryPermission.js';
 import { Principal } from '../classic-gen/gamecarry/auth/Principal.js';
+import { GameCarryRpcClient } from '../classic-gen/gamecarry/cloud/rpc/client/GameCarryRpcClient.js';
 import { Outcome } from '../classic-gen/tink/core/Outcome.js';
 
 const digest = `sha256:${'a'.repeat(64)}`;
@@ -195,6 +197,74 @@ try {
   globalThis.fetch = originalFetch;
 }
 
+try {
+  const requestUrls = [];
+  let requestCount = 0;
+  globalThis.fetch = async (input, init) => {
+    requestCount += 1;
+    const request = input instanceof Request ? input : new Request(input, init);
+    requestUrls.push(request.url);
+    return fetchRequestHandler({
+      endpoint: '/trpc',
+      req: request,
+      router: productRouter,
+      createContext: () => productContext,
+    });
+  };
+
+  const typedClient = GameCarryRpcClient.connect(
+    'http://gamecarry.invalid/trpc',
+  );
+  const catalogOutcome = await typedClient.catalog({
+    cursor: null,
+    limit: 25,
+  });
+  assert.equal(catalogOutcome._hx_index, 0);
+  assert.equal(
+    catalogOutcome.data.items[0].archiveId,
+    'archive-account-classic',
+  );
+  assert.match(requestUrls[0], /\/archive\.catalog\?/);
+
+  const countBeforeInvalid = requestCount;
+  const invalidInput = await typedClient.catalog({ cursor: null, limit: 0 });
+  assert.equal(invalidInput._hx_index, 1);
+  assert.equal(invalidInput.failure._hx_index, 0);
+  assert.equal(requestCount, countBeforeInvalid);
+
+  globalThis.fetch = async () =>
+    new Response('<html>classic-provider-secret</html>', {
+      status: 502,
+      headers: { 'content-type': 'text/html' },
+    });
+  const protocolFailure = await typedClient.catalog({
+    cursor: null,
+    limit: 25,
+  });
+  assert.equal(protocolFailure.failure._hx_index, 3);
+  assert.doesNotMatch(JSON.stringify(protocolFailure), /provider-secret|html/i);
+
+  globalThis.fetch = async () => {
+    throw new Error('classic-transport-provider-secret');
+  };
+  const transportFailure = await typedClient.catalog({
+    cursor: null,
+    limit: 25,
+  });
+  assert.equal(transportFailure.failure._hx_index, 2);
+  assert.doesNotMatch(JSON.stringify(transportFailure), /provider-secret/i);
+
+  const aborted = new AbortController();
+  aborted.abort();
+  const cancelled = await typedClient.catalog(
+    { cursor: null, limit: 25 },
+    aborted.signal,
+  );
+  assert.equal(cancelled.failure._hx_index, 1);
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
 console.log(
-  'classic ESM uses the official tRPC router, client, and Fetch adapter',
+  'classic ESM uses the official tRPC runtime through the typed Haxe client',
 );
