@@ -277,7 +277,7 @@ private class FakeReadSession implements StorageReadSession {
     final length = remaining < maxBytes ? remaining : maxBytes;
     final bytes = contents.sub(offset, length);
     offset += length;
-    return StorageResults.success({bytes: bytes, endOfStream: offset >= contents.length});
+    return StorageResults.success({bytes: bytes, endOfStream: length == 0});
   }
 
   public function close():StoragePromise<StorageAck> {

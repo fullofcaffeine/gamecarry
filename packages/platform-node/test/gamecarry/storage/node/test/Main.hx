@@ -2,18 +2,18 @@ package gamecarry.storage.node.test;
 
 import gamecarry.storage.StorageError.RetryAdvice;
 import gamecarry.storage.StorageError.StorageErrorCode;
-import gamecarry.storage.StorageProvider;
-import gamecarry.storage.StorageReadSession;
+import gamecarry.storage.StorageTypes.CapacityPrecision;
+import gamecarry.storage.StorageTypes.StorageAck;
 import gamecarry.storage.StorageTypes.StorageObjectRef;
+import gamecarry.storage.StorageTypes.StorageObjectStat;
 import gamecarry.storage.StorageTypes.StoragePromise;
+import gamecarry.storage.conformance.StorageProviderConformance.verifyStorageProvider;
 import gamecarry.storage.node.LocalFilesystemStore;
 import js.lib.Promise;
 import js.node.Fs;
 import js.node.Fs.SymlinkType;
 import js.node.Os;
 import js.node.Path;
-import tink.Chunk;
-import gamecarry.storage.StorageTypes.StorageAck;
 import tink.core.Outcome;
 
 class Main {
@@ -21,7 +21,7 @@ class Main {
     final root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "gamecarry-storage-"));
     run(root).then(_ -> {
       cleanup(root);
-      trace("Verified streaming local storage, typed failures, and atomic create-only publication.");
+      trace("Verified the shared storage-provider contract and local filesystem security rules.");
       Done;
     }).catchError(problem -> {
       cleanup(root);
@@ -32,103 +32,96 @@ class Main {
   }
 
   static function run(root:String):Promise<StorageAck> {
-    return expect(LocalFilesystemStore.open("local-test", root)).then(store -> {
-      assert(store.capabilities().streamsBytes, "Local storage must report streaming support.");
-      return expect(store.capacity()).then(capacity -> {
-        assert(capacity.availableBytes != null && capacity.totalBytes != null, "Local capacity must be reported as exact bigint text.");
-        return roundTrip(store, root);
-      });
+    final providerId = "local-conformance";
+    return expect(LocalFilesystemStore.open(providerId, root)).then(store -> {
+      return verifyStorageProvider(store, {
+        providerId: providerId,
+        finalizeAtomicity: AtomicCreateIfAbsent
+      }).then(_ -> verifyLocalSecurity(store, root));
     });
   }
 
-  static function roundTrip(store:LocalFilesystemStore, root:String):Promise<StorageAck> {
-    return expectFailure(
-      store.create({finalName: "../escape.gpb", expectedSizeBytes: null}),
-      InvalidRequest,
-      Never
-    )
-      .then(_ -> expectFailure(
+  static function verifyLocalSecurity(
+    store:LocalFilesystemStore,
+    root:String
+  ):Promise<StorageAck> {
+    return expect(store.capacity()).then(capacity -> {
+      assert(capacity.precision == Exact, "Local capacity must report exact filesystem values.");
+      assert(capacity.availableBytes != null, "Local available capacity must use exact byte text.");
+      assert(capacity.totalBytes != null, "Local total capacity must use exact byte text.");
+      return expectFailure(
         store.create({finalName: ".gamecarry-0123456789abcdef01234567-forged.gpb.partial", expectedSizeBytes: null}),
         InvalidRequest,
         Never
-      ))
-      .then(_ -> expectFailure(
-        store.create({finalName: StringTools.rpad("", "🧱", 100) + ".gpb", expectedSizeBytes: null}),
-        InvalidRequest,
-        Never
-      ))
-      .then(_ -> expect(store.create({finalName: "world.gpb", expectedSizeBytes: "11"}))).then(session -> {
-      final partial = session.partial;
-      return expect(session.write("hello "))
-        .then(_ -> expectFailure(store.atomicFinalize(partial), Busy, Backoff))
-        .then(_ -> expect(session.write("world")))
-        .then(_ -> expect(session.flush()))
-        .then(_ -> expect(session.close()))
-        .then(_ -> expect(store.stat(partial)))
-        .then(stat -> {
-          assert(stat.sizeBytes == "11", "Partial stat must preserve the exact bigint byte count.");
-          return expect(LocalFilesystemStore.open("local-test", root)).then(reopened -> {
-            return expect(reopened.list({includeFinal: false, includePartial: true})).then(partials -> {
-              assert(partials.length == 1, "A closed partial must be discoverable after reopening the provider.");
-              return expect(reopened.atomicFinalize(partials[0].object));
-            });
-          });
-        });
+      );
+    }).then(_ -> expectFailure(
+      store.create({finalName: StringTools.rpad("", "🧱", 100) + ".gpb", expectedSizeBytes: null}),
+      InvalidRequest,
+      Never
+    )).then(_ -> expect(store.create({finalName: "platform-security.gpb", expectedSizeBytes: "4"}))).then(session -> {
+      return expect(session.write("safe")).then(_ -> expect(session.close()))
+        .then(_ -> expect(store.atomicFinalize(session.partial)));
     }).then(publication -> {
-      assert(!publication.cleanupPending, "Normal local publication must clean its partial.");
-      assert(Fs.readFileSync(Path.join(root, "world.gpb")).toString() == "hello world", "Published bytes must match the streamed chunks.");
-      return readAll(store, publication.object, 4).then(contents -> {
-        assert(contents == "hello world", "Bounded local reads must reconstruct the object.");
-        return collisionDoesNotOverwrite(store, root);
-      });
-    }).then(_ -> {
-      final linkName = "world-link.gpb";
-      Fs.symlinkSync(Path.join(root, "world.gpb"), Path.join(root, linkName), SymlinkType.File);
+      final target = Path.join(root, "platform-security.gpb");
+      assert(Fs.readFileSync(target).toString() == "safe", "The native file must contain the streamed bytes.");
+
+      final linkName = "platform-security-link.gpb";
+      Fs.symlinkSync(target, Path.join(root, linkName), SymlinkType.File);
       final link:StorageObjectRef = {
-        providerId: "local-test",
+        providerId: "local-conformance",
         objectId: linkName,
         displayName: linkName,
         state: Final
       };
       return expectFailure(store.stat(link), InvalidReference, Never);
-    }).then(_ -> expect(store.list({includeFinal: true, includePartial: true}))).then(objects -> {
-      assert(objects.length == 2, "The two final objects must be discoverable after cleanup.");
-      final forged:StorageObjectRef = {
-        providerId: "somewhere-else",
-        objectId: "world.gpb",
-        displayName: "world.gpb",
-        state: Final
-      };
-      return expectFailure(store.stat(forged), InvalidReference, Never);
+    }).then(_ -> verifyExternalCollision(store, root))
+      .then(_ -> verifyClosedPartialRecovery(store, root));
+  }
+
+  static function verifyExternalCollision(
+    store:LocalFilesystemStore,
+    root:String
+  ):Promise<StorageAck> {
+    final name = "platform-external-collision.gpb";
+    return expect(store.create({finalName: name, expectedSizeBytes: "3"})).then(session -> {
+      return expect(session.write("new")).then(_ -> expect(session.close())).then(_ -> {
+        Fs.writeFileSync(Path.join(root, name), "original");
+        return expectFailure(store.atomicFinalize(session.partial), AlreadyExists, AfterUserAction)
+          .then(_ -> {
+            assert(Fs.readFileSync(Path.join(root, name)).toString() == "original",
+              "Atomic publication must not replace a file created outside the adapter.");
+            return expect(store.deletePartial(session.partial));
+          });
+      });
     });
   }
 
-  static function collisionDoesNotOverwrite(store:LocalFilesystemStore, root:String):Promise<StorageAck> {
-    return expect(store.create({finalName: "collision.gpb", expectedSizeBytes: "3"})).then(session -> {
-      final partial = session.partial;
-      return expect(session.write("new"))
-        .then(_ -> expect(session.close()))
-        .then(_ -> {
-          Fs.writeFileSync(Path.join(root, "collision.gpb"), "original");
-          return expectFailure(store.atomicFinalize(partial), AlreadyExists, AfterUserAction);
-        })
-        .then(_ -> {
-          assert(Fs.readFileSync(Path.join(root, "collision.gpb")).toString() == "original", "Atomic publication must never replace a collision.");
-          return expect(store.deletePartial(partial));
-        });
+  static function verifyClosedPartialRecovery(
+    store:LocalFilesystemStore,
+    root:String
+  ):Promise<StorageAck> {
+    final name = "platform-reopen.gpb";
+    return expect(store.create({finalName: name, expectedSizeBytes: "7"})).then(session -> {
+      return expect(session.write("recover")).then(_ -> expect(session.close()));
+    }).then(_ -> expect(LocalFilesystemStore.open("local-conformance", root))).then(reopened -> {
+      return expect(reopened.list({includeFinal: false, includePartial: true})).then(partials -> {
+        final partial = findRequired(partials, name);
+        return expect(reopened.atomicFinalize(partial));
+      });
+    }).then(publication -> {
+      assert(publication.object.displayName == name, "A reopened provider must publish the discovered closed partial.");
+      return Done;
     });
   }
 
-  static function readAll(store:StorageProvider, object:StorageObjectRef, maxBytes:Int):Promise<String>
-    return expect(store.read(object)).then(session -> readNext(session, maxBytes, []));
-
-  static function readNext(session:StorageReadSession, maxBytes:Int, chunks:Array<Chunk>):Promise<String> {
-    return expect(session.read(maxBytes)).then(result -> {
-      chunks.push(result.bytes);
-      return result.endOfStream
-        ? expect(session.close()).then(_ -> Promise.resolve(Chunk.join(chunks).toString()))
-        : readNext(session, maxBytes, chunks);
-    });
+  static function findRequired(
+    objects:Array<StorageObjectStat>,
+    displayName:String
+  ):StorageObjectRef {
+    for (entry in objects)
+      if (entry.object.displayName == displayName)
+        return entry.object;
+    throw 'Expected to find $displayName after reopening the provider.';
   }
 
   static function expect<T>(promise:StoragePromise<T>):Promise<T>
@@ -137,7 +130,11 @@ class Main {
       case Failure(problem): throw problem;
     });
 
-  static function expectFailure<T>(promise:StoragePromise<T>, code:StorageErrorCode, retry:RetryAdvice):Promise<StorageAck> {
+  static function expectFailure<T>(
+    promise:StoragePromise<T>,
+    code:StorageErrorCode,
+    retry:RetryAdvice
+  ):Promise<StorageAck> {
     return promise.then(result -> switch result {
       case Success(_): throw 'Expected storage failure $code.';
       case Failure(problem):
@@ -150,9 +147,9 @@ class Main {
   static function cleanup(root:String):Void {
     try {
       for (name in Fs.readdirSync(root))
-        try Fs.unlinkSync(Path.join(root, name)) catch (_:Dynamic) {}
+        try Fs.unlinkSync(Path.join(root, name)) catch (_:haxe.Exception) {}
       Fs.rmdirSync(root);
-    } catch (_:Dynamic) {}
+    } catch (_:haxe.Exception) {}
   }
 
   static function assert(condition:Bool, message:String):Void {

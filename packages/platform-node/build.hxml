@@ -3,6 +3,7 @@
 -lib tink_chunk
 -lib tink_core
 -cp ../cloud-core-hx/src
+-cp ../cloud-core-hx/test-support
 -cp src
 -cp test
 --main gamecarry.storage.node.test.Main

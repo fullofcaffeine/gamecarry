@@ -42,6 +42,11 @@ This is **atomic visibility**, not proof that the bytes are a valid GameCarry
 bundle. The bundle engine must verify the closed partial before asking the
 provider to publish it.
 
+The package runs the same provider-neutral conformance suite as the in-memory
+adapter. Its separate Node tests cover facts that the shared contract must not
+own, including reserved local filenames, portable filename limits, real file
+contents, and rejection of symbolic links.
+
 ## Why there is one raw bigint expression
 
 The pinned hxnodejs 10 facade predates Node's bigint `statfs` overload. This
