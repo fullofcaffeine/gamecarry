@@ -57,6 +57,8 @@ gamecarry/cloud/rpc/schema/RpcSchemaSupport.ts
 gamecarry/cloud/rpc/schema/RpcSchemaSupport.ts.map
 gamecarry/cloud/rpc/schema/SafeRpcRecord.ts
 gamecarry/cloud/rpc/schema/SafeRpcRecord.ts.map
+gamecarry/cloud/rpc/server/GameCarryCloudHandlers.ts
+gamecarry/cloud/rpc/server/GameCarryCloudHandlers.ts.map
 gamecarry/cloud/rpc/server/GameCarryProcedureCatalog.ts
 gamecarry/cloud/rpc/server/GameCarryProcedureCatalog.ts.map
 gamecarry/cloud/rpc/server/GameCarryRouterFactory.ts
@@ -67,6 +69,14 @@ gamecarry/cloud/rpc/trpc/TrpcFetch.ts
 gamecarry/cloud/rpc/trpc/TrpcFetch.ts.map
 gamecarry/cloud/rpc/trpc/TrpcServer.ts
 gamecarry/cloud/rpc/trpc/TrpcServer.ts.map
+gamecarry/cloud/service/CloudArchiveStore.ts
+gamecarry/cloud/service/CloudArchiveStore.ts.map
+gamecarry/cloud/service/CloudCallResult.ts
+gamecarry/cloud/service/CloudCallResult.ts.map
+gamecarry/cloud/service/CloudRequestCancellation.ts
+gamecarry/cloud/service/CloudRequestCancellation.ts.map
+gamecarry/cloud/service/GameCarryCloudService.ts
+gamecarry/cloud/service/GameCarryCloudService.ts.map
 gamecarry/contracts/cloud/CatalogArchive.ts
 gamecarry/contracts/cloud/CatalogArchive.ts.map
 gamecarry/contracts/cloud/CatalogInput.ts

@@ -41,6 +41,14 @@ already-verified session into the portable Haxe contract. Better Auth retains
 password, cookie, token, OAuth, revocation, origin, and CSRF authority; the
 adapter does not duplicate those security systems.
 
+The optional cloud application policy lives in
+[`packages/cloud-service-hx`](packages/cloud-service-hx/README.md). It scopes
+catalogue reads to the authenticated account and owns expected-digest,
+idempotent deletion before any concrete database or object-store adapter is
+selected. [`packages/cloud-rpc-hx`](packages/cloud-rpc-hx/README.md) adapts that
+service to the official tRPC runtime and secure Hono host. Archive bytes remain
+outside RPC and use a separate scoped transfer flow.
+
 The operations proving ground is split between the pure
 [`packages/gamecarry-ops-hx`](packages/gamecarry-ops-hx/README.md) package and
 the native [`apps/gamecarry-ops`](apps/gamecarry-ops/README.md) command. The
@@ -108,6 +116,8 @@ pnpm test:strict-diagnostics
 pnpm test:contracts
 pnpm test:auth
 pnpm test:auth:better-auth
+pnpm test:cloud-service
+pnpm test:rpc
 ```
 
 Before proposing a change, run the same clean-build contract used by hosted CI:

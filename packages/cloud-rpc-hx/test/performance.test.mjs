@@ -138,6 +138,8 @@ try {
       path.join(repositoryRoot, 'packages/contracts-hx/src'),
       '-cp',
       path.join(repositoryRoot, 'packages/cloud-auth-hx/src'),
+      '-cp',
+      path.join(repositoryRoot, 'packages/cloud-service-hx/src'),
       '--macro',
       "include('gamecarry.cloud.rpc')",
       '--macro',

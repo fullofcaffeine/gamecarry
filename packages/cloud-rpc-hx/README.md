@@ -67,6 +67,39 @@ fixture for these functions:
 - runtime parity with a small handwritten tRPC router, including auth errors,
   Fetch requests, client cancellation, and rejected batched requests.
 
+## Real GameCarry adoption
+
+The proof router is no longer the only consumer. The product composition in
+[`runtime/product-app-router.ts`](runtime/product-app-router.ts) connects the
+real Haxe cloud service to the existing tRPC router.
+
+The layers have separate jobs:
+
+- `cloud-service-hx` scopes catalogue reads to the authenticated account.
+- The same service checks archive ownership and the expected manifest digest.
+- The storage port applies one exact, idempotent deletion command atomically.
+- `GameCarryCloudHandlers.hx` converts service results into RPC handler results.
+- `product-app-router.ts` creates the service and connects the generated parts.
+
+For example, an account can have the general `DeleteArchive` permission and
+still request another account's archive. The service rejects that request before
+it calls the delete operation. A retry with the same input returns the previous
+receipt. Reusing the key with different input returns `CONFLICT`.
+
+The adoption test uses an in-memory native store. This store proves the port and
+policy flow, but it has no production authority. A later `apps/cloud-api` must
+provide reviewed database and object-store adapters. It must also supply the
+real authentication host, quotas, retention policy, and durable evidence.
+
+Archive bytes do not use this router. RPC carries only bounded metadata and
+deletion commands. Upload and download use separately authorized object-storage
+capabilities, as defined in
+[ADR 0010](../../docs/decisions/0010-optional-cloud-service-and-browser-companion.md).
+
+If native tRPC inference or strict Haxe checking stops working, use the fallback
+from ADR 0010. That fallback is ordinary versioned Hono HTTP with Haxe codecs.
+Do not add a private wire protocol or duplicate TypeScript contract.
+
 Every runtime input enters as `genes.ts.Unknown` and is narrowed before a
 resolver receives it. The official client also returns each result through an
 `Unknown` boundary. The typed Haxe client validates that result before the

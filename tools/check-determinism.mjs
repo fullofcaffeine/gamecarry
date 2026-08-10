@@ -22,6 +22,8 @@ const outputs = [
   'packages/cloud-auth-hx/dist',
   'packages/cloud-auth-better-auth/src-gen',
   'packages/cloud-auth-better-auth/dist',
+  'packages/cloud-service-hx/src-gen',
+  'packages/cloud-service-hx/dist',
   'packages/cloud-rpc-hx/ts-gen',
   'packages/cloud-rpc-hx/classic-gen',
   'packages/cloud-rpc-hx/schema-test-gen',

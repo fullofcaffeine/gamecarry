@@ -1,0 +1,13 @@
+-lib genes-ts
+-lib tink_core
+-lib hxnodejs
+-cp src
+-cp test
+-cp ../contracts-hx/src
+-cp ../cloud-auth-hx/src
+--main gamecarry.cloud.service.test.Main
+
+# Product policy only. Provider SDKs, Hono, tRPC, and archive bytes stay out.
+-js src-gen/index.ts
+-D genes.ts
+-debug

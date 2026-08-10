@@ -41,6 +41,27 @@ const tsProductTypes = await readFile(
   ),
   'utf8',
 );
+const tsProductHandlers = await readFile(
+  new URL(
+    '../ts-gen/gamecarry/cloud/rpc/server/GameCarryCloudHandlers.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicProductHandlers = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/server/GameCarryCloudHandlers.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const classicProductHandlersDeclaration = await readFile(
+  new URL(
+    '../classic-gen/gamecarry/cloud/rpc/server/GameCarryCloudHandlers.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
 const classicProductFactoryDeclaration = await readFile(
   new URL(
     '../classic-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.d.ts',
@@ -201,6 +222,26 @@ assert.match(tsProductTypes, /PermissionPolicy<string, GameCarryPermission>/);
 assert.match(tsProductTypes, /static publicProcedure/);
 assert.match(tsProductTypes, /static authenticatedProcedure/);
 assert.match(classicProductFactoryDeclaration, /createGameCarryRouter/);
+assert.match(
+  tsProductHandlers,
+  /export function createGameCarryCloudHandlers\(service: GameCarryCloudService\): GameCarryRpcHandlers/,
+);
+assert.match(
+  classicProductHandlers,
+  /export function createGameCarryCloudHandlers/,
+);
+assert.match(
+  classicProductHandlersDeclaration,
+  /createGameCarryCloudHandlers: \(service: GameCarryCloudService\) => GameCarryRpcHandlers/,
+);
+for (const output of [tsProductHandlers, classicProductHandlers]) {
+  assert.doesNotMatch(
+    output,
+    /class GameCarryCloudHandlers|_Fields_|setHxClass/,
+  );
+  assert.match(output, /service\.catalog\(options\.ctx\.principal/);
+  assert.match(output, /service\.deleteArchive\(options\.ctx\.principal/);
+}
 assert.match(tsProductTypes, /gamecarry: GameCarryRpcErrorExtension/);
 assert.match(tsProductFactory, /errorFormatter/);
 assert.doesNotMatch(tsProductFactory, /"stack":|stack: options\.shape/);
@@ -290,6 +331,9 @@ for (const output of [
   classicServerDeclaration,
   tsProductFactory,
   tsProductTypes,
+  tsProductHandlers,
+  classicProductHandlers,
+  classicProductHandlersDeclaration,
   classicProductFactoryDeclaration,
   tsTypedClient,
   classicTypedClient,

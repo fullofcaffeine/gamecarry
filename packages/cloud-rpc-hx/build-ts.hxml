@@ -3,6 +3,7 @@
 -cp src
 -cp ../contracts-hx/src
 -cp ../cloud-auth-hx/src
+-cp ../cloud-service-hx/src
 --macro include('gamecarry.cloud.rpc')
 --macro include('gamecarry.auth.adapter.rpc')
 

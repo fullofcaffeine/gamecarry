@@ -201,6 +201,15 @@ importers:
         specifier: 8.21.0
         version: 8.21.0
 
+  packages/cloud-service-hx:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.5.4
+
   packages/contracts-hx: {}
 
   packages/design-tokens: {}
