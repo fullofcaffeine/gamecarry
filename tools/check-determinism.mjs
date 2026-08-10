@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  runCheckedCommand,
+  withDirectoryLock,
+} from './determinism-support.mjs';
+
 const root = fileURLToPath(new URL('../', import.meta.url));
+const lockDirectory = path.join(root, '.gamecarry', 'determinism.lock');
 const outputs = [
   'packages/contracts-hx/src-gen',
   'packages/contracts-hx/dist',
@@ -39,18 +44,12 @@ const outputs = [
 
 function runPnpm(script) {
   const cli = process.env.npm_execpath;
-  const result = cli
-    ? spawnSync(process.execPath, [cli, script], {
-        cwd: root,
-        encoding: 'utf8',
-      })
-    : spawnSync('pnpm', [script], { cwd: root, encoding: 'utf8' });
-
-  if (result.status !== 0) {
-    process.stderr.write(result.stdout ?? '');
-    process.stderr.write(result.stderr ?? '');
-    process.exit(result.status ?? 1);
-  }
+  runCheckedCommand({
+    command: cli === undefined ? 'pnpm' : process.execPath,
+    args: cli === undefined ? [script] : [cli, script],
+    cwd: root,
+    label: `pnpm ${script}`,
+  });
 }
 
 async function cleanOutputs() {
@@ -99,18 +98,28 @@ async function generate() {
   return manifest();
 }
 
-const first = await generate();
-const second = await generate();
+try {
+  await withDirectoryLock(lockDirectory, async () => {
+    const first = await generate();
+    const second = await generate();
 
-assert(first.length > 0, 'Clean generation produced no files.');
-assert.deepEqual(
-  second,
-  first,
-  'Generated output changed between clean builds.',
-);
+    assert(first.length > 0, 'Clean generation produced no files.');
+    assert.deepEqual(
+      second,
+      first,
+      'Generated output changed between clean builds.',
+    );
 
-const digest = createHash('sha256').update(JSON.stringify(first)).digest('hex');
+    const digest = createHash('sha256')
+      .update(JSON.stringify(first))
+      .digest('hex');
 
-process.stdout.write(
-  `Verified ${first.length} deterministic generated files (${digest}).\n`,
-);
+    process.stdout.write(
+      `Verified ${first.length} deterministic generated files (${digest}).\n`,
+    );
+  });
+} catch (problem) {
+  const message = problem instanceof Error ? problem.message : String(problem);
+  process.stderr.write(`${message}\n`);
+  process.exitCode = 1;
+}
