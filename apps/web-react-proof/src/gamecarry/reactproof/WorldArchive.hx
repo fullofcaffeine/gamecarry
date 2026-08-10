@@ -4,6 +4,7 @@ import genes.react.Element;
 import genes.react.JSX.*;
 import genes.react.MouseEvent;
 import genes.react.React.useState;
+import gamecarry.reactproof.StorageDestinations.StorageDestinationsView;
 
 /**
  * Closed properties for the first GameCarry browser seam.
@@ -16,6 +17,7 @@ typedef WorldArchiveProps = {
   final bundleName:String;
   final worldCount:Int;
   final syncNote:Null<String>;
+  final destinations:StorageDestinationsView;
   @:ts.optional
   final ?eyebrow:String;
 }
@@ -33,6 +35,10 @@ function WorldArchive(props:WorldArchiveProps):Element {
   final pass = passState.value;
   final note = props.syncNote == null ? "Awaiting confirmation" : props.syncNote;
   final eyebrow = props.eyebrow == null ? "Local-first archive" : props.eyebrow;
+  final localExternal = props.destinations.localExternal;
+  final dropbox = props.destinations.dropbox;
+  final googleDrive = props.destinations.googleDrive;
+  final gameCarryCloud = props.destinations.gameCarryCloud;
 
   function runVerification(_event:MouseEvent<js.html.Element>):Void {
     passState.update(previous -> previous + 1);
@@ -117,7 +123,7 @@ function WorldArchive(props:WorldArchiveProps):Element {
               <div><small>Source device</small><strong>Mara's Surface</strong><span>Archive created here</span></div>
             </article>
             <div className="route-line" aria-hidden="true"><span></span><b>→</b></div>
-            <article className="device device-destination" id="destinations">
+            <article className="device device-destination">
               <span className="device-icon" aria-hidden="true">▯</span>
               <div><small>Destination</small><strong>Sent to Pixel 9</strong><span className="status-pending">{note}</span></div>
             </article>
@@ -168,6 +174,45 @@ function WorldArchive(props:WorldArchiveProps):Element {
           </ol>
         </section>
 
+        <section className="destinations-section" id="destinations" aria-labelledby="destinations-title">
+          <div className="destinations-intro">
+            <div>
+              <p className="section-kicker">Storage map</p>
+              <h2 id="destinations-title">Choose where archives live</h2>
+            </div>
+            <p>This renderer reports available choices. A trusted desktop or mobile host must connect an account or grant a folder before GameCarry writes anything.</p>
+          </div>
+
+          <ul className="destination-ledger" aria-label="Archive storage destinations">
+            <li className={'destination-row ${localExternal.state}'}>
+              <span className="destination-mark" aria-hidden="true">{localExternal.mark}</span>
+              <div className="destination-copy"><strong>{localExternal.name}</strong><span>{localExternal.summary}</span></div>
+              <span className="destination-account">{localExternal.accountNote}</span>
+              <span className="destination-state">{localExternal.stateLabel}</span>
+            </li>
+            <li className={'destination-row ${dropbox.state}'}>
+              <span className="destination-mark" aria-hidden="true">{dropbox.mark}</span>
+              <div className="destination-copy"><strong>{dropbox.name}</strong><span>{dropbox.summary}</span></div>
+              <span className="destination-account">{dropbox.accountNote}</span>
+              <span className="destination-state">{dropbox.stateLabel}</span>
+            </li>
+            <li className={'destination-row ${googleDrive.state}'}>
+              <span className="destination-mark" aria-hidden="true">{googleDrive.mark}</span>
+              <div className="destination-copy"><strong>{googleDrive.name}</strong><span>{googleDrive.summary}</span></div>
+              <span className="destination-account">{googleDrive.accountNote}</span>
+              <span className="destination-state">{googleDrive.stateLabel}</span>
+            </li>
+            <li className={'destination-row ${gameCarryCloud.state}'}>
+              <span className="destination-mark" aria-hidden="true">{gameCarryCloud.mark}</span>
+              <div className="destination-copy"><strong>{gameCarryCloud.name}</strong><span>{gameCarryCloud.summary}</span></div>
+              <span className="destination-account">{gameCarryCloud.accountNote}</span>
+              <span className="destination-state">{gameCarryCloud.stateLabel}</span>
+            </li>
+          </ul>
+
+          <p className="destinations-footnote"><strong>Local-first means local works alone.</strong> Dropbox, Google Drive, and GameCarry Cloud are separate choices, not requirements.</p>
+        </section>
+
         <aside className="status-guide" id="status-guide" aria-labelledby="status-guide-title">
           <div><p className="section-kicker">Plain-language states</p><h2 id="status-guide-title">Know what happened</h2></div>
           <dl>
@@ -187,6 +232,7 @@ function WorldArchive(props:WorldArchiveProps):Element {
         <a className="is-current" href="#workspace" aria-current="page"><span aria-hidden="true">⌂</span>Home</a>
         <a href="#recent-archives"><span aria-hidden="true">□</span>Archives</a>
         <a href="#handoff"><span aria-hidden="true">▯</span>Devices</a>
+        <a href="#destinations"><span aria-hidden="true">⇄</span>Storage</a>
         <a href="#status-guide"><span aria-hidden="true">◇</span>Status</a>
       </nav>
     </div>

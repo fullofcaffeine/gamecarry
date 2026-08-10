@@ -39,6 +39,26 @@ Electron can host this React DOM composition because its renderer has the same
 platform contract as the browser proof; privileged Electron operations remain
 behind typed host adapters.
 
+## Storage destination facts
+
+The application shell now shows the first archive destination list. The list
+separates product support from live provider configuration:
+
+- Local or external storage works without a GameCarry account.
+- Dropbox and Google Drive use the user's provider account. They are not
+  connected in this proof.
+- GameCarry Cloud is a planned optional paid service. It is not a requirement
+  for local backup or portability.
+
+`StorageDestinationsView` is a closed Haxe record. A trusted host can fill this
+record after it inspects its real adapters. The record contains display facts,
+not credentials, filesystem paths, provider handles, or mutation callbacks.
+
+The browser proof uses fixed demonstration facts. It cannot grant a folder,
+connect an OAuth account, or write an archive. Electron and Expo will own those
+effects through typed host adapters. They can reuse the Haxe view model without
+reusing this React DOM tree.
+
 See [the UI foundation](../../docs/design/GAMECARRY_UI_FOUNDATION.md) for the
 mockups, cross-shell ownership table, status vocabulary, and extraction rules.
 
@@ -55,9 +75,11 @@ mockups, cross-shell ownership table, status vocabulary, and extraction rules.
   `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, and
   `skipLibCheck: false`.
 - The output test requires semantic workspace, mobile-navigation, and live
-  status markup while rejecting `any` and `React.createElement`.
+  status markup. It also requires the closed destination-state union and direct
+  destination factory while rejecting `any` and `React.createElement`.
 - Playwright proves the desktop and mobile compositions, keyboard focus, reduced
-  motion, no narrow-screen overflow, and the verification update.
+  motion, no narrow-screen overflow, destination claims, and the verification
+  update.
 
 For example, this Haxe:
 
