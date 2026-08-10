@@ -1,6 +1,124 @@
+import {AuthorizationDenial} from "../../../auth/AuthorizationDenial.js"
 import {TRPCError, initTRPC} from "@trpc/server"
 import {GameCarryProcedureCatalog} from "./GameCarryProcedureCatalog.js"
 import {Register} from "../../../../genes/Register.js"
+
+/**
+ * Builds the three access forms without changing product resource policy.
+ */
+export const GameCarryAccessMiddleware = Register.hxClasses()["gamecarry.cloud.rpc.server.GameCarryAccessMiddleware"] =
+class GameCarryAccessMiddleware {
+	static publicProcedure(t, access) {
+		const _g = access;
+		switch (_g._hx_index) {
+			case 0:
+				break
+			case 1:
+				throw GameCarryRouterRuntime.internalError();
+				break
+			case 2:
+				const _g1 = _g.permission;
+				throw GameCarryRouterRuntime.internalError();
+				break
+		};
+		return t.middleware(function (options) {
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			return options.next({"ctx": {"requestId": options.ctx.requestId}});
+		});
+	}
+	static authenticatedProcedure(t, access) {
+		const _g = access;
+		switch (_g._hx_index) {
+			case 0:
+				throw GameCarryRouterRuntime.internalError();
+				break
+			case 1:
+				break
+			case 2:
+				const _g1 = _g.permission;
+				throw GameCarryRouterRuntime.internalError();
+				break
+		};
+		return t.middleware(function (options) {
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			const principal = GameCarryAccessMiddleware.requirePrincipal(options.ctx.authentication);
+			return options.next({"ctx": {"requestId": options.ctx.requestId, "principal": principal}});
+		});
+	}
+	static requires(t, procedure, access, policy, reportFailure) {
+		let permission;
+		const _g = access;
+		switch (_g._hx_index) {
+			case 0:case 1:
+				throw GameCarryRouterRuntime.internalError();
+				break
+			case 2:
+				const value = _g.permission;
+				permission = value;
+				break
+		};
+		return t.middleware(function (options) {
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			const principal = GameCarryAccessMiddleware.requirePrincipal(options.ctx.authentication);
+			let decision;
+			try {
+				decision = policy.decide(principal, permission);
+			}catch (_g) {
+				GameCarryRouterRuntime.reportSafely(reportFailure, {"procedure": procedure, "requestId": options.ctx.requestId, "phase": "authorizationPolicyFailed"});
+				throw GameCarryRouterRuntime.internalError();
+			};
+			switch (decision._hx_index) {
+				case 0:
+					break
+				case 1:
+					const reason = decision.reason;
+					throw GameCarryAccessMiddleware.authorizationError(reason);
+					break
+			};
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			const context = {"requestId": options.ctx.requestId, "principal": principal, "permission": permission};
+			return options.next({"ctx": context});
+		});
+	}
+	static requirePrincipal(authentication) {
+		switch (authentication._hx_index) {
+			case 0:
+				throw GameCarryAccessMiddleware.authorizationError(AuthorizationDenial.AuthenticationRequired);
+				break
+			case 1:
+				const value = authentication.principal;
+				return value;
+				break
+		};
+	}
+	static authorizationError(reason) {
+		switch (reason._hx_index) {
+			case 0:
+				return new TRPCError({"code": "UNAUTHORIZED", "message": "Authentication is required."});
+				break
+			case 1:
+				return new TRPCError({"code": "FORBIDDEN", "message": "Permission is required."});
+				break
+			case 2:
+				return new TRPCError({"code": "FORBIDDEN", "message": "Fresh authentication is required."});
+				break
+		};
+	}
+	static get __name__() {
+		return "gamecarry.cloud.rpc.server.GameCarryAccessMiddleware"
+	}
+	get __class__() {
+		return GameCarryAccessMiddleware
+	}
+}
 
 export const GameCarryRouterRuntime = Register.hxClasses()["gamecarry.cloud.rpc.server.GameCarryRouterRuntime"] =
 class GameCarryRouterRuntime {
@@ -29,15 +147,15 @@ class GameCarryRouterRuntime {
 			};
 		};
 	}
-	static invoke(procedure, handler, options, reportFailure) {
+	static invoke(procedure, handler, options, requestId, reportFailure) {
 		try {
 			return handler(options).then(function (outcome) {
-				return GameCarryRouterRuntime.finish(procedure, options.ctx.requestId, outcome, reportFailure);
+				return GameCarryRouterRuntime.finish(procedure, requestId, outcome, reportFailure);
 			}, function (_) {
-				return GameCarryRouterRuntime.rejectUnexpected(procedure.id, options.ctx.requestId, options.signal, reportFailure);
+				return GameCarryRouterRuntime.rejectUnexpected(procedure.id, requestId, options.signal, reportFailure);
 			});
 		}catch (_g) {
-			return Promise.reject((GameCarryRouterRuntime.isAborted(options.signal)) ? GameCarryRouterRuntime.cancelledError() : GameCarryRouterRuntime.reportUnexpected(procedure.id, options.ctx.requestId, reportFailure));
+			return Promise.reject((GameCarryRouterRuntime.isAborted(options.signal)) ? GameCarryRouterRuntime.cancelledError() : GameCarryRouterRuntime.reportUnexpected(procedure.id, requestId, reportFailure));
 		};
 	}
 	static finish(procedure, requestId, outcome, reportFailure) {
@@ -166,27 +284,15 @@ class GameCarryRouterRuntime {
 export function createGameCarryRouter(handlers, options) {
 	const contextBuilder = initTRPC.context();
 	const t = contextBuilder.create();
-	const authenticated = t.middleware(function (options) {
-		let context;
-		const _g = options.ctx.authentication;
-		switch (_g._hx_index) {
-			case 0:
-				throw new TRPCError({"code": "UNAUTHORIZED", "message": "Authentication is required."});
-				break
-			case 1:
-				const principal = _g.principal;
-				context = {"requestId": options.ctx.requestId, "principalId": principal.id};
-				break
-		};
-		return options.next({"ctx": context});
-	});
 	const catalog = GameCarryProcedureCatalog.catalog();
 	const deleteArchive = GameCarryProcedureCatalog.deleteArchive();
 	const reportFailure = options.reportFailure;
-	const archive = t.router({"catalog": t.procedure.use(authenticated).input(GameCarryRouterRuntime.inputParser(catalog.input)).output(GameCarryRouterRuntime.outputParser(catalog.output)).query(function (options) {
-		return GameCarryRouterRuntime.invoke(catalog, handlers.catalog, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, reportFailure);
-	}), "delete": t.procedure.use(authenticated).input(GameCarryRouterRuntime.inputParser(deleteArchive.input)).output(GameCarryRouterRuntime.outputParser(deleteArchive.output)).mutation(function (options) {
-		return GameCarryRouterRuntime.invoke(deleteArchive, handlers.deleteArchive, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, reportFailure);
+	const catalogAccess = GameCarryAccessMiddleware.requires(t, catalog.id, catalog.access, options.permissionPolicy, reportFailure);
+	const deleteAccess = GameCarryAccessMiddleware.requires(t, deleteArchive.id, deleteArchive.access, options.permissionPolicy, reportFailure);
+	const archive = t.router({"catalog": t.procedure.use(catalogAccess).input(GameCarryRouterRuntime.inputParser(catalog.input)).output(GameCarryRouterRuntime.outputParser(catalog.output)).query(function (options) {
+		return GameCarryRouterRuntime.invoke(catalog, handlers.catalog, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, options.ctx.requestId, reportFailure);
+	}), "delete": t.procedure.use(deleteAccess).input(GameCarryRouterRuntime.inputParser(deleteArchive.input)).output(GameCarryRouterRuntime.outputParser(deleteArchive.output)).mutation(function (options) {
+		return GameCarryRouterRuntime.invoke(deleteArchive, handlers.deleteArchive, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, options.ctx.requestId, reportFailure);
 	})});
 	return t.router({"archive": archive});
 }

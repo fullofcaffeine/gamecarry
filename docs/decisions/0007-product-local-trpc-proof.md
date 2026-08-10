@@ -174,11 +174,23 @@ stringify and parse an already-decoded request a second time.
 
 ### Server handlers
 
-Handlers receive typed input and an authenticated context and return
-`Promise<Outcome<Output, RpcApplicationError>>`. Expected application failures
-are versioned, bounded, and safe to expose. Unexpected exceptions, native
-stacks, provider responses, paths, credentials, and arbitrary error messages
-never become public application errors.
+Handlers receive typed input and a context that matches the procedure's access
+declaration. The three access forms are public, authenticated, and one exact
+required `GameCarryPermission`. The current archive procedures require
+`ReadArchiveCatalog` and `DeleteArchive`. Middleware checks the pure
+`PermissionPolicy` before handler entry and gives a permission-authorized
+handler the verified principal plus the exact admitted permission.
+
+Operation permission does not prove resource ownership. The handler must still
+check the decoded account or archive relationship before a provider effect.
+Public handlers receive no synthetic principal, and authenticated handlers
+cannot receive anonymous context.
+
+Handlers return `Promise<Outcome<Output, RpcApplicationError>>`. Expected
+application failures are versioned, bounded, and safe to expose. Unexpected
+exceptions, permission-policy failures, native stacks, provider responses,
+paths, credentials, and arbitrary error messages never become public application
+errors.
 
 The adapter verifies that a handler's application error code is declared by the
 procedure. Undeclared codes and unexpected failures become a generic internal

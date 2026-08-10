@@ -8,6 +8,7 @@ package gamecarry.auth;
   authentication.
 **/
 @:allow(gamecarry.auth.trusted.VerifiedPrincipalFactory)
+@:keep
 final class Principal<TPrincipalId> {
   public final id:TPrincipalId;
   public final session:SessionFacts;

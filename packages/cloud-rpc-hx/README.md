@@ -42,9 +42,11 @@ under `archive`:
 - `archive.catalog` reads one bounded page of archive metadata.
 - `archive.delete` requests deletion of one exact archive version.
 
-Both procedures require an authenticated account. Each handler receives a typed
-input, the account ID, the request ID, and the request cancellation signal. Each
-handler returns a `Promise<Outcome<Output, RpcApplicationError>>`.
+Both procedures require an authenticated account and one exact operation
+permission. `archive.catalog` requires `ReadArchiveCatalog`. `archive.delete`
+requires `DeleteArchive`. Each handler receives typed input, the verified
+principal, the admitted permission, the request ID, and the request cancellation
+signal. Each handler returns a `Promise<Outcome<Output, RpcApplicationError>>`.
 
 The package also retains a small synthetic router. That router uses a string
 query and an integer mutation. It remains a compiler and runtime comparison
@@ -88,18 +90,39 @@ The projection imports only documented package entry points. It has no
 `AnyRouter`, private `unstable-core-do-not-import` import, batch link,
 subscription, transformer, streaming API, protocol parser, or Hono dependency.
 
-The real router accepts `AuthenticationState<String>` from the host adapter. The
-middleware rejects `Anonymous` with a fixed `UNAUTHORIZED` error. For an
-authenticated request, it passes the verified principal ID to the handler.
+The real router accepts `AuthenticationState<String>` from the host adapter and
+a pure `PermissionPolicy<String, GameCarryPermission>` from application
+composition. Its access declarations have three typed forms:
+
+```haxe
+GameCarryRpcAccess.publicProcedure();
+GameCarryRpcAccess.authenticatedProcedure();
+GameCarryRpcAccess.requires(GameCarryPermission.DeleteArchive);
+```
+
+These forms produce different handler contexts. A public context contains only
+the request ID. An authenticated context also contains the verified principal. A
+permission-authorized context also contains the exact permission that the policy
+allowed. Haxe rejects code that assigns one access form to another context or
+reads a principal from a public context.
+
+The two current product procedures use `requires(...)`. Middleware rejects an
+anonymous caller with fixed `UNAUTHORIZED` text. It rejects a missing permission
+or a stale session with fixed `FORBIDDEN` text. It checks cancellation before
+policy and again before the handler. A policy exception becomes a fixed internal
+error and one redacted failure report.
 
 The native runtime test acts as a trusted host and supplies fixed session facts.
 Haxe application code cannot call the private `Principal` constructor. The
 future Hono host will supply the same state after Better Auth verifies a
-session.
+session. `Principal` is retained during DCE because its safe fields are part of
+the native handler contract.
 
-This PR does not add role or object authorization. A later auth change will
-apply `PermissionPolicy` before handlers access an archive. Handlers will still
-own checks that depend on the requested archive.
+Permission is not ownership. The permission policy can allow the operation class
+`DeleteArchive`, but it cannot prove that the caller owns the archive ID inside
+the decoded request. The Haxe application handler must check that resource
+relationship before it invokes a storage provider. The runtime proof includes a
+cross-account deletion and verifies that no provider effect occurs.
 
 ## How the real router protects the boundary
 
@@ -118,7 +141,7 @@ code becomes one fixed internal error and one redacted report.
 
 The failure reporter receives only three facts: the procedure ID, the request
 ID, and the failure phase. It cannot receive input data, credentials, native
-error text, or a stack.
+error text, or a stack. This also applies when permission policy throws.
 
 The ordinary [`runtime/app-router.ts`](runtime/app-router.ts) file creates the
 eager router value. It also exports `AppRouter = typeof appRouter`. Native tRPC
@@ -242,13 +265,14 @@ the negative Haxe fixture and native TypeScript consumers, and proves runtime
 parity plus cold/warm compiler-server output.
 
 This proof now contains the real two-procedure catalogue, router factory,
-authentication narrowing, input and output validation, and safe application
-error mapping. Its deterministic handlers are test fixtures, not production
-storage handlers.
+authentication and permission narrowing, input and output validation,
+resource-ownership pressure, and safe application error mapping. Its
+deterministic handlers and permission policy are test fixtures, not production
+storage policy or handlers.
 
-The package does not yet contain the typed Haxe client, the Hono host, role
-authorization, provider handlers, or a reusable `hxrpc` release. Each item has a
-separate bounded task.
+The package does not yet contain the typed Haxe client, the Hono host, a real
+role-to-permission policy, provider handlers, or a reusable `hxrpc` release.
+Each item has a separate bounded task.
 
 ## Precommitted performance gates
 

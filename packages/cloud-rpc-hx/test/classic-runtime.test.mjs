@@ -13,19 +13,24 @@ import {
   readProofClientErrorData,
 } from '../classic-gen/index.js';
 import { AuthenticationState } from '../classic-gen/gamecarry/auth/AuthenticationState.js';
+import { AuthorizationDecision } from '../classic-gen/gamecarry/auth/AuthorizationDecision.js';
+import { AuthorizationDenial } from '../classic-gen/gamecarry/auth/AuthorizationDenial.js';
+import { GameCarryPermission } from '../classic-gen/gamecarry/auth/gamecarry/GameCarryPermission.js';
 import { Principal } from '../classic-gen/gamecarry/auth/Principal.js';
 import { Outcome } from '../classic-gen/tink/core/Outcome.js';
 
 const digest = `sha256:${'a'.repeat(64)}`;
 const reports = [];
+const productHandlerCalls = { catalog: 0, deleteArchive: 0 };
 const productRouter = createGameCarryRouter(
   {
-    catalog: ({ ctx, input }) =>
-      Promise.resolve(
+    catalog: ({ ctx, input }) => {
+      productHandlerCalls.catalog += 1;
+      return Promise.resolve(
         Outcome.Success({
           items: [
             {
-              archiveId: `archive-${ctx.principalId}`,
+              archiveId: `archive-${ctx.principal.id}`,
               manifestDigest: digest,
               sizeBytes: '1',
               verifiedAt: '2026-08-10T12:00:00Z',
@@ -33,9 +38,11 @@ const productRouter = createGameCarryRouter(
           ],
           nextCursor: input.cursor,
         }),
-      ),
-    deleteArchive: ({ input }) =>
-      Promise.resolve(
+      );
+    },
+    deleteArchive: ({ input }) => {
+      productHandlerCalls.deleteArchive += 1;
+      return Promise.resolve(
         Outcome.Success({
           formatVersion: 'gamecarry.archive-delete-receipt@1',
           operationId: 'classic-operation',
@@ -46,9 +53,34 @@ const productRouter = createGameCarryRouter(
           deleted: true,
           finishedAt: '2026-08-10T12:01:00Z',
         }),
-      ),
+      );
+    },
   },
-  { reportFailure: (report) => reports.push(report) },
+  {
+    permissionPolicy: {
+      decide: (_principal, permission) => {
+        assert(
+          permission === GameCarryPermission.ReadArchiveCatalog ||
+            permission === GameCarryPermission.DeleteArchive,
+        );
+        if (_principal.session.expiresAtMs <= 0) {
+          return AuthorizationDecision.Denied(
+            AuthorizationDenial.FreshAuthenticationRequired,
+          );
+        }
+        if (
+          _principal.id === 'account-read-only' &&
+          permission === GameCarryPermission.DeleteArchive
+        ) {
+          return AuthorizationDecision.Denied(
+            AuthorizationDenial.PermissionRequired,
+          );
+        }
+        return AuthorizationDecision.Allowed;
+      },
+    },
+    reportFailure: (report) => reports.push(report),
+  },
 );
 const productContext = {
   requestId: 'request-classic-product',
@@ -78,6 +110,30 @@ assert.equal(
   true,
 );
 assert.deepEqual(reports, []);
+assert.deepEqual(productHandlerCalls, { catalog: 1, deleteArchive: 1 });
+
+await assert.rejects(
+  () =>
+    productRouter
+      .createCaller({
+        requestId: 'request-classic-denied',
+        authentication: AuthenticationState.Authenticated(
+          new Principal('account-read-only', {
+            sessionId: 'session-classic-read-only',
+            authenticatedAtMs: 1,
+            expiresAtMs: 2,
+            methods: [],
+          }),
+        ),
+      })
+      .archive.delete({
+        archiveId: 'archive-account-read-only',
+        expectedManifestDigest: digest,
+        idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+      }),
+  (error) => error instanceof TRPCError && error.code === 'FORBIDDEN',
+);
+assert.deepEqual(productHandlerCalls, { catalog: 1, deleteArchive: 1 });
 
 const caller = createProofRouter().createCaller({
   requestId: 'request-classic',

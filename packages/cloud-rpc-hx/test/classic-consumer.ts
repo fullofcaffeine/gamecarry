@@ -7,6 +7,8 @@ import {
   createProofRouter,
 } from '../classic-gen/index.js';
 import type { GameCarryRpcHandlers } from '../classic-gen/gamecarry/cloud/rpc/server/GameCarryRpcTypes.js';
+import type { PermissionPolicy } from '../classic-gen/gamecarry/auth/PermissionPolicy.js';
+import type { GameCarryPermission } from '../classic-gen/gamecarry/auth/gamecarry/GameCarryPermission.js';
 
 type ClassicAppRouter = ReturnType<typeof createProofRouter>;
 type ClassicProductRouter = ReturnType<typeof createGameCarryRouter>;
@@ -53,7 +55,11 @@ async function compileOnly(): Promise<void> {
 
 void compileOnly;
 declare const handlers: GameCarryRpcHandlers;
-createGameCarryRouter(handlers, { reportFailure: () => undefined });
+declare const permissionPolicy: PermissionPolicy<string, GameCarryPermission>;
+createGameCarryRouter(handlers, {
+  permissionPolicy,
+  reportFailure: () => undefined,
+});
 
 CatalogInputRpcSchema.instance.encode({ cursor: null, limit: 25 });
 

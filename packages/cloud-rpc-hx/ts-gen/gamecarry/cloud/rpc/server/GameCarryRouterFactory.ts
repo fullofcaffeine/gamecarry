@@ -1,18 +1,174 @@
+import {AuthorizationDenial} from "../../../auth/AuthorizationDenial.js"
 import {TRPCError, initTRPC} from "@trpc/server"
 import {GameCarryProcedureCatalog} from "./GameCarryProcedureCatalog.js"
 import {Register} from "../../../../genes/Register.js"
+import type {GameCarryRpcContext, GameCarryRpcAccessRule, GameCarryPublicRpcContext, GameCarryAuthenticatedRpcContext, GameCarryRpcFailureReporter, GameCarryAuthorizedRpcContext, GameCarryProcedureDef, GameCarryAsyncHandler, GameCarryHandlerOptions, GameCarryRpcFailureReport, GameCarryRpcHandlers, GameCarryRpcRuntimeOptions, GameCarryRouterRecord, GameCarryArchiveProcedureRecord} from "./GameCarryRpcTypes.js"
+import type {PermissionPolicy} from "../../../auth/PermissionPolicy.js"
+import type {GameCarryPermission} from "../../../auth/gamecarry/GameCarryPermission.js"
+import type {AuthenticationState} from "../../../auth/AuthenticationState.js"
+import type {Principal} from "../../../auth/Principal.js"
+import type {TrpcMiddlewareOptions, TrpcParser, TrpcResolverOptions} from "../trpc/TrpcServer.js"
+import type {AuthorizationDecision} from "../../../auth/AuthorizationDecision.js"
 import type {RpcSchema} from "../RpcSchema.js"
-import type {TrpcParser, TrpcMiddlewareOptions, TrpcResolverOptions} from "../trpc/TrpcServer.js"
-import type {GameCarryProcedureDef, GameCarryAsyncHandler, GameCarryHandlerOptions, GameCarryRpcFailureReporter, GameCarryRpcFailureReport, GameCarryRpcHandlers, GameCarryRpcRuntimeOptions, GameCarryRpcContext, GameCarryRouterRecord, GameCarryAuthenticatedRpcContext, GameCarryArchiveProcedureRecord} from "./GameCarryRpcTypes.js"
 import type {Outcome} from "../../../../tink/core/Outcome.js"
 import type {RpcApplicationError} from "../../../contracts/cloud/RpcApplicationError.js"
 import type {RpcValidationFailure} from "../RpcValidationFailure.js"
-import type {AuthenticationState} from "../../../auth/AuthenticationState.js"
-import type {Principal} from "../../../auth/Principal.js"
 import type {CatalogInput} from "../../../contracts/cloud/CatalogInput.js"
 import type {CatalogPage} from "../../../contracts/cloud/CatalogPage.js"
 import type {DeleteArchiveInput} from "../../../contracts/cloud/DeleteArchiveInput.js"
 import type {DeleteArchiveReceipt} from "../../../contracts/cloud/DeleteArchiveReceipt.js"
+
+/**
+ * Builds the three access forms without changing product resource policy.
+ */
+export class GameCarryAccessMiddleware {
+	static publicProcedure(t: ReturnType<ReturnType<typeof import('@trpc/server').initTRPC.context<GameCarryRpcContext>>['create']>, access: GameCarryRpcAccessRule): import('@trpc/server').TRPCMiddlewareBuilder<GameCarryRpcContext, object, GameCarryPublicRpcContext, unknown> {
+		const _g: GameCarryRpcAccessRule = access;
+		switch (_g._hx_index) {
+			case 0: {
+				break;
+			}
+			case 1: {
+				throw GameCarryRouterRuntime.internalError();
+				break;
+			}
+			case 2: {
+				const _g1: GameCarryPermission = _g.permission;
+				throw GameCarryRouterRuntime.internalError();
+				break;
+			}
+		};
+		return t.middleware<{
+			requestId: string
+		}>(function (options: TrpcMiddlewareOptions<GameCarryRpcContext, {
+			requestId: string
+		}>) {
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			return options.next({"ctx": {"requestId": options.ctx.requestId}});
+		});
+	}
+	static authenticatedProcedure(t: ReturnType<ReturnType<typeof import('@trpc/server').initTRPC.context<GameCarryRpcContext>>['create']>, access: GameCarryRpcAccessRule): import('@trpc/server').TRPCMiddlewareBuilder<GameCarryRpcContext, object, GameCarryAuthenticatedRpcContext, unknown> {
+		const _g_1: GameCarryRpcAccessRule = access;
+		switch (_g_1._hx_index) {
+			case 0: {
+				throw GameCarryRouterRuntime.internalError();
+				break;
+			}
+			case 1: {
+				break;
+			}
+			case 2: {
+				const _g1_1: GameCarryPermission = _g_1.permission;
+				throw GameCarryRouterRuntime.internalError();
+				break;
+			}
+		};
+		return t.middleware<{
+			principal: Principal<string>,
+			requestId: string
+		}>(function (options: TrpcMiddlewareOptions<GameCarryRpcContext, {
+			principal: Principal<string>,
+			requestId: string
+		}>) {
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			const principal: Principal<string> = GameCarryAccessMiddleware.requirePrincipal(options.ctx.authentication);
+			return options.next({"ctx": {"requestId": options.ctx.requestId, "principal": principal}});
+		});
+	}
+	static requires(t: ReturnType<ReturnType<typeof import('@trpc/server').initTRPC.context<GameCarryRpcContext>>['create']>, procedure: "archive.catalog" | "archive.delete", access: GameCarryRpcAccessRule, policy: PermissionPolicy<string, GameCarryPermission>, reportFailure: GameCarryRpcFailureReporter): import('@trpc/server').TRPCMiddlewareBuilder<GameCarryRpcContext, object, GameCarryAuthorizedRpcContext, unknown> {
+		let permission: GameCarryPermission;
+		const _g_2: GameCarryRpcAccessRule = access;
+		switch (_g_2._hx_index) {
+			case 0:case 1: {
+				throw GameCarryRouterRuntime.internalError();
+				break;
+			}
+			case 2: {
+				const value: GameCarryPermission = _g_2.permission;
+				permission = value;
+				break;
+			}
+		};
+		return t.middleware<{
+			permission: GameCarryPermission,
+			principal: Principal<string>,
+			requestId: string
+		}>(function (options: TrpcMiddlewareOptions<GameCarryRpcContext, GameCarryAuthorizedRpcContext>) {
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			const principal: Principal<string> = GameCarryAccessMiddleware.requirePrincipal(options.ctx.authentication);
+			let decision: AuthorizationDecision;
+			try {
+				decision = policy.decide(principal, permission);
+			}catch (_g_3) {
+				GameCarryRouterRuntime.reportSafely(reportFailure, {"procedure": procedure, "requestId": options.ctx.requestId, "phase": "authorizationPolicyFailed"});
+				throw GameCarryRouterRuntime.internalError();
+			};
+			switch (decision._hx_index) {
+				case 0: {
+					break;
+				}
+				case 1: {
+					const reason: AuthorizationDenial = decision.reason;
+					throw GameCarryAccessMiddleware.authorizationError(reason);
+					break;
+				}
+			};
+			if (GameCarryRouterRuntime.isAborted(options.signal)) {
+				throw GameCarryRouterRuntime.cancelledError();
+			};
+			const context: GameCarryAuthorizedRpcContext = {"requestId": options.ctx.requestId, "principal": principal, "permission": permission};
+			return options.next({"ctx": context});
+		});
+	}
+	static requirePrincipal(authentication: AuthenticationState<string>): Principal<string> {
+		switch (authentication._hx_index) {
+			case 0: {
+				throw GameCarryAccessMiddleware.authorizationError(AuthorizationDenial.AuthenticationRequired);
+				break;
+			}
+			case 1: {
+				const value: Principal<string> = authentication.principal;
+				return value;
+				break;
+			}
+			default: {
+				throw "unreachable";
+			}
+		};
+	}
+	static authorizationError(reason: AuthorizationDenial): TRPCError {
+		switch (reason._hx_index) {
+			case 0: {
+				return new TRPCError({"code": "UNAUTHORIZED", "message": "Authentication is required."});
+				break;
+			}
+			case 1: {
+				return new TRPCError({"code": "FORBIDDEN", "message": "Permission is required."});
+				break;
+			}
+			case 2: {
+				return new TRPCError({"code": "FORBIDDEN", "message": "Fresh authentication is required."});
+				break;
+			}
+			default: {
+				throw "unreachable";
+			}
+		};
+	}
+	static get __name__(): string {
+		return "gamecarry.cloud.rpc.server.GameCarryAccessMiddleware"
+	}
+	get __class__(): Function {
+		return GameCarryAccessMiddleware
+	}
+}
+Register.setHxClass("gamecarry.cloud.rpc.server.GameCarryAccessMiddleware", GameCarryAccessMiddleware);
 
 export class GameCarryRouterRuntime {
 	static inputParser<Value>(schema: RpcSchema<Value>): TrpcParser<Value> {
@@ -23,15 +179,15 @@ export class GameCarryRouterRuntime {
 	}
 	static parser<Value>(schema: RpcSchema<Value>, input: boolean): TrpcParser<Value> {
 		return function (raw: unknown) {
-			const _g: Outcome<Value, RpcValidationFailure> = schema.decode(raw);
-			switch (_g._hx_index) {
+			const _g_4: Outcome<Value, RpcValidationFailure> = schema.decode(raw);
+			switch (_g_4._hx_index) {
 				case 0: {
-					const value: Value = _g.data;
+					const value: Value = _g_4.data;
 					return value;
 					break;
 				}
 				case 1: {
-					const _g1: RpcValidationFailure = _g.failure;
+					const _g1_2: RpcValidationFailure = _g_4.failure;
 					if (input) {
 						throw new TRPCError({"code": "BAD_REQUEST", "message": "The request does not match the procedure contract."});
 					} else {
@@ -45,18 +201,18 @@ export class GameCarryRouterRuntime {
 			};
 		};
 	}
-	static invoke<Input, Output>(procedure: GameCarryProcedureDef<Input, Output>, handler: GameCarryAsyncHandler<Input, Output>, options: GameCarryHandlerOptions<Input>, reportFailure: GameCarryRpcFailureReporter): globalThis.Promise<Output> {
+	static invoke<Input, Output, HandlerContext>(procedure: GameCarryProcedureDef<Input, Output, HandlerContext>, handler: GameCarryAsyncHandler<Input, Output, HandlerContext>, options: GameCarryHandlerOptions<Input, HandlerContext>, requestId: string, reportFailure: GameCarryRpcFailureReporter): globalThis.Promise<Output> {
 		try {
 			return handler(options).then(function (outcome: Outcome<Output, RpcApplicationError>) {
-				return GameCarryRouterRuntime.finish(procedure, options.ctx.requestId, outcome, reportFailure);
+				return GameCarryRouterRuntime.finish(procedure, requestId, outcome, reportFailure);
 			}, function (_) {
-				return GameCarryRouterRuntime.rejectUnexpected(procedure.id, options.ctx.requestId, options.signal, reportFailure);
+				return GameCarryRouterRuntime.rejectUnexpected(procedure.id, requestId, options.signal, reportFailure);
 			});
-		}catch (_g_1) {
-			return globalThis.Promise.reject((GameCarryRouterRuntime.isAborted(options.signal)) ? GameCarryRouterRuntime.cancelledError() : GameCarryRouterRuntime.reportUnexpected(procedure.id, options.ctx.requestId, reportFailure));
+		}catch (_g_5) {
+			return globalThis.Promise.reject((GameCarryRouterRuntime.isAborted(options.signal)) ? GameCarryRouterRuntime.cancelledError() : GameCarryRouterRuntime.reportUnexpected(procedure.id, requestId, reportFailure));
 		};
 	}
-	static finish<Input, Output>(procedure: GameCarryProcedureDef<Input, Output>, requestId: string, outcome: Outcome<Output, RpcApplicationError>, reportFailure: GameCarryRpcFailureReporter): Output {
+	static finish<Input, Output, HandlerContext>(procedure: GameCarryProcedureDef<Input, Output, HandlerContext>, requestId: string, outcome: Outcome<Output, RpcApplicationError>, reportFailure: GameCarryRpcFailureReporter): Output {
 		switch (outcome._hx_index) {
 			case 0: {
 				const value: Output = outcome.data;
@@ -73,7 +229,7 @@ export class GameCarryRouterRuntime {
 			}
 		};
 	}
-	static applicationError<Input, Output>(procedure: GameCarryProcedureDef<Input, Output>, requestId: string, error: RpcApplicationError, reportFailure: GameCarryRpcFailureReporter): TRPCError {
+	static applicationError<Input, Output, HandlerContext>(procedure: GameCarryProcedureDef<Input, Output, HandlerContext>, requestId: string, error: RpcApplicationError, reportFailure: GameCarryRpcFailureReporter): TRPCError {
 		if (!GameCarryRouterRuntime.isDeclared(procedure, error.code)) {
 			GameCarryRouterRuntime.reportSafely(reportFailure, {"procedure": procedure.id, "requestId": requestId, "phase": "undeclaredApplicationError"});
 			return GameCarryRouterRuntime.internalError();
@@ -105,7 +261,7 @@ export class GameCarryRouterRuntime {
 	static internalError(): TRPCError {
 		return new TRPCError({"code": "INTERNAL_SERVER_ERROR", "message": "The request could not be completed."});
 	}
-	static isDeclared<Input, Output>(procedure: GameCarryProcedureDef<Input, Output>, code: "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT"): boolean {
+	static isDeclared<Input, Output, HandlerContext>(procedure: GameCarryProcedureDef<Input, Output, HandlerContext>, code: "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT"): boolean {
 		switch (procedure.businessErrorSet) {
 			case "catalog": {
 				return code == "CATALOG_UNAVAILABLE";
@@ -127,7 +283,7 @@ export class GameCarryRouterRuntime {
 	static reportSafely(reporter: GameCarryRpcFailureReporter, report: GameCarryRpcFailureReport): void {
 		try {
 			reporter(report);
-		}catch (_g_2) {
+		}catch (_g_6) {
 		};
 	}
 	static normalizedError(code: "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT"): RpcApplicationError {
@@ -208,32 +364,15 @@ export function createGameCarryRouter(handlers: GameCarryRpcHandlers, options: G
 		requestId: string
 	}>();
 	const t: ReturnType<ReturnType<typeof import('@trpc/server').initTRPC.context<GameCarryRpcContext>>['create']> = contextBuilder.create();
-	const authenticated: import('@trpc/server').TRPCMiddlewareBuilder<GameCarryRpcContext, object, GameCarryAuthenticatedRpcContext, unknown> = t.middleware<{
-		principalId: string,
-		requestId: string
-	}>(function (options: TrpcMiddlewareOptions<GameCarryRpcContext, GameCarryAuthenticatedRpcContext>) {
-		let context: GameCarryAuthenticatedRpcContext;
-		const _g_3: AuthenticationState<string> = options.ctx.authentication;
-		switch (_g_3._hx_index) {
-			case 0: {
-				throw new TRPCError({"code": "UNAUTHORIZED", "message": "Authentication is required."});
-				break;
-			}
-			case 1: {
-				const principal: Principal<string> = _g_3.principal;
-				context = {"requestId": options.ctx.requestId, "principalId": principal.id};
-				break;
-			}
-		};
-		return options.next({"ctx": context});
-	});
-	const catalog: GameCarryProcedureDef<CatalogInput, CatalogPage> = GameCarryProcedureCatalog.catalog();
-	const deleteArchive: GameCarryProcedureDef<DeleteArchiveInput, DeleteArchiveReceipt> = GameCarryProcedureCatalog.deleteArchive();
+	const catalog: GameCarryProcedureDef<CatalogInput, CatalogPage, GameCarryAuthorizedRpcContext> = GameCarryProcedureCatalog.catalog();
+	const deleteArchive: GameCarryProcedureDef<DeleteArchiveInput, DeleteArchiveReceipt, GameCarryAuthorizedRpcContext> = GameCarryProcedureCatalog.deleteArchive();
 	const reportFailure: GameCarryRpcFailureReporter = options.reportFailure;
-	const archive: import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: GameCarryRpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, GameCarryArchiveProcedureRecord> = t.router({"catalog": t.procedure.use(authenticated).input(GameCarryRouterRuntime.inputParser(catalog.input)).output(GameCarryRouterRuntime.outputParser(catalog.output)).query(function (options: TrpcResolverOptions<GameCarryAuthenticatedRpcContext, CatalogInput>) {
-		return GameCarryRouterRuntime.invoke(catalog, handlers.catalog, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, reportFailure);
-	}), "delete": t.procedure.use(authenticated).input(GameCarryRouterRuntime.inputParser(deleteArchive.input)).output(GameCarryRouterRuntime.outputParser(deleteArchive.output)).mutation(function (options: TrpcResolverOptions<GameCarryAuthenticatedRpcContext, DeleteArchiveInput>) {
-		return GameCarryRouterRuntime.invoke(deleteArchive, handlers.deleteArchive, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, reportFailure);
+	const catalogAccess: import('@trpc/server').TRPCMiddlewareBuilder<GameCarryRpcContext, object, GameCarryAuthorizedRpcContext, unknown> = GameCarryAccessMiddleware.requires(t, catalog.id, catalog.access, options.permissionPolicy, reportFailure);
+	const deleteAccess: import('@trpc/server').TRPCMiddlewareBuilder<GameCarryRpcContext, object, GameCarryAuthorizedRpcContext, unknown> = GameCarryAccessMiddleware.requires(t, deleteArchive.id, deleteArchive.access, options.permissionPolicy, reportFailure);
+	const archive: import('@trpc/server').TRPCBuiltRouter<{ readonly ctx: GameCarryRpcContext; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }, GameCarryArchiveProcedureRecord> = t.router({"catalog": t.procedure.use(catalogAccess).input(GameCarryRouterRuntime.inputParser(catalog.input)).output(GameCarryRouterRuntime.outputParser(catalog.output)).query(function (options: TrpcResolverOptions<GameCarryAuthorizedRpcContext, CatalogInput>) {
+		return GameCarryRouterRuntime.invoke(catalog, handlers.catalog, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, options.ctx.requestId, reportFailure);
+	}), "delete": t.procedure.use(deleteAccess).input(GameCarryRouterRuntime.inputParser(deleteArchive.input)).output(GameCarryRouterRuntime.outputParser(deleteArchive.output)).mutation(function (options: TrpcResolverOptions<GameCarryAuthorizedRpcContext, DeleteArchiveInput>) {
+		return GameCarryRouterRuntime.invoke(deleteArchive, handlers.deleteArchive, {"ctx": options.ctx, "input": options.input, "signal": options.signal}, options.ctx.requestId, reportFailure);
 	})});
 	return t.router({"archive": archive});
 }

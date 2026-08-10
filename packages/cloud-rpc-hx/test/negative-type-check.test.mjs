@@ -49,10 +49,13 @@ try {
   await compile('negative.WrongMiddlewareContext', 'wrong-middleware-context');
   await compile('negative.UncheckedClientResult', 'unchecked-client-result');
   await compile('negative.WrongGameCarryHandler', 'wrong-gamecarry-handler');
+  await compile('negative.WrongAccessContext', 'wrong-access-context');
+  await compile('negative.PublicContextPrincipal', 'public-context-principal');
+  await compile('negative.WrongAccessPermission', 'wrong-access-permission');
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
 }
 
 console.log(
-  'Haxe rejects wrong product output, auth context, and unchecked client data',
+  'Haxe rejects wrong product output, access context, permission, and unchecked client data',
 );

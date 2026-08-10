@@ -2,17 +2,24 @@ import assert from 'node:assert/strict';
 
 import { TRPCClientError } from '@trpc/client';
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
-import { TRPCError } from '@trpc/server';
+import { initTRPC, TRPCError } from '@trpc/server';
 
 import {
   appRouter,
   failureReports,
+  handlerCalls,
+  proofPermissionPolicy,
   proofHandlers,
+  providerEffects,
 } from '../runtime/app-router.js';
 import { AuthenticationState } from '../ts-gen/gamecarry/auth/AuthenticationState.js';
 import { Principal } from '../ts-gen/gamecarry/auth/Principal.js';
-import { createGameCarryRouter } from '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.js';
+import {
+  createGameCarryRouter,
+  GameCarryAccessMiddleware,
+} from '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRouterFactory.js';
 import { GameCarryProcedureCatalog } from '../ts-gen/gamecarry/cloud/rpc/server/GameCarryProcedureCatalog.js';
+import { GameCarryRpcAccess } from '../ts-gen/gamecarry/cloud/rpc/server/GameCarryRpcTypes.js';
 import { handwrittenRouter } from '../runtime/handwritten-router.js';
 import {
   createProofClient,
@@ -27,20 +34,73 @@ const digest = `sha256:${'a'.repeat(64)}`;
 const idempotencyKey = '123e4567-e89b-42d3-a456-426614174000';
 // This native test acts as the trusted host after session verification. Haxe
 // application code still cannot call Principal's private source constructor.
-const context = {
-  requestId: 'request-pr3',
-  authentication: AuthenticationState.Authenticated(
-    new Principal('account-proof', {
-      sessionId: 'session-proof',
-      authenticatedAtMs: 1,
-      expiresAtMs: 2,
-      methods: [],
-    }),
-  ),
-};
+function authenticatedContext(
+  principalId: string,
+  requestId: string,
+  expiresAtMs = 2,
+) {
+  return {
+    requestId,
+    authentication: AuthenticationState.Authenticated(
+      new Principal(principalId, {
+        sessionId: `session-${principalId}`,
+        authenticatedAtMs: 1,
+        expiresAtMs,
+        methods: [],
+      }),
+    ),
+  };
+}
+
+const context = authenticatedContext('account-proof', 'request-pr3');
 const caller = appRouter.createCaller(context);
 assert.equal(Object.isFrozen(GameCarryProcedureCatalog.catalog()), true);
 assert.equal(Object.isFrozen(GameCarryProcedureCatalog.deleteArchive()), true);
+
+const accessT = initTRPC
+  .context<{
+    requestId: string;
+    authentication: AuthenticationState<string>;
+  }>()
+  .create();
+const accessProofRouter = accessT.router({
+  publicProbe: accessT.procedure
+    .use(
+      GameCarryAccessMiddleware.publicProcedure(
+        accessT,
+        GameCarryRpcAccess.publicProcedure(),
+      ),
+    )
+    .query(({ ctx }) => ({
+      requestId: ctx.requestId,
+      hasPrincipal: Object.hasOwn(ctx, 'principal'),
+    })),
+  authenticatedProbe: accessT.procedure
+    .use(
+      GameCarryAccessMiddleware.authenticatedProcedure(
+        accessT,
+        GameCarryRpcAccess.authenticatedProcedure(),
+      ),
+    )
+    .query(({ ctx }) => ctx.principal.id),
+});
+const anonymousAccessCaller = accessProofRouter.createCaller({
+  requestId: 'request-public',
+  authentication: AuthenticationState.Anonymous,
+});
+assert.deepEqual(await anonymousAccessCaller.publicProbe(), {
+  requestId: 'request-public',
+  hasPrincipal: false,
+});
+await assert.rejects(
+  () => anonymousAccessCaller.authenticatedProbe(),
+  (error: unknown) =>
+    error instanceof TRPCError && error.code === 'UNAUTHORIZED',
+);
+assert.equal(
+  await accessProofRouter.createCaller(context).authenticatedProbe(),
+  'account-proof',
+);
 
 const catalog = await caller.archive.catalog({ cursor: null, limit: 25 });
 assert.deepEqual(catalog, {
@@ -54,6 +114,7 @@ assert.deepEqual(catalog, {
   ],
   nextCursor: null,
 });
+assert.deepEqual(providerEffects, { catalog: 1, deleteArchive: 0 });
 
 const deletion = await caller.archive.delete({
   archiveId: 'archive-account-proof',
@@ -62,6 +123,7 @@ const deletion = await caller.archive.delete({
 });
 assert.equal(deletion.deleted, true);
 assert.equal(deletion.observedManifestDigest, digest);
+assert.deepEqual(providerEffects, { catalog: 1, deleteArchive: 1 });
 
 await assert.rejects(
   () =>
@@ -76,6 +138,57 @@ await assert.rejects(
     error.code === 'UNAUTHORIZED' &&
     error.message === 'Authentication is required.',
 );
+
+const callsBeforeDeniedPermission = { ...handlerCalls };
+const effectsBeforeDeniedPermission = { ...providerEffects };
+await assert.rejects(
+  () =>
+    appRouter
+      .createCaller(
+        authenticatedContext('account-read-only', 'request-read-only'),
+      )
+      .archive.delete({
+        archiveId: 'archive-account-read-only',
+        expectedManifestDigest: digest,
+        idempotencyKey,
+      }),
+  (error: unknown) =>
+    error instanceof TRPCError &&
+    error.code === 'FORBIDDEN' &&
+    error.message === 'Permission is required.',
+);
+assert.deepEqual(handlerCalls, callsBeforeDeniedPermission);
+assert.deepEqual(providerEffects, effectsBeforeDeniedPermission);
+
+const callsBeforeStaleSession = { ...handlerCalls };
+const effectsBeforeStaleSession = { ...providerEffects };
+await assert.rejects(
+  () =>
+    appRouter
+      .createCaller(authenticatedContext('account-stale', 'request-stale', 0))
+      .archive.catalog({ cursor: null, limit: 25 }),
+  (error: unknown) =>
+    error instanceof TRPCError &&
+    error.code === 'FORBIDDEN' &&
+    error.message === 'Fresh authentication is required.',
+);
+assert.deepEqual(handlerCalls, callsBeforeStaleSession);
+assert.deepEqual(providerEffects, effectsBeforeStaleSession);
+
+const effectsBeforeCrossAccount = { ...providerEffects };
+await assert.rejects(
+  () =>
+    caller.archive.delete({
+      archiveId: 'archive-account-other',
+      expectedManifestDigest: digest,
+      idempotencyKey,
+    }),
+  (error: unknown) =>
+    error instanceof TRPCError &&
+    error.code === 'FORBIDDEN' &&
+    error.message === 'This account cannot access the archive.',
+);
+assert.deepEqual(providerEffects, effectsBeforeCrossAccount);
 
 await assert.rejects(
   () => caller.archive.catalog({ cursor: 'catalog-unavailable', limit: 25 }),
@@ -113,11 +226,38 @@ const throwingReporterRouter = createGameCarryRouter(
     },
   },
   {
+    permissionPolicy: proofPermissionPolicy,
     reportFailure: () => {
       throw new Error('reporter-secret');
     },
   },
 );
+
+const policyFailureRouter = createGameCarryRouter(proofHandlers, {
+  permissionPolicy: {
+    decide: () => {
+      throw new Error('policy-provider-secret');
+    },
+  },
+  reportFailure: (report) => failureReports.push(report),
+});
+await assert.rejects(
+  () =>
+    policyFailureRouter
+      .createCaller(context)
+      .archive.catalog({ cursor: null, limit: 25 }),
+  (error: unknown) => {
+    assert(error instanceof TRPCError);
+    assert.equal(error.code, 'INTERNAL_SERVER_ERROR');
+    assert.doesNotMatch(error.message, /policy-provider-secret/i);
+    return true;
+  },
+);
+assert.deepEqual(failureReports.at(-1), {
+  procedure: 'archive.catalog',
+  requestId: 'request-pr3',
+  phase: 'authorizationPolicyFailed',
+});
 await assert.rejects(
   () =>
     throwingReporterRouter
@@ -152,6 +292,25 @@ await assert.rejects(
     error instanceof TRPCError && error.code === 'INTERNAL_SERVER_ERROR',
 );
 
+const callsBeforeCancelledDispatch = { ...handlerCalls };
+const effectsBeforeCancelledDispatch = { ...providerEffects };
+const cancelledBeforeDispatch = new AbortController();
+cancelledBeforeDispatch.abort();
+const cancelledBeforeDispatchResult = await fetchRequestHandler({
+  endpoint: '/trpc',
+  req: new Request(
+    `http://gamecarry.invalid/trpc/archive.catalog?input=${encodeURIComponent(
+      JSON.stringify({ cursor: null, limit: 25 }),
+    )}`,
+    { signal: cancelledBeforeDispatch.signal },
+  ),
+  router: appRouter,
+  createContext: () => context,
+});
+assert.equal(cancelledBeforeDispatchResult.status, 499);
+assert.deepEqual(handlerCalls, callsBeforeCancelledDispatch);
+assert.deepEqual(providerEffects, effectsBeforeCancelledDispatch);
+
 const cancellation = new AbortController();
 const cancellationInput = encodeURIComponent(
   JSON.stringify({ cursor: 'wait-for-cancel', limit: 25 }),
@@ -176,7 +335,7 @@ assert.doesNotMatch(cancellationBody, /provider-secret/i);
 await assert.rejects(
   () =>
     caller.archive.delete({
-      archiveId: 'missing',
+      archiveId: 'missing-account-proof',
       expectedManifestDigest: digest,
       idempotencyKey,
     }),

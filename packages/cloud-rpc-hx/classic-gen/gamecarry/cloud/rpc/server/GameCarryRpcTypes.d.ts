@@ -5,7 +5,36 @@ import {DeleteArchiveInput} from "../../../contracts/cloud/DeleteArchiveInput.js
 import {CatalogPage} from "../../../contracts/cloud/CatalogPage.js"
 import {CatalogInput} from "../../../contracts/cloud/CatalogInput.js"
 import {RpcSchema} from "../RpcSchema.js"
+import {GameCarryPermission} from "../../../auth/gamecarry/GameCarryPermission.js"
+import {Principal} from "../../../auth/Principal.js"
+import {PermissionPolicy} from "../../../auth/PermissionPolicy.js"
 import {AuthenticationState} from "../../../auth/AuthenticationState.js"
+
+export declare class GameCarryRpcAccess {
+	static publicProcedure(): GameCarryRpcAccessRule
+	static authenticatedProcedure(): GameCarryRpcAccessRule
+	static requires(permission: GameCarryPermission): GameCarryRpcAccessRule
+}
+
+/**
+ * Closed runtime rules behind the typed access declaration.
+ */
+export declare namespace GameCarryRpcAccessRule {
+	export type Requires = {_hx_index: 2, permission: GameCarryPermission, __enum__: "gamecarry.cloud.rpc.server.GameCarryRpcAccessRule"}
+	export const Requires: (permission: GameCarryPermission) => GameCarryRpcAccessRule
+	export type Public = {_hx_index: 0, __enum__: "gamecarry.cloud.rpc.server.GameCarryRpcAccessRule"}
+	export const Public: Public
+	export type Authenticated = {_hx_index: 1, __enum__: "gamecarry.cloud.rpc.server.GameCarryRpcAccessRule"}
+	export const Authenticated: Authenticated
+}
+
+/**
+ * Closed runtime rules behind the typed access declaration.
+ */
+export declare type GameCarryRpcAccessRule =
+	| GameCarryRpcAccessRule.Requires
+	| GameCarryRpcAccessRule.Public
+	| GameCarryRpcAccessRule.Authenticated
 
 /**
  * Haxe-owned description shared by server construction and the later client.
@@ -13,8 +42,29 @@ import {AuthenticationState} from "../../../auth/AuthenticationState.js"
  * It contains no transport callback or native tRPC value. The schema and
  * error set are the complete runtime contract for one product procedure.
  */
-export type GameCarryProcedureDef<Input, Output> = {
-	access: string,
+export type GameCarryPublicRpcContext = {
+	requestId: string
+}
+
+/**
+ * Context visible only after authentication middleware succeeds.
+ */
+export type GameCarryAuthenticatedRpcContext = {
+	principal: Principal<string>,
+	requestId: string
+}
+
+/**
+ * Context visible only after one exact operation permission is allowed.
+ */
+export type GameCarryAuthorizedRpcContext = {
+	permission: GameCarryPermission,
+	principal: Principal<string>,
+	requestId: string
+}
+
+export type GameCarryProcedureDef<Input, Output, HandlerContext> = {
+	access: GameCarryRpcAccessRule,
 	businessErrorSet: string,
 	id: string,
 	input: RpcSchema<Input>,
@@ -27,25 +77,17 @@ export type GameCarryRpcContext = {
 	requestId: string
 }
 
-/**
- * Context visible only after authentication middleware succeeds.
- */
-export type GameCarryAuthenticatedRpcContext = {
-	principalId: string,
-	requestId: string
-}
-
-export type GameCarryHandlerOptions<Input> = {
-	ctx: GameCarryAuthenticatedRpcContext,
+export type GameCarryHandlerOptions<Input, HandlerContext> = {
+	ctx: HandlerContext,
 	input: Input,
 	signal: globalThis.AbortSignal | undefined
 }
 
-export type GameCarryAsyncHandler<Input, Output> = ((arg0: GameCarryHandlerOptions<Input>) => globalThis.Promise<Outcome<Output, RpcApplicationError>>)
+export type GameCarryAsyncHandler<Input, Output, HandlerContext> = ((arg0: GameCarryHandlerOptions<Input, HandlerContext>) => globalThis.Promise<Outcome<Output, RpcApplicationError>>)
 
 export type GameCarryRpcHandlers = {
-	catalog: GameCarryAsyncHandler<CatalogInput, CatalogPage>,
-	deleteArchive: GameCarryAsyncHandler<DeleteArchiveInput, DeleteArchiveReceipt>
+	catalog: GameCarryAsyncHandler<CatalogInput, CatalogPage, GameCarryAuthorizedRpcContext>,
+	deleteArchive: GameCarryAsyncHandler<DeleteArchiveInput, DeleteArchiveReceipt, GameCarryAuthorizedRpcContext>
 }
 
 /**
@@ -60,6 +102,7 @@ export type GameCarryRpcFailureReport = {
 export type GameCarryRpcFailureReporter = ((arg0: GameCarryRpcFailureReport) => void)
 
 export type GameCarryRpcRuntimeOptions = {
+	permissionPolicy: PermissionPolicy<string, GameCarryPermission>,
 	reportFailure: GameCarryRpcFailureReporter
 }
 

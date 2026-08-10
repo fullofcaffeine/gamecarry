@@ -137,10 +137,21 @@ assert.match(
   /\.output\(GameCarryRouterRuntime\.outputParser/,
 );
 assert.match(tsProductFactory, /"UNAUTHORIZED"/);
+assert.match(tsProductFactory, /"FORBIDDEN"/);
+assert.match(tsProductFactory, /policy\.decide\(principal, permission\)/);
+assert.match(tsProductFactory, /static publicProcedure/);
+assert.match(tsProductFactory, /static authenticatedProcedure/);
+assert.match(tsProductFactory, /\.use\(catalogAccess\)/);
+assert.match(tsProductFactory, /\.use\(deleteAccess\)/);
 assert.match(tsProductFactory, /"undeclaredApplicationError"/);
 assert.match(tsProductFactory, /"handlerRejected"/);
+assert.match(tsProductFactory, /"authorizationPolicyFailed"/);
 assert.match(tsProductTypes, /Promise<Outcome<Output, RpcApplicationError>>/);
-assert.match(tsProductTypes, /principalId: string/);
+assert.match(tsProductTypes, /principal: Principal<string>/);
+assert.match(tsProductTypes, /permission: GameCarryPermission/);
+assert.match(tsProductTypes, /PermissionPolicy<string, GameCarryPermission>/);
+assert.match(tsProductTypes, /static publicProcedure/);
+assert.match(tsProductTypes, /static authenticatedProcedure/);
 assert.match(classicProductFactoryDeclaration, /createGameCarryRouter/);
 assert(
   productFactoryMap.sources.some((source) =>
