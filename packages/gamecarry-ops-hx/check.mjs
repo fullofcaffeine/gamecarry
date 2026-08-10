@@ -19,8 +19,12 @@ import {
 
 await withSelectedCafetera(async (cafeteraRoot) => {
   const baseHaxeArgs = [
+    '-lib',
+    'tink_hxx',
     '-cp',
     path.join(cafeteraRoot, 'src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/cml_authoring/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
     '-cp',

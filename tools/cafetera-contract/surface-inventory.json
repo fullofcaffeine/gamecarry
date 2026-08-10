@@ -103,6 +103,22 @@
       "consumerDisposition": "Reuse intent schemas. Tool installation, process state, and workstation mutation are absent and stay native/product-local."
     },
     {
+      "id": "cml-inline-authoring",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cml_authoring/src/caf/system/cml_authoring/CmlInlineMarkup.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/CliSurfaceHxxTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/cml-authoring-contribution-contract.md",
+        "docs/architecture/hxx-authoring.md"
+      ],
+      "consumerDisposition": "Reuse the bounded class opt-in and schema-owned tag lowering. Do not create a global tag registry or let markup claim runtime facts."
+    },
+    {
       "id": "generated-artifact-lineage",
       "implementationStatus": "implemented",
       "documentationStatus": "mismatched-spec-only-posture",

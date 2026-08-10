@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   parseCanonicalJson,
+  projectRoot,
   runChecked,
   sourceLock,
   toolRoot,
@@ -15,12 +16,21 @@ import './source.test.mjs';
 const classPaths = Object.freeze([
   'src',
   'modules/system/action_host/src',
+  'modules/system/cml_authoring/src',
   'modules/system/effect_policy/src',
   'modules/system/generated_artifact_lineage/src',
   'modules/system/infra_profile/src',
   'modules/system/infra_provider_binding/src',
   'modules/system/ops_intent/src',
   'modules/system/tool_plan/src',
+]);
+const haxeLibraryPaths = Object.freeze([
+  'haxe_libraries/html-entities.hxml',
+  'haxe_libraries/tink_anon.hxml',
+  'haxe_libraries/tink_core.hxml',
+  'haxe_libraries/tink_hxx.hxml',
+  'haxe_libraries/tink_macro.hxml',
+  'haxe_libraries/tink_parse.hxml',
 ]);
 const proofInputPaths = Object.freeze([
   'check.mjs',
@@ -40,6 +50,15 @@ async function proofInputs() {
   const inputs = [];
   for (const relative of proofInputPaths) {
     const bytes = await readFile(path.join(toolRoot, relative));
+    inputs.push({ path: relative, sha256: sha256(bytes) });
+  }
+  return inputs;
+}
+
+async function haxeLibraries() {
+  const inputs = [];
+  for (const relative of haxeLibraryPaths) {
+    const bytes = await readFile(path.join(projectRoot, relative));
     inputs.push({ path: relative, sha256: sha256(bytes) });
   }
   return inputs;
@@ -133,7 +152,7 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
     await readFile(path.join(sourceRoot, ref));
   }
 
-  const haxeArgs = ['-cp', path.join(toolRoot, 'src')];
+  const haxeArgs = ['-lib', 'tink_hxx', '-cp', path.join(toolRoot, 'src')];
   for (const relative of classPaths) {
     haxeArgs.push('-cp', path.join(sourceRoot, relative));
   }
@@ -177,6 +196,7 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
       haxeVersion: sourceLock.haxeVersion,
     },
     classPaths,
+    haxeLibraries: await haxeLibraries(),
     proofInputs: await proofInputs(),
     compilerOutput: first,
   };

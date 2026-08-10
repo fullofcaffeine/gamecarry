@@ -57,6 +57,7 @@ The fixture covers:
 - workspace/source locks and local source bindings;
 - infra profile and provider-binding schemas;
 - action-host descriptors and the pure effect-policy evaluator;
+- bounded CML-HX inline markup for schema-owned tags;
 - deploy, health, rollback, build, tool, and devbox schemas;
 - generated-artifact lineage; and
 - repository-relative materialization plans.

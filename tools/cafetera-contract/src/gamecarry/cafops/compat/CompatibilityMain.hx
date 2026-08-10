@@ -64,6 +64,7 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.action_host.ActionHostTarget"),
 			ContractShape.describe("caf.system.action_host.ActionHostAdapterAttemptPlan"),
 			ContractShape.describe("caf.system.action_host.ActionHostSchema"),
+			ContractShape.describe("caf.system.cml_authoring.CmlInlineMarkup"),
 			ContractShape.describe("caf.system.action_host.ActionHostArtifactRole"),
 			ContractShape.describe("caf.system.action_host.ActionHostAttemptPosture"),
 			ContractShape.describe("caf.system.action_host.ActionHostEffectPosture"),
