@@ -8,6 +8,7 @@ import caf.protocol.AuthoredDocument;
 import caf.protocol.AuthorityClass;
 import caf.protocol.Diagnostic;
 import caf.protocol.DiagnosticCode;
+import caf.protocol.Outcome;
 import caf.protocol.WireField;
 import caf.protocol.WireValue;
 import caf.schema.SchemaRegistry;
@@ -18,6 +19,8 @@ import gamecarry.ops.cml.GameCarryOpsDiagnosticCodes.ReferenceMissing;
 import gamecarry.ops.cml.GameCarryOpsDiagnosticCodes.ReferenceSchemaMismatch;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
+import gamecarry.ops.cml.GameCarrySystemMarkup.GameCarrySystemMarkupChild;
+import gamecarry.ops.cml.GameCarrySystemMarkupAuthoring;
 import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 
 /** Fail-closed controls for untrusted authored wire and workspace relationships. **/
@@ -52,6 +55,33 @@ class SchemaNegativeMain {
 		expectCode(GameCarryOpsProfileSchema.validate(addField(profileWire, {name: "rawSecret", value: StringValue("password=not-real")})),
 			PortableValueRequired, "profile raw secret");
 
+		final markup = GameCarryApps.markup();
+		expectOutcomeCode(GameCarrySystemMarkupAuthoring.systemFromMarkup({
+			id: markup.id,
+			title: markup.title,
+			owner: markup.owner,
+			scope: markup.scope,
+			provenance: markup.provenance,
+			publicOriginId: markup.publicOriginId,
+			publicHostname: markup.publicHostname,
+			children: markup.children.concat([
+				gamecarry.ops.cml.GameCarrySystemMarkup.GameCarrySystemMarkupChild.AuthorityBoundary("duplicate authority")
+			])
+		}), FieldInvalid, "duplicate markup authority boundary");
+		expectOutcomeCode(GameCarrySystemMarkupAuthoring.systemFromMarkup({
+			id: markup.id,
+			title: markup.title,
+			owner: markup.owner,
+			scope: markup.scope,
+			provenance: markup.provenance,
+			publicOriginId: markup.publicOriginId,
+			publicHostname: markup.publicHostname,
+			children: markup.children.filter(child -> switch child {
+				case GameCarrySystemMarkupChild.AuthorityBoundary(_): false;
+				case _: true;
+			})
+		}), FieldInvalid, "missing markup authority boundary");
+
 		expectWorkspaceCode(documentWithBuildSelection("caf:gamecarry:build-profile:missing"), registry, ReferenceMissing, "missing selected declaration");
 		expectWorkspaceCode(documentWithBuildSelection("caf:gamecarry:infra-profile:production"), registry, ReferenceSchemaMismatch,
 			"selected declaration schema mismatch");
@@ -65,7 +95,7 @@ class SchemaNegativeMain {
 				throw "native authority must not compile as authored CML";
 			case Err(_):
 		}
-		Sys.print('{"negativeFixtures":18}');
+		Sys.print('{"negativeFixtures":20}');
 	}
 
 	static function registry():SchemaRegistry {
@@ -256,6 +286,13 @@ class SchemaNegativeMain {
 			}
 		}
 		throw label + " should emit " + code.toString();
+	}
+
+	static function expectOutcomeCode<T>(outcome:Outcome<T, Array<Diagnostic>>, code:DiagnosticCode, label:String):Void {
+		switch outcome {
+			case Ok(_): throw label + " should be rejected";
+			case Err(diagnostics): expectCode(diagnostics, code, label);
+		}
 	}
 
 	static function expectWorkspaceCode(document:AuthoredDocument, registry:SchemaRegistry, code:DiagnosticCode, label:String):Void {

@@ -1,6 +1,7 @@
 package gamecarry.ops.test;
 
 import caf.Workspace;
+import caf.apps.GameCarryApps;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
 import caf.protocol.CafId;
@@ -36,6 +37,25 @@ class SchemaCompileMain {
 			throw "expected eight compiled declarations";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
+		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "markup system did not encode: " + diagnostics.length;
+		};
+		final referenceWire = switch GameCarrySystemSchema.encode(GameCarryApps.typedReference()) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "typed reference system did not encode: " + diagnostics.length;
+		};
+		final markupBytes = switch CanonicalJsonCodec.stringifyDocument(markupWire) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "markup system did not encode canonically: " + diagnostics.length;
+		};
+		final referenceBytes = switch CanonicalJsonCodec.stringifyDocument(referenceWire) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "typed reference did not encode canonically: " + diagnostics.length;
+		};
+		if (markupBytes != referenceBytes) {
+			throw "GameCarry system markup changed the canonical CML bytes";
+		}
 		if (system.applications.length != 3 || system.routes.length != 2) {
 			throw "unexpected application or route count";
 		}
