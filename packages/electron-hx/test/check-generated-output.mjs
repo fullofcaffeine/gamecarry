@@ -6,11 +6,22 @@ const entry = await readFile(
   'utf8',
 );
 
-assert.match(entry, /import \{contextBridge\} from "electron"/);
+assert.match(
+  entry,
+  /import \{contextBridge, ipcMain, ipcRenderer\} from "electron"/,
+);
 assert.match(
   entry,
   /contextBridge\.exposeInMainWorld\("electronHxProof", \{"schemaVersion": "electron-hx\.context-bridge-proof@1", "ready": true\}\)/,
 );
-assert.doesNotMatch(entry, /ipcRenderer|\bany\b|unsafeCast|gamecarry/i);
+assert.match(
+  entry,
+  /ipcMain\.handle\("electron-hx\.proof", function \(_event: import\('electron'\)\.IpcMainInvokeEvent, request: unknown\)/,
+);
+assert.match(
+  entry,
+  /ipcRenderer\.invoke\("electron-hx\.proof", \{"schemaVersion": "electron-hx\.ipc-proof@1"\}\)/,
+);
+assert.doesNotMatch(entry, /\bany\b|unsafeCast|gamecarry/i);
 
-process.stdout.write('Electron Haxe context-bridge output is exact.\n');
+process.stdout.write('Electron Haxe bridge and IPC output is exact.\n');

@@ -22,6 +22,7 @@ playwright-report/
 src-gen/
 schema-test-gen/
 schema-test-classic-gen/
+contract-test-gen/
 test-results/
 *.tsbuildinfo
 

@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron';
 
+import '../src-gen/main/desktop-ipc-main.js';
 import { createDesktopWindow } from './shell.mjs';
 
 function reportStartupFailure(problem: unknown): void {

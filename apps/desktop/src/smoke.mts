@@ -14,6 +14,11 @@ type RendererObservation = {
     readonly authority: string;
     readonly exposesPrivilegedCommands: boolean;
   } | null;
+  readonly inspection: object;
+  readonly wrongVersionInspection: object;
+  readonly malformedInspection: object;
+  readonly cancellation: object;
+  readonly events: readonly object[];
   readonly newWindowDenied: boolean;
 };
 
@@ -37,6 +42,11 @@ function requireString(value: unknown, label: string): string {
 function requireBoolean(value: unknown, label: string): boolean {
   if (typeof value !== 'boolean') throw new Error(`${label} is not a boolean.`);
   return value;
+}
+
+function requireObjectArray(value: unknown, label: string): readonly object[] {
+  if (!Array.isArray(value)) throw new Error(`${label} is not an array.`);
+  return value.map((item, index) => requireRecord(item, `${label}[${index}]`));
 }
 
 function decodeRendererObservation(value: unknown): RendererObservation {
@@ -89,6 +99,26 @@ function decodeRendererObservation(value: unknown): RendererObservation {
       'Renderer bridge frozen flag',
     ),
     status,
+    inspection: requireRecord(
+      ownValue(record, 'inspection'),
+      'Renderer inspection response',
+    ),
+    wrongVersionInspection: requireRecord(
+      ownValue(record, 'wrongVersionInspection'),
+      'Renderer wrong-version inspection response',
+    ),
+    malformedInspection: requireRecord(
+      ownValue(record, 'malformedInspection'),
+      'Renderer malformed inspection response',
+    ),
+    cancellation: requireRecord(
+      ownValue(record, 'cancellation'),
+      'Renderer cancellation response',
+    ),
+    events: requireObjectArray(
+      ownValue(record, 'events'),
+      'Renderer operation events',
+    ),
     newWindowDenied: requireBoolean(
       ownValue(record, 'newWindowDenied'),
       'Renderer new-window flag',
@@ -102,8 +132,35 @@ async function runSmoke(): Promise<void> {
     // Electron declares this host boundary as `any`. Contain it in `unknown`
     // and validate every field before the smoke test trusts the observation.
     const rawRenderer: unknown = await window.webContents.executeJavaScript(
-      `(() => {
+      `(async () => {
       const bridge = window.gamecarryDesktop;
+      const events = [];
+      const stopEvents = bridge.onOperationEvent((event) => events.push(event));
+      const inspection = await bridge.inspectShell({
+        formatVersion: 'gamecarry.desktop.inspect-request@1',
+        requestId: 'smoke-inspect'
+      });
+      const wrongVersionInspection = await bridge.inspectShell({
+        formatVersion: 'gamecarry.desktop.inspect-request@2',
+        requestId: 'smoke-wrong-version'
+      });
+      const malformedInspection = await bridge.inspectShell({
+        formatVersion: 'gamecarry.desktop.inspect-request@1',
+        requestId: 'smoke-malformed',
+        archiveBytes: 'must-not-cross-ipc'
+      });
+      const cancellation = await bridge.cancelOperation({
+        formatVersion: 'gamecarry.desktop.cancel-request@1',
+        requestId: 'smoke-cancel',
+        operationId: inspection.operationId
+      });
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      stopEvents();
+      await bridge.inspectShell({
+        formatVersion: 'gamecarry.desktop.inspect-request@1',
+        requestId: 'smoke-after-unsubscribe'
+      });
+      await new Promise((resolve) => setTimeout(resolve, 25));
       return {
         heading: document.querySelector('h1')?.textContent ?? null,
         processType: typeof window.process,
@@ -117,6 +174,11 @@ async function runSmoke(): Promise<void> {
         status: typeof bridge === 'object' && bridge !== null
           ? bridge.status
           : null,
+        inspection,
+        wrongVersionInspection,
+        malformedInspection,
+        cancellation,
+        events,
         newWindowDenied: window.open('https://example.com') === null
       };
     })()`,

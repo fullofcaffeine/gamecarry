@@ -22,10 +22,11 @@ The renderer uses these explicit settings:
 - a restrictive Content Security Policy permits only bundled application
   resources.
 
-Haxe owns the status schema, constructs its value, and calls Electron's
-`contextBridge`. Genes emits strict TypeScript, and esbuild only converts that
-generated module graph to the CommonJS format required by a sandboxed Electron
-preload:
+Haxe owns the desktop bridge, its validation, and both private Electron IPC
+handlers. Genes emits strict TypeScript. Esbuild only creates the module formats
+that Electron requires.
+
+The page receives this closed API:
 
 ```ts
 {
@@ -34,18 +35,52 @@ preload:
     runtime: 'electron',
     authority: 'presentation-only',
     exposesPrivilegedCommands: false
-  }
+  },
+  inspectShell(request),
+  cancelOperation(request),
+  onOperationEvent(listener)
 }
 ```
 
-There is no generic IPC sender. There are no path strings or file bytes. Later
-desktop commands will add one validated method per operation through a separate
-contract and will run privileged effects outside the renderer.
+`inspectShell` is the first read-only command. It reports the same inert status
+record shown above. It does not scan the computer or read files.
 
-The exact product-neutral `contextBridge` binding lives in
-`packages/electron-hx`. That private incubator package has no GameCarry policy
-or command types. It is shaped for later extraction after real use proves its
-API. GameCarry-specific bridge names and values remain in this application.
+Each request has a fixed schema and an identifier. The main process receives the
+request as an untrusted `unknown` value. Haxe then checks the complete object
+before trusted code uses it.
+
+For example, this request is accepted:
+
+```ts
+{
+  formatVersion: 'gamecarry.desktop.inspect-request@1',
+  requestId: 'desktop-view-1'
+}
+```
+
+An unknown version, extra field, accessor, class instance, invalid identifier,
+or unauthorized renderer is rejected. The response contains a stable issue. It
+does not echo the rejected value.
+
+An accepted inspection emits two events. Sequence `1` means accepted. Sequence
+`2` means completed. The preload validates each event before the page receives
+it.
+
+The cancellation request can name only an operation identifier. The current
+read-only inspection finishes immediately, so cancellation reports `not-active`.
+Active cancellation starts with the later utility-process engine slice.
+
+There is no generic IPC sender. The page never receives `ipcRenderer`, a channel
+name, a host path, or file bytes. Later operations will add one named method for
+each reviewed command. Privileged effects will run outside the renderer.
+
+The exact product-neutral `contextBridge`, `ipcMain`, and `ipcRenderer` bindings
+live in `packages/electron-hx`. That private incubator contains no GameCarry
+policy or command types. It is shaped for later mechanical extraction.
+
+GameCarry keeps the bridge name, channel names, command schemas, origin policy,
+and lifecycle in this application. Electron and Expo will remain separate host
+packages.
 
 ## Run it
 
@@ -64,15 +99,23 @@ preload entries with strict TypeScript, and launches the local application.
 pnpm --filter @gamecarry/desktop test
 ```
 
-The focused test checks the static security policy and launches the real
-Electron binary as an isolated child process. A dedicated smoke entry uses the
-same production shell and returns one closed observation. It proves that the
-Haxe UI renders, Node globals are absent, the bridge contains only status data,
-new windows are denied, and external navigation does not replace the local
-application. The test does not enable Chromium's remote-debugging bypass.
+The focused test checks the static policy and launches the real Electron binary
+as an isolated child process. The smoke path uses the production shell.
+
+It proves these results:
+
+- The Haxe UI renders without Node globals.
+- Only the closed named bridge reaches the page.
+- A valid inspection produces exact ordered events and a typed result.
+- Wrong versions and extra byte fields fail closed.
+- Event cleanup prevents later delivery.
+- New windows and external navigation remain denied.
+
+The test does not enable Chromium's remote-debugging bypass.
 
 This slice does not create an installer, sign an application, expose backup
-commands, or start a privileged utility process. Those are later desktop tasks.
+commands, cancel active engine work, or start a utility process. Those are later
+desktop tasks.
 
 The boundary follows Electron's official
 [security checklist](https://www.electronjs.org/docs/latest/tutorial/security),

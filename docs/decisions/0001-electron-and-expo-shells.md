@@ -64,9 +64,12 @@ Haxe as the principal semantic surface.
 ## Consequences
 
 - Electron security options become release gates, not preferences.
-- The first Electron preload value and `contextBridge` call are Haxe-authored;
-  Genes emits strict TypeScript, and a bundler only supplies Electron's required
-  sandboxed-preload module format.
+- Electron bridge values, request codecs, private IPC handlers, and
+  `contextBridge` calls are Haxe-authored.
+- Genes emits strict TypeScript. A bundler supplies Electron's required main and
+  sandboxed-preload module formats.
+- The product-neutral incubator contains only exact Electron externs. GameCarry
+  owns channel names, schemas, origin policy, and command behavior.
 - Desktop effects run outside the renderer, which adds RPC and lifecycle work.
 - Expo Go is not the acceptance environment; development builds/prebuild are.
 - Some UI code will remain platform-specific.
