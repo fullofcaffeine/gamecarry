@@ -169,6 +169,69 @@ class PluginAuthorityPlanTest {
       "$.effects[0].target.relativePath",
       "Windows device alias"
     );
+    final decomposed = "e" + String.fromCharCode(0x0301) + ".dat";
+    rejectRestore(
+      replace(VALID_RESTORE, "worlds/alpha.dat", 'worlds/$decomposed'),
+      "plan.path.normalization",
+      "$.effects[0].target.relativePath",
+      "non-NFC path segment"
+    );
+    final invalidScalar = String.fromCharCode(0xD800);
+    rejectRestore(
+      replace(VALID_RESTORE, "worlds/alpha.dat", 'worlds/$invalidScalar'),
+      "plan.path.unicode",
+      "$.effects[0].target.relativePath",
+      "invalid Unicode scalar sequence"
+    );
+    rejectRestore(
+      replace(VALID_RESTORE, "worlds/alpha.dat", 'worlds/${repeatText("a", 256)}'),
+      "plan.path.segment-length",
+      "$.effects[0].target.relativePath",
+      "overlong UTF-16 segment"
+    );
+    rejectRestore(
+      replace(VALID_RESTORE, "worlds/alpha.dat", 'worlds/${repeatText("é", 128)}'),
+      "plan.path.segment-length",
+      "$.effects[0].target.relativePath",
+      "overlong UTF-8 segment"
+    );
+    rejectRestore(
+      replace(VALID_RESTORE, "worlds/alpha.dat", repeatSegments("item", 129)),
+      "plan.path.segment-count",
+      "$.effects[0].target.relativePath",
+      "too many path segments"
+    );
+    final excessPatterns = [for (_ in 0...257) "worlds/**"];
+    rejectBackup(
+      replace(VALID_BACKUP, '["worlds/**"]', haxe.Json.stringify(excessPatterns)),
+      "plan.glob.pattern-count",
+      "$.effects[0].includes",
+      "too many include patterns"
+    );
+    rejectBackup(
+      replace(VALID_BACKUP, '"excludes":["worlds/cache/*"]',
+        '"excludes":${haxe.Json.stringify(excessPatterns)}'),
+      "plan.glob.pattern-count",
+      "$.effects[0].excludes",
+      "too many exclude patterns"
+    );
+    rejectBackup(
+      replace(VALID_BACKUP, "worlds/**", repeatSegments("item", 128) + "/**"),
+      "plan.path.segment-count",
+      "$.effects[0].includes[0]",
+      "too many glob segments"
+    );
+    final largePattern = repeatSegments("item", 124) + "/**";
+    final excessPatternSegments = [for (_ in 0...33) largePattern];
+    rejectBackup(
+      replace(VALID_BACKUP, '["worlds/**"]', haxe.Json.stringify(excessPatternSegments)),
+      "plan.glob.total-segments",
+      "$.effects[0]",
+      "too many total pattern segments"
+    );
+    requireRestore(PluginAuthorityPlanCodec.decodeRestorePlan(
+      replace(VALID_RESTORE, "worlds/alpha.dat", "worlds/é.dat")
+    ));
 
     for (forbidden in ["operationId", "nativePath", "file://", "AWS_SECRET_ACCESS_KEY"])
       assert(encodedBackup.indexOf(forbidden) < 0, 'backup plan leaked forbidden authority text "$forbidden"');
@@ -210,6 +273,20 @@ class PluginAuthorityPlanTest {
 
   static function replace(source:String, before:String, after:String):String
     return StringTools.replace(source, before, after);
+
+  static function repeatText(value:String, count:Int):String {
+    final values = new Array<String>();
+    for (_ in 0...count)
+      values.push(value);
+    return values.join("");
+  }
+
+  static function repeatSegments(value:String, count:Int):String {
+    final values = new Array<String>();
+    for (_ in 0...count)
+      values.push(value);
+    return values.join("/");
+  }
 
   static function fail<T>(message:String):T
     throw message;

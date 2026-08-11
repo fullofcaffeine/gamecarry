@@ -60,10 +60,14 @@ execution. Trusted policy receives the exact plan digest, requirement IDs, and
 effect IDs before any session opens.
 
 If policy approves the request, the host opens a capability-specific session for
-each requirement. A read session can only enumerate or read the frozen effects.
-A write session can only publish the frozen effect. A process session can only
-observe the frozen process identity. The public execution API does not accept
-paths, commands, sessions, or replacement effect data.
+each requirement. Session binding is asynchronous and ordered. The binder does
+not return an execution until every session reports that it is ready.
+
+If a later session rejects the request, the binder closes every earlier session.
+A read session can only enumerate or read the frozen effects. A write session
+can only publish the frozen effect. A process session can only observe the
+frozen process identity. The public execution API does not accept paths,
+commands, sessions, or replacement effect data.
 
 ## What the plan can contain
 
@@ -117,6 +121,21 @@ Paths contain only segments below one logical root. The decoder rejects absolute
 paths, backslashes, empty segments, `.` and `..`, NUL bytes, Windows device
 aliases, alternate data-stream syntax, and trailing dot or space aliases.
 
+Each literal segment must contain valid Unicode scalar values in NFC form. The
+decoder preserves exact case. It does not fold uppercase and lowercase names.
+
+The contract also has these fixed admission limits:
+
+- 255 UTF-8 bytes in one literal segment;
+- 255 UTF-16 code units in one literal segment;
+- 128 segments in one path or glob;
+- 256 include patterns;
+- 256 exclude patterns; and
+- 4,096 total include and exclude segments in one enumeration effect.
+
+The native adapter must apply the same Unicode and length rules to stored names.
+It must reject normalization collisions and wrong-case matches.
+
 Globs use a small grammar:
 
 - a literal segment, such as `worlds`;
@@ -133,7 +152,18 @@ handle-relative traversal and platform-specific alias checks.
 
 ## Current platform reports
 
-The engine records three explicit fail-closed reports:
+The engine records three explicit fail-closed reports. Report version 2 uses a
+closed state for each capability:
+
+```text
+Unsupported(reason)
+Supported(profileId)
+```
+
+The profile ID names one exact operating system and filesystem guarantee. It
+does not mean that all hosts on that operating system are supported.
+
+The current reports are:
 
 - Node storage handles complete bundle objects in one selected directory. It
   does not recursively execute plugin rules.
@@ -173,8 +203,11 @@ same label, each one still runs only its own frozen effect. A completed effect
 cannot run again.
 
 Cancellation does not imply rollback or success. A running session receives a
-cancellation request, and its eventual result determines the receipt. If the
-host cannot prove the outcome, the receipt says `uncertain`.
+cancellation request. If cancellation arrives before receipt settlement, a later
+observed host result becomes `uncertain` and loses its evidence digest.
+
+If the effect settles first, its observed receipt remains valid. A later
+cancellation cannot change that finished receipt.
 
 JSON inspection of a bound execution includes only its execution ID and plan
 digest. It excludes plans and sessions, and no API can use that record to

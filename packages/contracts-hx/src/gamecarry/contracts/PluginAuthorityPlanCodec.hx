@@ -114,6 +114,12 @@ private enum RequirementShape {
   ProcessIdentity(identity:ProcessIdentityId);
 }
 
+/** Exact JavaScript string operation used at the untrusted text boundary. */
+@:native("String.prototype.normalize")
+private extern class NativeUnicodeNormalization {
+  public static function call(value:String, form:String):String;
+}
+
 /**
  * Strict codec for plans that can later request host effects.
  *
@@ -132,6 +138,11 @@ class PluginAuthorityPlanCodec {
   static final PACKAGE_CATALOG_IDS:Array<String> = [];
   static final PROCESS_CATALOG_IDS = ["synthetic-game"];
   static inline final MAX_UNSIGNED_64 = "18446744073709551615";
+  static inline final MAX_PATH_SEGMENTS = 128;
+  static inline final MAX_GLOB_PATTERNS = 256;
+  static inline final MAX_TOTAL_PATTERN_SEGMENTS = 4096;
+  static inline final MAX_SEGMENT_UTF8_BYTES = 255;
+  static inline final MAX_SEGMENT_UTF16_UNITS = 255;
 
   public static function decodeBackupPlan(json:String):ContractDecodeResult<BackupPlanV2>
     return decode(json, readBackupPlan);
@@ -332,15 +343,24 @@ class PluginAuthorityPlanCodec {
       "effectId", "kind", "requirementId", "rootId", "includes", "excludes", "limits"
     ]);
     exactStringField(exact, "kind", path, "enumerateTree");
-    final includes = arrayField(exact, "includes", path, readGlob);
+    final includes = limitedArrayField(exact, "includes", path, MAX_GLOB_PATTERNS, readGlob);
     if (includes.length == 0)
       reject("plan.includes.empty", '$path.includes', "At least one contained include is required.");
+    final excludes = limitedArrayField(exact, "excludes", path, MAX_GLOB_PATTERNS, readGlob);
+    var patternSegments = 0;
+    for (glob in includes)
+      patternSegments += glob.segments.length;
+    for (glob in excludes)
+      patternSegments += glob.segments.length;
+    if (patternSegments > MAX_TOTAL_PATTERN_SEGMENTS)
+      reject("plan.glob.total-segments", path,
+        'The include and exclude patterns exceed $MAX_TOTAL_PATTERN_SEGMENTS total segments.');
     return {
       effectId: EffectId.validated(identifierField(exact, "effectId", path)),
       requirementId: GrantRequirementId.validated(identifierField(exact, "requirementId", path)),
       rootId: LogicalRootId.validated(identifierField(exact, "rootId", path)),
       includes: includes,
-      excludes: arrayField(exact, "excludes", path, readGlob),
+      excludes: excludes,
       limits: readLimits(required(exact, "limits", path), '$path.limits')
     };
   }
@@ -476,6 +496,9 @@ class PluginAuthorityPlanCodec {
     if (StringTools.startsWith(value, "/") || ~/^[A-Za-z]:/.match(value) || StringTools.startsWith(value, "//"))
       reject("plan.path.absolute", path, "A path must be relative to its logical root.");
     final segments = value.split("/");
+    if (segments.length > MAX_PATH_SEGMENTS)
+      reject("plan.path.segment-count", path,
+        'A path or glob must contain at most $MAX_PATH_SEGMENTS segments.');
     for (segment in segments)
       if (segment.length == 0 || segment == "." || segment == "..")
         reject("plan.path.traversal", path, "A path must not contain empty, current, or parent segments.");
@@ -483,6 +506,12 @@ class PluginAuthorityPlanCodec {
   }
 
   static function admitLiteralSegment(value:String, path:String):PathSegment {
+    final utf8Bytes = validUnicodeUtf8Bytes(value, path);
+    if (value.length > MAX_SEGMENT_UTF16_UNITS || utf8Bytes > MAX_SEGMENT_UTF8_BYTES)
+      reject("plan.path.segment-length", path,
+        "A path segment exceeds the UTF-8 or UTF-16 length limit.");
+    if (NativeUnicodeNormalization.call(value, "NFC") != value)
+      reject("plan.path.normalization", path, "A path segment must use Unicode NFC.");
     if (value.indexOf(":") >= 0)
       reject("plan.path.alternate-stream", path, "A path segment must not contain a colon.");
     if (StringTools.endsWith(value, ".") || StringTools.endsWith(value, " "))
@@ -490,6 +519,31 @@ class PluginAuthorityPlanCodec {
     if (WINDOWS_DEVICE.match(value))
       reject("plan.path.device-name", path, "A path segment must not use a Windows device name.");
     return PathSegment.validated(value);
+  }
+
+  static function validUnicodeUtf8Bytes(value:String, path:String):Int {
+    var utf8Bytes = 0;
+    var index = 0;
+    while (index < value.length) {
+      final first = value.charCodeAt(index);
+      if (first == null)
+        return reject("plan.path.unicode", path, "A path segment contains invalid Unicode.");
+      if (first >= 0xD800 && first <= 0xDBFF) {
+        if (index + 1 >= value.length)
+          return reject("plan.path.unicode", path, "A path segment contains invalid Unicode.");
+        final second = value.charCodeAt(index + 1);
+        if (second == null || second < 0xDC00 || second > 0xDFFF)
+          return reject("plan.path.unicode", path, "A path segment contains invalid Unicode.");
+        utf8Bytes += 4;
+        index += 2;
+      } else {
+        if (first >= 0xDC00 && first <= 0xDFFF)
+          return reject("plan.path.unicode", path, "A path segment contains invalid Unicode.");
+        utf8Bytes += first <= 0x7F ? 1 : first <= 0x7FF ? 2 : 3;
+        index++;
+      }
+    }
+    return utf8Bytes;
   }
 
   static function validateBackupPlan(plan:BackupPlanV2, path:String):Void {
@@ -838,6 +892,21 @@ class PluginAuthorityPlanCodec {
       return reject("field.array", '$path.$name', "Expected an array.");
     if (source.length > 10000)
       reject("field.array", '$path.$name', "The array exceeds the item limit.");
+    final result:Array<T> = [];
+    for (index in 0...source.length)
+      result.push(reader(source.get(index), '$path.$name[$index]'));
+    return result;
+  }
+
+  static function limitedArrayField<T>(object:UnknownRecord, name:String, path:String,
+      maximum:Int, reader:Unknown->String->T):Array<T> {
+    final value = required(object, name, path);
+    final source = UnknownNarrow.array(value);
+    if (source == null)
+      return reject("field.array", '$path.$name', "Expected an array.");
+    if (source.length > maximum)
+      reject("plan.glob.pattern-count", '$path.$name',
+        'The array must contain at most $maximum patterns.');
     final result:Array<T> = [];
     for (index in 0...source.length)
       result.push(reader(source.get(index), '$path.$name[$index]'));
