@@ -44,6 +44,18 @@ Run the desktop shell with:
 pnpm dev:desktop
 ```
 
+The Expo development-build shell lives in
+[`apps/mobile`](apps/mobile/README.md). It uses generated Android and iOS
+projects rather than committed native folders. The current screen is a small
+host smoke test; the next mobile slice replaces product UI composition with
+Haxe-authored React Native output.
+
+Start its Metro server for an installed GameCarry development build with:
+
+```sh
+pnpm dev:mobile
+```
+
 The separate public landing proof lives in
 [`apps/web-landing`](apps/web-landing/README.md). Haxe-authored React is
 rendered to useful static HTML during the build, while the browser hydrates only
@@ -178,23 +190,25 @@ The dependency flow is:
 1. fix and test the issue on a focused fork branch;
 2. open a newcomer-friendly pull request against the maintained fork;
 3. merge only after checking the exact dependency release GameCarry uses;
-4. pin the merge commit through Lix;
+4. pin the merge commit through the package's native lock mechanism;
 5. regenerate strict TypeScript and run the relevant runtime checks.
 
 The current forks retain the published package versions while adding one focused
 compatibility change to each exact release line:
 
-| Package            | Maintained PR                                                                                                        | Pinned merge                               | Purpose                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `hxnodejs 10.0.0`  | [fullofcaffeine/hxnodejs#1](https://github.com/fullofcaffeine/hxnodejs/pull/1)                                       | `8559bddc6182c8515c03593f9cbeddb0efdbc390` | Detect stdin EOF from Node's zero-byte read result.           |
-| `tink_chunk 0.4.0` | [#2](https://github.com/fullofcaffeine/tink_chunk/pull/2), [#3](https://github.com/fullofcaffeine/tink_chunk/pull/3) | `cf756d57df1fd92734edfda7989324b3d6cf5bd1` | Provide typed zero-copy Node buffers and byte storage.        |
-| `tink_core 2.1.1`  | [#1](https://github.com/fullofcaffeine/tink_core/pull/1), [#2](https://github.com/fullofcaffeine/tink_core/pull/2)   | `b22c10614d0450b16b30bdc2727f268cfbd527af` | Give the dead Signal singleton one compatible API owner.      |
-| `tink_io 0.9.0`    | [#2](https://github.com/fullofcaffeine/tink_io/pull/2), [#3](https://github.com/fullofcaffeine/tink_io/pull/3)       | `6004cfe12d0f66d28487c1264732af5b52a1f981` | Use typed buffers and validate browser `ArrayBuffer` results. |
-| `tink_cli 0.5.1`   | [fullofcaffeine/tink_cli#2](https://github.com/fullofcaffeine/tink_cli/pull/2)                                       | `fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc` | Use the typed Node standard-input stream.                     |
+| Package            | Maintained PR                                                                                                                                         | Pinned merge                               | Purpose                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------- |
+| `hxnodejs 10.0.0`  | [fullofcaffeine/hxnodejs#1](https://github.com/fullofcaffeine/hxnodejs/pull/1)                                                                        | `8559bddc6182c8515c03593f9cbeddb0efdbc390` | Detect stdin EOF from Node's zero-byte read result.                        |
+| `image-size 2.0.2` | [security fix #1](https://github.com/fullofcaffeine/image-size/pull/1), [script-free package #2](https://github.com/fullofcaffeine/image-size/pull/2) | `583f05025cb68a8f9f12f118a632ad1482b5b37c` | Stop zero-length ICNS, JXL, and HEIF parser loops without install scripts. |
+| `tink_chunk 0.4.0` | [#2](https://github.com/fullofcaffeine/tink_chunk/pull/2), [#3](https://github.com/fullofcaffeine/tink_chunk/pull/3)                                  | `cf756d57df1fd92734edfda7989324b3d6cf5bd1` | Provide typed zero-copy Node buffers and byte storage.                     |
+| `tink_core 2.1.1`  | [#1](https://github.com/fullofcaffeine/tink_core/pull/1), [#2](https://github.com/fullofcaffeine/tink_core/pull/2)                                    | `b22c10614d0450b16b30bdc2727f268cfbd527af` | Give the dead Signal singleton one compatible API owner.                   |
+| `tink_io 0.9.0`    | [#2](https://github.com/fullofcaffeine/tink_io/pull/2), [#3](https://github.com/fullofcaffeine/tink_io/pull/3)                                        | `6004cfe12d0f66d28487c1264732af5b52a1f981` | Use typed buffers and validate browser `ArrayBuffer` results.              |
+| `tink_cli 0.5.1`   | [fullofcaffeine/tink_cli#2](https://github.com/fullofcaffeine/tink_cli/pull/2)                                                                        | `fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc` | Use the typed Node standard-input stream.                                  |
 
-`config/toolchain.json` and `pnpm toolchain:check` verify these repositories,
+`config/toolchain.json` and `pnpm toolchain:check` verify the Haxe repositories,
 versions, and merge commits. The Lix descriptors under `haxe_libraries/` are the
-actual compiler inputs.
+actual compiler inputs. The root pnpm override and frozen `pnpm-lock.yaml` pin
+the exact `image-size` fork commit for Metro.
 
 Do not re-run `bd init` in an existing clone. The `.beads/issues.jsonl` file is
 an optional export, not the operational database or a sufficient backup.

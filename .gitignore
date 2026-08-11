@@ -35,3 +35,8 @@ test-results/
 .audit/
 .gamecarry/
 .genes/
+
+# Expo Continuous Native Generation output. The app config owns these trees.
+/apps/mobile/.expo/
+/apps/mobile/android/
+/apps/mobile/ios/

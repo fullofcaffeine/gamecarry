@@ -25,6 +25,8 @@
 - [Haxe-authored React application shell](../apps/web-react-proof/README.md) —
   the responsive desktop/mobile reference composition from checked Haxe through
   strict Genes TSX to real Chromium interactions.
+- [Expo mobile development shell](../apps/mobile/README.md) — the native
+  development-build and generated-project boundary for the mobile handoff app.
 - [Static Haxe-authored React landing](../apps/web-landing/README.md) — useful
   build-time HTML plus one client-hydrated island, without an always-on server.
 - [Beads planning-handle map](beads-handle-map.md) — stable PRD handles mapped

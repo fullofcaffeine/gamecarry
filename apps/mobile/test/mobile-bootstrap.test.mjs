@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const appRoot = fileURLToPath(new URL('../', import.meta.url));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const pnpm = process.env.npm_execpath;
+
+assert(pnpm, 'npm_execpath must identify the reviewed pnpm executable.');
+
+function run(args) {
+  execFileSync(process.execPath, [pnpm, ...args], {
+    cwd: appRoot,
+    env: { ...process.env, CI: '1' },
+    stdio: 'inherit',
+  });
+}
+
+async function filesUnder(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+
+  for (const entry of entries) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...(await filesUnder(absolute)));
+    else if (entry.isFile()) files.push(absolute);
+  }
+
+  return files;
+}
+
+async function nativeDigest() {
+  const records = [];
+
+  for (const platform of ['android', 'ios']) {
+    const directory = path.join(appRoot, platform);
+    for (const absolute of await filesUnder(directory)) {
+      const rawContents = await readFile(absolute);
+      const metadata = await stat(absolute);
+      const relative = path
+        .relative(appRoot, absolute)
+        .replaceAll(path.sep, '/');
+      let contents = rawContents;
+
+      if (relative === 'ios/GameCarry.xcodeproj/project.pbxproj') {
+        const source = rawContents.toString('utf8');
+        const buildPhase =
+          /[A-F0-9]{24}(?= \/\* \[Expo Dev Launcher\] Strip Local Network Keys for Release \*\/)/g;
+        const occurrences = source.match(buildPhase) ?? [];
+        assert.equal(
+          occurrences.length,
+          2,
+          'Expo Dev Client build-phase identity changed unexpectedly.',
+        );
+        contents = Buffer.from(
+          source.replaceAll(buildPhase, 'EXPODEVCLIENTBUILDID0000'),
+        );
+      }
+
+      records.push({
+        path: relative,
+        bytes: metadata.size,
+        sha256: createHash('sha256').update(contents).digest('hex'),
+      });
+    }
+  }
+
+  records.sort((left, right) => left.path.localeCompare(right.path, 'en'));
+  return createHash('sha256').update(JSON.stringify(records)).digest('hex');
+}
+
+run(['exec', 'tsc', '--noEmit']);
+run(['exec', 'expo', 'config', '--type', 'public']);
+
+await rm(path.join(appRoot, 'android'), { force: true, recursive: true });
+await rm(path.join(appRoot, 'ios'), { force: true, recursive: true });
+
+try {
+  run(['exec', 'expo', 'prebuild', '--clean', '--no-install']);
+  const first = await nativeDigest();
+
+  run(['exec', 'expo', 'prebuild', '--clean', '--no-install']);
+  const second = await nativeDigest();
+
+  assert.equal(
+    second,
+    first,
+    'Clean Expo prebuild output is not deterministic.',
+  );
+
+  const gradleProperties = await readFile(
+    path.join(appRoot, 'android', 'gradle.properties'),
+    'utf8',
+  );
+  const podfileProperties = await readFile(
+    path.join(appRoot, 'ios', 'Podfile.properties.json'),
+    'utf8',
+  );
+
+  assert.match(gradleProperties, /newArchEnabled=true/);
+  assert.match(podfileProperties, /"ios\.deploymentTarget": "16\.4"/);
+  process.stdout.write(
+    `Verified deterministic Expo native projects (${first}).\n`,
+  );
+} finally {
+  await rm(path.join(appRoot, 'android'), { force: true, recursive: true });
+  await rm(path.join(appRoot, 'ios'), { force: true, recursive: true });
+}
+
+const rootPackage = JSON.parse(
+  await readFile(path.join(root, 'package.json'), 'utf8'),
+);
+assert.equal(
+  rootPackage.scripts['dev:mobile'],
+  'pnpm --filter @gamecarry/mobile start',
+);

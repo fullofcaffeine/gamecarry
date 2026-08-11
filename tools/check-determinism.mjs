@@ -40,6 +40,7 @@ const outputs = [
   'apps/web-react-proof/dist',
   'apps/desktop/src-gen',
   'apps/desktop/dist-electron',
+  'apps/mobile/dist',
   'apps/web-landing/src-gen',
   'apps/web-landing/dist-server',
   'apps/web-landing/.site',
