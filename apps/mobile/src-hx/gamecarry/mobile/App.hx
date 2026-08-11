@@ -2,8 +2,13 @@ package gamecarry.mobile;
 
 import expohx.document.DocumentTypes.DocumentSelectionResult;
 import expohx.document.ExpoDocuments.official;
+import gamecarry.mobile.handoff.MobileHandoffWorkflow;
+import gamecarry.mobile.handoff.MobileHandoffWorkflow.MobileHandoffEvent;
+import gamecarry.mobile.handoff.MobileHandoffWorkflow.MobileHandoffState;
+import gamecarry.mobile.handoff.MobileHandoffWorkflow.SelectionOutcome;
 import genes.react.Element;
 import genes.react.JSX.*;
+import genes.react.React.useRef;
 import genes.react.React.useState;
 import reactnativehx.Accessibility.AccessibilityRole;
 import reactnativehx.Pressable in NativePressable;
@@ -39,7 +44,8 @@ typedef MobileStyles = {
  */
 @:genes.reactComponent
 function App():Element {
-  final guidance = useState("No backup selected.");
+  final handoff = useState(MobileHandoffWorkflow.initial());
+  final operationSequence = useRef(0);
 
   final action:ViewStyle = {
     alignItems: FlexAlignment.Center,
@@ -119,21 +125,32 @@ function App():Element {
   });
 
   function selectBackup(_event:PressEvent):Void {
-    guidance.set("Opening the device document picker…");
+    final operationId = operationSequence.current == null
+      ? 1
+      : operationSequence.current + 1;
+    operationSequence.current = operationId;
+    handoff.update(current -> MobileHandoffWorkflow.reduce(
+      current,
+      BeginSelection(operationId)
+    ));
     official().select({
       mimeTypes: ["application/octet-stream", "application/zip"],
       maximumBytes: 9007199254740991.0
     }).then(result -> {
-      guidance.set(switch result {
+      final outcome:SelectionOutcome = switch result {
         case Selected(selected):
-          'Selected ${selected.name} (${selected.sizeBytes} bytes). Verification has not run yet.';
-        case Cancelled:
-          "Selection cancelled. No backup was opened.";
-        case Invalid(_):
-          "The selected file could not be admitted safely.";
-        case NativeFailure(_):
-          "The device could not copy the selected file.";
-      });
+          SelectionSucceeded({
+            name: selected.name,
+            sizeBytes: selected.sizeBytes
+          });
+        case Cancelled: SelectionCancelled;
+        case Invalid(_): SelectionRejected;
+        case NativeFailure(_): SelectionUnavailable;
+      };
+      handoff.update(current -> MobileHandoffWorkflow.reduce(
+        current,
+        FinishSelection(operationId, outcome)
+      ));
     });
   }
 
@@ -166,7 +183,7 @@ function App():Element {
       <NativeText style={styles.actionLabel}>Choose a backup</NativeText>
     </NativePressable>
     <NativeText accessibilityRole={AccessibilityRole.Text} style={styles.status}>
-      {guidance.value}
+      {MobileHandoffWorkflow.message(handoff.value)}
     </NativeText>
   </NativeView>;
 }

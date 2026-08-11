@@ -88,6 +88,13 @@ const generatedApp = await readFile(
   path.join(appRoot, 'src-gen/gamecarry/mobile/App.tsx'),
   'utf8',
 );
+const generatedWorkflow = await readFile(
+  path.join(
+    appRoot,
+    'src-gen/gamecarry/mobile/handoff/MobileHandoffWorkflow.tsx',
+  ),
+  'utf8',
+);
 const generatedDocumentHost = await readFile(
   path.join(appRoot, 'src-gen/expohx/document/OfficialExpoDocumentHost.tsx'),
   'utf8',
@@ -112,13 +119,17 @@ assert.match(generatedApp, /export function App\(\): JSX\.Element/);
 assert.match(generatedApp, /accessibilityRole="header"/);
 assert.match(generatedApp, /accessibilityRole="button"/);
 assert.match(generatedApp, /testID="choose-backup"/);
-assert.match(generatedApp, /import \{useState\} from "react"/);
 assert.match(
   generatedDocumentHost,
   /import \{getDocumentAsync\} from "expo-document-picker"/,
 );
 assert.match(generatedDocumentCapability, /"copyToCacheDirectory": true/);
-assert.match(generatedApp, /Verification has not run yet/);
+assert.match(generatedApp, /MobileHandoffWorkflow\.reduce/);
+assert.match(generatedApp, /import \{useState, useRef\} from "react"/);
+assert.match(generatedApp, /operationSequence\.current = operationId/);
+assert.match(generatedWorkflow, /Verification has not run yet/);
+assert.match(generatedWorkflow, /HandoffAcceptedImportUnconfirmed/);
+assert.match(generatedWorkflow, /Import is not confirmed/);
 assert.match(babelConfiguration, /allowDeclareFields: true/);
 assert.doesNotMatch(
   babelConfiguration,
@@ -128,6 +139,18 @@ assert.doesNotMatch(
 assert.doesNotMatch(
   generatedApp,
   /\bany\b|\bDynamic\b|unsafeCast|react-dom|document\./,
+);
+const workflowNarrowingCasts = [
+  ...generatedWorkflow.matchAll(/Register\.unsafeCast<([^>]+)>/g),
+].map((match) => match[1]);
+assert.deepEqual(workflowNarrowingCasts, [
+  'MobileHandoffState.Selecting',
+  'MobileHandoffState.Verifying',
+  'MobileHandoffState.HandingOff',
+]);
+assert.doesNotMatch(
+  generatedWorkflow.replaceAll(/Register\.unsafeCast<[^>]+>/g, ''),
+  /\bany\b|\bDynamic\b|unsafeCast|Reflect\.|Syntax\.code/,
 );
 
 await rm(path.join(appRoot, 'android'), { force: true, recursive: true });

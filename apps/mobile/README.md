@@ -96,6 +96,31 @@ These packages remain private until stable use or a second real consumer proves
 their APIs. Their neutral namespaces and focused tests keep later extraction
 mechanical. Electron and Expo do not share one artificial host abstraction.
 
+## Truthful workflow state
+
+The visible status is derived from
+`gamecarry.mobile.handoff.MobileHandoffWorkflow`. This product-owned Haxe state
+machine keeps document selection, bundle verification, native handoff, and
+confirmed import as separate claims. For example, a successful document-picker
+request produces `SelectedUnverified`; it cannot produce `VerifiedReady`.
+
+Each asynchronous operation has a local operation ID. The reducer accepts a
+result only while the matching operation is active. If the user starts a newer
+selection before an older native result returns, the old result cannot replace
+the newer state. The reducer already names later verification and handoff
+states, but this slice does not implement those effects. Real device evidence
+remains a separate requirement.
+
+The Haxe state is a parameterized enum, so invalid phase-and-payload
+combinations cannot be constructed. Genes currently emits one exact
+`Register.unsafeCast` when it reads the operation ID from each active enum
+variant (`Selecting`, `Verifying`, and `HandingOff`). These three helpers only
+narrow a value after its generated enum tag check; they do not admit untrusted
+data or change the runtime value. The output test allows those exact three types
+and rejects every other cast, `Dynamic`, `any`, reflection, or raw target
+injection. A generic Genes improvement can remove the helpers later without
+changing this product state model.
+
 [expo-sdk]: https://docs.expo.dev/versions/latest/
 [expo-dev-build]: https://docs.expo.dev/develop/development-builds/introduction/
 [expo-cng]: https://docs.expo.dev/workflow/overview/

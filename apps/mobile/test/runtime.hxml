@@ -1,0 +1,5 @@
+-cp src-hx
+-cp test
+-main gamecarry.mobile.handoff.test.MobileHandoffWorkflowMain
+-js runtime-gen/mobile-handoff-workflow.js
+-D analyzer-optimize

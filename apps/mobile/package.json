@@ -12,7 +12,7 @@
     "ios": "pnpm build:haxe && expo run:ios",
     "native:generate": "expo prebuild --clean --no-install",
     "start": "pnpm build:haxe && expo start --dev-client",
-    "test": "node test/mobile-bootstrap.test.mjs",
+    "test": "haxe test/runtime.hxml && node runtime-gen/mobile-handoff-workflow.js && node test/mobile-bootstrap.test.mjs",
     "typecheck": "pnpm build:haxe && tsc --noEmit"
   },
   "dependencies": {
