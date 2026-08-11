@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const fixtures = [
+  ['ConstructExecution', /Cannot access private constructor/],
+  ['ForgeExecutionId', /Cannot access private constructor/],
+  ['ReadPrivateSession', /Cannot access private field sessions/],
+  ['ReplaceEffectPayload', /Too many arguments/],
+];
+
+for (const [name, expected] of fixtures) {
+  const output = join(tmpdir(), `gamecarry-engine-negative-${name}.js`);
+  const result = spawnSync(
+    'haxe',
+    [
+      '-lib',
+      'genes-ts',
+      '-lib',
+      'tink_core',
+      '-cp',
+      '../contracts-hx/src',
+      '-cp',
+      'src',
+      '-cp',
+      'test-negative',
+      '--main',
+      `gamecarry.engine.plugin.negative.${name}`,
+      '-js',
+      output,
+      '-D',
+      'genes.ts',
+    ],
+    { cwd: new URL('../', import.meta.url), encoding: 'utf8' },
+  );
+
+  assert.notEqual(result.status, 0, `${name} unexpectedly compiled`);
+  assert.match(
+    result.stderr,
+    expected,
+    `${name} failed for an unexpected reason`,
+  );
+}
+
+console.log(
+  'Haxe rejects forged executions, private-session access, and replacement effect payloads',
+);

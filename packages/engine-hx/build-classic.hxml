@@ -1,0 +1,11 @@
+-lib genes-ts
+-lib tink_core
+-cp ../contracts-hx/src
+-cp src
+-cp test
+--main gamecarry.engine.plugin.test.Main
+
+# The same authority state machine must behave identically without the typed
+# TypeScript projection.
+-js classic-gen/index.js
+-debug

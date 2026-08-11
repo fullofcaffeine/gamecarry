@@ -14,6 +14,9 @@ const lockDirectory = path.join(root, '.gamecarry', 'determinism.lock');
 const outputs = [
   'packages/contracts-hx/src-gen',
   'packages/contracts-hx/dist',
+  'packages/engine-hx/src-gen',
+  'packages/engine-hx/classic-gen',
+  'packages/engine-hx/dist',
   'packages/cloud-core-hx/src-gen',
   'packages/cloud-core-hx/dist',
   'packages/storage-dropbox-hx/src-gen',

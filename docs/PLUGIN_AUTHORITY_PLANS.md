@@ -50,9 +50,20 @@ The plan can then refer to that requirement from one exact effect:
 }
 ```
 
-Neither object contains the resolved user directory. A future binder resolves
-the known-folder request after approval. It keeps the result in private memory
-for one execution attempt.
+Neither object contains the resolved user directory. `HostGrantBinder` resolves
+the known-folder request after exact approval. It keeps the result in private
+memory for one execution attempt.
+
+The binder first encodes and decodes the supplied typed plan. This step creates
+a strict snapshot, so later changes to the caller's arrays cannot change the
+execution. Trusted policy receives the exact plan digest, requirement IDs, and
+effect IDs before any session opens.
+
+If policy approves the request, the host opens a capability-specific session for
+each requirement. A read session can only enumerate or read the frozen effects.
+A write session can only publish the frozen effect. A process session can only
+observe the frozen process identity. The public execution API does not accept
+paths, commands, sessions, or replacement effect data.
 
 ## What the plan can contain
 
@@ -135,6 +146,19 @@ values cannot become requirements, effects, catalog IDs, or execution input.
 The codec produces a SHA-256 digest from its deterministic plan encoding. The
 digest identifies the plan that was reviewed. It does not grant authority.
 
-The later execution layer will add a new execution ID for each attempt. It will
-bind the approved plan digest, private sessions, effect receipts, and final
-outcome. Reusing a plan does not reuse a live grant.
+The execution layer adds a new execution ID for each attempt. It binds the
+approved plan digest, private sessions, and effect receipts. Reusing a plan does
+not reuse a live grant.
+
+An effect ID is only a label inside one bound execution. A label from another
+execution cannot carry another payload or session. If both executions use the
+same label, each one still runs only its own frozen effect. A completed effect
+cannot run again.
+
+Cancellation does not imply rollback or success. A running session receives a
+cancellation request, and its eventual result determines the receipt. If the
+host cannot prove the outcome, the receipt says `uncertain`.
+
+JSON inspection of a bound execution includes only its execution ID and plan
+digest. It excludes plans and sessions, and no API can use that record to
+recreate an execution.

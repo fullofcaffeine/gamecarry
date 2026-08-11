@@ -190,12 +190,14 @@ This security change will use one focused PR with three reviewable commits.
 
 ### Commit 2: request-local authority and evidence
 
-- Add `ValidatedPlan` with validator-only construction.
+- Create a private strict plan snapshot by encoding and decoding before
+  approval.
 - Add exact approval binding to the plan digest and requirements.
 - Add private `BoundExecution` creation through `HostGrantBinder`.
 - Add capability-specific session ports.
 - Add one-execution lifecycle, cancellation, close, and replay rejection.
 - Add effect-level receipts and redacted diagnostics.
+- Validate evidence digests and convert thrown host failures to `uncertain`.
 
 ### Commit 3: fail-closed platform conformance
 

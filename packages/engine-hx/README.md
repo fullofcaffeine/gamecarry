@@ -1,0 +1,73 @@
+# GameCarry engine (Haxe)
+
+This package owns effect-free backup and restore coordination. The first slice
+binds a validated plugin plan to private host sessions. It does not read files,
+write files, inspect processes, or resolve native paths.
+
+## Why this boundary exists
+
+A plugin plan can say: “read the logical save root.” It must not carry a path
+such as `C:\\Users\\...`, a file handle, a shell command, or a callback. Those
+values would let durable plugin data become host authority.
+
+`HostGrantBinder` keeps the two concepts separate:
+
+1. The strict contract codec creates a deterministic plan with logical
+   requirements and exact effects.
+2. Trusted host policy approves the exact plan digest, requirement IDs, and
+   effect IDs.
+3. A trusted session factory resolves each approved requirement to one narrow,
+   request-local session.
+4. `BoundExecution` stores those sessions privately. A caller can only select an
+   effect that already exists in the frozen plan.
+
+For example, this is allowed:
+
+```haxe
+switch execution.execute(execution.effectIds()[0]) {
+  case Started(receipt): receipt.handle(showReceipt);
+  case Rejected(problem): showProblem(problem);
+}
+```
+
+There is intentionally no API such as:
+
+```haxe
+execution.readPath("/some/path");
+execution.runCommand("anything");
+execution.execute(effectId, replacementPayload);
+```
+
+The effect ID is only a selector inside one `BoundExecution`. It is not a
+portable grant. An ID from another execution cannot substitute new effect data,
+and a completed effect cannot run again.
+
+JSON inspection returns only a non-replayable execution reference with the
+execution ID and plan digest. It excludes the frozen plan and every host
+session. No API accepts that inspection record to recreate an execution.
+
+## Receipt meaning
+
+An effect receipt reports what one narrow session observed. It binds the
+execution ID, plan digest, and effect ID. It also records whether cancellation
+was requested. Evidence uses a validated SHA-256 identity. Closed problem kinds
+cannot carry a native path, credential, or raw host error.
+
+`observed` does not mean that a complete backup or restore is verified. A later
+engine state machine must validate all required artifacts and observations
+before it makes that larger claim.
+
+`close()` attempts every private session once. Its result reports uncertainty if
+any session throws while closing. A later call does not repeat the close and
+returns the same close status.
+
+## Current limit
+
+This package defines and tests the authority lifecycle with fake sessions only.
+Native adapters must report `unsupported` until they can prove the required
+containment on each platform.
+
+Downloaded plugins are declarative data and never execute as JavaScript. Code
+that imports generated engine internals is part of the trusted host. Haxe
+privacy and typed ports define the supported API; they are not a JavaScript
+sandbox for hostile executable plugins.
