@@ -80,29 +80,29 @@ class HostGrantBinder {
     this.executionIds = executionIds;
   }
 
-  public function bindBackup(plan:BackupPlanV2):BindExecutionResult {
+  public function bindBackup(plan:BackupPlanV2):Future<BindExecutionResult> {
     final canonical = PluginAuthorityPlanCodec.encodeBackupPlan(plan);
     return switch PluginAuthorityPlanCodec.decodeBackupPlan(canonical) {
       case Rejected(error):
-        Rejected(new ExecutionProblem(PlanInvalid));
+        Future.sync(BindExecutionResult.Rejected(new ExecutionProblem(PlanInvalid)));
       case Decoded(snapshot):
         bind(new FrozenExecutionPlan(PluginAuthorityPlanCodec.backupPlanDigest(snapshot),
           snapshot.grantRequirements, snapshot.effects.map(effect -> FrozenEffect.Backup(effect))));
     };
   }
 
-  public function bindRestore(plan:RestorePlanV2):BindExecutionResult {
+  public function bindRestore(plan:RestorePlanV2):Future<BindExecutionResult> {
     final canonical = PluginAuthorityPlanCodec.encodeRestorePlan(plan);
     return switch PluginAuthorityPlanCodec.decodeRestorePlan(canonical) {
       case Rejected(error):
-        Rejected(new ExecutionProblem(PlanInvalid));
+        Future.sync(BindExecutionResult.Rejected(new ExecutionProblem(PlanInvalid)));
       case Decoded(snapshot):
         bind(new FrozenExecutionPlan(PluginAuthorityPlanCodec.restorePlanDigest(snapshot),
           snapshot.grantRequirements, snapshot.effects.map(effect -> FrozenEffect.Restore(effect))));
     };
   }
 
-  function bind(plan:FrozenExecutionPlan):BindExecutionResult {
+  function bind(plan:FrozenExecutionPlan):Future<BindExecutionResult> {
     final requirementIds = plan.requirements.map(requirementId);
     final effectIds = plan.effects.map(effectId);
     var approval:PluginApprovalDecision;
@@ -113,10 +113,10 @@ class HostGrantBinder {
         effectIds: effectIds.copy()
       });
     } catch (_:haxe.Exception) {
-      return Rejected(new ExecutionProblem(ApprovalRejected));
+      return Future.sync(BindExecutionResult.Rejected(new ExecutionProblem(ApprovalRejected)));
     }
     switch approval {
-      case Rejected(problem): return Rejected(problem);
+      case Rejected(problem): return Future.sync(BindExecutionResult.Rejected(problem));
       case Approved:
     }
 
@@ -124,45 +124,56 @@ class HostGrantBinder {
     try {
       executionIdText = executionIds.issue();
     } catch (_:haxe.Exception) {
-      return Rejected(new ExecutionProblem(ExecutionIdInvalid));
+      return Future.sync(BindExecutionResult.Rejected(new ExecutionProblem(ExecutionIdInvalid)));
     }
     if (!EXECUTION_ID.match(executionIdText))
-      return Rejected(new ExecutionProblem(ExecutionIdInvalid));
+      return Future.sync(BindExecutionResult.Rejected(new ExecutionProblem(ExecutionIdInvalid)));
 
     final opened = new Map<String, BoundSession>();
     final openedList = new Array<PluginSession>();
-    for (requirement in plan.requirements) {
-      final id = requirementId(requirement).value();
-      var binding:SessionAcceptance;
-      try {
-        binding = switch requirement {
-          case FilesystemRead(value):
-            switch sessionFactory.bindFilesystemRead(value) {
-              case Session(session): acceptSession(id, BoundSession.Read(session), session, opened, openedList);
-              case Rejected(problem): Rejected(problem);
-            };
-          case FilesystemWrite(value):
-            switch sessionFactory.bindFilesystemWrite(value) {
-              case Session(session): acceptSession(id, BoundSession.Write(session), session, opened, openedList);
-              case Rejected(problem): Rejected(problem);
-            };
-          case ProcessObserve(value):
-            switch sessionFactory.bindProcessObservation(value) {
-              case Session(session): acceptSession(id, BoundSession.Process(session), session, opened, openedList);
-              case Rejected(problem): Rejected(problem);
-            };
-        };
-      } catch (_:haxe.Exception) {
-        binding = Rejected(new ExecutionProblem(BindingRejected));
-      }
-      switch binding {
-        case Rejected(problem):
-          return Rejected(closeSessions(openedList) ? problem : new ExecutionProblem(HostUncertain));
-        case Accepted:
-      }
-    }
+    return bindNext(plan, ExecutionId.validated(executionIdText), opened, openedList, 0);
+  }
 
-    return Bound(new BoundExecution(ExecutionId.validated(executionIdText), plan, opened, openedList));
+  function bindNext(plan:FrozenExecutionPlan, executionId:ExecutionId,
+      opened:Map<String, BoundSession>, openedList:Array<PluginSession>,
+      index:Int):Future<BindExecutionResult> {
+    if (index >= plan.requirements.length)
+      return Future.sync(Bound(new BoundExecution(executionId, plan, opened, openedList)));
+
+    final requirement = plan.requirements[index];
+    return bindRequirement(requirement, opened, openedList).flatMap(binding -> switch binding {
+      case Rejected(problem):
+        Future.sync(BindExecutionResult.Rejected(
+          closeSessions(openedList) ? problem : new ExecutionProblem(HostUncertain)));
+      case Accepted:
+        bindNext(plan, executionId, opened, openedList, index + 1);
+    });
+  }
+
+  function bindRequirement(requirement:GrantRequirement, opened:Map<String, BoundSession>,
+      openedList:Array<PluginSession>):Future<SessionAcceptance> {
+    final id = requirementId(requirement).value();
+    try {
+      return switch requirement {
+        case FilesystemRead(value):
+          sessionFactory.bindFilesystemRead(value).map(result -> switch result {
+            case Session(session): acceptSession(id, BoundSession.Read(session), session, opened, openedList);
+            case Rejected(problem): SessionAcceptance.Rejected(problem);
+          });
+        case FilesystemWrite(value):
+          sessionFactory.bindFilesystemWrite(value).map(result -> switch result {
+            case Session(session): acceptSession(id, BoundSession.Write(session), session, opened, openedList);
+            case Rejected(problem): SessionAcceptance.Rejected(problem);
+          });
+        case ProcessObserve(value):
+          sessionFactory.bindProcessObservation(value).map(result -> switch result {
+            case Session(session): acceptSession(id, BoundSession.Process(session), session, opened, openedList);
+            case Rejected(problem): SessionAcceptance.Rejected(problem);
+          });
+      };
+    } catch (_:haxe.Exception) {
+      return Future.sync(SessionAcceptance.Rejected(new ExecutionProblem(BindingRejected)));
+    }
   }
 
   static function acceptSession(id:String, bound:BoundSession, session:PluginSession,
@@ -290,6 +301,8 @@ class BoundExecution {
   public function cancel():CancellationResult {
     cancelled = true;
     final current = active;
+    if (current != null)
+      current.markCancellationBeforeSettlement();
     final notified = current != null && requestCancellation(current.session);
     return {
       executionId: executionId,
@@ -319,6 +332,9 @@ class BoundExecution {
     if (active == running)
       active = null;
     return switch result {
+      case Observed(evidenceDigest) if (running.cancellationRequestedBeforeSettlement):
+        new PluginEffectReceipt(executionId, planDigest, running.effectId, EffectDisposition.Uncertain,
+          true, null, new ExecutionProblem(HostUncertain));
       case Observed(evidenceDigest):
         new PluginEffectReceipt(executionId, planDigest, running.effectId, EffectDisposition.Observed,
           cancelled, evidenceDigest, null);
@@ -386,9 +402,13 @@ class BoundExecution {
 private class ActiveEffect {
   public final effectId:EffectId;
   public final session:BoundSession;
+  public var cancellationRequestedBeforeSettlement(default, null) = false;
 
   public function new(effectId:EffectId, session:BoundSession) {
     this.effectId = effectId;
     this.session = session;
   }
+
+  public function markCancellationBeforeSettlement():Void
+    cancellationRequestedBeforeSettlement = true;
 }

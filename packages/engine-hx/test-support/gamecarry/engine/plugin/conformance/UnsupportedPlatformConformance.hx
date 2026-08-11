@@ -16,6 +16,7 @@ import gamecarry.engine.plugin.PluginExecutionTypes.PluginApprovalRequest;
 import gamecarry.engine.plugin.PluginExecutionTypes.PluginApprovalVerifier;
 import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
 import gamecarry.engine.plugin.PluginSessions.PluginSession;
+import tink.core.Future;
 
 /** Shared zero-effect checks for every currently unsupported platform report. */
 class UnsupportedPlatformConformance {
@@ -62,19 +63,27 @@ class UnsupportedPlatformConformance {
     return {read: read, write: write, process: process};
   }
 
-  static function assertUnsupported<T:PluginSession>(result:SessionBindResult<T>, label:String):Void
-    switch result {
+  static function assertUnsupported<T:PluginSession>(result:Future<SessionBindResult<T>>, label:String):Void
+    switch requireImmediate(result, label) {
       case Session(_): throw '$label unexpectedly opened a session.';
       case Rejected(problem): assert(problem.kind == ExecutionProblemKind.HostUnsupported,
           '$label returned ${problem.code} instead of HostUnsupported.');
     }
 
-  static function assertBindUnsupported(result:BindExecutionResult, label:String):Void
-    switch result {
+  static function assertBindUnsupported(result:Future<BindExecutionResult>, label:String):Void
+    switch requireImmediate(result, label) {
       case Bound(_): throw '$label unexpectedly created a bound execution.';
       case Rejected(problem): assert(problem.kind == ExecutionProblemKind.HostUnsupported,
           '$label returned ${problem.code} instead of HostUnsupported.');
     }
+
+  static function requireImmediate<T>(future:Future<T>, label:String):T {
+    var value:Null<T> = null;
+    future.handle(result -> value = result);
+    if (value == null)
+      throw '$label did not settle immediately.';
+    return value;
+  }
 
   static function assert(condition:Bool, message:String):Void {
     if (!condition)

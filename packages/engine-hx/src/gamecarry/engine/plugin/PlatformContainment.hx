@@ -9,6 +9,7 @@ import gamecarry.engine.plugin.PluginSessions.FilesystemWriteSession;
 import gamecarry.engine.plugin.PluginSessions.PluginSessionFactory;
 import gamecarry.engine.plugin.PluginSessions.ProcessObservationSession;
 import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
+import tink.core.Future;
 
 /** Current native boundaries that could otherwise be mistaken for plugin I/O. */
 @:ts.type('"nodeStorage" | "electronRenderer" | "expoSelectedDocument"')
@@ -33,31 +34,51 @@ enum abstract UnsupportedContainmentReason(String) {
     return this;
 }
 
+/** Exact runtime profile that has its own native conformance evidence. */
+@:ts.type('"macos-darwin24-local-apfs-strict-tree-v1"')
+enum abstract ContainmentProfileId(String) {
+  final MacOsDarwin24LocalApfsStrictTreeV1 = "macos-darwin24-local-apfs-strict-tree-v1";
+
+  public inline function value():String
+    return this;
+}
+
+/** One closed support statement for one capability at one native boundary. */
+enum ContainmentSupportState {
+  Unsupported(reason:UnsupportedContainmentReason);
+  Supported(profileId:ContainmentProfileId);
+}
+
+typedef ContainmentSupportStateWire = {
+  final kind:String;
+  final ?reason:String;
+  final ?profileId:String;
+}
+
 typedef PlatformContainmentReportWire = {
   final formatVersion:String;
   final boundary:String;
-  final filesystemRead:String;
-  final filesystemWrite:String;
-  final processObserve:String;
+  final filesystemRead:ContainmentSupportStateWire;
+  final filesystemWrite:ContainmentSupportStateWire;
+  final processObserve:ContainmentSupportStateWire;
 }
 
 /**
  * Closed statement of current plugin-execution support.
  *
- * A report is not a host observation, session, or grant. Every current field
- * is an unsupported reason. A future supported adapter needs a new reviewed
- * contract and the shared native containment conformance suite.
+ * A report is not a host observation, session, or grant. A supported state can
+ * name only a reviewed profile with its own native conformance evidence.
  */
 class PlatformContainmentReport {
-  public static inline final FORMAT_VERSION = "gamecarry.plugin-containment-report@1";
+  public static inline final FORMAT_VERSION = "gamecarry.plugin-containment-report@2";
 
   public final boundary:PluginPlatformBoundary;
-  public final filesystemRead:UnsupportedContainmentReason;
-  public final filesystemWrite:UnsupportedContainmentReason;
-  public final processObserve:UnsupportedContainmentReason;
+  public final filesystemRead:ContainmentSupportState;
+  public final filesystemWrite:ContainmentSupportState;
+  public final processObserve:ContainmentSupportState;
 
-  public function new(boundary:PluginPlatformBoundary, filesystemRead:UnsupportedContainmentReason,
-      filesystemWrite:UnsupportedContainmentReason, processObserve:UnsupportedContainmentReason) {
+  public function new(boundary:PluginPlatformBoundary, filesystemRead:ContainmentSupportState,
+      filesystemWrite:ContainmentSupportState, processObserve:ContainmentSupportState) {
     this.boundary = boundary;
     this.filesystemRead = filesystemRead;
     this.filesystemWrite = filesystemWrite;
@@ -68,9 +89,15 @@ class PlatformContainmentReport {
     return {
       formatVersion: FORMAT_VERSION,
       boundary: boundary.value(),
-      filesystemRead: filesystemRead.value(),
-      filesystemWrite: filesystemWrite.value(),
-      processObserve: processObserve.value()
+      filesystemRead: supportWire(filesystemRead),
+      filesystemWrite: supportWire(filesystemWrite),
+      processObserve: supportWire(processObserve)
+    };
+
+  static function supportWire(state:ContainmentSupportState):ContainmentSupportStateWire
+    return switch state {
+      case Unsupported(reason): {kind: "unsupported", reason: reason.value()};
+      case Supported(profileId): {kind: "supported", profileId: profileId.value()};
     };
 }
 
@@ -80,16 +107,16 @@ class CurrentPlatformContainmentReports {
     return [nodeStorage(), electronRenderer(), expoSelectedDocument()];
 
   public static function nodeStorage():PlatformContainmentReport
-    return new PlatformContainmentReport(NodeStorage, RecursiveContainmentNotProven,
-      RecursiveContainmentNotProven, ProcessObservationNotProven);
+    return new PlatformContainmentReport(NodeStorage, Unsupported(RecursiveContainmentNotProven),
+      Unsupported(RecursiveContainmentNotProven), Unsupported(ProcessObservationNotProven));
 
   public static function electronRenderer():PlatformContainmentReport
-    return new PlatformContainmentReport(ElectronRenderer, PresentationOnly,
-      PresentationOnly, PresentationOnly);
+    return new PlatformContainmentReport(ElectronRenderer, Unsupported(PresentationOnly),
+      Unsupported(PresentationOnly), Unsupported(PresentationOnly));
 
   public static function expoSelectedDocument():PlatformContainmentReport
-    return new PlatformContainmentReport(ExpoSelectedDocument, SingleSelectedDocumentOnly,
-      SingleSelectedDocumentOnly, ProcessObservationNotProven);
+    return new PlatformContainmentReport(ExpoSelectedDocument, Unsupported(SingleSelectedDocumentOnly),
+      Unsupported(SingleSelectedDocumentOnly), Unsupported(ProcessObservationNotProven));
 }
 
 /**
@@ -105,17 +132,17 @@ class UnsupportedPlatformPluginSessionFactory implements PluginSessionFactory {
     this.report = report;
 
   public function bindFilesystemRead(
-      _requirement:FilesystemRequirement):SessionBindResult<FilesystemReadSession> {
-    return Rejected(new ExecutionProblem(ExecutionProblemKind.HostUnsupported));
+      _requirement:FilesystemRequirement):Future<SessionBindResult<FilesystemReadSession>> {
+    return Future.sync(Rejected(new ExecutionProblem(ExecutionProblemKind.HostUnsupported)));
   }
 
   public function bindFilesystemWrite(
-      _requirement:FilesystemRequirement):SessionBindResult<FilesystemWriteSession> {
-    return Rejected(new ExecutionProblem(ExecutionProblemKind.HostUnsupported));
+      _requirement:FilesystemRequirement):Future<SessionBindResult<FilesystemWriteSession>> {
+    return Future.sync(Rejected(new ExecutionProblem(ExecutionProblemKind.HostUnsupported)));
   }
 
   public function bindProcessObservation(
-      _requirement:ProcessObservationRequirement):SessionBindResult<ProcessObservationSession> {
-    return Rejected(new ExecutionProblem(ExecutionProblemKind.HostUnsupported));
+      _requirement:ProcessObservationRequirement):Future<SessionBindResult<ProcessObservationSession>> {
+    return Future.sync(Rejected(new ExecutionProblem(ExecutionProblemKind.HostUnsupported)));
   }
 }

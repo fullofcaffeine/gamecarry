@@ -61,6 +61,14 @@ before it makes that larger claim.
 any session throws while closing. A later call does not repeat the close and
 returns the same close status.
 
+Session binding is asynchronous and sequential. A factory can complete native
+startup and root checks before it returns a session. If a later bind fails, the
+binder closes every session that was already opened.
+
+Cancellation has a settlement barrier. If cancellation arrives before an effect
+receipt settles, a later observed host result becomes uncertain and contains no
+evidence digest.
+
 ## Current limit
 
 This package defines and tests the authority lifecycle with fake sessions only.
@@ -75,6 +83,10 @@ mistaken for plugin authority:
 - Node storage manages one-level bundle objects, not recursive game data.
 - The Electron renderer is presentation-only.
 - Expo admits one user-selected document, not a directory tree.
+
+Report version 2 uses `Unsupported(reason)` or `Supported(profileId)` for each
+capability. Every current field is unsupported. A future profile ID must name
+one exact operating system and filesystem guarantee with native evidence.
 
 All three reports use `UnsupportedPlatformPluginSessionFactory`. The factory has
 no native host dependency. It returns `HostUnsupported` for read, write, and

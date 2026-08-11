@@ -15,6 +15,8 @@ import gamecarry.contracts.PluginAuthorityPlanCodec;
 import gamecarry.engine.plugin.HostGrantBinder;
 import gamecarry.engine.plugin.HostGrantBinder.BoundExecution;
 import gamecarry.engine.plugin.PlatformContainment.CurrentPlatformContainmentReports;
+import gamecarry.engine.plugin.PlatformContainment.ContainmentSupportState;
+import gamecarry.engine.plugin.PlatformContainment.PlatformContainmentReport;
 import gamecarry.engine.plugin.conformance.UnsupportedPlatformConformance;
 import gamecarry.engine.plugin.PluginExecutionTypes.BindExecutionResult;
 import gamecarry.engine.plugin.PluginExecutionTypes.EffectDisposition;
@@ -112,6 +114,7 @@ class Main {
     verifyApprovalAndPlanRejection();
     verifyCrossExecutionSubstitution();
     verifyBindingRollback();
+    verifyAsynchronousBindingOrder();
     verifyThrownHostFailureBecomesUncertain();
     verifyCancellationAndClose();
     verifyClosedProblemsAreRedacted();
@@ -263,6 +266,51 @@ class Main {
       "a thrown host value must not cross the receipt boundary");
   }
 
+  static function verifyAsynchronousBindingOrder():Void {
+    final plan = backupPlan();
+    final factory = new FakeSessionFactory();
+    final readTrigger = new FutureTrigger<SessionBindResult<FilesystemReadSession>>();
+    factory.nextReadBinding = readTrigger.asFuture();
+    var result:Null<BindExecutionResult> = null;
+    new HostGrantBinder(
+      new FakeApprovalVerifier(PluginAuthorityPlanCodec.backupPlanDigest(plan).value()),
+      factory,
+      new FakeExecutionIdIssuer()
+    ).bindBackup(plan).handle(value -> result = value);
+
+    assert(result == null, "binding must wait for the pending native session");
+    assert(factory.readBindings == 1 && factory.processBindings == 0,
+      "binding must not start a later requirement before the earlier requirement settles");
+    final acceptedRead:SessionBindResult<FilesystemReadSession> = Session(factory.lastRead);
+    readTrigger.trigger(acceptedRead);
+    assert(result != null, "binding must settle after every session is ready");
+    assert(factory.processBindings == 1, "binding must continue in order after the earlier session is ready");
+
+    final rollbackFactory = new FakeSessionFactory();
+    final processTrigger = new FutureTrigger<SessionBindResult<ProcessObservationSession>>();
+    rollbackFactory.nextProcessBinding = processTrigger.asFuture();
+    var rejected:Null<BindExecutionResult> = null;
+    new HostGrantBinder(
+      new FakeApprovalVerifier(PluginAuthorityPlanCodec.backupPlanDigest(plan).value()),
+      rollbackFactory,
+      new FakeExecutionIdIssuer()
+    ).bindBackup(plan).handle(value -> rejected = value);
+
+    assert(rejected == null, "binding must wait for a pending later requirement");
+    assert(rollbackFactory.lastRead.closeCalls == 0,
+      "an earlier session must remain open while a later requirement is pending");
+    processTrigger.trigger(SessionBindResult.Rejected(
+      new ExecutionProblem(ExecutionProblemKind.BindingRejected)));
+    switch requireBindResult(rejected) {
+      case Rejected(problem):
+        assert(problem.kind == ExecutionProblemKind.BindingRejected,
+          "an asynchronous binding rejection must preserve the closed problem");
+      case Bound(_): fail("an asynchronous binding rejection created an execution");
+    }
+    assert(rollbackFactory.lastRead.closeCalls == 1,
+      "an asynchronous later rejection must close every earlier session");
+  }
+
   static function verifyCancellationAndClose():Void {
     final beforePlan = backupPlan();
     final beforeFactory = new FakeSessionFactory();
@@ -295,11 +343,50 @@ class Main {
     final runningCancellation = running.cancel();
     assert(runningCancellation.sessionNotified, "running cancellation must notify only the active session");
     assert(runningFactory.lastRead.cancelCalls == 1, "active session must receive one cancellation request");
-    trigger.trigger(Uncertain(new ExecutionProblem(ExecutionProblemKind.HostUncertain)));
+    trigger.trigger(Observed(FakeReadSession.digest("d")));
     final cancelledReceipt = requireReceipt(receipt);
     assert(cancelledReceipt.disposition == EffectDisposition.Uncertain,
-      "cancellation must preserve an uncertain host outcome");
+      "an observed host result after cancellation must become uncertain");
     assert(cancelledReceipt.cancellationRequested, "receipt must record the cancellation request");
+    assert(cancelledReceipt.evidenceDigest == null,
+      "an observed host result after cancellation must discard its evidence");
+    assert(cancelledReceipt.problem != null
+      && cancelledReceipt.problem.kind == ExecutionProblemKind.HostUncertain,
+      "an observed host result after cancellation must use the closed uncertain problem");
+
+    final settledPlan = backupPlan();
+    final settledFactory = new FakeSessionFactory();
+    final settled = requireBound(new HostGrantBinder(
+      new FakeApprovalVerifier(PluginAuthorityPlanCodec.backupPlanDigest(settledPlan).value()),
+      settledFactory,
+      new FakeExecutionIdIssuer()
+    ).bindBackup(settledPlan));
+    final settledReceipt = requireImmediateReceipt(settled.execute(settled.effectIds()[0]));
+    settled.cancel();
+    assert(settledReceipt.disposition == EffectDisposition.Observed
+      && !settledReceipt.cancellationRequested,
+      "a cancellation after settlement must not change the finished observed receipt");
+
+    final closeRunningPlan = backupPlan();
+    final closeRunningFactory = new FakeSessionFactory();
+    final closeRunning = requireBound(new HostGrantBinder(
+      new FakeApprovalVerifier(PluginAuthorityPlanCodec.backupPlanDigest(closeRunningPlan).value()),
+      closeRunningFactory,
+      new FakeExecutionIdIssuer()
+    ).bindBackup(closeRunningPlan));
+    final closeTrigger = new FutureTrigger<SessionEffectResult>();
+    closeRunningFactory.lastRead.next = closeTrigger.asFuture();
+    var closeReceipt:Null<PluginEffectReceipt> = null;
+    switch closeRunning.execute(closeRunning.effectIds()[0]) {
+      case Rejected(problem): fail('close-race effect was rejected: ${problem.code}');
+      case Started(future): future.handle(value -> closeReceipt = value);
+    }
+    closeRunning.close();
+    closeTrigger.trigger(Observed(FakeReadSession.digest("e")));
+    final closedRunningReceipt = requireReceipt(closeReceipt);
+    assert(closedRunningReceipt.disposition == EffectDisposition.Uncertain
+      && closedRunningReceipt.evidenceDigest == null,
+      "close must use the cancellation barrier before it revokes sessions");
 
     final closePlan = backupPlan();
     final closeFactory = new FakeSessionFactory();
@@ -349,9 +436,24 @@ class Main {
     final restore = restorePlan();
     final reports = CurrentPlatformContainmentReports.all();
     assert(reports.length == 3, "every current native boundary must have one explicit containment report");
-    for (report in reports)
+    for (report in reports) {
+      assertUnsupportedState(report.filesystemRead, '${report.boundary.value()} filesystem read');
+      assertUnsupportedState(report.filesystemWrite, '${report.boundary.value()} filesystem write');
+      assertUnsupportedState(report.processObserve, '${report.boundary.value()} process observation');
+      final json = haxe.Json.stringify(report);
+      assert(json.indexOf(PlatformContainmentReport.FORMAT_VERSION) >= 0,
+        "containment reports must use the versioned support-state contract");
+      assert(json.indexOf('"kind":"supported"') < 0 && json.indexOf('"profileId"') < 0,
+        "contract readiness must not enable an unproved native profile");
       UnsupportedPlatformConformance.verify(report, backup, restore);
+    }
   }
+
+  static function assertUnsupportedState(state:ContainmentSupportState, label:String):Void
+    switch state {
+      case Unsupported(_):
+      case Supported(profileId): fail('$label unexpectedly enabled ${profileId.value()}');
+    }
 
   static function backupPlan():BackupPlanV2
     return switch PluginAuthorityPlanCodec.decodeBackupPlan(VALID_BACKUP) {
@@ -371,8 +473,8 @@ class Main {
       case Rejected(error): fail('valid backup plan was rejected: $error');
     };
 
-  static function requireBound(result:BindExecutionResult):BoundExecution
-    return switch result {
+  static function requireBound(result:Future<BindExecutionResult>):BoundExecution
+    return switch requireImmediateFuture(result, "binding") {
       case Bound(execution): execution;
       case Rejected(problem): fail('execution was not bound: ${problem.code}');
     };
@@ -392,17 +494,31 @@ class Main {
     return value;
   }
 
+  static function requireBindResult(value:Null<BindExecutionResult>):BindExecutionResult {
+    if (value == null)
+      return fail("expected an immediate binding result");
+    return value;
+  }
+
   static function assertRejected(result:ExecutionStartResult, kind:ExecutionProblemKind, label:String):Void
     switch result {
       case Rejected(problem): assert(problem.kind == kind, '$label: wrong rejection ${problem.code}');
       case Started(_): fail('$label: expected rejection before session access');
     }
 
-  static function assertBindRejected(result:BindExecutionResult, kind:ExecutionProblemKind, label:String):Void
-    switch result {
+  static function assertBindRejected(result:Future<BindExecutionResult>, kind:ExecutionProblemKind, label:String):Void
+    switch requireImmediateFuture(result, label) {
       case Rejected(problem): assert(problem.kind == kind, '$label: wrong rejection ${problem.code}');
       case Bound(_): fail('$label: expected binding rejection');
     }
+
+  static function requireImmediateFuture<T>(future:Future<T>, label:String):T {
+    var value:Null<T> = null;
+    future.handle(result -> value = result);
+    if (value == null)
+      return fail('$label did not settle immediately.');
+    return value;
+  }
 
   static function assert(condition:Bool, message:String):Void {
     if (!condition)
@@ -447,6 +563,8 @@ private class FakeSessionFactory implements PluginSessionFactory {
   public var processBindings(default, null) = 0;
   public var rejectProcess = false;
   public var throwProcess = false;
+  public var nextReadBinding:Null<Future<SessionBindResult<FilesystemReadSession>>> = null;
+  public var nextProcessBinding:Null<Future<SessionBindResult<ProcessObservationSession>>> = null;
   public var lastRead(default, null):FakeReadSession = null;
   public var lastWrite(default, null):FakeWriteSession = null;
   public var lastProcess(default, null):FakeProcessSession = null;
@@ -456,27 +574,41 @@ private class FakeSessionFactory implements PluginSessionFactory {
   public function totalBindings():Int
     return readBindings + writeBindings + processBindings;
 
-  public function bindFilesystemRead(_requirement:FilesystemRequirement):SessionBindResult<FilesystemReadSession> {
+  public function bindFilesystemRead(
+      _requirement:FilesystemRequirement):Future<SessionBindResult<FilesystemReadSession>> {
     readBindings++;
     lastRead = new FakeReadSession();
-    return Session(lastRead);
+    final selected = nextReadBinding;
+    nextReadBinding = null;
+    if (selected != null)
+      return selected;
+    final result:SessionBindResult<FilesystemReadSession> = Session(lastRead);
+    return Future.sync(result);
   }
 
-  public function bindFilesystemWrite(_requirement:FilesystemRequirement):SessionBindResult<FilesystemWriteSession> {
+  public function bindFilesystemWrite(
+      _requirement:FilesystemRequirement):Future<SessionBindResult<FilesystemWriteSession>> {
     writeBindings++;
     lastWrite = new FakeWriteSession();
-    return Session(lastWrite);
+    final result:SessionBindResult<FilesystemWriteSession> = Session(lastWrite);
+    return Future.sync(result);
   }
 
   public function bindProcessObservation(
-      _requirement:ProcessObservationRequirement):SessionBindResult<ProcessObservationSession> {
+      _requirement:ProcessObservationRequirement):Future<SessionBindResult<ProcessObservationSession>> {
     processBindings++;
     if (throwProcess)
       throw "synthetic-secret /Users/private/native-error";
+    final selected = nextProcessBinding;
+    nextProcessBinding = null;
+    if (selected != null)
+      return selected;
     if (rejectProcess)
-      return Rejected(new ExecutionProblem(ExecutionProblemKind.BindingRejected));
+      return Future.sync(SessionBindResult.Rejected(
+        new ExecutionProblem(ExecutionProblemKind.BindingRejected)));
     lastProcess = new FakeProcessSession();
-    return Session(lastProcess);
+    final result:SessionBindResult<ProcessObservationSession> = Session(lastProcess);
+    return Future.sync(result);
   }
 }
 
@@ -531,7 +663,7 @@ private class FakeReadSession implements FilesystemReadSession {
     return selected == null ? Future.sync(Observed(digest("a"))) : selected;
   }
 
-  static function digest(character:String):EvidenceDigest {
+  public static function digest(character:String):EvidenceDigest {
     final parsed = EvidenceDigest.parse('sha256:${StringTools.lpad("", character, 64)}');
     if (parsed == null)
       throw "test evidence digest was invalid";

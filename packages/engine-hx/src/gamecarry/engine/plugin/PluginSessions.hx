@@ -41,7 +41,13 @@ enum SessionBindResult<T:PluginSession> {
  * never return those details to the deterministic plan or public execution API.
  */
 interface PluginSessionFactory {
-  public function bindFilesystemRead(requirement:FilesystemRequirement):SessionBindResult<FilesystemReadSession>;
-  public function bindFilesystemWrite(requirement:FilesystemRequirement):SessionBindResult<FilesystemWriteSession>;
-  public function bindProcessObservation(requirement:ProcessObservationRequirement):SessionBindResult<ProcessObservationSession>;
+  public function bindFilesystemRead(
+    requirement:FilesystemRequirement
+  ):Future<SessionBindResult<FilesystemReadSession>>;
+  public function bindFilesystemWrite(
+    requirement:FilesystemRequirement
+  ):Future<SessionBindResult<FilesystemWriteSession>>;
+  public function bindProcessObservation(
+    requirement:ProcessObservationRequirement
+  ):Future<SessionBindResult<ProcessObservationSession>>;
 }
