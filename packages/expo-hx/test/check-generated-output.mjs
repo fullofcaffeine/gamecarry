@@ -5,9 +5,43 @@ const proof = await readFile(
   new URL('../src-gen/expohx/test/BuildMain.ts', import.meta.url),
   'utf8',
 );
+const host = await readFile(
+  new URL(
+    '../src-gen/expohx/document/OfficialExpoDocumentHost.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const capability = await readFile(
+  new URL(
+    '../src-gen/expohx/document/ExpoDocumentCapabilities.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const reader = await readFile(
+  new URL('../src-gen/expohx/document/DocumentReader.ts', import.meta.url),
+  'utf8',
+);
 
 assert.match(proof, /import \{registerRootComponent\} from "expo"/);
 assert.match(proof, /registerRootComponent\(Root\)/);
 assert.doesNotMatch(proof, /\bany\b|\bDynamic\b|unsafeCast|gamecarry/i);
 
-process.stdout.write('Expo root registration is a direct typed import.\n');
+assert.match(host, /import \{getDocumentAsync\} from "expo-document-picker"/);
+assert.match(host, /import \{File, FileMode\} from "expo-file-system"/);
+assert.match(
+  host,
+  /import \{isAvailableAsync, shareAsync\} from "expo-sharing"/,
+);
+assert.match(capability, /"copyToCacheDirectory": true/);
+assert.match(capability, /"multiple": false/);
+assert.match(capability, /startsWith\("file:\/\/"\)/);
+assert.doesNotMatch(
+  `${host}\n${capability}\n${reader}`,
+  /\bany\b|\bDynamic\b|unsafeCast|gamecarry/i,
+);
+
+process.stdout.write(
+  'Expo root and document capabilities use direct strict native imports.\n',
+);

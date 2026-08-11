@@ -88,6 +88,18 @@ const generatedApp = await readFile(
   path.join(appRoot, 'src-gen/gamecarry/mobile/App.tsx'),
   'utf8',
 );
+const generatedDocumentHost = await readFile(
+  path.join(appRoot, 'src-gen/expohx/document/OfficialExpoDocumentHost.tsx'),
+  'utf8',
+);
+const generatedDocumentCapability = await readFile(
+  path.join(appRoot, 'src-gen/expohx/document/ExpoDocumentCapabilities.tsx'),
+  'utf8',
+);
+const babelConfiguration = await readFile(
+  path.join(appRoot, 'babel.config.cjs'),
+  'utf8',
+);
 
 assert.match(generatedEntry, /Main\.main\(\)/);
 assert.match(generatedMain, /import \{registerRootComponent\} from "expo"/);
@@ -99,11 +111,19 @@ assert.match(
 assert.match(generatedApp, /export function App\(\): JSX\.Element/);
 assert.match(generatedApp, /accessibilityRole="header"/);
 assert.match(generatedApp, /accessibilityRole="button"/);
-assert.match(generatedApp, /testID="explain-handoff"/);
+assert.match(generatedApp, /testID="choose-backup"/);
 assert.match(generatedApp, /import \{useState\} from "react"/);
 assert.match(
-  generatedApp,
-  /guidance\[1\]\("Choose a backup, verify it, then confirm the platform import\."\)/,
+  generatedDocumentHost,
+  /import \{getDocumentAsync\} from "expo-document-picker"/,
+);
+assert.match(generatedDocumentCapability, /"copyToCacheDirectory": true/);
+assert.match(generatedApp, /Verification has not run yet/);
+assert.match(babelConfiguration, /allowDeclareFields: true/);
+assert.doesNotMatch(
+  babelConfiguration,
+  /overrides\s*:/,
+  'Metro cache-key loading requires a file-name-independent Babel config.',
 );
 assert.doesNotMatch(
   generatedApp,

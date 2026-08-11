@@ -19,12 +19,16 @@
     "expo": "catalog:expo-runtime",
     "expo-build-properties": "catalog:expo-runtime",
     "expo-dev-client": "catalog:expo-runtime",
+    "expo-document-picker": "catalog:expo-runtime",
+    "expo-file-system": "catalog:expo-runtime",
+    "expo-sharing": "catalog:expo-runtime",
     "expo-system-ui": "catalog:expo-runtime",
     "react": "catalog:expo-runtime",
     "react-dom": "catalog:expo-runtime",
     "react-native": "catalog:expo-runtime"
   },
   "devDependencies": {
+    "@babel/plugin-transform-typescript": "catalog:expo-runtime",
     "@gamecarry/expo-hx": "workspace:*",
     "@gamecarry/react-native-hx": "workspace:*",
     "@types/react": "catalog:expo-runtime",

@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "haxe build.hxml && tsc -p tsconfig.json",
-    "test": "pnpm build && node test/check-generated-output.mjs && node test/check-negative.mjs"
+    "test": "pnpm build && haxe test/runtime.hxml && node runtime-gen/index.js && node test/check-generated-output.mjs && node test/check-negative.mjs"
   },
   "dependencies": {
     "expo": "catalog:expo-runtime",
+    "expo-document-picker": "catalog:expo-runtime",
+    "expo-file-system": "catalog:expo-runtime",
+    "expo-sharing": "catalog:expo-runtime",
     "react": "catalog:expo-runtime",
     "react-dom": "catalog:expo-runtime",
     "react-native": "catalog:expo-runtime"

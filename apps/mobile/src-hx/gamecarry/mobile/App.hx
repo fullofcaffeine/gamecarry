@@ -1,5 +1,7 @@
 package gamecarry.mobile;
 
+import expohx.document.DocumentTypes.DocumentSelectionResult;
+import expohx.document.ExpoDocuments.official;
 import genes.react.Element;
 import genes.react.JSX.*;
 import genes.react.React.useState;
@@ -32,8 +34,8 @@ typedef MobileStyles = {
 /**
  * First native mobile handoff screen.
  *
- * The screen explains truthful current capability. The button changes only
- * local guidance; it does not claim that a file picker or import has run.
+ * The screen selects one app-local backup copy. Selection is not verification
+ * and does not start a platform import.
  */
 @:genes.reactComponent
 function App():Element {
@@ -116,8 +118,23 @@ function App():Element {
     title: title
   });
 
-  function explainHandoff(_event:PressEvent):Void {
-    guidance.set("Choose a backup, verify it, then confirm the platform import.");
+  function selectBackup(_event:PressEvent):Void {
+    guidance.set("Opening the device document picker…");
+    official().select({
+      mimeTypes: ["application/octet-stream", "application/zip"],
+      maximumBytes: 9007199254740991.0
+    }).then(result -> {
+      guidance.set(switch result {
+        case Selected(selected):
+          'Selected ${selected.name} (${selected.sizeBytes} bytes). Verification has not run yet.';
+        case Cancelled:
+          "Selection cancelled. No backup was opened.";
+        case Invalid(_):
+          "The selected file could not be admitted safely.";
+        case NativeFailure(_):
+          "The device could not copy the selected file.";
+      });
+    });
   }
 
   return <NativeView style={styles.screen} testID="mobile-handoff-screen">
@@ -140,13 +157,13 @@ function App():Element {
       </NativeText>
     </NativeView>
     <NativePressable
-      accessibilityLabel="Explain the mobile backup handoff"
+      accessibilityLabel="Choose a GameCarry backup"
       accessibilityRole={AccessibilityRole.Button}
-      onPress={explainHandoff}
+      onPress={selectBackup}
       style={styles.action}
-      testID="explain-handoff"
+      testID="choose-backup"
     >
-      <NativeText style={styles.actionLabel}>How handoff works</NativeText>
+      <NativeText style={styles.actionLabel}>Choose a backup</NativeText>
     </NativePressable>
     <NativeText accessibilityRole={AccessibilityRole.Text} style={styles.status}>
       {guidance.value}

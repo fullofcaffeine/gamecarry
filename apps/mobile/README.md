@@ -34,6 +34,13 @@ mobile app does not use string-based Haxe class or enum lookup, so it does not
 automatically add its types to the `$hxClasses` or `$hxEnums` registries. Genes
 still emits the runtime helpers required by the Haxe constructs that remain.
 
+Genes emits standard TypeScript `declare` fields for retained Haxe runtime
+types. Expo SDK 57's Babel preset uses the matching TypeScript transform but
+does not enable `allowDeclareFields`. `babel.config.cjs` enables that official
+parser option before Expo performs its normal React Native transforms. It does
+not edit generated files or add runtime fields. Babel removes the declarations
+as type-only syntax.
+
 Start the development server for an installed development build:
 
 ```bash
@@ -75,12 +82,15 @@ folders with a clean prebuild after native configuration changes.
 `apps/mobile` owns GameCarry navigation, copy, handoff policy, app identifiers,
 and native composition. The visible product screen is authored in
 `src-hx/gamecarry/mobile/App.hx`. Genes emits the TypeScript entry under
-`src-gen`; contributors must change the Haxe source instead of generated files.
+`src-gen`. Contributors must change the Haxe source instead of generated files.
 
 `packages/react-native-hx` owns the exact `View`, `Text`, `Pressable`, event,
-accessibility, and style surface used here. `packages/expo-hx` owns the typed
-root registration call. Both packages contain positive and fail-closed type
-fixtures, direct native imports, and no GameCarry policy.
+accessibility, and style surface used here. `packages/expo-hx` owns typed root
+registration and the product-neutral Expo document capability. It validates one
+app-cache copy and keeps its native URI opaque. GameCarry owns the MIME
+selection, user-facing state, later `.gpb` verification, and import policy. Both
+neutral packages contain positive and fail-closed fixtures, direct native
+imports, and no GameCarry policy.
 
 These packages remain private until stable use or a second real consumer proves
 their APIs. Their neutral namespaces and focused tests keep later extraction
