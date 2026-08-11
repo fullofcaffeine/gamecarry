@@ -12,6 +12,8 @@ catalog:
   '@types/react': 19.2.18
   '@types/react-dom': 19.2.4
   '@vitejs/plugin-react': 6.0.4
+  electron: 43.3.0
+  esbuild: 0.28.2
   lix: 15.12.4
   react: 19.2.8
   react-dom: 19.2.8
@@ -27,4 +29,6 @@ catalogs:
     typescript: 5.9.3
     vitest: 4.1.10
 
-onlyBuiltDependencies: []
+onlyBuiltDependencies:
+  - electron
+  - esbuild

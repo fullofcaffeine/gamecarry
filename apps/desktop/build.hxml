@@ -1,0 +1,12 @@
+-lib genes-ts
+-cp ../../packages/electron-hx/src
+-cp src-hx
+--main gamecarry.desktop.BuildMain
+
+# Haxe owns the renderer-visible contract and the exact contextBridge call.
+# esbuild only converts this generated ESM graph to Electron's required
+# sandboxed-preload CommonJS format.
+-js src-gen/desktop-preload.ts
+-D genes.ts
+-D genes.ts.no_extension
+-dce full

@@ -25,8 +25,7 @@ Desktop process boundaries are mandatory:
 - the **renderer** (the process drawing the web UI) is sandboxed and has no Node
   integration;
 - **preload** (the narrow bridge installed before UI code runs) exposes a small
-  immutable typed remote-procedure-call (RPC) surface through Electron's context
-  bridge;
+  immutable typed surface through Electron's context bridge;
 - the **main process** owns windows, dialogs, lifecycle, and worker supervision;
   and
 - an Electron **utility process** (a separate worker with deliberately granted
@@ -47,6 +46,13 @@ The Haxe domain and use-case layers remain shell-neutral. React DOM and React
 Native may share state, validation, design tokens, icons, and view models;
 component reuse is optional when the interactions differ.
 
+GameCarry is also the proving ground for narrow host bindings. Product-neutral
+Electron externs start in `packages/electron-hx`, while GameCarry-specific
+bridge names, commands, window policy, and lifecycle remain in `apps/desktop`.
+Future Expo externs use a separate focused package. Each incubator stays private
+until real use proves a small API that can be extracted mechanically without
+GameCarry policy.
+
 ## Why
 
 Electron gives the desktop engine direct access to the mature Node ecosystem
@@ -58,6 +64,9 @@ Haxe as the principal semantic surface.
 ## Consequences
 
 - Electron security options become release gates, not preferences.
+- The first Electron preload value and `contextBridge` call are Haxe-authored;
+  Genes emits strict TypeScript, and a bundler only supplies Electron's required
+  sandboxed-preload module format.
 - Desktop effects run outside the renderer, which adds RPC and lifecycle work.
 - Expo Go is not the acceptance environment; development builds/prebuild are.
 - Some UI code will remain platform-specific.

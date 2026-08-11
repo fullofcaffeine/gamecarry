@@ -1,0 +1,26 @@
+{
+  "name": "@gamecarry/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.mjs",
+  "scripts": {
+    "build": "pnpm build:renderer && pnpm build:shell",
+    "build:renderer": "pnpm --filter @gamecarry/web-react-proof build",
+    "build:haxe": "haxe build.hxml",
+    "build:preload": "tsc -p tsconfig.preload.json && esbuild src-gen/desktop-preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.cjs",
+    "build:shell": "pnpm build:haxe && tsc -p tsconfig.json && pnpm build:preload",
+    "start": "pnpm build && electron dist-electron/main.mjs",
+    "test": "pnpm build && pnpm test:shell",
+    "test:shell": "node --test test/security-policy.test.mjs test/electron-shell.test.mjs"
+  },
+  "dependencies": {
+    "@gamecarry/electron-hx": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "electron": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:"
+  }
+}

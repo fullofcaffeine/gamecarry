@@ -31,6 +31,19 @@ The command starts Vite only after Genes produces a complete candidate and
 strict TypeScript accepts it. A bad edit leaves the previous accepted screen
 running until the Haxe source is fixed.
 
+The first desktop composition root lives in
+[`apps/desktop`](apps/desktop/README.md). It loads the same Haxe renderer in a
+sandboxed Electron window. Haxe owns the renderer-visible status contract and
+the exact `contextBridge` call. Handwritten TypeScript owns Electron lifecycle
+and the private application protocol. This containment slice exposes no command
+or filesystem authority.
+
+Run the desktop shell with:
+
+```sh
+pnpm dev:desktop
+```
+
 The separate public landing proof lives in
 [`apps/web-landing`](apps/web-landing/README.md). Haxe-authored React is
 rendered to useful static HTML during the build, while the browser hydrates only

@@ -49,12 +49,13 @@ provider SDK types.
 | First-party game plugins        | future game-specific Haxe packages        | Game-owned locators/rules/transforms/fixtures                                                                  | Generic archive/storage behavior or framework APIs                                                      |
 | UI models                       | future `packages/ui-model-hx`             | Typed commands, view state, progress/conflict models                                                           | Node/native effects                                                                                     |
 | Node adapter                    | future `packages/platform-node`           | Filesystem/process/crypto facts behind core ports                                                              | Product policy or renderer API                                                                          |
-| Electron adapter                | future `packages/platform-electron`       | Main/preload/utility integration and typed RPC implementation                                                  | Backup semantics in renderer/preload                                                                    |
+| Electron Haxe incubator         | `packages/electron-hx`                    | Exact product-neutral Electron externs and focused conformance fixtures                                        | GameCarry bridge names, commands, policy, lifecycle, or a universal desktop API                         |
+| Electron adapter                | future `packages/platform-electron`       | Main/utility integration and typed command implementation                                                      | Backup semantics in renderer/preload or APIs already owned by `packages/electron-hx`                    |
 | Expo adapter                    | future `packages/platform-expo`           | Document/FileSystem/Sharing/SecureStore/AuthSession facts behind opaque handles                                | Manufactured private paths or core planning                                                             |
 | Optional local Expo module      | `native/expo-gamecarry-io` only after ADR | Narrow measured native capability and conformance tests                                                        | General engine, plugin execution, unbounded filesystem API                                              |
 | CLI app                         | `apps/cli`                                | Argument parsing, rendering typed results, process exit mapping                                                | A second implementation of validation/planning                                                          |
 | Shared visual tokens            | `packages/design-tokens`                  | Semantic CSS values proven by both web surfaces                                                                | Page composition, product state, framework behavior, or a universal native/web component                |
-| Desktop/mobile apps             | future `apps/desktop`, `apps/mobile`      | Shell composition, navigation, presentation, lifecycle                                                         | Semantic shortcuts around engine policy                                                                 |
+| Desktop/mobile apps             | `apps/desktop`, future `apps/mobile`      | Shell composition, navigation, presentation, lifecycle, and product-specific bridge policy                     | Semantic shortcuts around engine policy or product-neutral host APIs                                    |
 | Public web landing              | `apps/web-landing`                        | Static product explanation, documentation entry, download links, optional client islands                       | Account authority, local game detection, backup, or restore                                             |
 | Signed-in cloud companion       | future `apps/web-cloud`                   | Profile, subscription/storage presentation, first-party cloud catalog, receipts, explicit downloads            | Pretending browser access grants local filesystem/game authority                                        |
 | Cloud HTTP host                 | future `apps/cloud-api`                   | Hono mounting, auth transport, request limits/IDs, safe logging, and official tRPC Fetch adaptation            | Procedure schemas, object authorization, storage policy, or tRPC protocol reimplementation              |
@@ -94,8 +95,9 @@ handles. A `String` containing `/Users/name` is not a filesystem capability.
 
 Handwritten TypeScript is appropriate at JavaScript ecosystem boundaries:
 
-- exact Electron main/preload/renderer/utility APIs;
-- context-bridge and package-entrypoint wiring;
+- Electron main/renderer/utility APIs not yet modeled by a proved exact Haxe
+  binding;
+- package-entrypoint and lifecycle wiring that remains native host composition;
 - Expo/React Native convention-owned route modules;
 - npm SDK integration when an accurate Haxe facade would add no semantic value;
 - conversion between host objects and Haxe-facing opaque handles; and
@@ -123,6 +125,14 @@ binding may be proposed for a separate Genes ecosystem package only when:
 - the surface is product-neutral;
 - it has independent version/release needs; and
 - extraction does not pull product policy into the compiler repository.
+
+`packages/electron-hx` is the first application of this rule. It contains one
+exact `contextBridge` extern and a product-neutral compile fixture. The desktop
+app owns `gamecarryDesktop`, its status schema, and its security policy. The
+incubator package must not grow by copying the full Electron declaration file.
+Add an API only when a real GameCarry slice uses it and can test it. Future Expo
+bindings follow the same extraction rule in a separate package; Electron and
+Expo do not share one artificial host abstraction.
 
 ## Optional GameCarry Cloud and web scope
 
