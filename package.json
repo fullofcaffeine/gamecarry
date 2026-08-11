@@ -17,7 +17,8 @@
   "scripts": {
     "audit:dependencies": "pnpm audit --prod --audit-level high",
     "build": "pnpm --filter @gamecarry/contracts-hx build && pnpm --filter @gamecarry/cloud-core-hx build && pnpm --filter @gamecarry/storage-dropbox-hx build && pnpm --filter @gamecarry/gamecarry-ops-hx build && pnpm --filter @gamecarry/gamecarry-ops build && pnpm --filter @gamecarry/platform-node build && pnpm --filter @gamecarry/cloud-auth-hx build && pnpm --filter @gamecarry/cloud-auth-better-auth build && pnpm --filter @gamecarry/cloud-service-hx build && pnpm --filter @gamecarry/cloud-rpc-hx build && pnpm --filter @gamecarry/cli build && pnpm --filter @gamecarry/web-react-proof build && pnpm --filter @gamecarry/web-landing build",
-    "ci:verify": "pnpm verify:checksums && pnpm verify:lock && pnpm toolchain:check && pnpm test:determinism && pnpm test && pnpm test:secrets && pnpm format:check && pnpm audit:dependencies",
+    "ci:verify": "pnpm verify:checksums && pnpm verify:genes-tooling && pnpm verify:lock && pnpm toolchain:check && pnpm test:determinism && pnpm test && pnpm test:secrets && pnpm format:check && pnpm audit:dependencies",
+    "dev:renderer": "pnpm --filter @gamecarry/web-react-proof dev",
     "dev:ops": "pnpm --filter @gamecarry/gamecarry-ops dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -41,6 +42,7 @@
     "toolchain": "node tools/print-toolchain.mjs",
     "toolchain:check": "node tools/print-toolchain.mjs --check",
     "verify:checksums": "node tools/verify-checksums.mjs",
+    "verify:genes-tooling": "node tools/genes-tooling/check.mjs",
     "verify:lock": "pnpm install --frozen-lockfile --ignore-scripts"
   },
   "devDependencies": {

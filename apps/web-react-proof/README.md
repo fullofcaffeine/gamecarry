@@ -186,10 +186,53 @@ From the repository root:
 
 ```bash
 pnpm --filter @gamecarry/web-react-proof exec playwright install chromium
+pnpm dev:renderer
 pnpm --filter @gamecarry/web-react-proof build
 pnpm --filter @gamecarry/web-react-proof test
 pnpm --filter @gamecarry/web-react-proof exec vite preview
 ```
+
+### What the development command protects
+
+`pnpm dev:renderer` starts one Genes development session. The session compiles
+Haxe into a private candidate first. Strict TypeScript checks that complete
+candidate before any development output becomes visible to Vite.
+
+If the candidate is valid, Genes publishes it to an ignored tree under
+`.genes/renderer/`. Vite reads only that accepted tree. A one-module TSX change
+uses React Fast Refresh. A structural change uses a full page reload.
+
+If Haxe or TypeScript rejects an edit, the command reports the error and keeps
+serving the previous accepted generation. Fix the Haxe source and save again;
+the same process builds and publishes the repair. Do not edit `.genes/renderer/`
+or `src-gen/` to fix an error.
+
+The separate development output is intentional. `src-gen/` is checked-in review
+evidence created by the ordinary build. A fresh development session has no
+accepted-generation record for those older files, so it must not silently adopt
+or overwrite them. The ignored development tree starts with one clear owner and
+can be removed at any time.
+
+The command also keeps Haxe library inputs inside the project-local
+`.genes/haxe-libraries/` cache. `build.dev.hxml` expands the two required pinned
+libraries into explicit class paths. This lets the session inspect the complete
+compiler invocation before Haxe starts. The ordinary release build continues to
+use `build.hxml` and Lix's normal `-lib genes-ts` resolution.
+
+The Lix `haxe` command is a package-manager shim. DevelopmentSession must own
+the real compiler server process, so the adapter selects the native Haxe 4.3.7
+binary from Lix's version directory. Set `GAMECARRY_HAXE_EXECUTABLE` only when
+the native binary is installed at another reviewed location.
+
+For an agent or another host that needs structured events:
+
+```bash
+pnpm dev:renderer -- --json
+```
+
+The JSON lines report builds, accepted generations, retained failures, compiler
+lifecycle, and shutdown. Vite does not parse terminal text to decide whether a
+generation is safe.
 
 This package has no Electron APIs, filesystem authority, or cloud requirement.
 It proves only the Haxe-to-React application renderer boundary.

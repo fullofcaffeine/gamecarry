@@ -21,6 +21,16 @@ through a real Chromium interaction. It deliberately proves typed properties,
 events, hooks, null versus omitted values, and a direct Radix npm component
 without introducing Electron privileges yet.
 
+Run that renderer in development with:
+
+```sh
+pnpm dev:renderer
+```
+
+The command starts Vite only after Genes produces a complete candidate and
+strict TypeScript accepts it. A bad edit leaves the previous accepted screen
+running until the Haxe source is fixed.
+
 The separate public landing proof lives in
 [`apps/web-landing`](apps/web-landing/README.md). Haxe-authored React is
 rendered to useful static HTML during the build, while the browser hydrates only
