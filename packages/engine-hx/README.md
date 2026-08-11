@@ -97,3 +97,32 @@ Downloaded plugins are declarative data and never execute as JavaScript. Code
 that imports generated engine internals is part of the trusted host. Haxe
 privacy and typed ports define the supported API; they are not a JavaScript
 sandbox for hostile executable plugins.
+
+## Disabled native tree-reader protocol
+
+`gamecarry.engine.plugin.native.NativeTreeProtocol` defines the first fixed
+binary envelope for a future strict native tree reader. The frame has a 16-byte
+little-endian header, the product-neutral `CSTR` magic, protocol major 1, one of
+nine closed message types, a payload length, and an operation sequence. A
+complete frame cannot exceed 1 MiB.
+
+The companion `NativeTreeConversation` permits this sequence only:
+
+```text
+helper Hello(0)
+client BindRoot(0)
+helper Ready(0) or BindRejected(0)
+
+client EnumerateTree(n) or ReadExact(n)
+helper ObservedFacts(n), EffectFailed(n), or EffectUncertain(n)
+```
+
+The root can bind once. Only one effect can run at a time. A wrong sequence,
+unexpected message, duplicate terminal result, oversized frame, truncated frame,
+or trailing byte faults the conversation. Cancellation and close will close the
+private pipes and terminate the helper; they are not generic protocol commands.
+
+This code is preparation only. It does not define payload bodies, start a
+process, receive a native root, or enable a containment profile. Every current
+platform remains unsupported until a real helper, runtime probes, and the APFS
+attack corpus pass.

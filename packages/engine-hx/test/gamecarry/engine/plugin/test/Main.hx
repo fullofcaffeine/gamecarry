@@ -119,7 +119,8 @@ class Main {
     verifyCancellationAndClose();
     verifyClosedProblemsAreRedacted();
     verifyCurrentPlatformContainmentReports();
-    trace("Verified request-local plugin authority binding.");
+    NativeTreeProtocolTest.run();
+    trace("Verified request-local plugin authority binding and the disabled native tree frame protocol.");
   }
 
   static function verifyExactBindingAndReplayProtection():Void {
