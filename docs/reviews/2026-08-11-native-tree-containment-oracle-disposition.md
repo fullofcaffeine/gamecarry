@@ -194,6 +194,17 @@ inventory needs a separate evidence-artifact design.
 - Signed and notarized distribution is deferred because the current host lacks
   the complete release toolchain.
 
+### Resolved helper build input
+
+The proving-ground helper uses Rust 1.96.0 and Cargo 1.96.0. The repository pins
+both complete commit identities in `config/toolchain.json`. The crate also has
+`rust-toolchain.toml`, a committed `Cargo.lock`, and locked builds. A build
+script checks the exact commits because a direct system or Homebrew Cargo binary
+does not enforce a Rustup override.
+
+This selects a memory-safe native implementation language. It does not make a
+filesystem profile supported. Signed release packaging remains separate work.
+
 ### Rejected
 
 - A Node-API add-on is not the first seam. A native crash terminates the Node
@@ -223,7 +234,6 @@ The following choices do not block the contract-readiness work:
 5. Define synchronous `close()` as immediate authority revocation. It will not
    prove that the helper process was fully reaped.
 6. Freeze the resource limits before protocol version 1 becomes supported.
-7. Select and pin the helper build tool and packaged artifact process.
 
 ## Integrated plan
 

@@ -19,6 +19,10 @@ class NativeTreeProtocolTest {
   }
 
   static function verifyFrames():Void {
+    final helperHello = requireEncoded(NativeTreeProtocol.encode(Hello, requireSequence(0), Bytes.alloc(0)));
+    assert(helperHello.toHex() == "43535452010001000000000000000000",
+      "the Haxe codec must match the native helper greeting");
+
     final helloPayload = Bytes.ofHex("0102");
     final encoded = requireEncoded(NativeTreeProtocol.encode(Hello, requireSequence(0), helloPayload));
     assert(encoded.toHex() == "435354520100010002000000000000000102",

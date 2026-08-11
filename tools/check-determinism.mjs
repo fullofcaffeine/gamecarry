@@ -11,12 +11,17 @@ import {
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const lockDirectory = path.join(root, '.gamecarry', 'determinism.lock');
+const privateBuildCaches = [
+  'packages/native-tree-helper/.cargo-home',
+  'packages/native-tree-helper/.cargo-target',
+];
 const outputs = [
   'packages/contracts-hx/src-gen',
   'packages/contracts-hx/dist',
   'packages/engine-hx/src-gen',
   'packages/engine-hx/classic-gen',
   'packages/engine-hx/dist',
+  'packages/native-tree-helper/dist',
   'packages/cloud-core-hx/src-gen',
   'packages/cloud-core-hx/dist',
   'packages/storage-dropbox-hx/src-gen',
@@ -65,7 +70,7 @@ function runPnpm(script) {
 }
 
 async function cleanOutputs() {
-  for (const relative of outputs) {
+  for (const relative of [...privateBuildCaches, ...outputs]) {
     await rm(path.join(root, relative), { force: true, recursive: true });
   }
 }

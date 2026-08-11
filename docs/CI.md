@@ -92,6 +92,7 @@ pnpm test:contracts
 pnpm test:auth
 pnpm test:auth:better-auth
 pnpm test:storage
+pnpm test:native-tree-helper
 pnpm test:strict-diagnostics
 pnpm test:determinism
 pnpm test:secrets

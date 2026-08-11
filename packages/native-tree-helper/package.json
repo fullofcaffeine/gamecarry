@@ -1,0 +1,10 @@
+{
+  "name": "@gamecarry/native-tree-helper",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "pnpm run build && cargo test --locked --target-dir .cargo-target && node --test test/helper.test.mjs"
+  }
+}

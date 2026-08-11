@@ -1,0 +1,13 @@
+[package]
+name = "contained-tree-helper"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96.0"
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = "symbols"
+

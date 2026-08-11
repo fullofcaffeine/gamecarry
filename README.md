@@ -130,9 +130,10 @@ Generated Beads IDs are recorded in
 
 ## Bootstrap
 
-Use Node 22.22.0 and pnpm 10.13.1, then install the pinned workspace. The
-project-local Lix package downloads the exact Haxe version and every descriptor
-under `haxe_libraries/`:
+Use Node 22.22.0, pnpm 10.13.1, and Rust 1.96.0, then install the pinned
+workspace. Rust is needed only for the disabled native tree-helper proving
+ground. The project-local Lix package downloads the exact Haxe version and every
+descriptor under `haxe_libraries/`:
 
 ```sh
 corepack enable
@@ -158,6 +159,7 @@ pnpm test:auth
 pnpm test:auth:better-auth
 pnpm test:cloud-service
 pnpm test:rpc
+pnpm test:native-tree-helper
 ```
 
 Before proposing a change, run the same clean-build contract used by hosted CI:

@@ -40,6 +40,15 @@ function packageVersion(name) {
   return JSON.parse(readFileSync(packageJson, 'utf8')).version;
 }
 
+function rustVersion(command, args) {
+  const output = run(command, args);
+  const release = output.match(/^release: ([^\n]+)$/m)?.[1] ?? 'unresolved';
+  const commit =
+    output.match(/^commit-hash: ([0-9a-f]+)$/m)?.[1] ?? 'unresolved';
+  const host = output.match(/^host: ([^\n]+)$/m)?.[1] ?? 'unresolved';
+  return { release, commit, host };
+}
+
 function githubRepository(descriptor) {
   const match = descriptor.match(
     /gh:\/\/github\.com\/([^"#\s]+\/[^"#\s]+)#[0-9a-f]{40}/,
@@ -80,6 +89,10 @@ const actual = {
   lixPackage: packageVersion('lix'),
   typescript: packageVersion('typescript'),
   typesNode: packageVersion('@types/node'),
+  rust: {
+    ...rustVersion('rustc', ['-vV']),
+    cargo: rustVersion('cargo', ['-Vv']),
+  },
   hxnodejs: {
     version:
       hxnodejsDescriptor.match(/-D hxnodejs=([^\s]+)/)?.[1] ?? 'unresolved',
@@ -155,6 +168,28 @@ for (const dependency of [
         `${dependency}.${key}: expected ${pins[dependency][key]}, got ${actual[dependency][key]}`,
       );
     }
+  }
+}
+
+for (const [actualKey, pinKey] of [
+  ['release', 'release'],
+  ['commit', 'commit'],
+]) {
+  if (actual.rust[actualKey] !== pins.rust[pinKey]) {
+    mismatches.push(
+      `rust.${actualKey}: expected ${pins.rust[pinKey]}, got ${actual.rust[actualKey]}`,
+    );
+  }
+}
+
+for (const [actualKey, pinKey] of [
+  ['release', 'cargoRelease'],
+  ['commit', 'cargoCommit'],
+]) {
+  if (actual.rust.cargo[actualKey] !== pins.rust[pinKey]) {
+    mismatches.push(
+      `rust.${pinKey}: expected ${pins.rust[pinKey]}, got ${actual.rust.cargo[actualKey]}`,
+    );
   }
 }
 

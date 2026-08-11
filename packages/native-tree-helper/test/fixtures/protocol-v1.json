@@ -1,0 +1,5 @@
+{
+  "schemaVersion": "contained-tree-protocol-fixture@1",
+  "helperHelloEmpty": "43535452010001000000000000000000",
+  "helloWithPayload0102": "435354520100010002000000000000000102"
+}

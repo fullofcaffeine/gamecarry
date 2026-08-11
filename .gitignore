@@ -16,6 +16,9 @@ node_modules/
 dist/
 dist-server/
 dist-electron/
+.cargo-target/
+.cargo-home/
+/packages/native-tree-helper/target/
 .site/
 coverage/
 playwright-report/
