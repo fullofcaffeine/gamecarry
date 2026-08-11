@@ -255,8 +255,15 @@ repository formatting and secret checks also passed. The determinism gate
 reproduced 4,996 generated files with digest
 `52de0e11c38df9b53d7cd01f976609315724801d368b3ddf82e60ba03129686f`.
 
-The binder, request-local sessions, effect receipts, and fail-closed platform
-reports remain later commits in the same focused change.
+Commit `2d09419` added the binder, request-local sessions, effect receipts,
+cancellation, and close semantics. The focused Haxe, strict TypeScript, classic
+JavaScript, negative API, neighboring contract, format, and secret gates passed.
+The determinism gate included the new engine outputs and reproduced 5,433 files
+with digest `75f142c556af64059d05d46b8b5297b5547ce07d7f1ec7b177340c1add75ecc4`.
+
+The current final slice adds explicit fail-closed reports for Node storage, the
+Electron renderer, and Expo-selected documents. It does not add native plugin
+effects.
 
 The Oracle did not run repository commands. Its Node, Android, and iOS claims
 remain design input. Platform adapters must prove those claims with local

@@ -47,6 +47,20 @@ adapter. Its separate Node tests cover facts that the shared contract must not
 own, including reserved local filenames, portable filename limits, real file
 contents, and rejection of symbolic links.
 
+## Plugin containment is not implemented
+
+`LocalFilesystemStore` manages complete bundle objects below one user-selected
+storage directory. It does not recursively enumerate game data, resolve plugin
+locators, or implement the plugin engine's read and write sessions.
+
+`CurrentPlatformContainmentReports.nodeStorage()` records
+`recursiveContainmentNotProven` for filesystem effects and
+`processObservationNotProven` for process effects. Plugin binding therefore
+returns `HostUnsupported` before it opens a session or calls the filesystem. A
+later Node adapter must prove handle-relative traversal, link and alias
+handling, limits, mutation races, process identity, and publication guarantees
+before this report can change.
+
 ## Why there is one raw bigint expression
 
 The pinned hxnodejs 10 facade predates Node's bigint `statfs` overload. This

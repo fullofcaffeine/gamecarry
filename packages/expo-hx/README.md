@@ -38,6 +38,20 @@ The package does not decide which extension represents a GameCarry backup or
 claim that a selected file is verified. MIME policy, verification, and import
 decisions stay in the consuming application.
 
+## Plugin containment is not document selection
+
+`CurrentPlatformContainmentReports.expoSelectedDocument()` records
+`singleSelectedDocumentOnly` for filesystem effects and
+`processObservationNotProven` for process effects. A user-selected cached
+document is one opaque admitted capability. It does not provide a directory
+root, recursive enumeration, process observation, or publication into a game
+installation.
+
+Plugin binding therefore returns `HostUnsupported` before it opens an Expo
+document or calls a native module. Supporting mobile plugin effects later
+requires a separate provider-scoped tree or native module contract with its own
+containment proof.
+
 ## Why Haxe owns this layer
 
 This package does more than translate Expo names into Haxe names. It defines one

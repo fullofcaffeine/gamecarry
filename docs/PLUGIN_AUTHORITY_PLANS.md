@@ -131,6 +131,23 @@ implementation must report `Unsupported` until a platform profile can provide
 the requested containment guarantee. A later native helper will use
 handle-relative traversal and platform-specific alias checks.
 
+## Current platform reports
+
+The engine records three explicit fail-closed reports:
+
+- Node storage handles complete bundle objects in one selected directory. It
+  does not recursively execute plugin rules.
+- The Electron renderer is presentation-only and receives no plugin session.
+- Expo admits one selected document. It does not grant a directory tree.
+
+All filesystem and process requirements return `HostUnsupported` on these
+boundaries. The unsupported factory has no native host dependency and cannot
+create a session. A shared conformance suite checks every requirement kind and
+also sends backup and restore plans through `HostGrantBinder`.
+
+Changing a report to supported requires a real platform adapter and its native
+containment proof. A path-only implementation is not sufficient.
+
 ## Type boundary
 
 JSON enters the codec as `genes.ts.Unknown`. Each value is checked before it

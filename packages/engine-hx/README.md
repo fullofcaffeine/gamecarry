@@ -67,6 +67,20 @@ This package defines and tests the authority lifecycle with fake sessions only.
 Native adapters must report `unsupported` until they can prove the required
 containment on each platform.
 
+## Current platform reports
+
+`CurrentPlatformContainmentReports` names all native boundaries that could be
+mistaken for plugin authority:
+
+- Node storage manages one-level bundle objects, not recursive game data.
+- The Electron renderer is presentation-only.
+- Expo admits one user-selected document, not a directory tree.
+
+All three reports use `UnsupportedPlatformPluginSessionFactory`. The factory has
+no native host dependency. It returns `HostUnsupported` for read, write, and
+process requirements before it creates a session. One shared conformance suite
+runs these checks in strict TypeScript and classic JavaScript.
+
 Downloaded plugins are declarative data and never execute as JavaScript. Code
 that imports generated engine internals is part of the trusted host. Haxe
 privacy and typed ports define the supported API; they are not a JavaScript

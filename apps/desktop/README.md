@@ -117,6 +117,17 @@ This slice does not create an installer, sign an application, expose backup
 commands, cancel active engine work, or start a utility process. Those are later
 desktop tasks.
 
+## Plugin containment is not renderer authority
+
+`CurrentPlatformContainmentReports.electronRenderer()` records
+`presentationOnly`. The renderer bridge does not expose plugin sessions, native
+paths, provider URIs, credentials, or a generic IPC sender. A renderer request
+therefore cannot become a plugin filesystem or process effect.
+
+Future desktop plugin effects belong in a separately reviewed main or utility
+process adapter. That adapter must satisfy the engine's native-containment
+conformance suite before the renderer receives any named backup command.
+
 The boundary follows Electron's official
 [security checklist](https://www.electronjs.org/docs/latest/tutorial/security),
 [context isolation guidance](https://www.electronjs.org/docs/latest/tutorial/context-isolation),

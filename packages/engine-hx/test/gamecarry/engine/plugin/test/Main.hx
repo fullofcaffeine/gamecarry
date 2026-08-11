@@ -14,6 +14,8 @@ import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
 import gamecarry.engine.plugin.HostGrantBinder;
 import gamecarry.engine.plugin.HostGrantBinder.BoundExecution;
+import gamecarry.engine.plugin.PlatformContainment.CurrentPlatformContainmentReports;
+import gamecarry.engine.plugin.conformance.UnsupportedPlatformConformance;
 import gamecarry.engine.plugin.PluginExecutionTypes.BindExecutionResult;
 import gamecarry.engine.plugin.PluginExecutionTypes.EffectDisposition;
 import gamecarry.engine.plugin.PluginExecutionTypes.EvidenceDigest;
@@ -113,6 +115,7 @@ class Main {
     verifyThrownHostFailureBecomesUncertain();
     verifyCancellationAndClose();
     verifyClosedProblemsAreRedacted();
+    verifyCurrentPlatformContainmentReports();
     trace("Verified request-local plugin authority binding.");
   }
 
@@ -339,6 +342,15 @@ class Main {
     }
     assert(EvidenceDigest.parse("/Users/private/evidence") == null,
       "evidence identity must reject a native path");
+  }
+
+  static function verifyCurrentPlatformContainmentReports():Void {
+    final backup = backupPlan();
+    final restore = restorePlan();
+    final reports = CurrentPlatformContainmentReports.all();
+    assert(reports.length == 3, "every current native boundary must have one explicit containment report");
+    for (report in reports)
+      UnsupportedPlatformConformance.verify(report, backup, restore);
   }
 
   static function backupPlan():BackupPlanV2

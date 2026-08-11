@@ -3,6 +3,7 @@
 -cp ../contracts-hx/src
 -cp src
 -cp test
+-cp test-support
 --main gamecarry.engine.plugin.test.Main
 
 # The engine owns request-local authority state, but no native effects. Tests
