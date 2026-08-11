@@ -72,8 +72,43 @@ async function nativeDigest() {
   return createHash('sha256').update(JSON.stringify(records)).digest('hex');
 }
 
+run(['exec', 'haxe', 'build.hxml']);
 run(['exec', 'tsc', '--noEmit']);
 run(['exec', 'expo', 'config', '--type', 'public']);
+
+const generatedEntry = await readFile(
+  path.join(appRoot, 'src-gen/index.tsx'),
+  'utf8',
+);
+const generatedMain = await readFile(
+  path.join(appRoot, 'src-gen/gamecarry/mobile/Main.tsx'),
+  'utf8',
+);
+const generatedApp = await readFile(
+  path.join(appRoot, 'src-gen/gamecarry/mobile/App.tsx'),
+  'utf8',
+);
+
+assert.match(generatedEntry, /Main\.main\(\)/);
+assert.match(generatedMain, /import \{registerRootComponent\} from "expo"/);
+assert.match(generatedMain, /registerRootComponent\(App\)/);
+assert.match(
+  generatedApp,
+  /import \{StyleSheet, View, Text, Pressable\} from "react-native"/,
+);
+assert.match(generatedApp, /export function App\(\): JSX\.Element/);
+assert.match(generatedApp, /accessibilityRole="header"/);
+assert.match(generatedApp, /accessibilityRole="button"/);
+assert.match(generatedApp, /testID="explain-handoff"/);
+assert.match(generatedApp, /import \{useState\} from "react"/);
+assert.match(
+  generatedApp,
+  /guidance\[1\]\("Choose a backup, verify it, then confirm the platform import\."\)/,
+);
+assert.doesNotMatch(
+  generatedApp,
+  /\bany\b|\bDynamic\b|unsafeCast|react-dom|document\./,
+);
 
 await rm(path.join(appRoot, 'android'), { force: true, recursive: true });
 await rm(path.join(appRoot, 'ios'), { force: true, recursive: true });

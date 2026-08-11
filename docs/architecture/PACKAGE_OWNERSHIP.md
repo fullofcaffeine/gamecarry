@@ -50,6 +50,8 @@ provider SDK types.
 | UI models                       | future `packages/ui-model-hx`             | Typed commands, view state, progress/conflict models                                                           | Node/native effects                                                                                     |
 | Node adapter                    | future `packages/platform-node`           | Filesystem/process/crypto facts behind core ports                                                              | Product policy or renderer API                                                                          |
 | Electron Haxe incubator         | `packages/electron-hx`                    | Exact product-neutral Electron context-bridge and IPC externs with focused conformance fixtures                | GameCarry bridge names, channels, commands, codecs, policy, lifecycle, or a universal desktop API       |
+| React Native Haxe incubator     | `packages/react-native-hx`                | Exact native components, events, accessibility roles, and style subset proven by the mobile screen             | GameCarry copy, navigation, handoff policy, or a universal native/web component tree                    |
+| Expo Haxe incubator             | `packages/expo-hx`                        | Exact Expo root registration and strict declaration compatibility proven by the mobile app                     | GameCarry app configuration, navigation, policy, or replacement of Expo host behavior                   |
 | Electron adapter                | future `packages/platform-electron`       | Main/utility integration and typed command implementation                                                      | Backup semantics in renderer/preload or APIs already owned by `packages/electron-hx`                    |
 | Expo adapter                    | future `packages/platform-expo`           | Document/FileSystem/Sharing/SecureStore/AuthSession facts behind opaque handles                                | Manufactured private paths or core planning                                                             |
 | Optional local Expo module      | `native/expo-gamecarry-io` only after ADR | Narrow measured native capability and conformance tests                                                        | General engine, plugin execution, unbounded filesystem API                                              |
@@ -126,16 +128,17 @@ binding may be proposed for a separate Genes ecosystem package only when:
 - it has independent version/release needs; and
 - extraction does not pull product policy into the compiler repository.
 
-`packages/electron-hx` is the first application of this rule. It contains exact
-bindings for the context bridge and the small asynchronous IPC surface already
-used by the desktop tracer bullet. Its fixture checks strict generated output.
+`packages/electron-hx`, `packages/react-native-hx`, and `packages/expo-hx` apply
+this rule. Each package contains only the exact surface used by one real
+application slice. Their fixtures check Haxe types, strict generated output, and
+fail-closed forms where the boundary can otherwise widen.
 
 The desktop app owns `gamecarryDesktop`, channel names, request codecs, command
 behavior, origin policy, and lifecycle. The incubator must not copy Electron's
 complete declaration file. Add an API only when a real slice uses and tests it.
 
-Future Expo bindings follow the same extraction rule in a separate package.
-Electron and Expo do not share one artificial host abstraction.
+The current React Native and Expo packages remain private incubators. Electron,
+React Native, and Expo do not share one artificial host abstraction.
 
 ## Optional GameCarry Cloud and web scope
 

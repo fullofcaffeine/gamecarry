@@ -46,9 +46,14 @@ pnpm dev:desktop
 
 The Expo development-build shell lives in
 [`apps/mobile`](apps/mobile/README.md). It uses generated Android and iOS
-projects rather than committed native folders. The current screen is a small
-host smoke test; the next mobile slice replaces product UI composition with
-Haxe-authored React Native output.
+projects rather than committed native folders. Its first product screen is
+authored in Haxe and compiled through Genes before Expo bundles it. The screen
+explains the mobile backup handoff without claiming desktop filesystem access.
+
+The focused [`react-native-hx`](packages/react-native-hx/README.md) and
+[`expo-hx`](packages/expo-hx/README.md) packages contain only the neutral host
+surface used by this screen. They remain private proving grounds for later
+extraction and contain no GameCarry copy, routes, identifiers, or policy.
 
 Start its Metro server for an installed GameCarry development build with:
 

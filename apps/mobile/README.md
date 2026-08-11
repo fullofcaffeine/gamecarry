@@ -29,6 +29,11 @@ The repository build exports JavaScript bundles with Expo's supported
 is not byte-stable across two equivalent exports. Android and iOS native builds
 can still compile the JavaScript bundle for Hermes when they produce the app.
 
+The Haxe build uses Genes' documented TypeScript-first minimal runtime. The
+mobile app does not use string-based Haxe class or enum lookup, so it does not
+automatically add its types to the `$hxClasses` or `$hxEnums` registries. Genes
+still emits the runtime helpers required by the Haxe constructs that remain.
+
 Start the development server for an installed development build:
 
 ```bash
@@ -68,15 +73,18 @@ folders with a clean prebuild after native configuration changes.
 ## Ownership and extraction
 
 `apps/mobile` owns GameCarry navigation, copy, handoff policy, app identifiers,
-and native composition. The small TypeScript screen is temporary host
-scaffolding. `GC-MOB.2` will replace product React Native composition with Haxe
-output through Genes.
+and native composition. The visible product screen is authored in
+`src-hx/gamecarry/mobile/App.hx`. Genes emits the TypeScript entry under
+`src-gen`; contributors must change the Haxe source instead of generated files.
 
-Product-neutral React Native and Expo externs, typed adapters, and conformance
-fixtures will live in focused neutral Haxe packages when the next slice proves
-the exact API that is needed. They must not contain GameCarry routes, copy, or
-policy. This keeps later extraction mechanical without inventing a universal
-Electron/Expo host abstraction.
+`packages/react-native-hx` owns the exact `View`, `Text`, `Pressable`, event,
+accessibility, and style surface used here. `packages/expo-hx` owns the typed
+root registration call. Both packages contain positive and fail-closed type
+fixtures, direct native imports, and no GameCarry policy.
+
+These packages remain private until stable use or a second real consumer proves
+their APIs. Their neutral namespaces and focused tests keep later extraction
+mechanical. Electron and Expo do not share one artificial host abstraction.
 
 [expo-sdk]: https://docs.expo.dev/versions/latest/
 [expo-dev-build]: https://docs.expo.dev/develop/development-builds/introduction/

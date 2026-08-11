@@ -1,0 +1,18 @@
+{
+  "name": "@gamecarry/react-native-hx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "haxe build.hxml && tsc -p tsconfig.json",
+    "test": "pnpm build && node test/check-generated-output.mjs && node test/check-negative.mjs"
+  },
+  "dependencies": {
+    "react": "catalog:expo-runtime",
+    "react-native": "catalog:expo-runtime"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:expo-runtime",
+    "typescript": "catalog:expo-runtime"
+  }
+}

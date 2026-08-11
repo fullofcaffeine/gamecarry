@@ -1,0 +1,9 @@
+-lib genes-ts
+-cp src
+-cp test
+--main expohx.test.BuildMain
+-js src-gen/index.ts
+-D genes.ts
+-D genes.ts.jsx_import_source=react
+-D genes.ts.no_extension
+-dce full

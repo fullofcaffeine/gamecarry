@@ -2,17 +2,18 @@
   "name": "@gamecarry/mobile",
   "version": "0.0.0",
   "private": true,
-  "main": "index.ts",
+  "main": "src-gen/index.tsx",
   "scripts": {
-    "android": "expo run:android",
-    "build": "pnpm build:ios && pnpm build:android",
+    "android": "pnpm build:haxe && expo run:android",
+    "build": "pnpm build:haxe && pnpm build:ios && pnpm build:android",
     "build:android": "expo export --platform android --output-dir dist/android --clear --no-bytecode",
+    "build:haxe": "haxe build.hxml",
     "build:ios": "expo export --platform ios --output-dir dist/ios --clear --no-bytecode",
-    "ios": "expo run:ios",
+    "ios": "pnpm build:haxe && expo run:ios",
     "native:generate": "expo prebuild --clean --no-install",
-    "start": "expo start --dev-client",
+    "start": "pnpm build:haxe && expo start --dev-client",
     "test": "node test/mobile-bootstrap.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "pnpm build:haxe && tsc --noEmit"
   },
   "dependencies": {
     "expo": "catalog:expo-runtime",
@@ -24,6 +25,8 @@
     "react-native": "catalog:expo-runtime"
   },
   "devDependencies": {
+    "@gamecarry/expo-hx": "workspace:*",
+    "@gamecarry/react-native-hx": "workspace:*",
     "@types/react": "catalog:expo-runtime",
     "typescript": "catalog:expo-runtime"
   }
