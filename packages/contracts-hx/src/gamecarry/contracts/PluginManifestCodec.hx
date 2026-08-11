@@ -35,15 +35,20 @@ import gamecarry.contracts.PluginManifest.TransformId;
  * generated TypeScript or host-specific parser text.
  */
 class PluginManifestCodec {
+  static final WINDOWS_DEVICE = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
   static final CAPABILITIES = [
     "known_folder.resolve", "environment.read_named", "package.detect", "registry.read", "process.detect",
-    "filesystem.enumerate", "filesystem.read", "filesystem.write_granted", "filesystem.atomic_replace",
+    "filesystem.enumerate", "filesystem.read", "filesystem.write", "filesystem.atomic_replace",
     "archive.zip", "archive.unzip_safe", "json.read", "json.query", "hash.compute", "document.open",
     "document.save", "external.open_file", "cloud.read", "cloud.write"
   ];
 
   static final PLATFORMS = ["windows", "macos", "linux", "android", "ios"];
   static final LOCATOR_KINDS = ["knownFolder", "environment", "package"];
+  static final KNOWN_FOLDER_IDS = ["roamingAppData"];
+  static final ENVIRONMENT_IDS:Array<String> = [];
+  static final PACKAGE_IDS:Array<String> = [];
+  static final PROCESS_IDS = ["synthetic-game"];
   static final PRECONDITION_KINDS = ["pathExists", "jsonFieldEquals", "processAbsent"];
   static final GROUPING_KINDS = ["eachMatch", "parentDirectory", "singleArtifact"];
   static final TRANSFORMS = ["identity", "zipProjection", "jsonCanonical"];
@@ -149,9 +154,18 @@ class PluginManifestCodec {
 
   static function readLocator(value:Dynamic, path:String):PlatformLocator {
     final object = closedObject(value, path, ["kind", "name", "relativePath"]);
+    final kind:LocatorKind = cast allowedField(object, "kind", path, LOCATOR_KINDS);
+    final name = identifierField(object, "name", path);
+    final catalog = switch kind {
+      case KnownFolder: KNOWN_FOLDER_IDS;
+      case Environment: ENVIRONMENT_IDS;
+      case Package: PACKAGE_IDS;
+    };
+    if (catalog.indexOf(name) < 0)
+      reject("plugin.catalog.unknown", '$path.name', 'Unknown trusted host-fact ID "$name".');
     return {
-      kind: cast allowedField(object, "kind", path, LOCATOR_KINDS),
-      name: identifierField(object, "name", path),
+      kind: kind,
+      name: name,
       relativePath: containedPathField(object, "relativePath", path, false, true)
     };
   }
@@ -179,8 +193,11 @@ class PluginManifestCodec {
         requirePresent(result.expected, '$path.expected', "jsonFieldEquals requires an expected scalar value.");
       case ProcessAbsent:
         requirePresent(result.subject, '$path.subject', "processAbsent requires a reviewed process or package identity.");
-        if (result.subject != null)
+        if (result.subject != null) {
           identifier(result.subject, '$path.subject');
+          if (PROCESS_IDS.indexOf(result.subject) < 0)
+            reject("plugin.catalog.unknown", '$path.subject', 'Unknown trusted host-fact ID "${result.subject}".');
+        }
         requireAbsent(result.rootId, '$path.rootId', "processAbsent does not use a filesystem root.");
         requireAbsent(result.relativePath, '$path.relativePath', "processAbsent does not use a path.");
         requireAbsent(result.expected, '$path.expected', "processAbsent does not use expected.");
@@ -297,7 +314,7 @@ class PluginManifestCodec {
           reject("plugin.restore-root.reference", '$targetPath.rootId',
             'Root "${target.rootId}" is not granted for platform "${target.platform}".');
         if (target.mechanism != Unsupported)
-          requireCapability(capabilities, "filesystem.write_granted", '$targetPath.mechanism');
+          requireCapability(capabilities, "filesystem.write", '$targetPath.mechanism');
         if (target.conflictPolicy == ReplaceAtomically)
           requireCapability(capabilities, "filesystem.atomic_replace", '$targetPath.conflictPolicy');
       }
@@ -332,6 +349,19 @@ class PluginManifestCodec {
     final first = value.split("/")[0];
     if (requireLiteralRoot && containsGlob(first))
       reject("plugin.path.over-broad", path, "An include must begin with a literal directory name.");
+    final segments = value.split("/");
+    for (index in 0...segments.length) {
+      final segment = segments[index];
+      if (segment == "*")
+        continue;
+      if (segment == "**") {
+        if (index != segments.length - 1)
+          reject("plugin.glob.recursive-position", path, "The recursive segment must be the final segment.");
+        continue;
+      }
+      if (containsGlob(segment))
+        reject("plugin.glob.syntax", path, "Only whole-segment * and final ** wildcards are supported.");
+    }
   }
 
   static function validateContainedPath(value:String, path:String, allowGlob:Bool, allowRoot:Bool):Void {
@@ -352,6 +382,12 @@ class PluginManifestCodec {
         reject("plugin.path.traversal", path, "Paths may not contain empty, current-directory, or parent-directory segments.");
       if (!allowGlob && containsGlob(segment))
         reject("plugin.path.glob", path, "This path must be literal; glob characters are not allowed.");
+      if (segment.indexOf(":") >= 0)
+        reject("plugin.path.alternate-stream", path, "A path segment must not contain a colon.");
+      if (StringTools.endsWith(segment, ".") || StringTools.endsWith(segment, " "))
+        reject("plugin.path.trailing-alias", path, "A path segment must not end with a dot or space.");
+      if (WINDOWS_DEVICE.match(segment))
+        reject("plugin.path.device-name", path, "A path segment must not use a Windows device name.");
     }
   }
 
