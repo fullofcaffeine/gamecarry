@@ -9,6 +9,19 @@ import gamecarry.storage.StorageTypes.StorageObjectStat;
 import gamecarry.storage.StorageTypes.StoragePromise;
 import gamecarry.storage.conformance.StorageProviderConformance.verifyStorageProvider;
 import gamecarry.storage.node.LocalFilesystemStore;
+import gamecarry.engine.plugin.native.NativeTreePayload;
+import gamecarry.engine.plugin.native.NativeTreeProtocol;
+import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeFrameEncodeResult;
+import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeMessageType;
+import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeOperationSequence;
+import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeOperationSequenceResult;
+import gamecarry.plugin.node.ContainedTreeHelperTransport;
+import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportCloseReason;
+import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportEvent;
+import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportStartResult;
+import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportWriteResult;
+import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportWriteProblem;
+import haxe.io.Bytes;
 import js.lib.Promise;
 import js.node.Fs;
 import js.node.Fs.SymlinkType;
@@ -75,8 +88,128 @@ class Main {
       };
       return expectFailure(store.stat(link), InvalidReference, Never);
     }).then(_ -> verifyExternalCollision(store, root))
-      .then(_ -> verifyClosedPartialRecovery(store, root));
+      .then(_ -> verifyClosedPartialRecovery(store, root))
+      .then(_ -> verifyContainedTreeTransport());
   }
+
+  static function verifyContainedTreeTransport():Promise<StorageAck>
+    return verifyCleanHelperHandshake()
+      .then(_ -> verifyDisabledHelperRejectsInput())
+      .then(_ -> verifyHelperTermination());
+
+  static function verifyCleanHelperHandshake():Promise<StorageAck>
+    return new Promise((resolve, reject) -> {
+      var transport:Null<ContainedTreeHelperTransport> = null;
+      var frames = 0;
+      final started = ContainedTreeHelperTransport.start(event -> switch event {
+        case FrameReceived(frame):
+          frames++;
+          assert(frame.messageType == NativeTreeMessageType.Hello
+            && frame.operationSequence.value() == 0
+            && frame.payloadLength() == 0,
+            "the fixed helper must begin with exact Hello(0)");
+          final active = transport;
+          if (active == null) {
+            reject("the helper frame arrived before transport construction completed");
+            return;
+          }
+          active.write(Bytes.ofHex("00")).handle(result -> switch result {
+            case FrameWriteRejected(InvalidFrame(_)):
+              if (!active.closeInput())
+                reject("the transport could not close the helper input");
+            case FrameWriteRejected(problem): reject('the malformed local frame used $problem');
+            case FrameWritten: reject("the transport wrote a malformed local frame");
+          });
+        case ProtocolRejected(problem): reject('the helper stream was malformed: $problem');
+        case ProcessClosed(reason):
+          if (reason != NativeTreeTransportCloseReason.CleanExit)
+            reject('the powerless helper did not close cleanly: $reason');
+          else if (frames != 1)
+            reject('the powerless helper emitted $frames frames instead of one');
+          else
+            resolve(Done);
+      });
+      switch started {
+        case TransportStartRejected: reject("the fixed helper transport did not start");
+        case TransportStarted(value): transport = value;
+      }
+    });
+
+  static function verifyDisabledHelperRejectsInput():Promise<StorageAck>
+    return new Promise((resolve, reject) -> {
+      var transport:Null<ContainedTreeHelperTransport> = null;
+      var wrote = false;
+      final started = ContainedTreeHelperTransport.start(event -> switch event {
+        case FrameReceived(frame):
+          if (frame.messageType != NativeTreeMessageType.Hello) {
+            reject("the disabled helper emitted an unexpected frame");
+            return;
+          }
+          final active = transport;
+          if (active == null) {
+            reject("the helper frame arrived before transport construction completed");
+            return;
+          }
+          final bind = requireFrame(NativeTreeProtocol.encode(
+            NativeTreeMessageType.BindRoot,
+            requireSequence(0),
+            NativeTreePayload.empty()
+          ));
+          active.write(bind).handle(result -> switch result {
+            case FrameWritten: wrote = true;
+            case FrameWriteRejected(problem): reject('the valid bind frame was not written: $problem');
+          });
+        case ProtocolRejected(problem): reject('the helper stream was malformed: $problem');
+        case ProcessClosed(reason):
+          if (reason != NativeTreeTransportCloseReason.HelperRejectedInput)
+            reject('the unfinished operation used an unexpected close reason: $reason');
+          else if (!wrote)
+            reject("the helper closed before the framed input write settled");
+          else
+            resolve(Done);
+      });
+      switch started {
+        case TransportStartRejected: reject("the fixed helper transport did not start");
+        case TransportStarted(value): transport = value;
+      }
+    });
+
+  static function verifyHelperTermination():Promise<StorageAck>
+    return new Promise((resolve, reject) -> {
+      var transport:Null<ContainedTreeHelperTransport> = null;
+      final started = ContainedTreeHelperTransport.start(event -> switch event {
+        case FrameReceived(frame):
+          if (frame.messageType != NativeTreeMessageType.Hello) {
+            reject("the helper emitted an unexpected frame before termination");
+            return;
+          }
+          final active = transport;
+          if (active == null || !active.terminate())
+            reject("the transport could not request helper termination");
+        case ProtocolRejected(problem): reject('the helper stream was malformed: $problem');
+        case ProcessClosed(reason):
+          if (reason == NativeTreeTransportCloseReason.TerminatedByClient)
+            resolve(Done);
+          else
+            reject('client termination used an unexpected close reason: $reason');
+      });
+      switch started {
+        case TransportStartRejected: reject("the fixed helper transport did not start");
+        case TransportStarted(value): transport = value;
+      }
+    });
+
+  static function requireSequence(value:Int):NativeTreeOperationSequence
+    return switch NativeTreeOperationSequence.fromInt(value) {
+      case Valid(sequence): sequence;
+      case Invalid(problem): throw 'Expected sequence $value, got $problem.';
+    };
+
+  static function requireFrame(result:NativeTreeFrameEncodeResult):Bytes
+    return switch result {
+      case Encoded(bytes): bytes;
+      case Rejected(problem): throw 'Expected framed helper message, got $problem.';
+    };
 
   static function verifyExternalCollision(
     store:LocalFilesystemStore,

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { startContainedTreeHelper } from '../host.mjs';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const executable = path.join(
@@ -44,12 +45,44 @@ function runHelper({ args = [], input = null } = {}) {
   });
 }
 
+function runFixedHost(input = null) {
+  return new Promise((resolve, reject) => {
+    const stdout = [];
+    let session;
+    try {
+      session = startContainedTreeHelper(
+        (chunk) => stdout.push(chunk),
+        (reason) =>
+          resolve({
+            reason,
+            stdout: Buffer.concat(stdout),
+            session,
+          }),
+      );
+      if (input == null) session.closeInput();
+      else
+        session.write(input, (problem) => {
+          if (problem != null) reject(new Error(problem));
+          else session.closeInput();
+        });
+    } catch (problem) {
+      reject(problem);
+    }
+  });
+}
+
 test('the powerless helper emits the same fixed hello frame as Haxe', async () => {
-  const result = await runHelper();
-  assert.equal(result.code, 0);
-  assert.equal(result.signal, null);
-  assert.equal(result.stderr, '');
+  const result = await runFixedHost();
+  assert.equal(result.reason, 'cleanExit');
   assert.equal(result.stdout.toString('hex'), fixture.helperHelloEmpty);
+  assert.deepEqual(Object.keys(result.session).sort(), [
+    'closeInput',
+    'terminate',
+    'write',
+  ]);
+  assert.equal('pid' in result.session, false);
+  assert.equal('path' in result.session, false);
+  assert.equal('process' in result.session, false);
 });
 
 test('arguments cannot select a root, executable mode, or command', async () => {
@@ -64,11 +97,7 @@ test('arguments cannot select a root, executable mode, or command', async () => 
 });
 
 test('protocol input cannot enable unfinished operations', async () => {
-  const result = await runHelper({ input: Buffer.from([0x43]) });
-  assert.equal(result.code, 65);
+  const result = await runFixedHost(Buffer.from([0x43]));
+  assert.equal(result.reason, 'helperDiagnostic');
   assert.equal(result.stdout.toString('hex'), fixture.helperHelloEmpty);
-  assert.equal(
-    result.stderr,
-    'contained tree helper operations are not enabled\n',
-  );
 });

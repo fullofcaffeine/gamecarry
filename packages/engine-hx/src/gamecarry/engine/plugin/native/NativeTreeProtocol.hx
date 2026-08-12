@@ -66,6 +66,11 @@ enum NativeTreeFrameDecodeResult {
   Rejected(problem:NativeTreeProtocolProblem);
 }
 
+enum NativeTreeFrameLengthResult {
+  FrameLength(totalBytes:Int);
+  Rejected(problem:NativeTreeProtocolProblem);
+}
+
 /**
  * Non-negative sequence number carried by one helper operation.
  *
@@ -172,6 +177,35 @@ class NativeTreeProtocol {
       return Rejected(HeaderTruncated(bytes.length));
     if (bytes.length > MAX_FRAME_BYTES)
       return Rejected(FrameTooLarge(bytes.length));
+    final expectedFrameBytes = switch inspectFrameLength(bytes) {
+      case FrameLength(value): value;
+      case Rejected(problem): return Rejected(problem);
+    };
+    if (bytes.length < expectedFrameBytes)
+      return Rejected(PayloadTruncated(expectedFrameBytes, bytes.length));
+    if (bytes.length > expectedFrameBytes)
+      return Rejected(TrailingBytes(expectedFrameBytes, bytes.length));
+
+    final messageType = NativeTreeMessageType.fromCode(readUInt16LittleEndian(bytes, 6));
+    if (messageType == null)
+      return Rejected(MessageTypeUnknown(readUInt16LittleEndian(bytes, 6)));
+    final operationSequenceValue = readBoundedInt31LittleEndian(bytes, 12, NativeTreeOperationSequence.MAX_VALUE);
+    if (operationSequenceValue == null)
+      return Rejected(OperationSequenceOutOfRange);
+    final operationSequence = switch NativeTreeOperationSequence.fromInt(operationSequenceValue) {
+      case Valid(value): value;
+      case Invalid(problem): return Rejected(problem);
+    };
+    final payloadLength = expectedFrameBytes - HEADER_BYTES;
+    final payload = Bytes.alloc(payloadLength);
+    payload.blit(0, bytes, HEADER_BYTES, payloadLength);
+    return Decoded(new NativeTreeFrame(messageType, operationSequence, payload));
+  }
+
+  /** Validates a complete header and returns the exact frame byte count. */
+  public static function inspectFrameLength(bytes:Bytes):NativeTreeFrameLengthResult {
+    if (bytes.length < HEADER_BYTES)
+      return Rejected(HeaderTruncated(bytes.length));
     if (bytes.get(0) != MAGIC_0 || bytes.get(1) != MAGIC_1
         || bytes.get(2) != MAGIC_2 || bytes.get(3) != MAGIC_3)
       return Rejected(MagicMismatch);
@@ -193,19 +227,7 @@ class NativeTreeProtocol {
     if (operationSequenceValue == null)
       return Rejected(OperationSequenceOutOfRange);
 
-    final expectedFrameBytes = HEADER_BYTES + payloadLength;
-    if (bytes.length < expectedFrameBytes)
-      return Rejected(PayloadTruncated(expectedFrameBytes, bytes.length));
-    if (bytes.length > expectedFrameBytes)
-      return Rejected(TrailingBytes(expectedFrameBytes, bytes.length));
-
-    final operationSequence = switch NativeTreeOperationSequence.fromInt(operationSequenceValue) {
-      case Valid(value): value;
-      case Invalid(problem): return Rejected(problem);
-    };
-    final payload = Bytes.alloc(payloadLength);
-    payload.blit(0, bytes, HEADER_BYTES, payloadLength);
-    return Decoded(new NativeTreeFrame(messageType, operationSequence, payload));
+    return FrameLength(HEADER_BYTES + payloadLength);
   }
 
   static inline function writeUInt16LittleEndian(bytes:Bytes, offset:Int, value:Int):Void {

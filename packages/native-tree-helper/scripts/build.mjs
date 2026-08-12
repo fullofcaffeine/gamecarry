@@ -49,6 +49,18 @@ if (mismatches.length > 0) {
   );
 }
 
+execFileSync('haxe', ['compile.hxml'], {
+  cwd: packageRoot,
+  stdio: 'inherit',
+});
+
+// haxe.rust owns the generated program. rustfmt only applies Rust's canonical
+// layout; it does not repair or reinterpret generated behavior.
+execFileSync('cargo', ['fmt', '--manifest-path', 'Cargo.toml'], {
+  cwd: packageRoot,
+  stdio: 'inherit',
+});
+
 execFileSync(
   'cargo',
   ['build', '--locked', '--release', '--target-dir', targetDirectory],

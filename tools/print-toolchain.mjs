@@ -80,6 +80,10 @@ const hxnodejsDescriptor = readFileSync(
   new URL('../haxe_libraries/hxnodejs.hxml', import.meta.url),
   'utf8',
 );
+const haxeRustDescriptor = readFileSync(
+  new URL('../haxe_libraries/reflaxe.rust.hxml', import.meta.url),
+  'utf8',
+);
 
 const actual = {
   node: process.versions.node,
@@ -92,6 +96,15 @@ const actual = {
   rust: {
     ...rustVersion('rustc', ['-vV']),
     cargo: rustVersion('cargo', ['-Vv']),
+  },
+  haxeRust: {
+    version:
+      haxeRustDescriptor.match(/-D reflaxe\.rust=([^\s]+)/)?.[1] ??
+      'unresolved',
+    repository: githubRepository(haxeRustDescriptor),
+    revision:
+      haxeRustDescriptor.match(/reflaxe\.rust#([0-9a-f]{40})/)?.[1] ??
+      'unresolved',
   },
   hxnodejs: {
     version:
@@ -156,6 +169,7 @@ for (const key of [
 }
 
 for (const dependency of [
+  'haxeRust',
   'hxnodejs',
   'tinkChunk',
   'tinkCore',

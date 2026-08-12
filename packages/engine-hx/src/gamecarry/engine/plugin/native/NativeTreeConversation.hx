@@ -1,11 +1,17 @@
 package gamecarry.engine.plugin.native;
 
+import gamecarry.contracts.PluginAuthorityPlan.EnumerateTreeEffect;
+import gamecarry.contracts.PluginAuthorityPlan.ReadExactEffect;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeFrame;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeFrameEncodeResult;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeMessageType;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeOperationSequence;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeOperationSequenceResult;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeProtocolProblem;
+import gamecarry.engine.plugin.native.NativeTreePayload.NativeTreeOutcomeCode;
+import gamecarry.engine.plugin.native.NativeTreePayload.NativeTreePayloadDecodeResult;
+import gamecarry.engine.plugin.native.NativeTreePayload.NativeTreePayloadEncodeResult;
+import gamecarry.engine.plugin.native.NativeTreePayload.NativeTreePayloadProblem;
 import haxe.io.Bytes;
 
 private enum NativeTreeConversationState {
@@ -20,17 +26,22 @@ private enum NativeTreeConversationState {
 
 enum NativeTreeClientFrameResult {
   ClientFrame(bytes:Bytes, sequence:NativeTreeOperationSequence);
-  Rejected(problem:NativeTreeProtocolProblem);
+  Rejected(problem:NativeTreeConversationProblem);
 }
 
 enum NativeTreeHelperFrameResult {
   HelloAccepted;
   RootReady;
-  RootRejected(payload:Bytes);
-  EffectObserved(sequence:NativeTreeOperationSequence, payload:Bytes);
-  EffectFailed(sequence:NativeTreeOperationSequence, payload:Bytes);
-  EffectUncertain(sequence:NativeTreeOperationSequence, payload:Bytes);
-  Rejected(problem:NativeTreeProtocolProblem);
+  RootRejected(outcome:NativeTreeOutcomeCode);
+  EffectObserved(sequence:NativeTreeOperationSequence, evidenceDigest:String);
+  EffectFailed(sequence:NativeTreeOperationSequence, outcome:NativeTreeOutcomeCode);
+  EffectUncertain(sequence:NativeTreeOperationSequence, outcome:NativeTreeOutcomeCode);
+  Rejected(problem:NativeTreeConversationProblem);
+}
+
+enum NativeTreeConversationProblem {
+  ProtocolFault(problem:NativeTreeProtocolProblem);
+  PayloadFault(problem:NativeTreePayloadProblem);
 }
 
 /**
@@ -52,37 +63,46 @@ class NativeTreeConversation {
     return switch state {
       case WaitingForHello:
         if (frame.messageType != NativeTreeMessageType.Hello)
-          rejectHelperFrame(UnexpectedMessage(frame.messageType.code()));
+          rejectProtocol(UnexpectedMessage(frame.messageType.code()));
         else if (frame.operationSequence.value() != 0)
-          rejectHelperFrame(OperationSequenceMismatch(0, frame.operationSequence.value()));
-        else {
-          state = ReadyToBind;
-          HelloAccepted;
-        }
+          rejectProtocol(OperationSequenceMismatch(0, frame.operationSequence.value()));
+        else switch NativeTreePayload.validateEmpty(frame.payload()) {
+          case RejectedPayload(problem): rejectPayload(problem);
+          case DecodedPayload(_):
+            state = ReadyToBind;
+            HelloAccepted;
+        };
       case WaitingForBind:
         acceptBindResult(frame);
       case EffectActive(sequence):
         acceptEffectResult(sequence, frame);
       case ReadyToBind | ReadyForEffect:
-        rejectHelperFrame(UnexpectedMessage(frame.messageType.code()));
+        rejectProtocol(UnexpectedMessage(frame.messageType.code()));
       case Terminal | Faulted:
-        Rejected(ConversationClosed);
+        Rejected(ProtocolFault(ConversationClosed));
     };
 
-  public function encodeBindRoot(payload:Bytes):NativeTreeClientFrameResult
+  public function encodeBindRoot():NativeTreeClientFrameResult
     return switch state {
       case ReadyToBind:
-        encodeClientFrame(NativeTreeMessageType.BindRoot, zeroSequence(), payload, () -> state = WaitingForBind);
-      case EffectActive(_): Rejected(OperationAlreadyActive);
-      case Terminal | Faulted: Rejected(ConversationClosed);
-      default: Rejected(SessionNotReady);
+        encodeClientFrame(NativeTreeMessageType.BindRoot, zeroSequence(), NativeTreePayload.empty(),
+          () -> state = WaitingForBind);
+      case EffectActive(_): Rejected(ProtocolFault(OperationAlreadyActive));
+      case Terminal | Faulted: Rejected(ProtocolFault(ConversationClosed));
+      default: Rejected(ProtocolFault(SessionNotReady));
     };
 
-  public function encodeEnumerateTree(payload:Bytes):NativeTreeClientFrameResult
-    return encodeEffect(NativeTreeMessageType.EnumerateTree, payload);
+  public function encodeEnumerateTree(effect:EnumerateTreeEffect):NativeTreeClientFrameResult
+    return switch NativeTreePayload.encodeEnumerateTree(effect) {
+      case RejectedPayload(problem): Rejected(PayloadFault(problem));
+      case EncodedPayload(payload): encodeEffect(NativeTreeMessageType.EnumerateTree, payload);
+    };
 
-  public function encodeReadExact(payload:Bytes):NativeTreeClientFrameResult
-    return encodeEffect(NativeTreeMessageType.ReadExact, payload);
+  public function encodeReadExact(effect:ReadExactEffect):NativeTreeClientFrameResult
+    return switch NativeTreePayload.encodeReadExact(effect) {
+      case RejectedPayload(problem): Rejected(PayloadFault(problem));
+      case EncodedPayload(payload): encodeEffect(NativeTreeMessageType.ReadExact, payload);
+    };
 
   /** Marks this client value unusable after its private pipes are closed. */
   public function close():Void
@@ -90,16 +110,24 @@ class NativeTreeConversation {
 
   function acceptBindResult(frame:NativeTreeFrame):NativeTreeHelperFrameResult {
     if (frame.operationSequence.value() != 0)
-      return rejectHelperFrame(OperationSequenceMismatch(0, frame.operationSequence.value()));
+      return rejectProtocol(OperationSequenceMismatch(0, frame.operationSequence.value()));
     return switch frame.messageType {
       case Ready:
-        state = ReadyForEffect;
-        RootReady;
+        switch NativeTreePayload.validateEmpty(frame.payload()) {
+          case RejectedPayload(problem): rejectPayload(problem);
+          case DecodedPayload(_):
+            state = ReadyForEffect;
+            RootReady;
+        }
       case BindRejected:
-        state = Terminal;
-        RootRejected(frame.payload());
+        switch NativeTreePayload.decodeOutcome(frame.payload()) {
+          case RejectedPayload(problem): rejectPayload(problem);
+          case DecodedPayload(outcome):
+            state = Terminal;
+            RootRejected(outcome);
+        }
       default:
-        rejectHelperFrame(UnexpectedMessage(frame.messageType.code()));
+        rejectProtocol(UnexpectedMessage(frame.messageType.code()));
     };
   }
 
@@ -107,19 +135,31 @@ class NativeTreeConversation {
       frame:NativeTreeFrame):NativeTreeHelperFrameResult {
     final actual = frame.operationSequence.value();
     if (actual != expected.value())
-      return rejectHelperFrame(OperationSequenceMismatch(expected.value(), actual));
+      return rejectProtocol(OperationSequenceMismatch(expected.value(), actual));
     return switch frame.messageType {
       case ObservedFacts:
-        state = ReadyForEffect;
-        EffectObserved(expected, frame.payload());
+        switch NativeTreePayload.decodeObservedDigest(frame.payload()) {
+          case RejectedPayload(problem): rejectPayload(problem);
+          case DecodedPayload(evidenceDigest):
+            state = ReadyForEffect;
+            EffectObserved(expected, evidenceDigest);
+        }
       case EffectFailed:
-        state = ReadyForEffect;
-        EffectFailed(expected, frame.payload());
+        switch NativeTreePayload.decodeOutcome(frame.payload()) {
+          case RejectedPayload(problem): rejectPayload(problem);
+          case DecodedPayload(outcome):
+            state = ReadyForEffect;
+            EffectFailed(expected, outcome);
+        }
       case EffectUncertain:
-        state = ReadyForEffect;
-        EffectUncertain(expected, frame.payload());
+        switch NativeTreePayload.decodeOutcome(frame.payload()) {
+          case RejectedPayload(problem): rejectPayload(problem);
+          case DecodedPayload(outcome):
+            state = ReadyForEffect;
+            EffectUncertain(expected, outcome);
+        }
       default:
-        rejectHelperFrame(UnexpectedMessage(frame.messageType.code()));
+        rejectProtocol(UnexpectedMessage(frame.messageType.code()));
     };
   }
 
@@ -127,7 +167,7 @@ class NativeTreeConversation {
     return switch state {
       case ReadyForEffect:
         if (!sequenceAvailable)
-          Rejected(SequenceExhausted);
+          Rejected(ProtocolFault(SequenceExhausted));
         else {
           final sequence = validSequence(nextSequence);
           encodeClientFrame(messageType, sequence, payload, () -> {
@@ -138,9 +178,9 @@ class NativeTreeConversation {
               nextSequence += 1;
           });
         }
-      case EffectActive(_): Rejected(OperationAlreadyActive);
-      case Terminal | Faulted: Rejected(ConversationClosed);
-      default: Rejected(SessionNotReady);
+      case EffectActive(_): Rejected(ProtocolFault(OperationAlreadyActive));
+      case Terminal | Faulted: Rejected(ProtocolFault(ConversationClosed));
+      default: Rejected(ProtocolFault(SessionNotReady));
     };
 
   function encodeClientFrame(messageType:NativeTreeMessageType, sequence:NativeTreeOperationSequence,
@@ -149,12 +189,17 @@ class NativeTreeConversation {
       case Encoded(bytes):
         accepted();
         ClientFrame(bytes, sequence);
-      case Rejected(problem): Rejected(problem);
+      case Rejected(problem): Rejected(ProtocolFault(problem));
     };
 
-  function rejectHelperFrame(problem:NativeTreeProtocolProblem):NativeTreeHelperFrameResult {
+  function rejectProtocol(problem:NativeTreeProtocolProblem):NativeTreeHelperFrameResult {
     state = Faulted;
-    return Rejected(problem);
+    return Rejected(ProtocolFault(problem));
+  }
+
+  function rejectPayload(problem:NativeTreePayloadProblem):NativeTreeHelperFrameResult {
+    state = Faulted;
+    return Rejected(PayloadFault(problem));
   }
 
   static function zeroSequence():NativeTreeOperationSequence

@@ -61,6 +61,31 @@ later Node adapter must prove handle-relative traversal, link and alias
 handling, limits, mutation races, process identity, and publication guarantees
 before this report can change.
 
+## Disabled contained-tree transport
+
+`ContainedTreeHelperTransport` starts only the executable exported by
+`@gamecarry/native-tree-helper`. Its public constructor has no executable,
+argument, environment, working-directory, root, or path parameter. The small
+JavaScript host resolves its own packaged binary and starts it with an empty
+environment, private pipes, and no shell.
+
+The host returns only `write`, `closeInput`, and `terminate`. It does not return
+the child process, PID, executable path, stderr text, or another native handle.
+Haxe validates complete protocol frames before a write and incrementally decodes
+standard output. A malformed or partial frame permanently closes the transport.
+
+Current tests prove three states:
+
+1. The fixed helper sends one exact `Hello(0)` frame and exits after input
+   closes.
+2. A malformed local frame never reaches the helper.
+3. Protocol input and client termination produce closed failure states, not
+   evidence.
+
+This is an asynchronous transport proof. The helper still has no root and
+rejects every operation. It does not implement `FilesystemReadSession`, and it
+does not change any platform support report.
+
 ## Why there is one raw bigint expression
 
 The pinned hxnodejs 10 facade predates Node's bigint `statfs` overload. This

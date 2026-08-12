@@ -384,7 +384,11 @@ importers:
 
   packages/native-tree-helper: {}
 
-  packages/platform-node: {}
+  packages/platform-node:
+    dependencies:
+      '@gamecarry/native-tree-helper':
+        specifier: workspace:*
+        version: link:../native-tree-helper
 
   packages/react-native-hx:
     dependencies:

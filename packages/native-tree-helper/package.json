@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./host": {
+      "types": "./host.d.ts",
+      "import": "./host.mjs"
+    }
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "pnpm run build && cargo test --locked --target-dir .cargo-target && node --test test/helper.test.mjs"

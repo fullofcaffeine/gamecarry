@@ -122,7 +122,22 @@ unexpected message, duplicate terminal result, oversized frame, truncated frame,
 or trailing byte faults the conversation. Cancellation and close will close the
 private pipes and terminate the helper; they are not generic protocol commands.
 
-This code is preparation only. It does not define payload bodies, start a
-process, receive a native root, or enable a containment profile. Every current
-platform remains unsupported until a real helper, runtime probes, and the APFS
-attack corpus pass.
+`NativeTreePayload` defines the version-one bodies. Setup bodies are empty.
+Enumeration bodies contain only closed globs and finite limits. Exact-read
+bodies contain only relative segments, a byte limit, and an optional expected
+digest. Terminal bodies contain only a SHA-256 digest or one closed outcome
+code. They cannot represent a plugin ID, effect ID, logical root ID, native
+path, native handle, file bytes, or raw error text.
+
+`NativeTreeFrameStream` reads arbitrary pipe chunks. It accepts split headers,
+split payloads, and more than one frame in one chunk. It retains at most one
+frame and rejects a partial frame when the pipe closes.
+
+`NativeTreeConversation` owns both envelopes and bodies. Callers provide a typed
+`EnumerateTreeEffect` or `ReadExactEffect`; they cannot replace its wire
+payload. Helper replies become a typed digest or closed outcome before they
+leave the conversation.
+
+This code is preparation only. It does not receive a native root, read a file,
+or enable a containment profile. Every current platform remains unsupported
+until a real helper, runtime probes, and the APFS attack corpus pass.

@@ -280,14 +280,35 @@ Stop and keep the profile unsupported if any of these conditions occurs:
   crash tests.
 - The implementation needs broad weak typing or shell execution.
 
+## Implementation checkpoint
+
+Stages 1 and the first half of Stage 2 are now implemented locally:
+
+- asynchronous binding and the cancellation settlement barrier;
+- versioned unsupported support reports;
+- fixed binary envelopes and incremental frame decoding;
+- closed version-one bodies shared by Haxe and Rust;
+- a powerless Rust helper that emits only `Hello(0)` and rejects all input;
+- a Node host that selects only its packaged executable;
+- an asynchronous Haxe transport that exposes no process or path authority.
+
+The helper body deliberately excludes plan IDs, effect IDs, logical root IDs,
+native paths, raw errors, and file bytes. The Node host accepts no executable,
+arguments, environment, working directory, or root. It does not expose a PID,
+child process, helper path, or stderr text.
+
+The next Stage 2 slice is the Haxe read-session facade and its crash,
+cancellation, and redaction matrix. Private root inheritance and every real
+filesystem operation remain Stage 3 work.
+
 ## Verification status and unresolved gaps
 
 The Oracle response is complete and has valid GPT-5.6 Pro evidence. The local
 review reproduced the synchronous-binding limitation and cancellation race in
 the exact-head source.
 
-The earlier exact-head repository gate is green. No implementation described in
-this disposition exists yet. No native support claim is valid yet.
-
-The next implementation will stop after Stage 1 unless its focused and full
-local gates pass. Stage 2 and Stage 3 remain separate reviewable changes.
+The earlier exact-head repository gate is green. Each implemented checkpoint
+also requires its own focused and full local gates before commit. No native
+support claim is valid yet. The Haxe read-session facade, native root binding,
+real filesystem operations, runtime probes, APFS attacks, signed packaging, and
+support switch remain incomplete.

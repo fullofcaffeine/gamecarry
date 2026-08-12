@@ -19,6 +19,7 @@ dist-electron/
 .cargo-target/
 .cargo-home/
 /packages/native-tree-helper/target/
+/packages/native-tree-helper/generated/
 .site/
 coverage/
 playwright-report/
