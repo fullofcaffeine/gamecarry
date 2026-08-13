@@ -154,7 +154,12 @@ is rejected. A wildcard must be one complete segment. `**` is valid only as the
 final segment. Thus, `saves/*.dat` and `saves/**/current` are rejected.
 Exclusions may use a wildcard prefix because excluding more data does not grant
 a read. They still use the same whole-segment grammar and cannot name an
-absolute or traversing path.
+absolute or traversing path. A root-wide exclusion remains invalid because it
+would make the rule empty and hide an authoring error.
+
+`PluginMatcherGrammar` owns these matcher rules. The manifest and generated
+authority-plan codecs call the same parser, so the meaning cannot drift between
+the two contract stages.
 
 The malicious example contains:
 

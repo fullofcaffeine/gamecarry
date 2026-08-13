@@ -14,8 +14,9 @@ import gamecarry.contracts.PluginAuthorityPlan.ProcessObservationRequirement;
 import gamecarry.contracts.PluginAuthorityPlan.PublishExactEffect;
 import gamecarry.contracts.PluginAuthorityPlan.ReadExactEffect;
 import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
-import gamecarry.contracts.PluginAuthorityPlan.StoredPlan;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
+import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
+import gamecarry.contracts.PluginDiscoveryDefinitionCodec;
 import gamecarry.engine.plugin.HostGrantBinder;
 import gamecarry.engine.plugin.HostGrantBinder.BoundExecution;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningProblemKind;
@@ -170,25 +171,79 @@ class Main {
     };
     final first = requireDiscoveryPlan(planDiscovery(request));
     final second = requireDiscoveryPlan(planDiscovery(request));
-    final firstJson = PluginAuthorityPlanCodec.encodeBackupPlan(first.plan);
-    final secondJson = PluginAuthorityPlanCodec.encodeBackupPlan(second.plan);
+    final firstJson = PluginAuthorityPlanCodec.encodeBackupPlan(first.authorityPlan.plan);
+    final secondJson = PluginAuthorityPlanCodec.encodeBackupPlan(second.authorityPlan.plan);
+    final firstDefinitionJson = PluginDiscoveryDefinitionCodec.encode(first.definition.definition);
+    final secondDefinitionJson = PluginDiscoveryDefinitionCodec.encode(second.definition.definition);
 
     assert(firstJson == secondJson, "the same manifest and request must produce identical plan bytes");
-    assert(first.planDigest.value() == second.planDigest.value(), "identical plan bytes must produce one digest");
-    assert(first.plan.grantRequirements.length == 2, "the plan must request one root and one process observation");
-    assert(first.plan.effects.length == 2, "the plan must enumerate the artifact rule and observe the process");
+    assert(first.authorityPlan.planDigest.value() == second.authorityPlan.planDigest.value(),
+      "identical plan bytes must produce one plan digest");
+    assert(firstDefinitionJson == secondDefinitionJson,
+      "the same manifest and request must produce identical definition bytes");
+    assert(first.definition.definitionDigest.value() == second.definition.definitionDigest.value(),
+      "identical definition bytes must produce one definition digest");
+    assert(first.authorityPlan.plan.grantRequirements.length == 2,
+      "the plan must request one root and one process observation");
+    assert(first.authorityPlan.plan.effects.length == 2,
+      "the plan must enumerate the artifact rule and observe the process");
+    assert(first.definition.definition.installationId.value() == "windows-release",
+      "the definition must bind the selected installation");
+    assert(first.definition.definition.rules.length == 1,
+      "the definition must contain only rules applicable to the selected installation");
+    assert(first.definition.definition.rules[0].effectId.value() == "enumerate:saves",
+      "the definition must bind each rule to its exact enumerate effect");
+    assert(first.definition.definition.requiredEffectIds.map(id -> id.value()).join(",")
+      == "enumerate:saves,observe:synthetic-game",
+      "the definition must bind every authority-plan effect in exact order");
     assert(firstJson.indexOf("SyntheticGame") >= 0, "the plan must retain the reviewed relative locator");
     assert(firstJson.indexOf("saves/*") >= 0, "the plan must retain the contained include pattern");
     assert(firstJson.indexOf("roamingAppData") >= 0, "the plan must use the reviewed known-folder catalog ID");
     assert(firstJson.indexOf("/Users/") < 0 && firstJson.indexOf("C:\\\\") < 0,
       "the plan must not contain a native path");
 
+    final wildcardExclusionManifest = pluginManifest();
+    wildcardExclusionManifest.artifactRules[0].excludes[0] = "*/cache/**";
+    final wildcardExclusion = requireDiscoveryPlan(planDiscovery(requestFor(wildcardExclusionManifest, request)));
+    assert(PluginAuthorityPlanCodec.encodeBackupPlan(wildcardExclusion.authorityPlan.plan).indexOf("*/cache/**") >= 0,
+      "the authority plan must preserve a manifest-valid wildcard-rooted exclusion");
+
     manifest.artifactRules[0].includes[0] = "changed-after-planning/*";
-    assert(PluginAuthorityPlanCodec.encodeBackupPlan(first.plan) == firstJson,
+    manifest.artifactRules[0] = artifactRuleWithProjectionChanges(manifest.artifactRules[0]);
+    assert(PluginAuthorityPlanCodec.encodeBackupPlan(first.authorityPlan.plan) == firstJson,
       "the planned snapshot must not retain the caller's mutable arrays");
+    assert(PluginDiscoveryDefinitionCodec.encode(first.definition.definition) == firstDefinitionJson,
+      "the definition snapshot must not retain mutable manifest rules or transform arrays");
+
+    final unknownDefinitionField = StringTools.replace(firstDefinitionJson,
+      '"formatVersion":"gamecarry.discovery-definition@1"',
+      '"formatVersion":"gamecarry.discovery-definition@1","unexpected":true');
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decode(unknownDefinitionField),
+      "unknown discovery-definition field");
+    final wrongDefinitionVersion = StringTools.replace(firstDefinitionJson,
+      "gamecarry.discovery-definition@1", "gamecarry.discovery-definition@2");
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decode(wrongDefinitionVersion),
+      "unsupported discovery-definition version");
+    final wrongDefinitionPlatform = StringTools.replace(firstDefinitionJson,
+      '"platform":"windows"', '"platform":"macos"');
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(
+      wrongDefinitionPlatform, first.authorityPlan.plan),
+      "definition platform does not match the authority plan");
+    final wrongDefinitionRoot = StringTools.replace(firstDefinitionJson,
+      '"rootId":"game-data"', '"rootId":"other-root"');
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(
+      wrongDefinitionRoot, first.authorityPlan.plan),
+      "definition rule root does not match its enumerate effect");
+    final wrongDefinitionEffect = StringTools.replace(firstDefinitionJson,
+      "enumerate:saves", "enumerate:other");
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(
+      wrongDefinitionEffect, first.authorityPlan.plan),
+      "definition effect order does not match the authority plan");
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(firstDefinitionJson, backupPlan()),
+      "definition paired with a different authority plan");
 
     final missingRequest:DiscoveryPlanRequest = {
-      manifest: manifest,
+      manifest: pluginManifest(),
       platform: AuthorityPlatform.Windows,
       installationId: "missing-installation",
       minimumContainment: ContainmentRequirement.NativeHandleRelativeStrict,
@@ -279,12 +334,34 @@ class Main {
       preconditions: preconditions
     };
 
-  static function requireDiscoveryPlan(result:DiscoveryPlanningResult):StoredPlan<BackupPlanV2> {
+  static function artifactRuleWithProjectionChanges(
+      source:gamecarry.contracts.PluginManifest.ArtifactRule):gamecarry.contracts.PluginManifest.ArtifactRule
+    return {
+      id: source.id,
+      rootId: source.rootId,
+      includes: source.includes.copy(),
+      excludes: source.excludes.copy(),
+      kind: "changed-kind",
+      portability: gamecarry.contracts.Common.PortabilityClass.Protected,
+      sensitivity: gamecarry.contracts.Common.SensitivityClass.Secret,
+      grouping: {kind: gamecarry.contracts.PluginManifest.GroupingKind.SingleArtifact},
+      transforms: [{id: gamecarry.contracts.PluginManifest.TransformId.JsonCanonical}],
+      restoreTargets: source.restoreTargets.copy(),
+      preconditions: source.preconditions.copy()
+    };
+
+  static function requireDiscoveryPlan(result:DiscoveryPlanningResult):PlannedDiscoveryV1 {
     return switch result {
       case Planned(value): value;
       case Rejected(problem): fail('discovery planning was rejected: ${problem.kind} at ${problem.sourcePath}');
     };
   }
+
+  static function assertDefinitionRejected<T>(result:ContractDecodeResult<T>, label:String):Void
+    switch result {
+      case Decoded(_): fail('$label: expected strict definition rejection');
+      case Rejected(_):
+    }
 
   static function assertPlanningRejected(result:DiscoveryPlanningResult,
       expected:DiscoveryPlanningProblemKind, label:String):Void

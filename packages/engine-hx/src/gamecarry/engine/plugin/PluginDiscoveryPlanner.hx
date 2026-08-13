@@ -8,6 +8,8 @@ import gamecarry.contracts.PluginAuthorityPlan.BackupPlanV2;
 import gamecarry.contracts.PluginAuthorityPlan.ContainmentRequirement;
 import gamecarry.contracts.PluginAuthorityPlan.StoredPlan;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
+import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
+import gamecarry.contracts.PluginDiscoveryDefinitionCodec;
 import gamecarry.contracts.PluginManifest.ArtifactRule;
 import gamecarry.contracts.PluginManifest.InstallationRule;
 import gamecarry.contracts.PluginManifest.LocatorKind;
@@ -32,13 +34,14 @@ typedef DiscoveryPlanRequest = {
   final limits:DiscoveryLimits;
 }
 
-@:ts.type('"manifestInvalid" | "installationNotFound" | "unsupportedLocator" | "unsupportedPrecondition" | "generatedPlanInvalid"')
+@:ts.type('"manifestInvalid" | "installationNotFound" | "unsupportedLocator" | "unsupportedPrecondition" | "generatedPlanInvalid" | "generatedDefinitionInvalid"')
 enum abstract DiscoveryPlanningProblemKind(String) {
   final ManifestInvalid = "manifestInvalid";
   final InstallationNotFound = "installationNotFound";
   final UnsupportedLocator = "unsupportedLocator";
   final UnsupportedPrecondition = "unsupportedPrecondition";
   final GeneratedPlanInvalid = "generatedPlanInvalid";
+  final GeneratedDefinitionInvalid = "generatedDefinitionInvalid";
 }
 
 class DiscoveryPlanningProblem {
@@ -55,7 +58,7 @@ class DiscoveryPlanningProblem {
 }
 
 enum DiscoveryPlanningResult {
-  Planned(value:StoredPlan<BackupPlanV2>);
+  Planned(value:PlannedDiscoveryV1);
   Rejected(problem:DiscoveryPlanningProblem);
 }
 
@@ -99,6 +102,26 @@ private typedef PlanWire = {
   final requiredFeatures:Array<String>;
   final grantRequirements:Array<RequirementWire>;
   final effects:Array<EffectWire>;
+}
+
+private typedef DefinitionRuleWire = {
+  final ruleId:String;
+  final effectId:String;
+  final rootId:String;
+  final artifactKind:String;
+  final portability:String;
+  final sensitivity:String;
+  final grouping:String;
+  final transforms:Array<String>;
+}
+
+private typedef DefinitionWire = {
+  final formatVersion:String;
+  final plugin:{final id:String; final version:String;};
+  final platform:String;
+  final installationId:String;
+  final rules:Array<DefinitionRuleWire>;
+  final requiredEffectIds:Array<String>;
 }
 
 /**
@@ -170,7 +193,56 @@ function planDiscovery(request:DiscoveryPlanRequest):DiscoveryPlanningResult {
   };
   return switch PluginAuthorityPlanCodec.decodeBackupPlan(haxe.Json.stringify(wire)) {
     case Rejected(error): Rejected(new DiscoveryPlanningProblem(GeneratedPlanInvalid, error.path, error));
-    case Decoded(plan): Planned({plan: plan, planDigest: PluginAuthorityPlanCodec.backupPlanDigest(plan)});
+    case Decoded(plan):
+      final authorityPlan:StoredPlan<BackupPlanV2> = {
+        plan: plan,
+        planDigest: PluginAuthorityPlanCodec.backupPlanDigest(plan)
+      };
+      final definitionWire = discoveryDefinitionWire(manifest, installation, plan, request);
+      switch PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(haxe.Json.stringify(definitionWire), plan) {
+        case Rejected(error):
+          Rejected(new DiscoveryPlanningProblem(GeneratedDefinitionInvalid, error.path, error));
+        case Decoded(definition):
+          Planned({
+            definition: {
+              definition: definition,
+              definitionDigest: PluginDiscoveryDefinitionCodec.digest(definition)
+            },
+            authorityPlan: authorityPlan
+          });
+      }
+  };
+}
+
+private function discoveryDefinitionWire(manifest:PluginManifest, installation:InstallationRule,
+    plan:BackupPlanV2, request:DiscoveryPlanRequest):DefinitionWire {
+  final rules:Array<DefinitionRuleWire> = [];
+  for (rule in manifest.artifactRules) {
+    if (findRoot(installation, rule.rootId) < 0)
+      continue;
+    rules.push({
+      ruleId: rule.id,
+      effectId: 'enumerate:${rule.id}',
+      rootId: rule.rootId,
+      artifactKind: rule.kind,
+      portability: rule.portability,
+      sensitivity: rule.sensitivity,
+      grouping: rule.grouping.kind,
+      transforms: rule.transforms.map(transform -> transform.id)
+    });
+  }
+  final requiredEffectIds = plan.effects.map(effect -> switch effect {
+    case EnumerateTree(value): value.effectId.value();
+    case ReadExact(value): value.effectId.value();
+    case ObserveProcess(value): value.effectId.value();
+  });
+  return {
+    formatVersion: PluginDiscoveryDefinitionCodec.FORMAT_VERSION,
+    plugin: {id: manifest.id, version: manifest.version},
+    platform: request.platform.value(),
+    installationId: installation.id,
+    rules: rules,
+    requiredEffectIds: requiredEffectIds
   };
 }
 

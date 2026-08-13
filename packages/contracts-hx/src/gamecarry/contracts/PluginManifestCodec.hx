@@ -20,6 +20,7 @@ import gamecarry.contracts.PluginManifest.PluginRoot;
 import gamecarry.contracts.PluginManifest.PreconditionKind;
 import gamecarry.contracts.PluginManifest.RestoreTarget;
 import gamecarry.contracts.PluginManifest.TransformId;
+import gamecarry.contracts.PluginMatcherGrammar.PluginMatcherParseResult;
 
 /**
  * Security-oriented decoder for declarative game plugins.
@@ -343,24 +344,9 @@ class PluginManifestCodec {
   }
 
   static function validateGlob(value:String, path:String, requireLiteralRoot:Bool):Void {
-    validateContainedPath(value, path, true, false);
-    if (value == "*" || value == "**" || value == "**/*")
-      reject("plugin.path.over-broad", path, "A rule may not select an entire granted root.");
-    final first = value.split("/")[0];
-    if (requireLiteralRoot && containsGlob(first))
-      reject("plugin.path.over-broad", path, "An include must begin with a literal directory name.");
-    final segments = value.split("/");
-    for (index in 0...segments.length) {
-      final segment = segments[index];
-      if (segment == "*")
-        continue;
-      if (segment == "**") {
-        if (index != segments.length - 1)
-          reject("plugin.glob.recursive-position", path, "The recursive segment must be the final segment.");
-        continue;
-      }
-      if (containsGlob(segment))
-        reject("plugin.glob.syntax", path, "Only whole-segment * and final ** wildcards are supported.");
+    switch PluginMatcherGrammar.parse(value, requireLiteralRoot) {
+      case MatcherAccepted(_):
+      case MatcherRejected(problem): reject('plugin.${problem.codeSuffix}', path, problem.message);
     }
   }
 

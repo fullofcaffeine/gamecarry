@@ -10,6 +10,7 @@ import gamecarry.contracts.PluginManifest.ConflictPolicy;
  * the authority-plan codec can construct this value from untrusted data.
  */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
+@:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
 abstract LogicalRootId(String) {
   private inline function new(value:String)
     this = value;
@@ -36,6 +37,7 @@ abstract GrantRequirementId(String) {
 
 /** A deterministic label for one exact effect in a plan. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
+@:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
 abstract EffectId(String) {
   private inline function new(value:String)
     this = value;

@@ -41,6 +41,7 @@ private typedef UnknownFieldPluginFixture = {
 private typedef MutableArtifactRuleFixture = {
   var rootId:String;
   var includes:Array<String>;
+  var excludes:Array<String>;
   final transforms:Array<MutableTransformFixture>;
   final restoreTargets:Array<MutableRestoreTargetFixture>;
 }
@@ -196,6 +197,22 @@ class Main {
       "plugin.path.over-broad",
       "$.artifactRules[0].includes[0]",
       "root-wide include"
+    );
+
+    final wildcardRootedExclusion = clonePluginFixture(validJson);
+    first(wildcardRootedExclusion.artifactRules).excludes = ["*/cache/**"];
+    assertDecodedValue(
+      ContractCodec.pluginManifest(haxe.Json.stringify(wildcardRootedExclusion)),
+      "wildcard-rooted exclusion"
+    );
+
+    final rootWideExclusion = clonePluginFixture(validJson);
+    first(rootWideExclusion.artifactRules).excludes = ["**"];
+    assertRejectedAt(
+      ContractCodec.pluginManifest(haxe.Json.stringify(rootWideExclusion)),
+      "plugin.path.over-broad",
+      "$.artifactRules[0].excludes[0]",
+      "root-wide exclusion"
     );
 
     final absolute = clonePluginFixture(validJson);

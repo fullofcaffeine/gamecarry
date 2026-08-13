@@ -48,16 +48,64 @@ IDs from validated manifest IDs. It sends its generated JSON through the strict
 authority-plan codec before it returns a plan. As a result, the returned plan is
 a copied and validated snapshot with a deterministic SHA-256 digest.
 
-The first slice supports known-folder roots, contained enumeration rules, and
-`processAbsent` observations. Environment and package locators, `pathExists`,
-and JSON-field preconditions fail closed until their reviewed catalogs and exact
-observation contracts exist. Enumeration does not claim that an arbitrary marker
-path exists.
+The planner also returns a discovery definition. This record freezes the product
+meaning that the authority plan does not contain.
+
+For example, the authority plan can permit this observation:
+
+```json
+{
+  "effectId": "enumerate:saves",
+  "rootId": "game-data",
+  "includes": ["saves/*"]
+}
+```
+
+The matching discovery definition records how GameCarry will interpret the
+admitted result:
+
+```json
+{
+  "ruleId": "saves",
+  "effectId": "enumerate:saves",
+  "rootId": "game-data",
+  "artifactKind": "save.world",
+  "grouping": "eachMatch",
+  "transforms": ["identity"]
+}
+```
+
+The first record limits what a future host adapter can observe. The second
+record tells pure Haxe code how to create artifact candidates from those facts.
+
+The strict definition codec binds the plugin, platform, root, and every effect
+to the matching authority plan. It rejects a mismatched pair before use.
+
+The codec copies each sequence before it calculates the definition digest. Haxe
+and generated TypeScript expose those sequences through read-only types. Later
+host code cannot change the definition by retaining a source-array reference.
+
+Neither record is host evidence. A native adapter must still return a separate,
+fresh observation that cites both exact digests.
+
+The first slice supports known-folder roots and contained enumeration rules. A
+`processAbsent` precondition adds an exact process-observation request. It does
+not yet interpret the result as proof that the process is absent.
+
+Typed process facts and precondition admission belong to the later evidence
+contract. Environment and package locators, `pathExists`, and JSON-field
+preconditions fail closed until their reviewed catalogs and exact observation
+contracts exist. Enumeration does not claim that an arbitrary marker path
+exists.
 
 The planner re-encodes and strictly decodes the complete manifest before it
 reads any rule. This matters because decoded Haxe records remain mutable. A
 caller cannot remove a required capability or change a reference after the first
 decode and then use the changed record to mint a plan.
+
+The manifest and authority-plan codecs use one `PluginMatcherGrammar` parser.
+Includes must start with a literal directory. Exclusions can start with a
+whole-segment wildcard, but no matcher can select the complete granted root.
 
 This is a request plan, not host evidence. A later slice must define typed,
 fresh discovery observations and an inventory before GameCarry can claim that an

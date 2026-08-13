@@ -27,18 +27,17 @@ That left an important design question: which layer can truthfully say that a
 file was observed, and which layer decides that observed files form one backup
 artifact?
 
-The review used GameCarry commit
-`afb5bbf1a16e4b9dfa88d3d1e69d9ae4ba85e395`. The Oracle request was
-`orq_20260813T084917Z_6da99ab1`. caf-oracle confirmed the selected and observed
-model as GPT-5.6 Pro. The captured response digest was
+The review used GameCarry commit `afb5bbf1a16e4b9dfa88d3d1e69d9ae4ba85e395`. The
+Oracle request was `orq_20260813T084917Z_6da99ab1`. caf-oracle confirmed the
+selected and observed model as GPT-5.6 Pro. The captured response digest was
 `85d54aa681dac51b0a172b484f5e81ce7cd65cb1aefc5b17ae49e596b0b0c37c`.
 
 ## Accepted authority model
 
 Discovery uses three different values because they make different claims:
 
-1. A **discovery definition** freezes the selected installation and the
-   manifest fields that affect candidate grouping.
+1. A **discovery definition** freezes the selected installation and the manifest
+   fields that affect candidate grouping.
 2. A **tree observation** records checkpoint-stable directory and regular-file
    facts for one approved enumeration effect.
 3. An **artifact candidate set** is a deterministic Haxe projection from the
@@ -61,12 +60,12 @@ No value silently upgrades itself into the next claim. In particular:
 - An authority plan says what host work may run. It is not host evidence.
 - A native commit says that the helper completed one transcript. It is not the
   public observation digest.
-- A persisted observation is audit evidence. It cannot authorize a later
-  backup by itself.
+- A persisted observation is audit evidence. It cannot authorize a later backup
+  by itself.
 - A candidate ID selects a candidate inside one admitted set. It is not a file
   capability.
-- Exact file reads alone do not prove that directory membership stayed the
-  same. Later backup success also needs a final membership check.
+- Exact file reads alone do not prove that directory membership stayed the same.
+  Later backup success also needs a final membership check.
 
 ## Accepted ownership
 
@@ -77,8 +76,8 @@ No value silently upgrades itself into the next claim. In particular:
 - The Haxe-authored native helper owns root-bound native observation and the
   checks needed for a checkpoint-stable result.
 - The Node/Electron adapter owns fixed process launch, byte transport,
-  backpressure, private descriptor transfer, clocks, and provisional storage.
-  It cannot create a typed observation success.
+  backpressure, private descriptor transfer, clocks, and provisional storage. It
+  cannot create a typed observation success.
 - Receipts refer to typed evidence digests. They do not contain inventories,
   native paths, or private storage locators.
 
@@ -96,13 +95,13 @@ strictly valid manifest can fail only after planning.
 
 This mismatch must be corrected before matcher semantics, request digests, or
 cross-language fixtures become stable. Includes remain literal-rooted.
-Exclusions retain their documented ability to start with a wildcard. Both
-codecs must use the same closed matcher grammar.
+Exclusions retain their documented ability to start with a wildcard. Both codecs
+must use the same closed matcher grammar.
 
 ## First implementation slice
 
-The next slice will stay pure and will not give the helper filesystem power.
-It will:
+The next slice will stay pure and will not give the helper filesystem power. It
+will:
 
 1. make include and exclude grammar consistent;
 2. add `gamecarry.discovery-definition@1` and a strict canonical codec;
@@ -136,21 +135,21 @@ After the first slice:
 7. Run the real operating-system adversarial matrix.
 8. Use a final isolated change to enable only the exact proven profile.
 
-Backup materialization, archive creation, upload, publication, verification,
-and restore remain separate work.
+Backup materialization, archive creation, upload, publication, verification, and
+restore remain separate work.
 
 ## Constraints accepted now
 
 - The production evidence path is streaming and has a hard byte limit.
 - Only directories and regular files enter the public observation.
-- Native paths, descriptors, object IDs, ownership, permissions, timestamps,
-  raw errors, and evidence-store locators stay out of portable values.
+- Native paths, descriptors, object IDs, ownership, permissions, timestamps, raw
+  errors, and evidence-store locators stay out of portable values.
 - Entry order uses exact unsigned UTF-8 segment bytes, not locale or host
   collation.
 - Exact bytes remain path identity. A pinned Unicode policy is used only to
   reject normalization and case-fold collisions.
-- Any truncation, mutation, cancellation, helper crash, limit failure,
-  transport failure, or invalid commit produces no inventory.
+- Any truncation, mutation, cancellation, helper crash, limit failure, transport
+  failure, or invalid commit produces no inventory.
 - A decoded or structurally forged JavaScript object cannot recreate live
   admission.
 - Persisted evidence is audit-only in version 1. Later backup planning requires
