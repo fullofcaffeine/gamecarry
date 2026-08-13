@@ -4,6 +4,65 @@ This package owns effect-free backup and restore coordination. The first slice
 binds a validated plugin plan to private host sessions. It does not read files,
 write files, inspect processes, or resolve native paths.
 
+## Deterministic discovery planning
+
+`PluginDiscoveryPlanner.planDiscovery` converts one validated plugin manifest
+and one selected installation into a version-2 backup plan. The plan requests
+only read access and process observation. It does not perform either action.
+
+For the synthetic Windows fixture, this manifest input:
+
+```json
+{
+  "id": "game-data",
+  "locator": {
+    "kind": "knownFolder",
+    "name": "roamingAppData",
+    "relativePath": "SyntheticGame"
+  }
+}
+```
+
+produces a logical requirement like this:
+
+```json
+{
+  "id": "read:game-data",
+  "kind": "filesystemRead",
+  "rootId": "game-data",
+  "locator": {
+    "kind": "knownFolder",
+    "catalogId": "roamingAppData",
+    "below": "SyntheticGame"
+  },
+  "minimumContainment": "nativeHandleRelativeStrict"
+}
+```
+
+`SyntheticGame` is a relative request below a reviewed known folder. It is not
+the user's resolved directory. A later approved host session owns that private
+resolution.
+
+The planner keeps the manifest order and creates stable requirement and effect
+IDs from validated manifest IDs. It sends its generated JSON through the strict
+authority-plan codec before it returns a plan. As a result, the returned plan is
+a copied and validated snapshot with a deterministic SHA-256 digest.
+
+The first slice supports known-folder roots, contained enumeration rules, and
+`processAbsent` observations. Environment and package locators, `pathExists`,
+and JSON-field preconditions fail closed until their reviewed catalogs and exact
+observation contracts exist. Enumeration does not claim that an arbitrary marker
+path exists.
+
+The planner re-encodes and strictly decodes the complete manifest before it
+reads any rule. This matters because decoded Haxe records remain mutable. A
+caller cannot remove a required capability or change a reference after the first
+decode and then use the changed record to mint a plan.
+
+This is a request plan, not host evidence. A later slice must define typed,
+fresh discovery observations and an inventory before GameCarry can claim that an
+artifact was found.
+
 ## Why this boundary exists
 
 A plugin plan can say: “read the logical save root.” It must not carry a path

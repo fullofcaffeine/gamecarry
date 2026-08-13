@@ -1,7 +1,10 @@
 package gamecarry.engine.plugin.test;
 
 import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.PluginAuthorityPlan.BackupPlanV2;
+import gamecarry.contracts.PluginAuthorityPlan.AuthorityPlatform;
+import gamecarry.contracts.PluginAuthorityPlan.ContainmentRequirement;
 import gamecarry.contracts.PluginAuthorityPlan.EffectId;
 import gamecarry.contracts.PluginAuthorityPlan.EnumerateTreeEffect;
 import gamecarry.contracts.PluginAuthorityPlan.FilesystemRequirement;
@@ -11,9 +14,14 @@ import gamecarry.contracts.PluginAuthorityPlan.ProcessObservationRequirement;
 import gamecarry.contracts.PluginAuthorityPlan.PublishExactEffect;
 import gamecarry.contracts.PluginAuthorityPlan.ReadExactEffect;
 import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
+import gamecarry.contracts.PluginAuthorityPlan.StoredPlan;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
 import gamecarry.engine.plugin.HostGrantBinder;
 import gamecarry.engine.plugin.HostGrantBinder.BoundExecution;
+import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningProblemKind;
+import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningResult;
+import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanRequest;
+import gamecarry.engine.plugin.PluginDiscoveryPlanner.planDiscovery;
 import gamecarry.engine.plugin.PlatformContainment.CurrentPlatformContainmentReports;
 import gamecarry.engine.plugin.PlatformContainment.ContainmentSupportState;
 import gamecarry.engine.plugin.PlatformContainment.PlatformContainmentReport;
@@ -40,6 +48,28 @@ import tink.core.Future.FutureTrigger;
 
 /** Runtime conformance checks for the request-local authority boundary. */
 class Main {
+  static final VALID_MANIFEST = '{
+    "formatVersion":"gamecarry.plugin@1",
+    "id":"example.synthetic-game",
+    "version":"0.1.0",
+    "game":{"id":"synthetic-game","displayName":"Synthetic Fixture Game","publisher":null,"editions":["release"]},
+    "engineCompatibility":{"minimum":"0.0.0","maximumMajor":1},
+    "capabilities":["known_folder.resolve","process.detect","filesystem.enumerate","filesystem.read","filesystem.write"],
+    "installations":[{
+      "id":"windows-release","platform":"windows","edition":"release",
+      "roots":[{"id":"game-data","locator":{"kind":"knownFolder","name":"roamingAppData","relativePath":"SyntheticGame"}}],
+      "preconditions":[{"kind":"processAbsent","rootId":null,"relativePath":null,"subject":"synthetic-game","expected":null}]
+    }],
+    "artifactRules":[{
+      "id":"saves","rootId":"game-data","includes":["saves/*"],"excludes":["saves/cache/**"],
+      "kind":"save.world","portability":"sameGameFamily","sensitivity":"personal",
+      "grouping":{"kind":"eachMatch"},"transforms":[{"id":"identity"}],
+      "restoreTargets":[{"platform":"windows","rootId":"game-data","relativePath":"saves","mechanism":"directCopy","conflictPolicy":"reject"}],
+      "preconditions":[]
+    }],
+    "extensions":{}
+  }';
+
   static final VALID_BACKUP = '{
     "formatVersion":"gamecarry.backup-plan@2",
     "plugin":{"id":"synthetic.plugin","version":"1.0.0"},
@@ -119,9 +149,149 @@ class Main {
     verifyCancellationAndClose();
     verifyClosedProblemsAreRedacted();
     verifyCurrentPlatformContainmentReports();
+    verifyDeterministicDiscoveryPlanning();
     NativeTreeProtocolTest.run();
-    trace("Verified request-local plugin authority binding and the disabled native tree frame protocol.");
+    trace("Verified deterministic discovery planning, request-local authority binding, and the disabled native tree frame protocol.");
   }
+
+  static function verifyDeterministicDiscoveryPlanning():Void {
+    final manifest = pluginManifest();
+    final request:DiscoveryPlanRequest = {
+      manifest: manifest,
+      platform: AuthorityPlatform.Windows,
+      installationId: "windows-release",
+      minimumContainment: ContainmentRequirement.NativeHandleRelativeStrict,
+      limits: {
+        maxDepth: 12,
+        maxEntries: 1000,
+        maxFileBytes: "1048576",
+        maxTotalBytes: "10485760"
+      }
+    };
+    final first = requireDiscoveryPlan(planDiscovery(request));
+    final second = requireDiscoveryPlan(planDiscovery(request));
+    final firstJson = PluginAuthorityPlanCodec.encodeBackupPlan(first.plan);
+    final secondJson = PluginAuthorityPlanCodec.encodeBackupPlan(second.plan);
+
+    assert(firstJson == secondJson, "the same manifest and request must produce identical plan bytes");
+    assert(first.planDigest.value() == second.planDigest.value(), "identical plan bytes must produce one digest");
+    assert(first.plan.grantRequirements.length == 2, "the plan must request one root and one process observation");
+    assert(first.plan.effects.length == 2, "the plan must enumerate the artifact rule and observe the process");
+    assert(firstJson.indexOf("SyntheticGame") >= 0, "the plan must retain the reviewed relative locator");
+    assert(firstJson.indexOf("saves/*") >= 0, "the plan must retain the contained include pattern");
+    assert(firstJson.indexOf("roamingAppData") >= 0, "the plan must use the reviewed known-folder catalog ID");
+    assert(firstJson.indexOf("/Users/") < 0 && firstJson.indexOf("C:\\\\") < 0,
+      "the plan must not contain a native path");
+
+    manifest.artifactRules[0].includes[0] = "changed-after-planning/*";
+    assert(PluginAuthorityPlanCodec.encodeBackupPlan(first.plan) == firstJson,
+      "the planned snapshot must not retain the caller's mutable arrays");
+
+    final missingRequest:DiscoveryPlanRequest = {
+      manifest: manifest,
+      platform: AuthorityPlatform.Windows,
+      installationId: "missing-installation",
+      minimumContainment: ContainmentRequirement.NativeHandleRelativeStrict,
+      limits: request.limits
+    };
+    assertPlanningRejected(planDiscovery(missingRequest), DiscoveryPlanningProblemKind.InstallationNotFound,
+      "missing installation");
+
+    final unsupportedManifest = pluginManifest();
+    unsupportedManifest.installations[0].roots[0] = {
+      id: "game-data",
+      locator: {kind: gamecarry.contracts.PluginManifest.LocatorKind.Environment, name: "HOME", relativePath: "SyntheticGame"}
+    };
+    assertPlanningRejected(planDiscovery(requestFor(unsupportedManifest, request)), DiscoveryPlanningProblemKind.ManifestInvalid,
+      "unreviewed locator family");
+
+    final forgedManifest = pluginManifest();
+    forgedManifest.installations[0].roots[0] = {
+      id: "game-data",
+      locator: {
+        kind: gamecarry.contracts.PluginManifest.LocatorKind.KnownFolder,
+        name: "roamingAppData",
+        relativePath: "../outside-reviewed-root"
+      }
+    };
+    assertPlanningRejected(planDiscovery(requestFor(forgedManifest, request)),
+      DiscoveryPlanningProblemKind.ManifestInvalid, "mutated traversal locator");
+
+    final missingCapabilities = pluginManifest();
+    missingCapabilities.capabilities.resize(0);
+    assertPlanningRejected(planDiscovery(requestFor(missingCapabilities, request)),
+      DiscoveryPlanningProblemKind.ManifestInvalid, "capabilities removed after validation");
+
+    final duplicateRule = pluginManifest();
+    duplicateRule.artifactRules.push(duplicateRule.artifactRules[0]);
+    assertPlanningRejected(planDiscovery(requestFor(duplicateRule, request)),
+      DiscoveryPlanningProblemKind.ManifestInvalid, "duplicate rule added after validation");
+
+    final invalidReference = pluginManifest();
+    invalidReference.artifactRules[0] = artifactRuleWith(invalidReference.artifactRules[0],
+      "missing-root", []);
+    assertPlanningRejected(planDiscovery(requestFor(invalidReference, request)),
+      DiscoveryPlanningProblemKind.ManifestInvalid, "root reference changed after validation");
+
+    final pathPrecondition = pluginManifest();
+    pathPrecondition.artifactRules[0] = artifactRuleWith(pathPrecondition.artifactRules[0],
+      "game-data", [{
+        kind: gamecarry.contracts.PluginManifest.PreconditionKind.PathExists,
+        rootId: "game-data",
+        relativePath: "install/ready.marker",
+        subject: null,
+        expected: null
+      }]);
+    assertPlanningRejected(planDiscovery(requestFor(pathPrecondition, request)),
+      DiscoveryPlanningProblemKind.UnsupportedPrecondition, "path existence without an exact observation effect");
+  }
+
+  static function pluginManifest():gamecarry.contracts.PluginManifest.PluginManifest
+    return switch ContractCodec.pluginManifest(VALID_MANIFEST) {
+      case Decoded(value): value;
+      case Rejected(error): fail('valid plugin fixture was rejected: $error');
+    };
+
+  static function requestFor(manifest:gamecarry.contracts.PluginManifest.PluginManifest,
+      template:DiscoveryPlanRequest):DiscoveryPlanRequest
+    return {
+      manifest: manifest,
+      platform: template.platform,
+      installationId: template.installationId,
+      minimumContainment: template.minimumContainment,
+      limits: template.limits
+    };
+
+  static function artifactRuleWith(source:gamecarry.contracts.PluginManifest.ArtifactRule,
+      rootId:String,
+      preconditions:Array<gamecarry.contracts.PluginManifest.PluginPrecondition>):gamecarry.contracts.PluginManifest.ArtifactRule
+    return {
+      id: source.id,
+      rootId: rootId,
+      includes: source.includes.copy(),
+      excludes: source.excludes.copy(),
+      kind: source.kind,
+      portability: source.portability,
+      sensitivity: source.sensitivity,
+      grouping: source.grouping,
+      transforms: source.transforms.copy(),
+      restoreTargets: source.restoreTargets.copy(),
+      preconditions: preconditions
+    };
+
+  static function requireDiscoveryPlan(result:DiscoveryPlanningResult):StoredPlan<BackupPlanV2> {
+    return switch result {
+      case Planned(value): value;
+      case Rejected(problem): fail('discovery planning was rejected: ${problem.kind} at ${problem.sourcePath}');
+    };
+  }
+
+  static function assertPlanningRejected(result:DiscoveryPlanningResult,
+      expected:DiscoveryPlanningProblemKind, label:String):Void
+    switch result {
+      case Planned(_): fail('$label: expected planning rejection');
+      case Rejected(problem): assert(problem.kind == expected, '$label: wrong planning problem ${problem.kind}');
+    }
 
   static function verifyExactBindingAndReplayProtection():Void {
     final plan = backupPlan();
