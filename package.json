@@ -11,7 +11,7 @@
   },
   "pnpm": {
     "overrides": {
-      "image-size": "https://github.com/fullofcaffeine/image-size.git#583f05025cb68a8f9f12f118a632ad1482b5b37c",
+      "image-size": "https://github.com/fullofcaffeine/image-size.git#ec7466da94622bcc4b11235a21b8c6d7e32ce7ae",
       "nanoid@<3.3.17": "3.3.17"
     }
   },

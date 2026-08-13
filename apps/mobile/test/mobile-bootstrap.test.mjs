@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -107,6 +108,25 @@ const babelConfiguration = await readFile(
   path.join(appRoot, 'babel.config.cjs'),
   'utf8',
 );
+const appRequire = createRequire(import.meta.url);
+const expoPackage = appRequire.resolve('expo/package.json');
+const expoRequire = createRequire(expoPackage);
+const metroPackage = expoRequire.resolve('metro/package.json');
+const metroRequire = createRequire(metroPackage);
+const metroImageSizeEntry = metroRequire.resolve('image-size');
+const metroImageSize = metroRequire('image-size');
+const metroImageSizePackage = JSON.parse(
+  await readFile(
+    path.join(path.dirname(metroImageSizeEntry), '..', 'package.json'),
+    'utf8',
+  ),
+);
+const reactNativePackage = appRequire.resolve('react-native/package.json');
+const reactNativeLoader = path.join(
+  path.dirname(reactNativePackage),
+  'Libraries/LogBox/UI/LogBoxImages/loader.png',
+);
+const loaderDimensions = metroImageSize(reactNativeLoader);
 
 assert.match(generatedEntry, /Main\.main\(\)/);
 assert.match(generatedMain, /import \{registerRootComponent\} from "expo"/);
@@ -152,6 +172,12 @@ assert.doesNotMatch(
   generatedWorkflow.replaceAll(/Register\.unsafeCast<[^>]+>/g, ''),
   /\bany\b|\bDynamic\b|unsafeCast|Reflect\.|Syntax\.code/,
 );
+assert.equal(metroImageSizePackage.version, '1.2.2-gamecarry.1');
+assert.deepEqual(loaderDimensions, {
+  height: 44,
+  type: 'png',
+  width: 44,
+});
 
 await rm(path.join(appRoot, 'android'), { force: true, recursive: true });
 await rm(path.join(appRoot, 'ios'), { force: true, recursive: true });
