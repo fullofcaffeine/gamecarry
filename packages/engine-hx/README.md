@@ -85,8 +85,21 @@ The codec copies each sequence before it calculates the definition digest. Haxe
 and generated TypeScript expose those sequences through read-only types. Later
 host code cannot change the definition by retaining a source-array reference.
 
-Neither record is host evidence. A native adapter must still return a separate,
-fresh observation that cites both exact digests.
+Neither record is host evidence. `gamecarry.tree-observation@1` is the first
+strict audit record for one claimed-complete enumerate-tree effect. It cites
+both exact digests, the execution, requirement, effect, and logical root.
+
+The observation contains exact relative path bytes, directory facts, and
+regular-file sizes. It does not contain native paths, links, special files, or
+file-content hashes. Its codec also checks the approved matchers and limits.
+
+Version 1 uses the conservative `portableAsciiExact@1` path policy. It rejects
+all non-ASCII names until a pinned Unicode table has cross-language evidence.
+See [the tree-observation guide](../../docs/TREE_OBSERVATIONS.md).
+
+The record is durable audit data. It does not prove helper completion or provide
+the live freshness lease that later backup planning requires. No current
+platform can produce an admitted live observation.
 
 The first slice supports known-folder roots and contained enumeration rules. A
 `processAbsent` precondition adds an exact process-observation request. It does
@@ -107,9 +120,9 @@ The manifest and authority-plan codecs use one `PluginMatcherGrammar` parser.
 Includes must start with a literal directory. Exclusions can start with a
 whole-segment wildcard, but no matcher can select the complete granted root.
 
-This is a request plan, not host evidence. A later slice must define typed,
-fresh discovery observations and an inventory before GameCarry can claim that an
-artifact was found.
+This planner still produces requests, not host evidence. A later engine slice
+must admit one fresh observation and project typed artifact candidates before
+GameCarry can claim that an artifact was found.
 
 ## Why this boundary exists
 

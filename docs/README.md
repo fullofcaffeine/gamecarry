@@ -16,6 +16,8 @@
   product-neutral extraction fit together.
 - [Threat model](threat-model/THREAT_MODEL.md) — assets, boundaries, required
   controls, truthful outcome states, and validation evidence.
+- [Canonical tree observations](TREE_OBSERVATIONS.md) — the strict portable
+  audit format for one claimed-complete, planned plugin enumeration.
 - [Clean-build and CI contract](CI.md) — deterministic local/hosted gates.
 - [Test pyramid and platform conformance](quality/TEST_PYRAMID.md) — proof
   layers, synthetic fixtures, platform lanes, and required Bead gates.

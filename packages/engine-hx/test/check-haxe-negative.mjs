@@ -9,6 +9,7 @@ const fixtures = [
   ['ReadPrivateSession', /Cannot access private field sessions/],
   ['ReplaceEffectPayload', /Too many arguments/],
   ['MutateDiscoveryDefinition', /has no field push/],
+  ['MutateTreeObservation', /has no field push/],
 ];
 
 for (const [name, expected] of fixtures) {
@@ -45,5 +46,5 @@ for (const [name, expected] of fixtures) {
 }
 
 console.log(
-  'Haxe rejects forged executions, private-session access, replacement effect payloads, and discovery-definition mutation',
+  'Haxe rejects forged executions, private-session access, replacement effect payloads, and discovery snapshot mutation',
 );

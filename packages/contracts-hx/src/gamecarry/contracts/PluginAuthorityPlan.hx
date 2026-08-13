@@ -11,6 +11,7 @@ import gamecarry.contracts.PluginManifest.ConflictPolicy;
  */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.TreeObservationCodec)
 abstract LogicalRootId(String) {
   private inline function new(value:String)
     this = value;
@@ -24,6 +25,7 @@ abstract LogicalRootId(String) {
 
 /** A deterministic label for one host-access requirement in a plan. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
+@:allow(gamecarry.contracts.TreeObservationCodec)
 abstract GrantRequirementId(String) {
   private inline function new(value:String)
     this = value;
@@ -38,6 +40,7 @@ abstract GrantRequirementId(String) {
 /** A deterministic label for one exact effect in a plan. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.TreeObservationCodec)
 abstract EffectId(String) {
   private inline function new(value:String)
     this = value;
@@ -51,6 +54,7 @@ abstract EffectId(String) {
 
 /** SHA-256 identity of the canonical plan bytes. It carries no authority. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
+@:allow(gamecarry.contracts.TreeObservationCodec)
 abstract PlanDigest(String) {
   private inline function new(value:String)
     this = value;

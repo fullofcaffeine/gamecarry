@@ -49,6 +49,12 @@ native path or a live permission. Their decoder rejects later minor versions and
 all unknown fields. See
 [the authority-plan guide](../../docs/PLUGIN_AUTHORITY_PLANS.md).
 
+The package also owns `gamecarry.discovery-definition@1` and
+`gamecarry.tree-observation@1`. The first freezes product interpretation. The
+second records claimed-complete directory membership for one exact
+enumerate-tree effect. Both use strict fields and deterministic digests. See
+[the tree-observation guide](../../docs/TREE_OBSERVATIONS.md).
+
 ## Cloud metadata contracts
 
 The `gamecarry.contracts.cloud` package adds the small wire records used by the
@@ -163,6 +169,10 @@ unknown capabilities, executable transforms, and invalid extension namespaces.
 The authority-plan suite checks strict TypeScript output, deterministic plan
 encoding, exact digests, scope relationships, trusted catalog IDs, and
 adversarial path aliases.
+
+The engine integration suite checks tree-observation binding, exact path bytes,
+complete-tree invariants, matcher scope, limits, immutable arrays, TypeScript
+and classic parity, and cold/warm compiler-server behavior.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 

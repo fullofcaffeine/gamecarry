@@ -152,7 +152,7 @@ class Main {
     verifyCurrentPlatformContainmentReports();
     verifyDeterministicDiscoveryPlanning();
     NativeTreeProtocolTest.run();
-    trace("Verified deterministic discovery planning, request-local authority binding, and the disabled native tree frame protocol.");
+    trace("Verified deterministic discovery planning, canonical tree records, request-local authority binding, and the disabled native tree frame protocol.");
   }
 
   static function verifyDeterministicDiscoveryPlanning():Void {
@@ -201,6 +201,7 @@ class Main {
     assert(firstJson.indexOf("roamingAppData") >= 0, "the plan must use the reviewed known-folder catalog ID");
     assert(firstJson.indexOf("/Users/") < 0 && firstJson.indexOf("C:\\\\") < 0,
       "the plan must not contain a native path");
+    TreeObservationTest.run(first);
 
     final wildcardExclusionManifest = pluginManifest();
     wildcardExclusionManifest.artifactRules[0].excludes[0] = "*/cache/**";

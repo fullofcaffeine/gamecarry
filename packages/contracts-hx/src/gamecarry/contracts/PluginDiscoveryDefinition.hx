@@ -53,6 +53,7 @@ abstract ArtifactKindId(String) {
 
 /** SHA-256 identity of canonical discovery-definition bytes; grants no authority. */
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.TreeObservationCodec)
 abstract DiscoveryDefinitionDigest(String) {
   private inline function new(value:String)
     this = value;
