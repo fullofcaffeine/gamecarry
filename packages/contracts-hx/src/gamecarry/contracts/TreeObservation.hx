@@ -11,6 +11,7 @@ import haxe.ds.ReadOnlyArray;
 
 /** Request-local execution text recorded for audit; it cannot recreate a live execution. */
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract ObservationExecutionId(String) {
   private inline function new(value:String)
     this = value;
@@ -24,6 +25,7 @@ abstract ObservationExecutionId(String) {
 
 /** Lowercase hexadecimal bytes for one exact relative path segment. */
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract ObservedPathSegment(String) {
   private inline function new(value:String)
     this = value;
@@ -85,6 +87,7 @@ typedef TreeObservationV1 = {
 
 /** SHA-256 identity of canonical observation bytes; it grants no host access. */
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract TreeObservationDigest(String) {
   private inline function new(value:String)
     this = value;

@@ -10,6 +10,13 @@ const fixtures = [
   ['ReplaceEffectPayload', /Too many arguments/],
   ['MutateDiscoveryDefinition', /has no field push/],
   ['MutateTreeObservation', /has no field push/],
+  ['ConstructTreeAdmission', /Cannot access private constructor/],
+  ['ReadPrivateTreeAdmission', /has no field privateEvidence/],
+  [
+    'ProjectDecodedTreeObservation',
+    /should be gamecarry\.engine\.plugin\.AdmittedTreeObservation/,
+  ],
+  ['MutateArtifactCandidateSet', /has no field push/],
 ];
 
 for (const [name, expected] of fixtures) {
@@ -46,5 +53,5 @@ for (const [name, expected] of fixtures) {
 }
 
 console.log(
-  'Haxe rejects forged executions, private-session access, replacement effect payloads, and discovery snapshot mutation',
+  'Haxe rejects forged executions and admissions, private authority access, replacement effect payloads, and discovery snapshot mutation',
 );

@@ -1,5 +1,6 @@
 package gamecarry.engine.plugin.test;
 
+import gamecarry.contracts.ArtifactCandidateSetCodec;
 import gamecarry.contracts.ContractDecodeResult;
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.PluginAuthorityPlan.BackupPlanV2;
@@ -17,6 +18,8 @@ import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
 import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
 import gamecarry.contracts.PluginDiscoveryDefinitionCodec;
+import gamecarry.contracts.TreeObservation.StoredTreeObservationV1;
+import gamecarry.contracts.TreeObservationCodec;
 import gamecarry.engine.plugin.HostGrantBinder;
 import gamecarry.engine.plugin.HostGrantBinder.BoundExecution;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningProblemKind;
@@ -44,8 +47,19 @@ import gamecarry.engine.plugin.PluginSessions.FilesystemWriteSession;
 import gamecarry.engine.plugin.PluginSessions.PluginSessionFactory;
 import gamecarry.engine.plugin.PluginSessions.ProcessObservationSession;
 import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
+import gamecarry.engine.plugin.TreeObservationAdmission.AdmittedTreeObservation;
+import gamecarry.engine.plugin.TreeObservationAdmission.ArtifactCandidateProjectionResult;
+import gamecarry.engine.plugin.TreeObservationAdmission.TreeObservationAdmissionResult;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
+
+private typedef LiveTreeFixture = {
+  final execution:BoundExecution;
+  final admission:AdmittedTreeObservation;
+  final receipt:PluginEffectReceipt;
+  final stored:StoredTreeObservationV1;
+  final observationJson:String;
+}
 
 /** Runtime conformance checks for the request-local authority boundary. */
 class Main {
@@ -152,7 +166,7 @@ class Main {
     verifyCurrentPlatformContainmentReports();
     verifyDeterministicDiscoveryPlanning();
     NativeTreeProtocolTest.run();
-    trace("Verified deterministic discovery planning, canonical tree records, request-local authority binding, and the disabled native tree frame protocol.");
+    trace("Verified discovery planning, canonical tree records, live evidence admission, deterministic candidates, request-local authority, and the disabled native tree frame protocol.");
   }
 
   static function verifyDeterministicDiscoveryPlanning():Void {
@@ -202,6 +216,7 @@ class Main {
     assert(firstJson.indexOf("/Users/") < 0 && firstJson.indexOf("C:\\\\") < 0,
       "the plan must not contain a native path");
     TreeObservationTest.run(first);
+    verifyLiveTreeAdmission(first);
 
     final wildcardExclusionManifest = pluginManifest();
     wildcardExclusionManifest.artifactRules[0].excludes[0] = "*/cache/**";
@@ -302,6 +317,285 @@ class Main {
       DiscoveryPlanningProblemKind.UnsupportedPrecondition, "path existence without an exact observation effect");
   }
 
+  static function verifyLiveTreeAdmission(planned:PlannedDiscoveryV1):Void {
+    final positive = liveTreeFixture(planned, "execution-tree-positive");
+    final leaseJson = haxe.Json.stringify(positive.admission);
+    assert(leaseJson.indexOf("nonReplayableTreeObservationAdmission") >= 0, "lease inspection must identify a non-replayable live admission");
+    for (forbidden in ["entries", "selectionRoot", "nativePath", "stored", "planned"])
+      assert(leaseJson.indexOf(forbidden) < 0, 'lease inspection must not serialize private evidence field "$forbidden"');
+
+    final projected = requireCandidateProjection(positive.execution.projectArtifactCandidates([positive.admission]));
+    assert(projected.candidateSet.candidates.length == 3, "eachMatch must create one candidate for each directly selected entry");
+    final candidate = projected.candidateSet.candidates[0];
+    assert(candidate.ruleId.value() == "saves"
+      && candidate.effectId.value() == "enumerate:saves"
+      && candidate.entryKind == gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateEntryKind.RegularFile,
+      "the candidate must retain the exact rule, effect, and observed entry kind");
+    assert(candidate.selectionRoot.segments.map(segment -> segment.hex()).join("/") == "7361766573/736c6f742e646174",
+      "the first eachMatch root must use exact path-byte order");
+    assert(projected.candidateSet.candidates[1].selectionRoot.segments.map(segment -> segment.hex()).join("/") == "7361766573/776f726c642d61"
+      && projected.candidateSet.candidates[2].selectionRoot.segments.map(segment -> segment.hex()).join("/") == "7361766573/776f726c642d62",
+      "nested files must stay under their selected directory candidate");
+    final candidateJson = ArtifactCandidateSetCodec.encode(projected.candidateSet);
+    assert(candidateJson.indexOf("/Users/") < 0
+      && candidateJson.indexOf("C:\\\\") < 0, "candidate data must not contain a native path");
+    assert(candidateJson.indexOf("level.dat") < 0, "candidate data must cite evidence, not copy the complete observed tree");
+    for (forbidden in ["nativePath", "handle", "capability", "contentDigest", "rawError"])
+      assert(candidateJson.indexOf(forbidden) < 0, 'candidate data must not contain host authority field "$forbidden"');
+    assert(projected.candidateSetDigest.value() == ArtifactCandidateSetCodec.digest(projected.candidateSet).value(),
+      "candidate-set identity must bind its exact canonical bytes");
+    final recomputed = switch ArtifactCandidateSetCodec.projectForPlannedExecution(planned, positive.execution.executionId.value(), [positive.stored]) {
+      case Decoded(value): value;
+      case Rejected(error): return fail('candidate recomputation was rejected: $error');
+    };
+    assert(ArtifactCandidateSetCodec.encode(recomputed.candidateSet) == candidateJson
+      && recomputed.candidateSetDigest.value() == projected.candidateSetDigest.value(),
+      "canonical observations must independently reproduce the complete candidate set");
+
+    final deterministicFixture = liveTreeFixture(planned, "execution-tree-positive");
+    final deterministicProjection = requireCandidateProjection(deterministicFixture.execution.projectArtifactCandidates([deterministicFixture.admission]));
+    assert(ArtifactCandidateSetCodec.encode(deterministicProjection.candidateSet) == candidateJson,
+      "the same plan, execution ID, and observation bytes must produce identical candidates");
+
+    final differentlyScoped = liveTreeFixture(planned, "execution-tree-other-scope");
+    final differentlyScopedProjection = requireCandidateProjection(differentlyScoped.execution.projectArtifactCandidates([differentlyScoped.admission]));
+    assert(differentlyScopedProjection.candidateSet.candidates[0].candidateId.value() != candidate.candidateId.value(),
+      "a different execution ID must produce a different scoped candidate identity");
+    assertEvidenceRejected(positive.execution.projectArtifactCandidates([positive.admission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionConsumed,
+      "candidate projection replay");
+
+    final duplicate = liveTreeFixture(planned, "execution-tree-duplicate");
+    assertEvidenceRejected(duplicate.execution.projectArtifactCandidates([duplicate.admission, duplicate.admission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionDuplicate,
+      "duplicate admission lease");
+
+    final missing = liveTreeFixture(planned, "execution-tree-missing");
+    assertEvidenceRejected(missing.execution.projectArtifactCandidates([]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionMissing,
+      "missing admission lease");
+
+    final foreignOwner = liveTreeFixture(planned, "execution-tree-owner");
+    final foreignSource = liveTreeFixture(planned, "execution-tree-foreign");
+    assertEvidenceRejected(foreignOwner.execution.projectArtifactCandidates([foreignSource.admission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionForeign,
+      "foreign admission lease");
+    assertAdmissionRejected(foreignOwner.execution.admitTreeObservation(foreignOwner.observationJson, foreignSource.receipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ReceiptUnknown,
+      "receipt from another execution");
+
+    final repeated = liveTreeFixture(planned, "execution-tree-repeat");
+    assertAdmissionRejected(repeated.execution.admitTreeObservation(repeated.observationJson, repeated.receipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.EffectAlreadyAdmitted,
+      "second admission for one effect");
+
+    final unboundFactory = new FakeSessionFactory();
+    final unboundIssuer = new FakeExecutionIdIssuer();
+    unboundIssuer.next = "execution-tree-unbound";
+    final unboundExecution = requireBound(new HostGrantBinder(new FakeApprovalVerifier(planned.authorityPlan.planDigest.value()), unboundFactory,
+      unboundIssuer).bindBackup(planned.authorityPlan.plan));
+    final unboundJson = TreeObservationTest.eachMatchJson(planned, unboundIssuer.next);
+    final unboundStored = switch TreeObservationCodec.decodeForPlannedExecution(unboundJson, planned, unboundIssuer.next) {
+      case Decoded(value): value;
+      case Rejected(error): return fail('unbound fixture observation was rejected: $error');
+    };
+    final unboundDigest = EvidenceDigest.parse(unboundStored.observationDigest.value());
+    if (unboundDigest == null)
+      return fail("unbound fixture digest was invalid");
+    unboundFactory.lastRead.next = Future.sync(SessionEffectResult.Observed(unboundDigest));
+    final unboundReceipt = requireImmediateReceipt(unboundExecution.execute(unboundExecution.effectIds()[0]));
+    assertAdmissionRejected(unboundExecution.admitTreeObservation(unboundJson, unboundReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.DiscoveryNotBound,
+      "generic backup execution without a frozen discovery definition");
+
+    final mismatchFactory = new FakeSessionFactory();
+    final mismatchIssuer = new FakeExecutionIdIssuer();
+    mismatchIssuer.next = "execution-tree-mismatch";
+    final mismatchExecution = requireBound(new HostGrantBinder(new FakeApprovalVerifier(planned.authorityPlan.planDigest.value()), mismatchFactory,
+      mismatchIssuer).bindDiscovery(planned));
+    final mismatchReceipt = requireImmediateReceipt(mismatchExecution.execute(mismatchExecution.effectIds()[0]));
+    final mismatchJson = TreeObservationTest.validJson(planned, mismatchIssuer.next);
+    assertAdmissionRejected(mismatchExecution.admitTreeObservation(mismatchJson, mismatchReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.EvidenceDigestMismatch,
+      "receipt and observation digest mismatch");
+
+    final failedFactory = new FakeSessionFactory();
+    final failedIssuer = new FakeExecutionIdIssuer();
+    failedIssuer.next = "execution-tree-failed";
+    final failedExecution = requireBound(new HostGrantBinder(new FakeApprovalVerifier(planned.authorityPlan.planDigest.value()), failedFactory,
+      failedIssuer).bindDiscovery(planned));
+    failedFactory.lastRead.next = Future.sync(SessionEffectResult.Failed(new ExecutionProblem(ExecutionProblemKind.HostFailed)));
+    final failedReceipt = requireImmediateReceipt(failedExecution.execute(failedExecution.effectIds()[0]));
+    assertAdmissionRejected(failedExecution.admitTreeObservation(TreeObservationTest.validJson(planned, failedIssuer.next), failedReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ReceiptNotObserved,
+      "failed effect receipt");
+
+    final cancelledAdmission = liveTreeFixture(planned, "execution-tree-admit-cancelled");
+    final cancelledObservation = cancelledAdmission.observationJson;
+    final cancelledReceipt = cancelledAdmission.receipt;
+    cancelledAdmission.execution.cancel();
+    assertAdmissionRejected(cancelledAdmission.execution.admitTreeObservation(cancelledObservation, cancelledReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionCancelled,
+      "admission after cancellation");
+
+    final closed = liveTreeFixture(planned, "execution-tree-closed");
+    closed.execution.close();
+    assertAdmissionRejected(closed.execution.admitTreeObservation(closed.observationJson, closed.receipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionClosed,
+      "admission after close");
+
+    final cancelled = liveTreeFixture(planned, "execution-tree-cancelled");
+    cancelled.execution.cancel();
+    assertEvidenceRejected(cancelled.execution.projectArtifactCandidates([cancelled.admission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionCancelled,
+      "projection after cancellation");
+
+    final projectionClosed = liveTreeFixture(planned, "execution-tree-projection-closed");
+    projectionClosed.execution.close();
+    assertEvidenceRejected(projectionClosed.execution.projectArtifactCandidates([projectionClosed.admission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionClosed,
+      "projection after close");
+
+    final recursiveManifest = pluginManifest();
+    recursiveManifest.artifactRules[0] = artifactRuleWithIncludes(recursiveManifest.artifactRules[0], ["saves/**"]);
+    final recursive = requireDiscoveryPlan(planDiscovery({
+      manifest: recursiveManifest,
+      platform: AuthorityPlatform.Windows,
+      installationId: "windows-release",
+      minimumContainment: ContainmentRequirement.NativeHandleRelativeStrict,
+      limits: {
+        maxDepth: 12,
+        maxEntries: 1000,
+        maxFileBytes: "1048576",
+        maxTotalBytes: "10485760"
+      }
+    }));
+    final recursiveFixture = liveTreeFixture(recursive, "execution-tree-recursive");
+    final recursiveCandidates = requireCandidateProjection(recursiveFixture.execution.projectArtifactCandidates([recursiveFixture.admission]));
+    assert(recursiveCandidates.candidateSet.candidates.length == 1
+      && recursiveCandidates.candidateSet.candidates[0].selectionRoot.segments.length == 1
+      && recursiveCandidates.candidateSet.candidates[0].selectionRoot.segments[0].hex() == "7361766573",
+      "a final recursive wildcard must select its stable literal root once");
+
+    final alteredManifest = pluginManifest();
+    alteredManifest.artifactRules[0] = artifactRuleWithGrouping(alteredManifest.artifactRules[0],
+      gamecarry.contracts.PluginManifest.GroupingKind.SingleArtifact);
+    final unsupported = requireDiscoveryPlan(planDiscovery({
+      manifest: alteredManifest,
+      platform: AuthorityPlatform.Windows,
+      installationId: "windows-release",
+      minimumContainment: ContainmentRequirement.NativeHandleRelativeStrict,
+      limits: {
+        maxDepth: 12,
+        maxEntries: 1000,
+        maxFileBytes: "1048576",
+        maxTotalBytes: "10485760"
+      }
+    }));
+    final unsupportedFixture = liveTreeFixture(unsupported, "execution-tree-grouping");
+    assertEvidenceRejected(unsupportedFixture.execution.projectArtifactCandidates([unsupportedFixture.admission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.UnsupportedGrouping,
+      "unproved singleArtifact grouping");
+
+    final corruptedId = StringTools.replace(candidateJson, candidate.candidateId.value(), FakeReadSession.digest("f").value());
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(corruptedId, planned, positive.execution.executionId.value(), [positive.stored]) {
+      case Decoded(_):
+        fail("a changed candidate identity passed strict decoding");
+      case Rejected(error):
+        assert(error.code == "candidate.id", "a changed candidate ID must fail the exact ID check");
+    }
+    final nativeField = StringTools.replace(candidateJson, '"formatVersion":"${ArtifactCandidateSetCodec.FORMAT_VERSION}"',
+      '"formatVersion":"${ArtifactCandidateSetCodec.FORMAT_VERSION}","nativePath":"/private/host"');
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(nativeField, planned, positive.execution.executionId.value(), [positive.stored]) {
+      case Decoded(_):
+        fail("a candidate set with a native path field passed strict decoding");
+      case Rejected(error):
+        assert(error.code == "candidate.field.unknown", "a native path field must fail the closed candidate shape");
+    }
+    final traversalRoot = StringTools.replace(candidateJson, '"selectionRoot":["7361766573"', '"selectionRoot":["2e2e"');
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(traversalRoot, planned, positive.execution.executionId.value(), [positive.stored]) {
+      case Decoded(_):
+        fail("a traversal candidate root passed strict decoding");
+      case Rejected(error):
+        assert(error.code == "candidate.path.traversal", "a traversal candidate root must fail before identity validation");
+    }
+
+    final parentPath = switch positive.stored.observation.entries[0] {
+      case Directory(path): path;
+      case RegularFile(_, _): return fail("the candidate fixture parent entry must be a directory");
+    };
+    final parentId = ArtifactCandidateSetCodec.candidateId(projected.candidateSet.definitionDigest, projected.candidateSet.authorityPlanDigest,
+      projected.candidateSet.executionId.value(), candidate.ruleId, candidate.observationDigest, parentPath,
+      gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateEntryKind.Directory);
+    final selfConsistentWrongRoot = StringTools.replace(StringTools.replace(StringTools.replace(candidateJson, candidate.candidateId.value(),
+      parentId.value()), '"selectionRoot":["7361766573","736c6f742e646174"]',
+      '"selectionRoot":["7361766573"]'),
+      '"entryKind":"regularFile","artifactKind":"save.world","portability":"sameGameFamily"',
+      '"entryKind":"directory","artifactKind":"save.world","portability":"sameGameFamily"');
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(selfConsistentWrongRoot, planned, positive.execution.executionId.value(),
+      [positive.stored]) {
+      case Decoded(_):
+        fail("a self-consistent candidate not produced by grouping passed decoding");
+      case Rejected(error):
+        assert(error.code == "candidate.projection", 'candidate decoding must recompute grouping from the cited observation, got ${error.code}');
+    }
+  }
+
+  static function liveTreeFixture(planned:PlannedDiscoveryV1, executionId:String):LiveTreeFixture {
+    final factory = new FakeSessionFactory();
+    final issuer = new FakeExecutionIdIssuer();
+    issuer.next = executionId;
+    final execution = requireBound(new HostGrantBinder(new FakeApprovalVerifier(planned.authorityPlan.planDigest.value()), factory,
+      issuer).bindDiscovery(planned));
+    final observationJson = TreeObservationTest.eachMatchJson(planned, executionId);
+    final stored = switch TreeObservationCodec.decodeForPlannedExecution(observationJson, planned, executionId) {
+      case Decoded(value): value;
+      case Rejected(error): return fail('positive tree observation was rejected: $error');
+    };
+    final evidenceDigest = EvidenceDigest.parse(stored.observationDigest.value());
+    if (evidenceDigest == null)
+      return fail("the canonical tree-observation digest was not valid evidence identity");
+    factory.lastRead.next = Future.sync(SessionEffectResult.Observed(evidenceDigest));
+    final receipt = requireImmediateReceipt(execution.execute(execution.effectIds()[0]));
+    final admission = switch execution.admitTreeObservation(observationJson, receipt) {
+      case Admitted(value): value;
+      case Rejected(problem): return fail('positive tree admission was rejected: ${problem.code}');
+    };
+    return {
+      execution: execution,
+      admission: admission,
+      receipt: receipt,
+      stored: stored,
+      observationJson: observationJson
+    };
+  }
+
+  static function requireCandidateProjection(result:ArtifactCandidateProjectionResult):gamecarry.contracts.ArtifactCandidateSet.StoredArtifactCandidateSetV1
+    return switch result {
+      case Projected(value): value;
+      case Rejected(problem): fail('candidate projection was rejected: ${problem.code}');
+    };
+
+  static function assertAdmissionRejected(result:TreeObservationAdmissionResult,
+      expected:gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind,
+      label:String):Void
+    switch result {
+      case Admitted(_):
+        fail('$label: expected admission rejection');
+      case Rejected(problem):
+        assert(problem.kind == expected, '$label: expected $expected, got ${problem.kind}');
+    }
+
+  static function assertEvidenceRejected(result:ArtifactCandidateProjectionResult,
+      expected:gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind,
+      label:String):Void
+    switch result {
+      case Projected(_):
+        fail('$label: expected projection rejection');
+      case Rejected(problem):
+        assert(problem.kind == expected, '$label: expected $expected, got ${problem.kind}');
+    }
+
   static function pluginManifest():gamecarry.contracts.PluginManifest.PluginManifest
     return switch ContractCodec.pluginManifest(VALID_MANIFEST) {
       case Decoded(value): value;
@@ -347,6 +641,38 @@ class Main {
       sensitivity: gamecarry.contracts.Common.SensitivityClass.Secret,
       grouping: {kind: gamecarry.contracts.PluginManifest.GroupingKind.SingleArtifact},
       transforms: [{id: gamecarry.contracts.PluginManifest.TransformId.JsonCanonical}],
+      restoreTargets: source.restoreTargets.copy(),
+      preconditions: source.preconditions.copy()
+    };
+
+  static function artifactRuleWithGrouping(source:gamecarry.contracts.PluginManifest.ArtifactRule,
+      grouping:gamecarry.contracts.PluginManifest.GroupingKind):gamecarry.contracts.PluginManifest.ArtifactRule
+    return {
+      id: source.id,
+      rootId: source.rootId,
+      includes: source.includes.copy(),
+      excludes: source.excludes.copy(),
+      kind: source.kind,
+      portability: source.portability,
+      sensitivity: source.sensitivity,
+      grouping: {kind: grouping},
+      transforms: source.transforms.copy(),
+      restoreTargets: source.restoreTargets.copy(),
+      preconditions: source.preconditions.copy()
+    };
+
+  static function artifactRuleWithIncludes(source:gamecarry.contracts.PluginManifest.ArtifactRule,
+      includes:Array<String>):gamecarry.contracts.PluginManifest.ArtifactRule
+    return {
+      id: source.id,
+      rootId: source.rootId,
+      includes: includes,
+      excludes: source.excludes.copy(),
+      kind: source.kind,
+      portability: source.portability,
+      sensitivity: source.sensitivity,
+      grouping: source.grouping,
+      transforms: source.transforms.copy(),
       restoreTargets: source.restoreTargets.copy(),
       preconditions: source.preconditions.copy()
     };

@@ -23,6 +23,10 @@ A structurally valid observation is a durable audit record. The format alone
 does not prove that a live helper saw every entry. It is not a file capability,
 backup, content hash, archive, receipt, or verification.
 
+The engine can now admit this record while the exact execution is still open.
+Admission creates a one-use in-memory lease. Persisted JSON cannot recreate that
+lease.
+
 ## Example
 
 The path segments use lowercase hexadecimal text. Each pair of digits is one
@@ -122,10 +126,116 @@ path.
 The returned digest identifies the canonical observation bytes. The digest does
 not grant access to the logical root.
 
-The value is a durable audit record only. A later engine slice must add a live,
-one-use freshness lease from the same execution. That admission step must prove
-that the helper completed the enumeration. Persisted JSON cannot recreate the
-lease.
+The decoded value is still a durable audit record only. A digest proves which
+bytes the record contains. A digest does not prove who produced those bytes.
+
+`HostGrantBinder.bindDiscovery` first freezes the definition and authority plan
+as one execution input. A generic backup execution cannot admit discovery
+evidence later.
+
+`BoundExecution.admitTreeObservation` performs the live admission. It requires:
+
+- the exact still-open execution;
+- the exact receipt object produced by that execution;
+- an `observed` receipt with no cancellation;
+- the exact planned discovery frozen when the execution was bound;
+- a strict tree-observation record for the same effect; and
+- an observation digest equal to the receipt's evidence digest.
+
+The receipt object check is important. Another object can copy every public
+receipt field. It still does not have the identity stored by `BoundExecution`.
+
+Admission returns `AdmittedTreeObservation`. This object is a request-local
+lease. Its JSON form is only a safe summary. The summary cannot recreate the
+lease or pass the exact object-identity check.
+
+Close and cancellation revoke admission and projection. One enumerate effect can
+admit one observation. One successful projection consumes each lease.
+
+## Artifact candidates
+
+`BoundExecution.projectArtifactCandidates` accepts one exact live lease for each
+discovery rule. It returns `gamecarry.artifact-candidates@1`.
+
+The first projection supports only `eachMatch`. For this rule:
+
+```json
+{
+  "includes": ["saves/*"],
+  "grouping": "eachMatch"
+}
+```
+
+and these observed entries:
+
+```text
+saves/
+saves/world-a/
+saves/world-a/level.dat
+```
+
+the result contains one candidate rooted at `saves/world-a`. The nested file
+does not become a second candidate.
+
+The durable result has this shape. Digests are shortened in this example.
+
+```json
+{
+  "formatVersion": "gamecarry.artifact-candidates@1",
+  "plugin": { "id": "example.synthetic-game", "version": "0.1.0" },
+  "platform": "windows",
+  "installationId": "windows-release",
+  "definitionDigest": "sha256:...",
+  "authorityPlanDigest": "sha256:...",
+  "executionId": "execution-1",
+  "pathPolicy": "portableAsciiExact@1",
+  "observations": [
+    {
+      "effectId": "enumerate:saves",
+      "observationDigest": "sha256:..."
+    }
+  ],
+  "candidates": [
+    {
+      "candidateId": "sha256:...",
+      "ruleId": "saves",
+      "effectId": "enumerate:saves",
+      "rootId": "game-data",
+      "observationDigest": "sha256:...",
+      "selectionRoot": ["7361766573", "776f726c642d61"],
+      "entryKind": "directory",
+      "artifactKind": "save.world",
+      "portability": "sameGameFamily",
+      "sensitivity": "personal",
+      "grouping": "eachMatch",
+      "transforms": ["identity"]
+    }
+  ]
+}
+```
+
+A candidate set records the exact `portableAsciiExact@1` path policy. Each
+candidate contains the exact relative root bytes, entry kind, frozen rule
+meaning, and observation digest. It contains no native path, file handle,
+capability, raw host error, file content, or content digest.
+
+The candidate ID is scoped to the definition, plan, execution, rule,
+observation, relative root, and entry kind. It selects data inside this
+candidate set. It does not authorize a later file read.
+
+`ArtifactCandidateSetCodec.projectForPlannedExecution` is a pure verifier. It
+revalidates each canonical observation and recomputes the complete candidate
+set. The strict decoder accepts persisted candidate JSON only when it equals
+that recomputed result. Changing a root and recomputing only its candidate ID is
+not sufficient.
+
+This pure recomputation does not recreate the live lease. It proves how the
+candidate data follows from the cited records. It does not prove that those
+records are fresh for a new host operation. A later read needs a new live
+admission and a separate approved effect.
+
+`parentDirectory` and `singleArtifact` fail closed. Their exact grouping rules
+need separate fixtures before the engine can use them.
 
 The Haxe API exposes only the plan-bound decoder. Generated JavaScript and
 TypeScript visibility is not a security boundary, and their structural objects
@@ -135,10 +245,14 @@ canonical bytes and the live execution relation.
 ## Still unsupported
 
 This contract does not start the native helper. It does not add CSTR protocol
-messages or a Node transport. It does not group entries into artifacts.
+messages or a Node transport.
 
 Process evidence is a separate contract. Backup byte capture, final membership
 checks, archive creation, publication, and restore are also separate operations.
+
+Candidate projection does not satisfy a `processAbsent` precondition. It also
+does not make an observation fresh for a later backup attempt. That later
+attempt needs a new plan-bound admission.
 
 All current platform profiles remain `Unsupported`.
 
@@ -149,7 +263,8 @@ also checks cold and warm Haxe compiler-server output.
 
 Adversarial cases cover field injection, binding substitution, malformed paths,
 collisions, tree conflicts, matcher escape, limits, overflow, and caller-owned
-array mutation.
+array mutation. They also cover foreign receipts, digest substitution, closed
+executions, cancellation, duplicate leases, missing leases, and replay.
 
 Run the suite with:
 

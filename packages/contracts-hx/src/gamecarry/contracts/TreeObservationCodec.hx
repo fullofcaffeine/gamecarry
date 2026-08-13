@@ -454,41 +454,15 @@ class TreeObservationCodec {
   }
 
   static function snapshotPlannedDiscovery(planned:PlannedDiscoveryV1):ContractDecodeResult<PlannedBinding> {
-    try {
-      final planJson = PluginAuthorityPlanCodec.encodeBackupPlan(planned.authorityPlan.plan);
-      final authorityPlan = switch PluginAuthorityPlanCodec.decodeBackupPlan(planJson) {
-        case Rejected(error): return Rejected(error);
-        case Decoded(value): value;
-      };
-      final authorityPlanDigest = PluginAuthorityPlanCodec.backupPlanDigest(authorityPlan);
-      if (authorityPlanDigest.value() != planned.authorityPlan.planDigest.value())
-        return Rejected(new ContractDecodeError("observation.planned.plan-digest",
-          "$.plannedDiscovery.authorityPlan.planDigest",
-          "The stored authority-plan digest does not match its strict bytes."));
-
-      final definitionJson = PluginDiscoveryDefinitionCodec.encode(planned.definition.definition);
-      final definition = switch PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(definitionJson, authorityPlan) {
-        case Rejected(error): return Rejected(error);
-        case Decoded(value): value;
-      };
-      final definitionDigest = PluginDiscoveryDefinitionCodec.digest(definition);
-      if (definitionDigest.value() != planned.definition.definitionDigest.value())
-        return Rejected(new ContractDecodeError("observation.planned.definition-digest",
-          "$.plannedDiscovery.definition.definitionDigest",
-          "The stored discovery-definition digest does not match its strict bytes."));
-      return Decoded({
-        definition: definition,
-        definitionDigest: definitionDigest,
-        authorityPlan: authorityPlan,
-        authorityPlanDigest: authorityPlanDigest
+    return switch PluginDiscoveryDefinitionCodec.snapshotPlanned(planned) {
+      case Rejected(error): Rejected(error);
+      case Decoded(snapshot): Decoded({
+        definition: snapshot.definition.definition,
+        definitionDigest: snapshot.definition.definitionDigest,
+        authorityPlan: snapshot.authorityPlan.plan,
+        authorityPlanDigest: snapshot.authorityPlan.planDigest
       });
-    } catch (_:Dynamic) {
-      // JavaScript can forge or mutate a structural planned value before this
-      // public boundary. Convert all target-native encoding failures into one
-      // stable rejection; no partially checked value escapes.
-      return Rejected(new ContractDecodeError("observation.planned.invalid", "$.plannedDiscovery",
-        "The planned discovery could not be copied through its strict codecs."));
-    }
+    };
   }
 
   static function readPlugin(value:Unknown, path:String):PluginRef {

@@ -36,6 +36,31 @@ private typedef MutableTreeObservation = {
 
 /** Adversarial contract checks for canonical, scope-bound tree evidence. */
 class TreeObservationTest {
+  /** Canonical positive audit input for the live-admission tests. */
+  public static function validJson(planned:PlannedDiscoveryV1,
+      executionId:String = "execution-1"):String {
+    final value = fixture(planned);
+    value.executionId = executionId;
+    return encode(value);
+  }
+
+  /** Several selected roots used to prove exact `eachMatch` grouping. */
+  public static function eachMatchJson(planned:PlannedDiscoveryV1,
+      executionId:String):String {
+    final value = fixture(planned);
+    value.executionId = executionId;
+    value.entries = [
+      directory("saves"),
+      file(["saves", "slot.dat"], "2"),
+      directoryPath(["saves", "world-a"]),
+      file(["saves", "world-a", "level.dat"], "4"),
+      directoryPath(["saves", "world-b"])
+    ];
+    value.entryCount = value.entries.length;
+    value.totalFileBytes = "6";
+    return encode(value);
+  }
+
   public static function run(planned:PlannedDiscoveryV1):Void {
     verifyDeterministicRoundTrip(planned);
     verifyClosedShape(planned);

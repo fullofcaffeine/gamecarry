@@ -13,6 +13,7 @@ import gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryDefinitionDigest;
 import gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryRuleProjectionV1;
 import gamecarry.contracts.PluginDiscoveryDefinition.PluginDiscoveryDefinitionV1;
 import gamecarry.contracts.PluginDiscoveryDefinition.PluginInstallationId;
+import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
 import gamecarry.contracts.PluginManifest.GroupingKind;
 import gamecarry.contracts.PluginManifest.TransformId;
 import genes.ts.Unknown;
@@ -88,6 +89,56 @@ class PluginDiscoveryDefinitionCodec {
           Rejected(abort.error);
         }
     };
+  }
+
+  /**
+   * Copies and revalidates both stored halves of one planned discovery.
+   *
+   * A decoded Haxe record can still be mutated by generated-language callers.
+   * This boundary accepts no stored digest on trust: it re-runs both strict
+   * codecs, recomputes both digests, and returns only the detached copies.
+   */
+  public static function snapshotPlanned(planned:PlannedDiscoveryV1):ContractDecodeResult<PlannedDiscoveryV1> {
+    try {
+      final authorityPlan = switch PluginAuthorityPlanCodec.decodeBackupPlan(
+          PluginAuthorityPlanCodec.encodeBackupPlan(planned.authorityPlan.plan)) {
+        case Rejected(error): return Rejected(error);
+        case Decoded(value): value;
+      };
+      final authorityPlanDigest = PluginAuthorityPlanCodec.backupPlanDigest(authorityPlan);
+      if (authorityPlanDigest.value() != planned.authorityPlan.planDigest.value())
+        return Rejected(new ContractDecodeError("discovery.planned.plan-digest",
+          "$.plannedDiscovery.authorityPlan.planDigest",
+          "The stored authority-plan digest does not match its strict bytes."));
+
+      final definition = switch decodeForAuthorityPlan(
+          encode(planned.definition.definition), authorityPlan) {
+        case Rejected(error): return Rejected(error);
+        case Decoded(value): value;
+      };
+      final definitionDigest = digest(definition);
+      if (definitionDigest.value() != planned.definition.definitionDigest.value())
+        return Rejected(new ContractDecodeError("discovery.planned.definition-digest",
+          "$.plannedDiscovery.definition.definitionDigest",
+          "The stored discovery-definition digest does not match its strict bytes."));
+
+      return Decoded({
+        definition: {
+          definition: definition,
+          definitionDigest: definitionDigest
+        },
+        authorityPlan: {
+          plan: authorityPlan,
+          planDigest: authorityPlanDigest
+        }
+      });
+    } catch (_:Dynamic) {
+      // JavaScript can forge a structural value that fails during encoding.
+      // The unavoidable Dynamic catch ends at this strict contract boundary.
+      return Rejected(new ContractDecodeError("discovery.planned.invalid",
+        "$.plannedDiscovery",
+        "The planned discovery could not be copied through its strict codecs."));
+    }
   }
 
   public static function encode(definition:PluginDiscoveryDefinitionV1):String {

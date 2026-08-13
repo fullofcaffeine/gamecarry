@@ -14,6 +14,7 @@ import haxe.ds.ReadOnlyArray;
 
 /** Exact selected-installation identity inside one strict plugin manifest. */
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract PluginInstallationId(String) {
   private inline function new(value:String)
     this = value;
@@ -27,6 +28,7 @@ abstract PluginInstallationId(String) {
 
 /** Exact artifact-rule identity inside one strict plugin manifest. */
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract ArtifactRuleId(String) {
   private inline function new(value:String)
     this = value;
@@ -40,6 +42,7 @@ abstract ArtifactRuleId(String) {
 
 /** Closed plugin-supplied artifact kind after strict identifier validation. */
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract ArtifactKindId(String) {
   private inline function new(value:String)
     this = value;
@@ -54,6 +57,7 @@ abstract ArtifactKindId(String) {
 /** SHA-256 identity of canonical discovery-definition bytes; grants no authority. */
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract DiscoveryDefinitionDigest(String) {
   private inline function new(value:String)
     this = value;

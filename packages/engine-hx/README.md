@@ -120,9 +120,32 @@ The manifest and authority-plan codecs use one `PluginMatcherGrammar` parser.
 Includes must start with a literal directory. Exclusions can start with a
 whole-segment wildcard, but no matcher can select the complete granted root.
 
-This planner still produces requests, not host evidence. A later engine slice
-must admit one fresh observation and project typed artifact candidates before
-GameCarry can claim that an artifact was found.
+This planner still produces requests, not host evidence.
+`HostGrantBinder.bindDiscovery` freezes the definition and authority plan as one
+execution input. A generic backup execution cannot add a discovery definition
+later.
+
+The engine can admit a strict tree record only with the exact observed receipt
+from the same open discovery execution. That admission creates a one-use
+in-memory lease.
+
+Pure Haxe can consume the exact lease and project
+`gamecarry.artifact-candidates@1`. The first projection supports `eachMatch`.
+For `saves/*`, it creates one candidate for each directly selected entry, such
+as `saves/world-a`. Descendants stay part of that candidate's cited observation.
+
+The candidate is deterministic data, not host authority. It has no native path,
+handle, capability, raw host error, file contents, or content digest. Its ID
+cannot authorize a later file read.
+
+The contract codec can independently recompute this data from the strict plan
+and canonical observations. Persisted candidate JSON is accepted only when it
+equals that result. This check proves the data relation, but it does not create
+a live lease or authorize a new host operation.
+
+`parentDirectory` and `singleArtifact` fail closed until focused fixtures prove
+their exact grouping rules. Process evidence is also separate. Therefore, this
+slice does not yet claim that a complete backup candidate is ready to read.
 
 ## Why this boundary exists
 
@@ -176,6 +199,10 @@ cannot carry a native path, credential, or raw host error.
 `observed` does not mean that a complete backup or restore is verified. A later
 engine state machine must validate all required artifacts and observations
 before it makes that larger claim.
+
+An observed receipt can support tree admission only while its exact
+`BoundExecution` remains open. Copied receipt fields are insufficient. The
+canonical tree digest must also equal the receipt evidence digest.
 
 `close()` attempts every private session once. Its result reports uncertainty if
 any session throws while closing. A later call does not repeat the close and
