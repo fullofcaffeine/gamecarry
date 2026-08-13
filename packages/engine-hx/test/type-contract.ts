@@ -4,6 +4,8 @@ import type {
   TreeObservationEntryV1,
   TreeObservationV1,
 } from '../src-gen/gamecarry/contracts/TreeObservation.js';
+import type { ProcessObservationV1 } from '../src-gen/gamecarry/contracts/ProcessObservation.js';
+import type { ProcessPreconditionBlock } from '../src-gen/gamecarry/engine/plugin/ProcessObservationAdmission.js';
 
 declare const definition: PluginDiscoveryDefinitionV1;
 
@@ -18,6 +20,21 @@ if (rule !== undefined) {
 
 const requiredEffect = definition.requiredEffectIds[0];
 void requiredEffect;
+
+const processPrecondition = definition.processPreconditions[0];
+if (processPrecondition !== undefined) {
+  const expected: 'absent' = processPrecondition.expectedState;
+  void expected;
+
+  const affectedRule = processPrecondition.appliesToRuleIds[0];
+  void affectedRule;
+
+  // @ts-expect-error Process scope is a read-only rule sequence.
+  processPrecondition.appliesToRuleIds.push('forged-rule');
+
+  // @ts-expect-error Process preconditions are a read-only sequence.
+  definition.processPreconditions.push(processPrecondition);
+}
 
 // @ts-expect-error Canonical rules are a read-only sequence.
 definition.rules.push(rule);
@@ -39,6 +56,15 @@ if (observedEntry !== undefined) {
 
 // @ts-expect-error A complete observation cannot gain another entry.
 observation.entries.push(observedEntry);
+
+declare const processObservation: ProcessObservationV1;
+
+const observedProcessState: 'absent' | 'present' = processObservation.state;
+void observedProcessState;
+
+// @ts-expect-error Process evidence has a closed state vocabulary.
+const unknownProcessState: 'unknown' = processObservation.state;
+void unknownProcessState;
 
 declare const candidateSet: ArtifactCandidateSetV1;
 
@@ -62,3 +88,16 @@ if (observationRef !== undefined) {
   // @ts-expect-error Candidate observation references are read-only evidence links.
   candidateSet.observations.push(observationRef);
 }
+
+const processObservationRef = candidateSet.processObservations[0];
+if (processObservationRef !== undefined) {
+  const satisfiedState: 'absent' = processObservationRef.state;
+  void satisfiedState;
+
+  // @ts-expect-error Candidate process references are read-only evidence links.
+  candidateSet.processObservations.push(processObservationRef);
+}
+
+declare const processBlock: ProcessPreconditionBlock;
+const blockingState: 'present' = processBlock.state;
+void blockingState;

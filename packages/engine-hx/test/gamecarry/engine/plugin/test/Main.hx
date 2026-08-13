@@ -18,6 +18,9 @@ import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
 import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
 import gamecarry.contracts.PluginDiscoveryDefinitionCodec;
+import gamecarry.contracts.ProcessObservation.ObservedProcessState;
+import gamecarry.contracts.ProcessObservation.StoredProcessObservationV1;
+import gamecarry.contracts.ProcessObservationCodec;
 import gamecarry.contracts.TreeObservation.StoredTreeObservationV1;
 import gamecarry.contracts.TreeObservationCodec;
 import gamecarry.engine.plugin.HostGrantBinder;
@@ -47,6 +50,8 @@ import gamecarry.engine.plugin.PluginSessions.FilesystemWriteSession;
 import gamecarry.engine.plugin.PluginSessions.PluginSessionFactory;
 import gamecarry.engine.plugin.PluginSessions.ProcessObservationSession;
 import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
+import gamecarry.engine.plugin.ProcessObservationAdmission.AdmittedProcessObservation;
+import gamecarry.engine.plugin.ProcessObservationAdmission.ProcessObservationAdmissionResult;
 import gamecarry.engine.plugin.TreeObservationAdmission.AdmittedTreeObservation;
 import gamecarry.engine.plugin.TreeObservationAdmission.ArtifactCandidateProjectionResult;
 import gamecarry.engine.plugin.TreeObservationAdmission.TreeObservationAdmissionResult;
@@ -59,6 +64,10 @@ private typedef LiveTreeFixture = {
   final receipt:PluginEffectReceipt;
   final stored:StoredTreeObservationV1;
   final observationJson:String;
+  final processAdmission:AdmittedProcessObservation;
+  final processReceipt:PluginEffectReceipt;
+  final storedProcess:StoredProcessObservationV1;
+  final processObservationJson:String;
 }
 
 /** Runtime conformance checks for the request-local authority boundary. */
@@ -166,7 +175,7 @@ class Main {
     verifyCurrentPlatformContainmentReports();
     verifyDeterministicDiscoveryPlanning();
     NativeTreeProtocolTest.run();
-    trace("Verified discovery planning, canonical tree records, live evidence admission, deterministic candidates, request-local authority, and the disabled native tree frame protocol.");
+    trace("Verified discovery planning, canonical tree and process records, live evidence admission, deterministic candidates, request-local authority, and the disabled native tree frame protocol.");
   }
 
   static function verifyDeterministicDiscoveryPlanning():Void {
@@ -205,6 +214,13 @@ class Main {
       "the definition must bind the selected installation");
     assert(first.definition.definition.rules.length == 1,
       "the definition must contain only rules applicable to the selected installation");
+    assert(first.definition.definition.processPreconditions.length == 1
+      && first.definition.definition.processPreconditions[0].effectId.value() == "observe:synthetic-game"
+      && first.definition.definition.processPreconditions[0].identity.value() == "synthetic-game"
+      && first.definition.definition.processPreconditions[0].expectedState.value() == "absent"
+      && first.definition.definition.processPreconditions[0].appliesToRuleIds.length == 1
+      && first.definition.definition.processPreconditions[0].appliesToRuleIds[0].value() == "saves",
+      "the definition must freeze the exact process expectation beside its effect");
     assert(first.definition.definition.rules[0].effectId.value() == "enumerate:saves",
       "the definition must bind each rule to its exact enumerate effect");
     assert(first.definition.definition.requiredEffectIds.map(id -> id.value()).join(",")
@@ -216,7 +232,23 @@ class Main {
     assert(firstJson.indexOf("/Users/") < 0 && firstJson.indexOf("C:\\\\") < 0,
       "the plan must not contain a native path");
     TreeObservationTest.run(first);
+    ProcessObservationTest.run(first);
     verifyLiveTreeAdmission(first);
+
+    final scopedProcessManifest = pluginManifest();
+    final processPrecondition = scopedProcessManifest.installations[0].preconditions[0];
+    scopedProcessManifest.installations[0].preconditions.resize(0);
+    scopedProcessManifest.artifactRules[0] = artifactRuleWith(
+      scopedProcessManifest.artifactRules[0], "game-data", [processPrecondition]);
+    scopedProcessManifest.artifactRules.push(artifactRuleAs(
+      scopedProcessManifest.artifactRules[0], "screenshots", "screenshots/*", []));
+    final scopedProcess = requireDiscoveryPlan(planDiscovery(requestFor(
+      scopedProcessManifest, request)));
+    assert(scopedProcess.definition.definition.rules.length == 2
+      && scopedProcess.definition.definition.processPreconditions.length == 1
+      && scopedProcess.definition.definition.processPreconditions[0].appliesToRuleIds.length == 1
+      && scopedProcess.definition.definition.processPreconditions[0].appliesToRuleIds[0].value() == "saves",
+      "a rule-level process precondition must preserve its exact affected-rule scope");
 
     final wildcardExclusionManifest = pluginManifest();
     wildcardExclusionManifest.artifactRules[0].excludes[0] = "*/cache/**";
@@ -255,6 +287,16 @@ class Main {
     assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(
       wrongDefinitionEffect, first.authorityPlan.plan),
       "definition effect order does not match the authority plan");
+    final wrongProcessIdentity = StringTools.replace(firstDefinitionJson,
+      '"identity":"synthetic-game"', '"identity":"other-process"');
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(
+      wrongProcessIdentity, first.authorityPlan.plan),
+      "definition process identity does not match the authority plan");
+    final unsupportedProcessExpectation = StringTools.replace(firstDefinitionJson,
+      '"expectedState":"absent"', '"expectedState":"present"');
+    assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(
+      unsupportedProcessExpectation, first.authorityPlan.plan),
+      "definition process expectation is outside the closed source grammar");
     assertDefinitionRejected(PluginDiscoveryDefinitionCodec.decodeForAuthorityPlan(firstDefinitionJson, backupPlan()),
       "definition paired with a different authority plan");
 
@@ -323,8 +365,16 @@ class Main {
     assert(leaseJson.indexOf("nonReplayableTreeObservationAdmission") >= 0, "lease inspection must identify a non-replayable live admission");
     for (forbidden in ["entries", "selectionRoot", "nativePath", "stored", "planned"])
       assert(leaseJson.indexOf(forbidden) < 0, 'lease inspection must not serialize private evidence field "$forbidden"');
+    final processLeaseJson = haxe.Json.stringify(positive.processAdmission);
+    assert(processLeaseJson.indexOf("nonReplayableProcessObservationAdmission") >= 0
+      && processLeaseJson.indexOf('"state":"absent"') >= 0,
+      "process lease inspection must expose only its closed state and non-replayable scope");
+    for (forbidden in ["pid", "executable", "commandLine", "nativePath", "stored", "planned"])
+      assert(processLeaseJson.indexOf(forbidden) < 0,
+        'process lease inspection must not serialize private host field "$forbidden"');
 
-    final projected = requireCandidateProjection(positive.execution.projectArtifactCandidates([positive.admission]));
+    final projected = requireCandidateProjection(positive.execution.projectArtifactCandidates(
+      [positive.admission], [positive.processAdmission]));
     assert(projected.candidateSet.candidates.length == 3, "eachMatch must create one candidate for each directly selected entry");
     final candidate = projected.candidateSet.candidates[0];
     assert(candidate.ruleId.value() == "saves"
@@ -344,7 +394,17 @@ class Main {
       assert(candidateJson.indexOf(forbidden) < 0, 'candidate data must not contain host authority field "$forbidden"');
     assert(projected.candidateSetDigest.value() == ArtifactCandidateSetCodec.digest(projected.candidateSet).value(),
       "candidate-set identity must bind its exact canonical bytes");
-    final recomputed = switch ArtifactCandidateSetCodec.projectForPlannedExecution(planned, positive.execution.executionId.value(), [positive.stored]) {
+    assert(projected.candidateSet.processObservations.length == 1
+      && projected.candidateSet.processObservations[0].effectId.value()
+        == "observe:synthetic-game"
+      && projected.candidateSet.processObservations[0].identity.value()
+        == "synthetic-game"
+      && projected.candidateSet.processObservations[0].state
+        == gamecarry.contracts.PluginDiscoveryDefinition.ProcessPreconditionExpectedState.Absent,
+      "candidate lineage must cite the exact satisfied process evidence");
+    final recomputed = switch ArtifactCandidateSetCodec.projectForPlannedExecution(
+        planned, positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
       case Decoded(value): value;
       case Rejected(error): return fail('candidate recomputation was rejected: $error');
     };
@@ -353,31 +413,100 @@ class Main {
       "canonical observations must independently reproduce the complete candidate set");
 
     final deterministicFixture = liveTreeFixture(planned, "execution-tree-positive");
-    final deterministicProjection = requireCandidateProjection(deterministicFixture.execution.projectArtifactCandidates([deterministicFixture.admission]));
+    final deterministicProjection = requireCandidateProjection(deterministicFixture.execution.projectArtifactCandidates(
+      [deterministicFixture.admission], [deterministicFixture.processAdmission]));
     assert(ArtifactCandidateSetCodec.encode(deterministicProjection.candidateSet) == candidateJson,
       "the same plan, execution ID, and observation bytes must produce identical candidates");
 
     final differentlyScoped = liveTreeFixture(planned, "execution-tree-other-scope");
-    final differentlyScopedProjection = requireCandidateProjection(differentlyScoped.execution.projectArtifactCandidates([differentlyScoped.admission]));
+    final differentlyScopedProjection = requireCandidateProjection(differentlyScoped.execution.projectArtifactCandidates(
+      [differentlyScoped.admission], [differentlyScoped.processAdmission]));
     assert(differentlyScopedProjection.candidateSet.candidates[0].candidateId.value() != candidate.candidateId.value(),
       "a different execution ID must produce a different scoped candidate identity");
-    assertEvidenceRejected(positive.execution.projectArtifactCandidates([positive.admission]),
-      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionConsumed,
+    assertEvidenceRejected(positive.execution.projectArtifactCandidates(
+      [positive.admission], [positive.processAdmission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ProcessAdmissionConsumed,
       "candidate projection replay");
 
+    final present = liveTreeFixture(planned, "execution-process-present",
+      ObservedProcessState.Present);
+    switch present.execution.projectArtifactCandidates(
+        [present.admission], [present.processAdmission]) {
+      case PreconditionNotSatisfied(value):
+        assert(value.effectId.value() == "observe:synthetic-game"
+          && value.identity.value() == "synthetic-game"
+          && value.state
+            == gamecarry.engine.plugin.ProcessObservationAdmission.ProcessPreconditionBlockState.Present
+          && value.affectedRuleIds.length == 1
+          && value.affectedRuleIds[0].value() == "saves",
+          "a running reviewed process must produce one exact normal blocked outcome");
+      case Projected(_):
+        fail("a present process incorrectly satisfied processAbsent");
+      case Rejected(problem):
+        fail('a valid present-process fact became an evidence error: ${problem.code}');
+    }
+    switch ArtifactCandidateSetCodec.projectForPlannedExecution(planned,
+        present.execution.executionId.value(), [present.stored],
+        [present.storedProcess]) {
+      case Decoded(_):
+        fail("offline recomputation accepted an unsatisfied processAbsent condition");
+      case Rejected(error):
+        assert(error.code == "candidate.process-precondition",
+          'present process recomputation must fail closed, got ${error.code}');
+    }
+    switch ArtifactCandidateSetCodec.projectForPlannedExecution(planned,
+        positive.execution.executionId.value(), [positive.stored], []) {
+      case Decoded(_):
+        fail("offline recomputation omitted required process evidence");
+      case Rejected(error):
+        assert(error.code == "candidate.process-observation.count",
+          'missing process recomputation must fail closed, got ${error.code}');
+    }
+
+    final missingProcess = liveTreeFixture(planned, "execution-process-missing");
+    assertEvidenceRejected(missingProcess.execution.projectArtifactCandidates(
+      [missingProcess.admission], []),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ProcessAdmissionMissing,
+      "missing process admission lease");
+
+    final duplicateProcess = liveTreeFixture(planned, "execution-process-duplicate");
+    assertEvidenceRejected(duplicateProcess.execution.projectArtifactCandidates(
+      [duplicateProcess.admission], [duplicateProcess.processAdmission, duplicateProcess.processAdmission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ProcessAdmissionDuplicate,
+      "duplicate process admission lease");
+
+    final foreignProcessOwner = liveTreeFixture(planned, "execution-process-owner");
+    final foreignProcessSource = liveTreeFixture(planned, "execution-process-foreign");
+    assertEvidenceRejected(foreignProcessOwner.execution.projectArtifactCandidates(
+      [foreignProcessOwner.admission], [foreignProcessSource.processAdmission]),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ProcessAdmissionForeign,
+      "foreign process admission lease");
+    assertProcessAdmissionRejected(foreignProcessOwner.execution.admitProcessObservation(
+      foreignProcessOwner.processObservationJson, foreignProcessSource.processReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ReceiptUnknown,
+      "process receipt from another execution");
+
+    final repeatedProcess = liveTreeFixture(planned, "execution-process-repeat");
+    assertProcessAdmissionRejected(repeatedProcess.execution.admitProcessObservation(
+      repeatedProcess.processObservationJson, repeatedProcess.processReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ProcessEffectAlreadyAdmitted,
+      "second process admission for one effect");
+
     final duplicate = liveTreeFixture(planned, "execution-tree-duplicate");
-    assertEvidenceRejected(duplicate.execution.projectArtifactCandidates([duplicate.admission, duplicate.admission]),
+    assertEvidenceRejected(duplicate.execution.projectArtifactCandidates(
+      [duplicate.admission, duplicate.admission], [duplicate.processAdmission]),
       gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionDuplicate,
       "duplicate admission lease");
 
     final missing = liveTreeFixture(planned, "execution-tree-missing");
-    assertEvidenceRejected(missing.execution.projectArtifactCandidates([]),
+    assertEvidenceRejected(missing.execution.projectArtifactCandidates([], [missing.processAdmission]),
       gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionMissing,
       "missing admission lease");
 
     final foreignOwner = liveTreeFixture(planned, "execution-tree-owner");
     final foreignSource = liveTreeFixture(planned, "execution-tree-foreign");
-    assertEvidenceRejected(foreignOwner.execution.projectArtifactCandidates([foreignSource.admission]),
+    assertEvidenceRejected(foreignOwner.execution.projectArtifactCandidates(
+      [foreignSource.admission], [foreignOwner.processAdmission]),
       gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.AdmissionForeign,
       "foreign admission lease");
     assertAdmissionRejected(foreignOwner.execution.admitTreeObservation(foreignOwner.observationJson, foreignSource.receipt),
@@ -446,15 +575,65 @@ class Main {
 
     final cancelled = liveTreeFixture(planned, "execution-tree-cancelled");
     cancelled.execution.cancel();
-    assertEvidenceRejected(cancelled.execution.projectArtifactCandidates([cancelled.admission]),
+    assertEvidenceRejected(cancelled.execution.projectArtifactCandidates(
+      [cancelled.admission], [cancelled.processAdmission]),
       gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionCancelled,
       "projection after cancellation");
 
     final projectionClosed = liveTreeFixture(planned, "execution-tree-projection-closed");
     projectionClosed.execution.close();
-    assertEvidenceRejected(projectionClosed.execution.projectArtifactCandidates([projectionClosed.admission]),
+    assertEvidenceRejected(projectionClosed.execution.projectArtifactCandidates(
+      [projectionClosed.admission], [projectionClosed.processAdmission]),
       gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionClosed,
       "projection after close");
+
+    final processMismatchFactory = new FakeSessionFactory();
+    final processMismatchIssuer = new FakeExecutionIdIssuer();
+    processMismatchIssuer.next = "execution-process-mismatch";
+    final processMismatchExecution = requireBound(new HostGrantBinder(
+      new FakeApprovalVerifier(planned.authorityPlan.planDigest.value()),
+      processMismatchFactory, processMismatchIssuer).bindDiscovery(planned));
+    final processMismatchReceipt = requireImmediateReceipt(
+      processMismatchExecution.execute(processMismatchExecution.effectIds()[1]));
+    assertProcessAdmissionRejected(processMismatchExecution.admitProcessObservation(
+      ProcessObservationTest.validJson(planned, processMismatchIssuer.next),
+      processMismatchReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.EvidenceDigestMismatch,
+      "process receipt and observation digest mismatch");
+
+    final failedProcessFactory = new FakeSessionFactory();
+    final failedProcessIssuer = new FakeExecutionIdIssuer();
+    failedProcessIssuer.next = "execution-process-failed";
+    final failedProcessExecution = requireBound(new HostGrantBinder(
+      new FakeApprovalVerifier(planned.authorityPlan.planDigest.value()),
+      failedProcessFactory, failedProcessIssuer).bindDiscovery(planned));
+    failedProcessFactory.lastProcess.next = Future.sync(SessionEffectResult.Failed(
+      new ExecutionProblem(ExecutionProblemKind.HostFailed)));
+    final failedProcessReceipt = requireImmediateReceipt(
+      failedProcessExecution.execute(failedProcessExecution.effectIds()[1]));
+    assertProcessAdmissionRejected(failedProcessExecution.admitProcessObservation(
+      ProcessObservationTest.validJson(planned, failedProcessIssuer.next),
+      failedProcessReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ReceiptNotObserved,
+      "failed process effect receipt");
+
+    final cancelledProcessAdmission = liveTreeFixture(planned,
+      "execution-process-admit-cancelled");
+    cancelledProcessAdmission.execution.cancel();
+    assertProcessAdmissionRejected(cancelledProcessAdmission.execution.admitProcessObservation(
+      cancelledProcessAdmission.processObservationJson,
+      cancelledProcessAdmission.processReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionCancelled,
+      "process admission after cancellation");
+
+    final closedProcessAdmission = liveTreeFixture(planned,
+      "execution-process-admit-closed");
+    closedProcessAdmission.execution.close();
+    assertProcessAdmissionRejected(closedProcessAdmission.execution.admitProcessObservation(
+      closedProcessAdmission.processObservationJson,
+      closedProcessAdmission.processReceipt),
+      gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.ExecutionClosed,
+      "process admission after close");
 
     final recursiveManifest = pluginManifest();
     recursiveManifest.artifactRules[0] = artifactRuleWithIncludes(recursiveManifest.artifactRules[0], ["saves/**"]);
@@ -471,7 +650,8 @@ class Main {
       }
     }));
     final recursiveFixture = liveTreeFixture(recursive, "execution-tree-recursive");
-    final recursiveCandidates = requireCandidateProjection(recursiveFixture.execution.projectArtifactCandidates([recursiveFixture.admission]));
+    final recursiveCandidates = requireCandidateProjection(recursiveFixture.execution.projectArtifactCandidates(
+      [recursiveFixture.admission], [recursiveFixture.processAdmission]));
     assert(recursiveCandidates.candidateSet.candidates.length == 1
       && recursiveCandidates.candidateSet.candidates[0].selectionRoot.segments.length == 1
       && recursiveCandidates.candidateSet.candidates[0].selectionRoot.segments[0].hex() == "7361766573",
@@ -493,12 +673,15 @@ class Main {
       }
     }));
     final unsupportedFixture = liveTreeFixture(unsupported, "execution-tree-grouping");
-    assertEvidenceRejected(unsupportedFixture.execution.projectArtifactCandidates([unsupportedFixture.admission]),
+    assertEvidenceRejected(unsupportedFixture.execution.projectArtifactCandidates(
+      [unsupportedFixture.admission], [unsupportedFixture.processAdmission]),
       gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind.UnsupportedGrouping,
       "unproved singleArtifact grouping");
 
     final corruptedId = StringTools.replace(candidateJson, candidate.candidateId.value(), FakeReadSession.digest("f").value());
-    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(corruptedId, planned, positive.execution.executionId.value(), [positive.stored]) {
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(corruptedId, planned,
+        positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
       case Decoded(_):
         fail("a changed candidate identity passed strict decoding");
       case Rejected(error):
@@ -506,18 +689,45 @@ class Main {
     }
     final nativeField = StringTools.replace(candidateJson, '"formatVersion":"${ArtifactCandidateSetCodec.FORMAT_VERSION}"',
       '"formatVersion":"${ArtifactCandidateSetCodec.FORMAT_VERSION}","nativePath":"/private/host"');
-    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(nativeField, planned, positive.execution.executionId.value(), [positive.stored]) {
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(nativeField, planned,
+        positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
       case Decoded(_):
         fail("a candidate set with a native path field passed strict decoding");
       case Rejected(error):
         assert(error.code == "candidate.field.unknown", "a native path field must fail the closed candidate shape");
     }
     final traversalRoot = StringTools.replace(candidateJson, '"selectionRoot":["7361766573"', '"selectionRoot":["2e2e"');
-    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(traversalRoot, planned, positive.execution.executionId.value(), [positive.stored]) {
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(traversalRoot, planned,
+        positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
       case Decoded(_):
         fail("a traversal candidate root passed strict decoding");
       case Rejected(error):
         assert(error.code == "candidate.path.traversal", "a traversal candidate root must fail before identity validation");
+    }
+    final processDigest = projected.candidateSet.processObservations[0].observationDigest.value();
+    final changedProcessDigest = StringTools.replace(candidateJson, processDigest,
+      FakeReadSession.digest("e").value());
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(changedProcessDigest,
+        planned, positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
+      case Decoded(_):
+        fail("a candidate set with changed process evidence passed strict decoding");
+      case Rejected(error):
+        assert(error.code == "candidate.binding.process-observation",
+          "changed process evidence must fail the exact lineage check");
+    }
+    final presentProcessReference = StringTools.replace(candidateJson,
+      '"state":"absent"', '"state":"present"');
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(presentProcessReference,
+        planned, positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
+      case Decoded(_):
+        fail("a candidate set cited an unsatisfied process precondition");
+      case Rejected(error):
+        assert(error.code == "field.enum",
+          "a candidate set must accept only the closed absent process state");
     }
 
     final parentPath = switch positive.stored.observation.entries[0] {
@@ -532,8 +742,9 @@ class Main {
       '"selectionRoot":["7361766573"]'),
       '"entryKind":"regularFile","artifactKind":"save.world","portability":"sameGameFamily"',
       '"entryKind":"directory","artifactKind":"save.world","portability":"sameGameFamily"');
-    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(selfConsistentWrongRoot, planned, positive.execution.executionId.value(),
-      [positive.stored]) {
+    switch ArtifactCandidateSetCodec.decodeForPlannedExecution(selfConsistentWrongRoot,
+        planned, positive.execution.executionId.value(), [positive.stored],
+        [positive.storedProcess]) {
       case Decoded(_):
         fail("a self-consistent candidate not produced by grouping passed decoding");
       case Rejected(error):
@@ -541,7 +752,8 @@ class Main {
     }
   }
 
-  static function liveTreeFixture(planned:PlannedDiscoveryV1, executionId:String):LiveTreeFixture {
+  static function liveTreeFixture(planned:PlannedDiscoveryV1, executionId:String,
+      processState:ObservedProcessState = ObservedProcessState.Absent):LiveTreeFixture {
     final factory = new FakeSessionFactory();
     final issuer = new FakeExecutionIdIssuer();
     issuer.next = executionId;
@@ -561,18 +773,41 @@ class Main {
       case Admitted(value): value;
       case Rejected(problem): return fail('positive tree admission was rejected: ${problem.code}');
     };
+    final processObservationJson = ProcessObservationTest.validJson(planned, executionId, processState);
+    final storedProcess = switch ProcessObservationCodec.decodeForPlannedExecution(
+        processObservationJson, planned, executionId) {
+      case Decoded(value): value;
+      case Rejected(error): return fail('positive process observation was rejected: $error');
+    };
+    final processDigest = EvidenceDigest.parse(storedProcess.observationDigest.value());
+    if (processDigest == null)
+      return fail("the canonical process-observation digest was not valid evidence identity");
+    factory.lastProcess.next = Future.sync(SessionEffectResult.Observed(processDigest));
+    final processReceipt = requireImmediateReceipt(execution.execute(execution.effectIds()[1]));
+    final processAdmission = switch execution.admitProcessObservation(
+        processObservationJson, processReceipt) {
+      case Admitted(value): value;
+      case Rejected(problem):
+        return fail('positive process admission was rejected: ${problem.code}');
+    };
     return {
       execution: execution,
       admission: admission,
       receipt: receipt,
       stored: stored,
-      observationJson: observationJson
+      observationJson: observationJson,
+      processAdmission: processAdmission,
+      processReceipt: processReceipt,
+      storedProcess: storedProcess,
+      processObservationJson: processObservationJson
     };
   }
 
   static function requireCandidateProjection(result:ArtifactCandidateProjectionResult):gamecarry.contracts.ArtifactCandidateSet.StoredArtifactCandidateSetV1
     return switch result {
       case Projected(value): value;
+      case PreconditionNotSatisfied(value):
+        fail('candidate projection was blocked by observed process ${value.identity.value()}');
       case Rejected(problem): fail('candidate projection was rejected: ${problem.code}');
     };
 
@@ -586,12 +821,25 @@ class Main {
         assert(problem.kind == expected, '$label: expected $expected, got ${problem.kind}');
     }
 
+  static function assertProcessAdmissionRejected(result:ProcessObservationAdmissionResult,
+      expected:gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind,
+      label:String):Void
+    switch result {
+      case Admitted(_):
+        fail('$label: expected process-admission rejection');
+      case Rejected(problem):
+        assert(problem.kind == expected,
+          '$label: expected $expected, got ${problem.kind}');
+    }
+
   static function assertEvidenceRejected(result:ArtifactCandidateProjectionResult,
       expected:gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblemKind,
       label:String):Void
     switch result {
       case Projected(_):
         fail('$label: expected projection rejection');
+      case PreconditionNotSatisfied(_):
+        fail('$label: expected evidence rejection, not a satisfied evidence result');
       case Rejected(problem):
         assert(problem.kind == expected, '$label: expected $expected, got ${problem.kind}');
     }
@@ -620,6 +868,23 @@ class Main {
       rootId: rootId,
       includes: source.includes.copy(),
       excludes: source.excludes.copy(),
+      kind: source.kind,
+      portability: source.portability,
+      sensitivity: source.sensitivity,
+      grouping: source.grouping,
+      transforms: source.transforms.copy(),
+      restoreTargets: source.restoreTargets.copy(),
+      preconditions: preconditions
+    };
+
+  static function artifactRuleAs(source:gamecarry.contracts.PluginManifest.ArtifactRule,
+      id:String, include:String,
+      preconditions:Array<gamecarry.contracts.PluginManifest.PluginPrecondition>):gamecarry.contracts.PluginManifest.ArtifactRule
+    return {
+      id: id,
+      rootId: source.rootId,
+      includes: [include],
+      excludes: [],
       kind: source.kind,
       portability: source.portability,
       sensitivity: source.sensitivity,
@@ -1276,12 +1541,15 @@ private class FakeProcessSession implements ProcessObservationSession {
   public var observeCalls(default, null) = 0;
   public var cancelCalls(default, null) = 0;
   public var closeCalls(default, null) = 0;
+  public var next:Null<Future<SessionEffectResult>> = null;
 
   public function new() {}
 
   public function observe(_effect:ObserveProcessEffect):Future<SessionEffectResult> {
     observeCalls++;
-    return Future.sync(Observed(digest("c")));
+    final selected = next;
+    next = null;
+    return selected == null ? Future.sync(Observed(digest("c"))) : selected;
   }
 
   public function requestCancellation():Void

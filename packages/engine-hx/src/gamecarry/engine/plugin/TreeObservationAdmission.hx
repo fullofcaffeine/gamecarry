@@ -6,7 +6,7 @@ import gamecarry.contracts.TreeObservation.TreeObservationDigest;
 import gamecarry.engine.plugin.PluginExecutionTypes.ExecutionId;
 
 /** Closed, redacted reasons why evidence admission or projection stopped. */
-@:ts.type('"executionClosed" | "executionCancelled" | "discoveryNotBound" | "receiptUnknown" | "receiptNotObserved" | "evidenceDigestMissing" | "evidenceDigestMismatch" | "observationRejected" | "effectAlreadyAdmitted" | "admissionMissing" | "admissionDuplicate" | "admissionForeign" | "admissionConsumed" | "unsupportedGrouping" | "candidateSetInvalid"')
+@:ts.type('"executionClosed" | "executionCancelled" | "discoveryNotBound" | "receiptUnknown" | "receiptNotObserved" | "evidenceDigestMissing" | "evidenceDigestMismatch" | "observationRejected" | "processObservationRejected" | "effectAlreadyAdmitted" | "processEffectAlreadyAdmitted" | "admissionMissing" | "admissionDuplicate" | "admissionForeign" | "admissionConsumed" | "processAdmissionMissing" | "processAdmissionDuplicate" | "processAdmissionForeign" | "processAdmissionConsumed" | "unsupportedGrouping" | "candidateSetInvalid"')
 enum abstract DiscoveryEvidenceProblemKind(String) {
   final ExecutionClosed = "executionClosed";
   final ExecutionCancelled = "executionCancelled";
@@ -16,11 +16,17 @@ enum abstract DiscoveryEvidenceProblemKind(String) {
   final EvidenceDigestMissing = "evidenceDigestMissing";
   final EvidenceDigestMismatch = "evidenceDigestMismatch";
   final ObservationRejected = "observationRejected";
+  final ProcessObservationRejected = "processObservationRejected";
   final EffectAlreadyAdmitted = "effectAlreadyAdmitted";
+  final ProcessEffectAlreadyAdmitted = "processEffectAlreadyAdmitted";
   final AdmissionMissing = "admissionMissing";
   final AdmissionDuplicate = "admissionDuplicate";
   final AdmissionForeign = "admissionForeign";
   final AdmissionConsumed = "admissionConsumed";
+  final ProcessAdmissionMissing = "processAdmissionMissing";
+  final ProcessAdmissionDuplicate = "processAdmissionDuplicate";
+  final ProcessAdmissionForeign = "processAdmissionForeign";
+  final ProcessAdmissionConsumed = "processAdmissionConsumed";
   final UnsupportedGrouping = "unsupportedGrouping";
   final CandidateSetInvalid = "candidateSetInvalid";
 
@@ -50,11 +56,17 @@ class DiscoveryEvidenceProblem {
       case EvidenceDigestMissing: "The observed receipt has no evidence digest.";
       case EvidenceDigestMismatch: "The canonical observation bytes do not match the receipt evidence digest.";
       case ObservationRejected: "The tree observation failed strict validation.";
+      case ProcessObservationRejected: "The process observation failed strict validation.";
       case EffectAlreadyAdmitted: "This effect already admitted one tree observation.";
+      case ProcessEffectAlreadyAdmitted: "This effect already admitted one process observation.";
       case AdmissionMissing: "Every discovery rule needs one admitted tree observation.";
       case AdmissionDuplicate: "The same admission lease was supplied more than once.";
       case AdmissionForeign: "An admission lease does not belong to this execution.";
       case AdmissionConsumed: "An admission lease was already consumed by candidate projection.";
+      case ProcessAdmissionMissing: "Every process precondition needs one admitted observation.";
+      case ProcessAdmissionDuplicate: "The same process admission lease was supplied more than once.";
+      case ProcessAdmissionForeign: "A process admission lease does not belong to this execution.";
+      case ProcessAdmissionConsumed: "A process admission lease was already consumed by precondition evaluation.";
       case UnsupportedGrouping: "This discovery grouping does not yet have proven projection semantics.";
       case CandidateSetInvalid: "The generated candidate set failed strict validation.";
     };
@@ -104,5 +116,6 @@ enum TreeObservationAdmissionResult {
 
 enum ArtifactCandidateProjectionResult {
   Projected(value:StoredArtifactCandidateSetV1);
+  PreconditionNotSatisfied(value:gamecarry.engine.plugin.ProcessObservationAdmission.ProcessPreconditionBlock);
   Rejected(problem:DiscoveryEvidenceProblem);
 }

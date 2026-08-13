@@ -27,6 +27,7 @@ abstract LogicalRootId(String) {
 /** A deterministic label for one host-access requirement in a plan. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ProcessObservationCodec)
 abstract GrantRequirementId(String) {
   private inline function new(value:String)
     this = value;
@@ -42,6 +43,7 @@ abstract GrantRequirementId(String) {
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
 @:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ProcessObservationCodec)
 @:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract EffectId(String) {
   private inline function new(value:String)
@@ -57,6 +59,7 @@ abstract EffectId(String) {
 /** SHA-256 identity of the canonical plan bytes. It carries no authority. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ProcessObservationCodec)
 @:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract PlanDigest(String) {
   private inline function new(value:String)
@@ -148,6 +151,9 @@ abstract PackageDetectorId(String) {
 
 /** A reviewed application catalog entry, not a process name or pattern. */
 @:allow(gamecarry.contracts.PluginAuthorityPlanCodec)
+@:allow(gamecarry.contracts.PluginDiscoveryDefinitionCodec)
+@:allow(gamecarry.contracts.ProcessObservationCodec)
+@:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract ProcessIdentityId(String) {
   private inline function new(value:String)
     this = value;

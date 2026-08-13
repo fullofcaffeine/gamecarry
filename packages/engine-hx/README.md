@@ -102,14 +102,26 @@ the live freshness lease that later backup planning requires. No current
 platform can produce an admitted live observation.
 
 The first slice supports known-folder roots and contained enumeration rules. A
-`processAbsent` precondition adds an exact process-observation request. It does
-not yet interpret the result as proof that the process is absent.
+`processAbsent` condition adds an exact process-observation request.
 
-Typed process facts and precondition admission belong to the later evidence
-contract. Environment and package locators, `pathExists`, and JSON-field
-preconditions fail closed until their reviewed catalogs and exact observation
-contracts exist. Enumeration does not claim that an arbitrary marker path
-exists.
+The discovery definition freezes the expected `absent` state and affected rules.
+It does not infer either fact from a process name or generated text.
+
+`gamecarry.process-observation@1` records only a reviewed catalog identity and
+an `absent` or `present` state. It contains no PID, executable, command, native
+path, or raw host result.
+
+The engine admits that record only with the exact observed receipt from the same
+open execution. Candidate projection requires and consumes the one-use process
+lease. A present process produces a normal blocked outcome.
+
+The candidate set cites the exact process evidence. Its pure codec can recompute
+the complete tree-and-process relationship without creating live authority. See
+[the process-observation guide](../../docs/PROCESS_OBSERVATIONS.md).
+
+Environment and package locators, `pathExists`, and JSON-field conditions fail
+closed until their reviewed catalogs and exact observation contracts exist.
+Enumeration does not claim that an arbitrary marker path exists.
 
 The planner re-encodes and strictly decodes the complete manifest before it
 reads any rule. This matters because decoded Haxe records remain mutable. A
@@ -144,8 +156,8 @@ equals that result. This check proves the data relation, but it does not create
 a live lease or authorize a new host operation.
 
 `parentDirectory` and `singleArtifact` fail closed until focused fixtures prove
-their exact grouping rules. Process evidence is also separate. Therefore, this
-slice does not yet claim that a complete backup candidate is ready to read.
+their exact grouping rules. Process evidence still grants no file access.
+Therefore, this slice does not claim that a backup candidate is ready to read.
 
 ## Why this boundary exists
 

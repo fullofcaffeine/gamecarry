@@ -154,8 +154,10 @@ admit one observation. One successful projection consumes each lease.
 
 ## Artifact candidates
 
-`BoundExecution.projectArtifactCandidates` accepts one exact live lease for each
-discovery rule. It returns `gamecarry.artifact-candidates@1`.
+`BoundExecution.projectArtifactCandidates` accepts one exact tree lease for each
+discovery rule. It also accepts one process lease for each frozen process
+condition. It returns `gamecarry.artifact-candidates@1` only when all conditions
+are satisfied.
 
 The first projection supports only `eachMatch`. For this rule:
 
@@ -195,6 +197,14 @@ The durable result has this shape. Digests are shortened in this example.
       "observationDigest": "sha256:..."
     }
   ],
+  "processObservations": [
+    {
+      "effectId": "observe:synthetic-game",
+      "observationDigest": "sha256:...",
+      "identity": "synthetic-game",
+      "state": "absent"
+    }
+  ],
   "candidates": [
     {
       "candidateId": "sha256:...",
@@ -224,10 +234,11 @@ observation, relative root, and entry kind. It selects data inside this
 candidate set. It does not authorize a later file read.
 
 `ArtifactCandidateSetCodec.projectForPlannedExecution` is a pure verifier. It
-revalidates each canonical observation and recomputes the complete candidate
-set. The strict decoder accepts persisted candidate JSON only when it equals
-that recomputed result. Changing a root and recomputing only its candidate ID is
-not sufficient.
+revalidates each canonical tree and process observation. It then recomputes the
+complete candidate set.
+
+The strict decoder accepts persisted candidate JSON only when it equals that
+result. Changing a root or evidence reference is not sufficient.
 
 This pure recomputation does not recreate the live lease. It proves how the
 candidate data follows from the cited records. It does not prove that those
@@ -247,12 +258,17 @@ canonical bytes and the live execution relation.
 This contract does not start the native helper. It does not add CSTR protocol
 messages or a Node transport.
 
-Process evidence is a separate contract. Backup byte capture, final membership
-checks, archive creation, publication, and restore are also separate operations.
+Process evidence uses its own strict contract and live lease. See
+[Process observations](PROCESS_OBSERVATIONS.md).
 
-Candidate projection does not satisfy a `processAbsent` precondition. It also
-does not make an observation fresh for a later backup attempt. That later
+Candidate projection now requires every frozen `processAbsent` condition. A
+present process returns a normal blocked outcome instead of candidates.
+
+Projection does not make evidence fresh for a later backup attempt. That later
 attempt needs a new plan-bound admission.
+
+Backup byte capture, final membership checks, archive creation, publication, and
+restore are separate operations.
 
 All current platform profiles remain `Unsupported`.
 

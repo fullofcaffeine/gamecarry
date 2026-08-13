@@ -11,6 +11,7 @@ import haxe.ds.ReadOnlyArray;
 
 /** Request-local execution text recorded for audit; it cannot recreate a live execution. */
 @:allow(gamecarry.contracts.TreeObservationCodec)
+@:allow(gamecarry.contracts.ProcessObservationCodec)
 @:allow(gamecarry.contracts.ArtifactCandidateSetCodec)
 abstract ObservationExecutionId(String) {
   private inline function new(value:String)

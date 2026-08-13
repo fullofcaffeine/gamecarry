@@ -11,6 +11,9 @@ import gamecarry.contracts.PluginAuthorityPlan.RestoreEffect;
 import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
 import gamecarry.contracts.PluginAuthorityPlanCodec;
 import gamecarry.contracts.PluginDiscoveryDefinitionCodec;
+import gamecarry.contracts.ProcessObservation.ObservedProcessState;
+import gamecarry.contracts.ProcessObservation.StoredProcessObservationV1;
+import gamecarry.contracts.ProcessObservationCodec;
 import gamecarry.contracts.TreeObservationCodec;
 import gamecarry.engine.plugin.PluginExecutionTypes.BindExecutionResult;
 import gamecarry.engine.plugin.PluginExecutionTypes.BoundExecutionSummary;
@@ -32,6 +35,10 @@ import gamecarry.engine.plugin.PluginSessions.PluginSession;
 import gamecarry.engine.plugin.PluginSessions.PluginSessionFactory;
 import gamecarry.engine.plugin.PluginSessions.ProcessObservationSession;
 import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
+import gamecarry.engine.plugin.ProcessObservationAdmission.AdmittedProcessObservation;
+import gamecarry.engine.plugin.ProcessObservationAdmission.ProcessObservationAdmissionResult;
+import gamecarry.engine.plugin.ProcessObservationAdmission.ProcessPreconditionBlock;
+import gamecarry.engine.plugin.ProcessObservationAdmission.ProcessPreconditionBlockState;
 import gamecarry.engine.plugin.TreeObservationAdmission.AdmittedTreeObservation;
 import gamecarry.engine.plugin.TreeObservationAdmission.ArtifactCandidateProjectionResult;
 import gamecarry.engine.plugin.TreeObservationAdmission.DiscoveryEvidenceProblem;
@@ -58,6 +65,16 @@ private class AdmittedTreeEvidence {
 
   public function new(lease:AdmittedTreeObservation,
       stored:gamecarry.contracts.TreeObservation.StoredTreeObservationV1) {
+    this.lease = lease;
+    this.stored = stored;
+  }
+}
+
+private class AdmittedProcessEvidence {
+  public final lease:AdmittedProcessObservation;
+  public final stored:StoredProcessObservationV1;
+
+  public function new(lease:AdmittedProcessObservation, stored:StoredProcessObservationV1) {
     this.lease = lease;
     this.stored = stored;
   }
@@ -282,7 +299,9 @@ class BoundExecution {
   final lifecycle:Map<String, EffectLifecycle>;
   final completedReceipts:Map<String, CompletedEffectEvidence>;
   final admittedTrees:Map<String, AdmittedTreeEvidence>;
-  final consumedAdmissions:Map<String, Bool>;
+  final admittedProcesses:Map<String, AdmittedProcessEvidence>;
+  final consumedTreeAdmissions:Map<String, Bool>;
+  final consumedProcessAdmissions:Map<String, Bool>;
   var active:Null<ActiveEffect> = null;
   var cancelled = false;
   var closed = false;
@@ -298,7 +317,9 @@ class BoundExecution {
     this.lifecycle = new Map();
     this.completedReceipts = new Map();
     this.admittedTrees = new Map();
-    this.consumedAdmissions = new Map();
+    this.admittedProcesses = new Map();
+    this.consumedTreeAdmissions = new Map();
+    this.consumedProcessAdmissions = new Map();
     for (effect in plan.effects)
       lifecycle.set(effectId(effect).value(), Pending);
   }
@@ -410,10 +431,67 @@ class BoundExecution {
   }
 
   /**
+   * Upgrades one exact process audit record into a one-use live admission.
+   *
+   * A matching digest string is not enough. The receipt must be the exact
+   * object produced by this execution, and the canonical bytes must bind the
+   * same plan, execution, effect, requirement, and reviewed catalog identity.
+   */
+  public function admitProcessObservation(observationJson:String,
+      receipt:PluginEffectReceipt):ProcessObservationAdmissionResult {
+    if (closed)
+      return Rejected(new DiscoveryEvidenceProblem(ExecutionClosed));
+    if (cancelled)
+      return Rejected(new DiscoveryEvidenceProblem(ExecutionCancelled));
+
+    final receiptEffectId = exactReceiptEffectId(receipt);
+    if (receiptEffectId == null)
+      return Rejected(new DiscoveryEvidenceProblem(ReceiptUnknown));
+    final completed = completedReceipts.get(receiptEffectId);
+    if (completed == null || completed.disposition != EffectDisposition.Observed
+      || completed.cancellationRequested)
+      return Rejected(new DiscoveryEvidenceProblem(ReceiptNotObserved));
+    final evidenceDigest = completed.evidenceDigest;
+    if (evidenceDigest == null)
+      return Rejected(new DiscoveryEvidenceProblem(EvidenceDigestMissing));
+    if (admittedProcesses.exists(receiptEffectId))
+      return Rejected(new DiscoveryEvidenceProblem(ProcessEffectAlreadyAdmitted));
+
+    switch findEffect(receiptEffectId) {
+      case Backup(ObserveProcess(_)):
+      case _:
+        return Rejected(new DiscoveryEvidenceProblem(ProcessObservationRejected,
+          "process-observation.binding.effect-kind", "$.effectId"));
+    }
+    final snapshot = plan.discovery;
+    if (snapshot == null)
+      return Rejected(new DiscoveryEvidenceProblem(DiscoveryNotBound));
+
+    final stored = switch ProcessObservationCodec.decodeForPlannedExecution(
+        observationJson, snapshot, executionId.value()) {
+      case Rejected(error):
+        return Rejected(new DiscoveryEvidenceProblem(ProcessObservationRejected,
+          error.code, error.path));
+      case Decoded(value): value;
+    };
+    if (stored.observation.effectId.value() != receiptEffectId)
+      return Rejected(new DiscoveryEvidenceProblem(ReceiptUnknown));
+    if (stored.observationDigest.value() != evidenceDigest.value())
+      return Rejected(new DiscoveryEvidenceProblem(EvidenceDigestMismatch));
+
+    final admission = new AdmittedProcessObservation(executionId,
+      stored.observation.effectId, stored.observationDigest,
+      stored.observation.state);
+    admittedProcesses[receiptEffectId] = new AdmittedProcessEvidence(admission, stored);
+    return Admitted(admission);
+  }
+
+  /**
    * Consumes one exact live admission per discovery rule and returns durable,
    * non-authoritative candidate data. Version 1 admits only `eachMatch`.
    */
-  public function projectArtifactCandidates(admissions:Array<AdmittedTreeObservation>):ArtifactCandidateProjectionResult {
+  public function projectArtifactCandidates(admissions:Array<AdmittedTreeObservation>,
+      ?processAdmissions:Array<AdmittedProcessObservation>):ArtifactCandidateProjectionResult {
     if (closed)
       return Rejected(new DiscoveryEvidenceProblem(ExecutionClosed));
     if (cancelled)
@@ -421,6 +499,33 @@ class BoundExecution {
     final discovery = plan.discovery;
     if (discovery == null)
       return Rejected(new DiscoveryEvidenceProblem(AdmissionMissing));
+
+    final suppliedProcesses = new Map<String, AdmittedProcessEvidence>();
+    final seenProcesses:Array<AdmittedProcessObservation> = [];
+    final suppliedProcessAdmissions = processAdmissions == null ? [] : processAdmissions;
+    for (admission in suppliedProcessAdmissions) {
+      for (prior in seenProcesses)
+        if (prior == admission)
+          return Rejected(new DiscoveryEvidenceProblem(ProcessAdmissionDuplicate));
+      seenProcesses.push(admission);
+      final admitted = exactProcessAdmission(admission);
+      if (admitted == null)
+        return Rejected(new DiscoveryEvidenceProblem(ProcessAdmissionForeign));
+      final effectId = admitted.stored.observation.effectId.value();
+      if (consumedProcessAdmissions.exists(effectId))
+        return Rejected(new DiscoveryEvidenceProblem(ProcessAdmissionConsumed));
+      suppliedProcesses[effectId] = admitted;
+    }
+
+    final requiredProcesses:Array<AdmittedProcessEvidence> = [];
+    for (precondition in discovery.definition.definition.processPreconditions) {
+      final admission = suppliedProcesses.get(precondition.effectId.value());
+      if (admission == null)
+        return Rejected(new DiscoveryEvidenceProblem(ProcessAdmissionMissing));
+      requiredProcesses.push(admission);
+    }
+    if (suppliedProcessAdmissions.length != requiredProcesses.length)
+      return Rejected(new DiscoveryEvidenceProblem(ProcessAdmissionForeign));
 
     final supplied = new Map<String, AdmittedTreeEvidence>();
     final seen:Array<AdmittedTreeObservation> = [];
@@ -433,7 +538,7 @@ class BoundExecution {
       if (admitted == null)
         return Rejected(new DiscoveryEvidenceProblem(AdmissionForeign));
       final effectId = admitted.stored.observation.effectId.value();
-      if (consumedAdmissions.exists(effectId))
+      if (consumedTreeAdmissions.exists(effectId))
         return Rejected(new DiscoveryEvidenceProblem(AdmissionConsumed));
       supplied[effectId] = admitted;
     }
@@ -449,16 +554,45 @@ class BoundExecution {
     if (admissions.length != observations.length)
       return Rejected(new DiscoveryEvidenceProblem(AdmissionForeign));
 
-    final projected = switch ArtifactCandidateSetCodec.projectForPlannedExecution(discovery, executionId.value(), observations) {
+    for (index in 0...requiredProcesses.length) {
+      final admission = requiredProcesses[index];
+      final precondition = discovery.definition.definition.processPreconditions[index];
+      if (precondition.expectedState == gamecarry.contracts.PluginDiscoveryDefinition.ProcessPreconditionExpectedState.Absent
+        && admission.stored.observation.state == ObservedProcessState.Present) {
+        consumeTreeEvidence(observations);
+        consumeProcessEvidence(requiredProcesses);
+        final blocked:ProcessPreconditionBlock = {
+          effectId: admission.stored.observation.effectId,
+          identity: admission.stored.observation.identity,
+          state: ProcessPreconditionBlockState.Present,
+          affectedRuleIds: precondition.appliesToRuleIds.map(ruleId -> ruleId)
+        };
+        return PreconditionNotSatisfied(blocked);
+      }
+    }
+
+    final processObservations = requiredProcesses.map(value -> value.stored);
+    final projected = switch ArtifactCandidateSetCodec.projectForPlannedExecution(
+        discovery, executionId.value(), observations, processObservations) {
       case Rejected(error):
         if (error.code == "candidate.grouping.unsupported")
           return Rejected(new DiscoveryEvidenceProblem(UnsupportedGrouping, error.code, error.path));
         return Rejected(new DiscoveryEvidenceProblem(CandidateSetInvalid, error.code, error.path));
       case Decoded(value): value;
     };
-    for (reference in projected.candidateSet.observations)
-      consumedAdmissions[reference.effectId.value()] = true;
+    consumeTreeEvidence(observations);
+    consumeProcessEvidence(requiredProcesses);
     return Projected(projected);
+  }
+
+  function consumeTreeEvidence(observations:Array<gamecarry.contracts.TreeObservation.StoredTreeObservationV1>):Void {
+    for (observation in observations)
+      consumedTreeAdmissions[observation.observation.effectId.value()] = true;
+  }
+
+  function consumeProcessEvidence(observations:Array<AdmittedProcessEvidence>):Void {
+    for (observation in observations)
+      consumedProcessAdmissions[observation.stored.observation.effectId.value()] = true;
   }
 
   public function cancel():CancellationResult {
@@ -524,6 +658,13 @@ class BoundExecution {
 
   function exactAdmission(admission:AdmittedTreeObservation):Null<AdmittedTreeEvidence> {
     for (exact in admittedTrees)
+      if (exact.lease == admission)
+        return exact;
+    return null;
+  }
+
+  function exactProcessAdmission(admission:AdmittedProcessObservation):Null<AdmittedProcessEvidence> {
+    for (exact in admittedProcesses)
       if (exact.lease == admission)
         return exact;
     return null;

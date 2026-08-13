@@ -49,11 +49,15 @@ native path or a live permission. Their decoder rejects later minor versions and
 all unknown fields. See
 [the authority-plan guide](../../docs/PLUGIN_AUTHORITY_PLANS.md).
 
-The package also owns `gamecarry.discovery-definition@1` and
-`gamecarry.tree-observation@1`. The first freezes product interpretation. The
-second records claimed-complete directory membership for one exact
-enumerate-tree effect. Both use strict fields and deterministic digests. See
-[the tree-observation guide](../../docs/TREE_OBSERVATIONS.md).
+The package also owns `gamecarry.discovery-definition@1`,
+`gamecarry.tree-observation@1`, and `gamecarry.process-observation@1`.
+
+The definition freezes product interpretation and process expectations. The
+observation records contain tree membership or one reviewed process state. All
+three use strict fields and deterministic digests.
+
+See [the tree-observation guide](../../docs/TREE_OBSERVATIONS.md) and
+[the process-observation guide](../../docs/PROCESS_OBSERVATIONS.md).
 
 ## Cloud metadata contracts
 
@@ -170,9 +174,9 @@ The authority-plan suite checks strict TypeScript output, deterministic plan
 encoding, exact digests, scope relationships, trusted catalog IDs, and
 adversarial path aliases.
 
-The engine integration suite checks tree-observation binding, exact path bytes,
-complete-tree invariants, matcher scope, limits, immutable arrays, TypeScript
-and classic parity, and cold/warm compiler-server behavior.
+The engine integration suite checks tree and process evidence binding, exact
+path bytes, complete-tree invariants, matcher scope, immutable arrays,
+TypeScript/classic parity, and cold/warm compiler-server behavior.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 

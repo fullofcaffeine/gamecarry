@@ -19,6 +19,8 @@
 - [Canonical tree observations](TREE_OBSERVATIONS.md) — strict portable audit
   records, execution-bound live admission, and deterministic artifact candidates
   for planned plugin enumerations.
+- [Process observations](PROCESS_OBSERVATIONS.md) — closed `processAbsent`
+  facts, exact receipt admission, normal blocked outcomes, and explicit limits.
 - [Clean-build and CI contract](CI.md) — deterministic local/hosted gates.
 - [Test pyramid and platform conformance](quality/TEST_PYRAMID.md) — proof
   layers, synthetic fixtures, platform lanes, and required Bead gates.

@@ -3,6 +3,7 @@ package gamecarry.contracts;
 import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateEntryKind;
 import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateId;
 import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateObservationRefV1;
+import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateProcessObservationRefV1;
 import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateSetDigest;
 import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateSetV1;
 import gamecarry.contracts.ArtifactCandidateSet.ArtifactCandidateV1;
@@ -15,11 +16,13 @@ import gamecarry.contracts.PluginAuthorityPlan.EnumerateTreeEffect;
 import gamecarry.contracts.PluginAuthorityPlan.GlobSegment;
 import gamecarry.contracts.PluginAuthorityPlan.LogicalRootId;
 import gamecarry.contracts.PluginAuthorityPlan.PlanDigest;
+import gamecarry.contracts.PluginAuthorityPlan.ProcessIdentityId;
 import gamecarry.contracts.PluginDiscoveryDefinition.ArtifactKindId;
 import gamecarry.contracts.PluginDiscoveryDefinition.ArtifactRuleId;
 import gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryDefinitionDigest;
 import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
 import gamecarry.contracts.PluginDiscoveryDefinition.PluginInstallationId;
+import gamecarry.contracts.PluginDiscoveryDefinition.ProcessPreconditionExpectedState;
 import gamecarry.contracts.PluginManifest.GroupingKind;
 import gamecarry.contracts.PluginManifest.TransformId;
 import gamecarry.contracts.TreeObservation.ObservationExecutionId;
@@ -29,6 +32,10 @@ import gamecarry.contracts.TreeObservation.StoredTreeObservationV1;
 import gamecarry.contracts.TreeObservation.TreeObservationDigest;
 import gamecarry.contracts.TreeObservation.TreeObservationEntryV1;
 import gamecarry.contracts.TreeObservation.TreePathPolicy;
+import gamecarry.contracts.ProcessObservation.ObservedProcessState;
+import gamecarry.contracts.ProcessObservation.ProcessObservationDigest;
+import gamecarry.contracts.ProcessObservation.StoredProcessObservationV1;
+import gamecarry.contracts.ProcessObservationCodec;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
@@ -42,6 +49,13 @@ private typedef PluginRefWire = {
 private typedef ObservationRefWire = {
   final effectId:String;
   final observationDigest:String;
+}
+
+private typedef ProcessObservationRefWire = {
+  final effectId:String;
+  final observationDigest:String;
+  final identity:String;
+  final state:String;
 }
 
 private typedef CandidateWire = {
@@ -69,6 +83,7 @@ private typedef CandidateSetWire = {
   final executionId:String;
   final pathPolicy:String;
   final observations:Array<ObservationRefWire>;
+  final processObservations:Array<ProcessObservationRefWire>;
   final candidates:Array<CandidateWire>;
 }
 
@@ -114,13 +129,15 @@ class ArtifactCandidateSetCodec {
    * a new live admission before a later host operation.
    */
   public static function projectForPlannedExecution(planned:PlannedDiscoveryV1, expectedExecutionId:String,
-      observations:Array<StoredTreeObservationV1>):ContractDecodeResult<StoredArtifactCandidateSetV1> {
+      observations:Array<StoredTreeObservationV1>,
+      ?processObservations:Array<StoredProcessObservationV1>):ContractDecodeResult<StoredArtifactCandidateSetV1> {
     final snapshot = switch PluginDiscoveryDefinitionCodec.snapshotPlanned(planned) {
       case Rejected(error): return Rejected(error);
       case Decoded(value): value;
     };
     try {
-      return Decoded(projectSnapshot(snapshot, expectedExecutionId, observations));
+      return Decoded(projectSnapshot(snapshot, expectedExecutionId, observations,
+        processObservations == null ? [] : processObservations));
     } catch (abort:ArtifactCandidateDecodeAbort) {
       return Rejected(abort.error);
     } catch (_:Dynamic) {
@@ -136,19 +153,25 @@ class ArtifactCandidateSetCodec {
    * supplied plan, execution, and complete observation records.
    */
   public static function decodeForPlannedExecution(json:String, planned:PlannedDiscoveryV1, expectedExecutionId:String,
-      observations:Array<StoredTreeObservationV1>):ContractDecodeResult<StoredArtifactCandidateSetV1> {
+      observations:Array<StoredTreeObservationV1>,
+      ?processObservations:Array<StoredProcessObservationV1>):ContractDecodeResult<StoredArtifactCandidateSetV1> {
     final snapshot = switch PluginDiscoveryDefinitionCodec.snapshotPlanned(planned) {
       case Rejected(error): return Rejected(error);
       case Decoded(value): value;
     };
     try {
-      final expected = projectSnapshot(snapshot, expectedExecutionId, observations);
+      final suppliedProcesses = processObservations == null ? [] : processObservations;
+      final expected = projectSnapshot(snapshot, expectedExecutionId, observations,
+        suppliedProcesses);
       final candidateSet = switch decode(json) {
         case Rejected(error): return Rejected(error);
         case Decoded(value): value;
       };
       final expectedObservations = expected.candidateSet.observations.map(reference -> reference);
-      validateBinding(candidateSet, snapshot, expectedExecutionId, expectedObservations, "$");
+      final expectedProcessObservations = expected.candidateSet.processObservations.map(
+        reference -> reference);
+      validateBinding(candidateSet, snapshot, expectedExecutionId,
+        expectedObservations, expectedProcessObservations, "$");
       if (encode(candidateSet) != encode(expected.candidateSet))
         reject("candidate.projection", "$.candidates", "Candidates must equal the deterministic projection of the cited observations.");
       return Decoded({candidateSet: candidateSet, candidateSetDigest: digest(candidateSet)});
@@ -173,6 +196,7 @@ class ArtifactCandidateSetCodec {
       executionId: candidateSet.executionId.value(),
       pathPolicy: candidateSet.pathPolicy.value(),
       observations: candidateSet.observations.map(encodeObservation),
+      processObservations: candidateSet.processObservations.map(encodeProcessObservation),
       candidates: candidateSet.candidates.map(encodeCandidate)
     };
     return haxe.Json.stringify(wire);
@@ -199,7 +223,8 @@ class ArtifactCandidateSetCodec {
   }
 
   static function projectSnapshot(planned:PlannedDiscoveryV1, expectedExecutionId:String,
-      observations:Array<StoredTreeObservationV1>):StoredArtifactCandidateSetV1 {
+      observations:Array<StoredTreeObservationV1>,
+      processObservations:Array<StoredProcessObservationV1>):StoredArtifactCandidateSetV1 {
     final definition = planned.definition.definition;
     if (observations.length != definition.rules.length)
       reject("candidate.observation.count", "$.observations", "Every discovery rule must have one complete tree observation.");
@@ -222,6 +247,8 @@ class ArtifactCandidateSetCodec {
     }
 
     final observationRefs:Array<ArtifactCandidateObservationRefV1> = [];
+    final processObservationRefs = validateProcessObservations(planned,
+      expectedExecutionId, processObservations);
     final candidates:Array<ArtifactCandidateV1> = [];
     for (ruleIndex in 0...definition.rules.length) {
       final rule = definition.rules[ruleIndex];
@@ -271,10 +298,12 @@ class ArtifactCandidateSetCodec {
       executionId: ObservationExecutionId.validated(expectedExecutionId),
       pathPolicy: TreePathPolicy.PortableAsciiExactV1,
       observations: observationRefs,
+      processObservations: processObservationRefs,
       candidates: candidates
     };
     validateStructure(candidateSet, "$");
-    validateBinding(candidateSet, planned, expectedExecutionId, observationRefs, "$");
+    validateBinding(candidateSet, planned, expectedExecutionId, observationRefs,
+      processObservationRefs, "$");
     final detached = switch decode(encode(candidateSet)) {
       case Rejected(error): throw new ArtifactCandidateDecodeAbort(error);
       case Decoded(value): value;
@@ -290,6 +319,60 @@ class ArtifactCandidateSetCodec {
         case _:
       }
     return null;
+  }
+
+  static function validateProcessObservations(planned:PlannedDiscoveryV1,
+      expectedExecutionId:String,
+      observations:Array<StoredProcessObservationV1>):Array<ArtifactCandidateProcessObservationRefV1> {
+    final preconditions = planned.definition.definition.processPreconditions;
+    if (observations.length != preconditions.length)
+      reject("candidate.process-observation.count", "$.processObservations",
+        "Every process precondition must have one exact admitted observation.");
+
+    final byEffect = new Map<String, StoredProcessObservationV1>();
+    for (index in 0...observations.length) {
+      final supplied = observations[index];
+      final canonical = ProcessObservationCodec.encode(supplied.observation);
+      final stored = switch ProcessObservationCodec.decodeForPlannedExecution(
+          canonical, planned, expectedExecutionId) {
+        case Rejected(error): throw new ArtifactCandidateDecodeAbort(error);
+        case Decoded(value): value;
+      };
+      if (stored.observationDigest.value() != supplied.observationDigest.value())
+        reject("candidate.process-observation.digest",
+          '$.processObservations[$index].observationDigest',
+          "The stored process-observation digest must match its canonical bytes.");
+      final effectId = stored.observation.effectId.value();
+      if (byEffect.exists(effectId))
+        reject("candidate.process-observation.duplicate",
+          '$.processObservations[$index].effectId',
+          "An effect can contribute only one process observation.");
+      byEffect[effectId] = stored;
+    }
+
+    final result:Array<ArtifactCandidateProcessObservationRefV1> = [];
+    for (index in 0...preconditions.length) {
+      final precondition = preconditions[index];
+      final stored = byEffect.get(precondition.effectId.value());
+      if (stored == null)
+        reject("candidate.process-observation.missing",
+          '$.definition.processPreconditions[$index].effectId',
+          "The process precondition has no exact observation.");
+      if (stored.observation.identity.value() != precondition.identity.value())
+        reject("candidate.process-observation.identity",
+          '$.processObservations[$index].identity',
+          "Process evidence must name the exact frozen catalog identity.");
+      if (stored.observation.state != ObservedProcessState.Absent)
+        reject("candidate.process-precondition", '$.processObservations[$index].state',
+          "Artifact candidates require every processAbsent condition to be satisfied.");
+      result.push({
+        effectId: stored.observation.effectId,
+        observationDigest: stored.observationDigest,
+        identity: stored.observation.identity,
+        state: ProcessPreconditionExpectedState.Absent
+      });
+    }
+    return result;
   }
 
   static function eachMatchRoots(stored:StoredTreeObservationV1, effect:EnumerateTreeEffect):Array<EachMatchRoot> {
@@ -393,6 +476,7 @@ class ArtifactCandidateSetCodec {
       "executionId",
       "pathPolicy",
       "observations",
+      "processObservations",
       "candidates"
     ]);
     exactField(object, "formatVersion", path, FORMAT_VERSION);
@@ -406,6 +490,8 @@ class ArtifactCandidateSetCodec {
       executionId: ObservationExecutionId.validated(identifierField(object, "executionId", path)),
       pathPolicy: readPathPolicy(required(object, "pathPolicy", path), '$path.pathPolicy'),
       observations: arrayField(object, "observations", path, readObservation),
+      processObservations: arrayField(object, "processObservations", path,
+        readProcessObservation),
       candidates: arrayField(object, "candidates", path, readCandidate)
     };
     validateStructure(candidateSet, path);
@@ -417,6 +503,21 @@ class ArtifactCandidateSetCodec {
     return {
       effectId: EffectId.validated(identifierField(object, "effectId", path)),
       observationDigest: TreeObservationDigest.validated(digestField(object, "observationDigest", path))
+    };
+  }
+
+  static function readProcessObservation(value:Unknown,
+      path:String):ArtifactCandidateProcessObservationRefV1 {
+    final object = closedObject(value, path, [
+      "effectId", "observationDigest", "identity", "state"
+    ]);
+    allowedField(object, "state", path, ["absent"]);
+    return {
+      effectId: EffectId.validated(identifierField(object, "effectId", path)),
+      observationDigest: ProcessObservationDigest.validated(
+        digestField(object, "observationDigest", path)),
+      identity: ProcessIdentityId.validated(identifierField(object, "identity", path)),
+      state: ProcessPreconditionExpectedState.Absent
     };
   }
 
@@ -460,6 +561,16 @@ class ArtifactCandidateSetCodec {
         reject("candidate.observation.duplicate", '$path.observations[$index].effectId', "An effect can contribute only one admitted observation.");
       observations[effectId] = reference.observationDigest.value();
     }
+    final processObservations = new Map<String, Bool>();
+    for (index in 0...candidateSet.processObservations.length) {
+      final reference = candidateSet.processObservations[index];
+      final effectId = reference.effectId.value();
+      if (processObservations.exists(effectId))
+        reject("candidate.process-observation.duplicate",
+          '$path.processObservations[$index].effectId',
+          "A process effect can contribute only one admitted observation.");
+      processObservations[effectId] = true;
+    }
 
     final candidateIds = new Map<String, Bool>();
     final selectionRoots = new Map<String, Bool>();
@@ -492,8 +603,11 @@ class ArtifactCandidateSetCodec {
     }
   }
 
-  static function validateBinding(candidateSet:ArtifactCandidateSetV1, planned:PlannedDiscoveryV1, expectedExecutionId:String,
-      expectedObservations:Array<ArtifactCandidateObservationRefV1>, path:String):Void {
+  static function validateBinding(candidateSet:ArtifactCandidateSetV1,
+      planned:PlannedDiscoveryV1, expectedExecutionId:String,
+      expectedObservations:Array<ArtifactCandidateObservationRefV1>,
+      expectedProcessObservations:Array<ArtifactCandidateProcessObservationRefV1>,
+      path:String):Void {
     final definition = planned.definition.definition;
     if (candidateSet.plugin.id != definition.plugin.id || candidateSet.plugin.version != definition.plugin.version)
       reject("candidate.binding.plugin", '$path.plugin', "Candidates must name the planned plugin version.");
@@ -523,6 +637,34 @@ class ArtifactCandidateSetCodec {
       if (candidateSet.observations[index].effectId.value() != definition.rules[index].effectId.value())
         reject("candidate.binding.rule-observation", '$path.observations[$index].effectId',
           "Observation references must use exact discovery-rule order.");
+    if (candidateSet.processObservations.length
+      != expectedProcessObservations.length)
+      reject("candidate.binding.process-observations", '$path.processObservations',
+        "Candidates must cite every exact admitted process observation in order.");
+    for (index in 0...expectedProcessObservations.length) {
+      final actual = candidateSet.processObservations[index];
+      final expected = expectedProcessObservations[index];
+      if (actual.effectId.value() != expected.effectId.value()
+        || actual.observationDigest.value() != expected.observationDigest.value()
+        || actual.identity.value() != expected.identity.value()
+        || actual.state != expected.state)
+        reject("candidate.binding.process-observation",
+          '$path.processObservations[$index]',
+          "Candidate process references must match the admitted evidence in order.");
+    }
+    if (candidateSet.processObservations.length
+      != definition.processPreconditions.length)
+      reject("candidate.binding.process-preconditions", '$path.processObservations',
+        "Every process precondition must have one admitted observation reference.");
+    for (index in 0...definition.processPreconditions.length) {
+      final actual = candidateSet.processObservations[index];
+      final precondition = definition.processPreconditions[index];
+      if (actual.effectId.value() != precondition.effectId.value()
+        || actual.identity.value() != precondition.identity.value())
+        reject("candidate.binding.process-precondition",
+          '$path.processObservations[$index]',
+          "Process observation references must use exact precondition order.");
+    }
 
     var previousRuleIndex = -1;
     var previousPath:Null<ObservedRelativePath> = null;
@@ -555,6 +697,15 @@ class ArtifactCandidateSetCodec {
 
   static function encodeObservation(value:ArtifactCandidateObservationRefV1):ObservationRefWire
     return {effectId: value.effectId.value(), observationDigest: value.observationDigest.value()};
+
+  static function encodeProcessObservation(
+      value:ArtifactCandidateProcessObservationRefV1):ProcessObservationRefWire
+    return {
+      effectId: value.effectId.value(),
+      observationDigest: value.observationDigest.value(),
+      identity: value.identity.value(),
+      state: value.state.value()
+    };
 
   static function sameRuleTransforms(candidate:ArtifactCandidateV1, rule:gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryRuleProjectionV1):Bool {
     if (candidate.transforms.length != rule.transforms.length)

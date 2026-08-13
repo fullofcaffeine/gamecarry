@@ -7,12 +7,15 @@ import gamecarry.contracts.PluginAuthorityPlan.BackupEffect;
 import gamecarry.contracts.PluginAuthorityPlan.BackupPlanV2;
 import gamecarry.contracts.PluginAuthorityPlan.EffectId;
 import gamecarry.contracts.PluginAuthorityPlan.LogicalRootId;
+import gamecarry.contracts.PluginAuthorityPlan.ProcessIdentityId;
 import gamecarry.contracts.PluginDiscoveryDefinition.ArtifactKindId;
 import gamecarry.contracts.PluginDiscoveryDefinition.ArtifactRuleId;
 import gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryDefinitionDigest;
 import gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryRuleProjectionV1;
+import gamecarry.contracts.PluginDiscoveryDefinition.DiscoveryProcessPreconditionV1;
 import gamecarry.contracts.PluginDiscoveryDefinition.PluginDiscoveryDefinitionV1;
 import gamecarry.contracts.PluginDiscoveryDefinition.PluginInstallationId;
+import gamecarry.contracts.PluginDiscoveryDefinition.ProcessPreconditionExpectedState;
 import gamecarry.contracts.PluginDiscoveryDefinition.PlannedDiscoveryV1;
 import gamecarry.contracts.PluginManifest.GroupingKind;
 import gamecarry.contracts.PluginManifest.TransformId;
@@ -43,7 +46,15 @@ private typedef DiscoveryDefinitionWire = {
   final platform:String;
   final installationId:String;
   final rules:Array<DiscoveryRuleWire>;
+  final processPreconditions:Array<ProcessPreconditionWire>;
   final requiredEffectIds:Array<String>;
+}
+
+private typedef ProcessPreconditionWire = {
+  final effectId:String;
+  final identity:String;
+  final expectedState:String;
+  final appliesToRuleIds:Array<String>;
 }
 
 /**
@@ -148,6 +159,7 @@ class PluginDiscoveryDefinitionCodec {
       platform: definition.platform.value(),
       installationId: definition.installationId.value(),
       rules: definition.rules.map(encodeRule),
+      processPreconditions: definition.processPreconditions.map(encodeProcessPrecondition),
       requiredEffectIds: definition.requiredEffectIds.map(effectId -> effectId.value())
     };
     return haxe.Json.stringify(wire);
@@ -166,6 +178,14 @@ class PluginDiscoveryDefinitionCodec {
       sensitivity: rule.sensitivity,
       grouping: rule.grouping,
       transforms: rule.transforms.map(transform -> transform)
+    };
+
+  static function encodeProcessPrecondition(value:DiscoveryProcessPreconditionV1):ProcessPreconditionWire
+    return {
+      effectId: value.effectId.value(),
+      identity: value.identity.value(),
+      expectedState: value.expectedState.value(),
+      appliesToRuleIds: value.appliesToRuleIds.map(ruleId -> ruleId.value())
     };
 
   static function decodeWith<T>(json:String, reader:Unknown->String->T):ContractDecodeResult<T> {
@@ -187,7 +207,7 @@ class PluginDiscoveryDefinitionCodec {
 
   static function readDefinition(value:Unknown, path:String):PluginDiscoveryDefinitionV1 {
     final object = closedObject(value, path, [
-      "formatVersion", "plugin", "platform", "installationId", "rules", "requiredEffectIds"
+      "formatVersion", "plugin", "platform", "installationId", "rules", "processPreconditions", "requiredEffectIds"
     ]);
     exactField(object, "formatVersion", path, FORMAT_VERSION);
     final definition:PluginDiscoveryDefinitionV1 = {
@@ -196,11 +216,30 @@ class PluginDiscoveryDefinitionCodec {
       platform: readPlatform(required(object, "platform", path), '$path.platform'),
       installationId: PluginInstallationId.validated(identifierField(object, "installationId", path)),
       rules: arrayField(object, "rules", path, readRule),
+      processPreconditions: arrayField(object, "processPreconditions", path, readProcessPrecondition),
       requiredEffectIds: arrayField(object, "requiredEffectIds", path,
         (entry, entryPath) -> EffectId.validated(identifier(entry, entryPath)))
     };
     validateDefinition(definition, path);
     return definition;
+  }
+
+  static function readProcessPrecondition(value:Unknown,
+      path:String):DiscoveryProcessPreconditionV1 {
+    final object = closedObject(value, path, [
+      "effectId", "identity", "expectedState", "appliesToRuleIds"
+    ]);
+    final expectedState = nonEmptyField(object, "expectedState", path);
+    if (expectedState != ProcessPreconditionExpectedState.Absent.value())
+      reject("definition.process-state", '$path.expectedState',
+        'Expected exact value "${ProcessPreconditionExpectedState.Absent.value()}".');
+    return {
+      effectId: EffectId.validated(identifierField(object, "effectId", path)),
+      identity: ProcessIdentityId.validated(identifierField(object, "identity", path)),
+      expectedState: ProcessPreconditionExpectedState.Absent,
+      appliesToRuleIds: arrayField(object, "appliesToRuleIds", path,
+        (entry, entryPath) -> ArtifactRuleId.validated(identifier(entry, entryPath)))
+    };
   }
 
   static function readRule(value:Unknown, path:String):DiscoveryRuleProjectionV1 {
@@ -251,6 +290,7 @@ class PluginDiscoveryDefinitionCodec {
 
   static function validateDefinition(definition:PluginDiscoveryDefinitionV1, path:String):Void {
     final rules = new Map<String, Bool>();
+    final ruleOrder = new Map<String, Int>();
     final ruleEffects = new Map<String, Bool>();
     for (index in 0...definition.rules.length) {
       final rule = definition.rules[index];
@@ -262,6 +302,7 @@ class PluginDiscoveryDefinitionCodec {
         reject("definition.rule-effect.duplicate", '$path.rules[$index].effectId',
           'Effect "$effectId" is assigned to more than one rule.');
       rules[ruleId] = true;
+      ruleOrder[ruleId] = index;
       ruleEffects[effectId] = true;
       final transforms = new Map<String, Bool>();
       for (transformIndex in 0...rule.transforms.length) {
@@ -280,6 +321,42 @@ class PluginDiscoveryDefinitionCodec {
         reject("definition.effect.duplicate", '$path.requiredEffectIds[$index]',
           'Duplicate required effect "$effectId".');
       required[effectId] = true;
+    }
+    final processEffects = new Map<String, Bool>();
+    for (index in 0...definition.processPreconditions.length) {
+      final process = definition.processPreconditions[index];
+      final effectId = process.effectId.value();
+      if (processEffects.exists(effectId))
+        reject("definition.process-effect.duplicate", '$path.processPreconditions[$index].effectId',
+          'Process effect "$effectId" is assigned to more than one precondition.');
+      if (!required.exists(effectId))
+        reject("definition.process-effect.missing", '$path.processPreconditions[$index].effectId',
+          'Process effect "$effectId" is not required by this discovery.');
+      processEffects[effectId] = true;
+      if (process.appliesToRuleIds.length == 0)
+        reject("definition.process-rules.empty",
+          '$path.processPreconditions[$index].appliesToRuleIds',
+          "A process precondition must protect at least one discovery rule.");
+      final protectedRules = new Map<String, Bool>();
+      var lastRuleOrder = -1;
+      for (ruleIndex in 0...process.appliesToRuleIds.length) {
+        final ruleId = process.appliesToRuleIds[ruleIndex].value();
+        if (protectedRules.exists(ruleId))
+          reject("definition.process-rule.duplicate",
+            '$path.processPreconditions[$index].appliesToRuleIds[$ruleIndex]',
+            'Process precondition repeats discovery rule "$ruleId".');
+        if (!rules.exists(ruleId))
+          reject("definition.process-rule.missing",
+            '$path.processPreconditions[$index].appliesToRuleIds[$ruleIndex]',
+            'Process precondition names unknown discovery rule "$ruleId".');
+        final currentOrder = ruleOrder.get(ruleId);
+        if (currentOrder == null || currentOrder <= lastRuleOrder)
+          reject("definition.process-rule.order",
+            '$path.processPreconditions[$index].appliesToRuleIds[$ruleIndex]',
+            "Process rule scope must follow exact discovery-rule order.");
+        lastRuleOrder = currentOrder;
+        protectedRules[ruleId] = true;
+      }
     }
     for (index in 0...definition.rules.length) {
       final effectId = definition.rules[index].effectId.value();
@@ -302,17 +379,43 @@ class PluginDiscoveryDefinitionCodec {
         "The discovery definition must bind every authority-plan effect in order.");
 
     final enumerationRoots = new Map<String, String>();
+    final processIdentities = new Map<String, String>();
+    final processEffectOrder:Array<String> = [];
     for (index in 0...plan.effects.length) {
       final effectId = switch plan.effects[index] {
         case EnumerateTree(value):
           enumerationRoots[value.effectId.value()] = value.rootId.value();
           value.effectId.value();
         case ReadExact(value): value.effectId.value();
-        case ObserveProcess(value): value.effectId.value();
+        case ObserveProcess(value):
+          processIdentities[value.effectId.value()] = value.identity.value();
+          processEffectOrder.push(value.effectId.value());
+          value.effectId.value();
       };
       if (definition.requiredEffectIds[index].value() != effectId)
         reject("definition.plan.effect-order", '$definitionPath.requiredEffectIds[$index]',
           'Expected authority-plan effect "$effectId" at this position.');
+    }
+
+    if (definition.processPreconditions.length != processEffectOrder.length)
+      reject("definition.plan.process-count", '$definitionPath.processPreconditions',
+        "The discovery definition must project every observe-process effect.");
+    final usedProcesses = new Map<String, Bool>();
+    for (index in 0...definition.processPreconditions.length) {
+      final process = definition.processPreconditions[index];
+      final effectId = process.effectId.value();
+      if (processEffectOrder[index] != effectId)
+        reject("definition.plan.process-order",
+          '$definitionPath.processPreconditions[$index].effectId',
+          'Expected observe-process effect "${processEffectOrder[index]}" at this position.');
+      final expectedIdentity = processIdentities.get(effectId);
+      if (expectedIdentity == null)
+        reject("definition.plan.process-effect", '$definitionPath.processPreconditions[$index].effectId',
+          'Process precondition effect "$effectId" is not an observe-process effect in the authority plan.');
+      if (expectedIdentity != process.identity.value())
+        reject("definition.plan.process-identity", '$definitionPath.processPreconditions[$index].identity',
+          'Process precondition identity must match observe-process effect "$effectId".');
+      usedProcesses[effectId] = true;
     }
 
     final usedEnumerations = new Map<String, Bool>();
@@ -334,7 +437,11 @@ class PluginDiscoveryDefinitionCodec {
           if (!usedEnumerations.exists(value.effectId.value()))
             reject("definition.plan.enumeration-unmapped", '$planPath.effects[$index].effectId',
               "Every enumerate-tree effect must have one discovery rule projection.");
-        case ReadExact(_) | ObserveProcess(_):
+        case ObserveProcess(value):
+          if (!usedProcesses.exists(value.effectId.value()))
+            reject("definition.plan.process-unmapped", '$planPath.effects[$index].effectId',
+              "Every observe-process effect must have one process precondition projection.");
+        case ReadExact(_):
       }
   }
 

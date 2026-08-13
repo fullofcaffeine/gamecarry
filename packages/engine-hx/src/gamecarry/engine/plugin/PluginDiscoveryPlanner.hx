@@ -121,7 +121,15 @@ private typedef DefinitionWire = {
   final platform:String;
   final installationId:String;
   final rules:Array<DefinitionRuleWire>;
+  final processPreconditions:Array<DefinitionProcessPreconditionWire>;
   final requiredEffectIds:Array<String>;
+}
+
+private typedef DefinitionProcessPreconditionWire = {
+  final effectId:String;
+  final identity:String;
+  final expectedState:String;
+  final appliesToRuleIds:Array<String>;
 }
 
 /**
@@ -236,12 +244,35 @@ private function discoveryDefinitionWire(manifest:PluginManifest, installation:I
     case ReadExact(value): value.effectId.value();
     case ObserveProcess(value): value.effectId.value();
   });
+  final processPreconditions:Array<DefinitionProcessPreconditionWire> = [];
+  for (effect in plan.effects)
+    switch effect {
+      case ObserveProcess(value):
+        final appliesToRuleIds:Array<String> = [];
+        final installationApplies = hasProcessAbsent(installation.preconditions,
+          value.identity.value());
+        for (rule in manifest.artifactRules) {
+          if (findRoot(installation, rule.rootId) < 0)
+            continue;
+          if (installationApplies || hasProcessAbsent(rule.preconditions,
+              value.identity.value()))
+            appliesToRuleIds.push(rule.id);
+        }
+        processPreconditions.push({
+          effectId: value.effectId.value(),
+          identity: value.identity.value(),
+          expectedState: "absent",
+          appliesToRuleIds: appliesToRuleIds
+        });
+      case EnumerateTree(_) | ReadExact(_):
+    }
   return {
     formatVersion: PluginDiscoveryDefinitionCodec.FORMAT_VERSION,
     plugin: {id: manifest.id, version: manifest.version},
     platform: request.platform.value(),
     installationId: installation.id,
     rules: rules,
+    processPreconditions: processPreconditions,
     requiredEffectIds: requiredEffectIds
   };
 }
@@ -276,6 +307,15 @@ private function findRoot(installation:InstallationRule, rootId:String):Int {
     if (installation.roots[index].id == rootId)
       return index;
   return -1;
+}
+
+private function hasProcessAbsent(preconditions:Array<PluginPrecondition>,
+    identity:String):Bool {
+  for (precondition in preconditions)
+    if (precondition.kind == ProcessAbsent
+      && precondition.subject == identity)
+      return true;
+  return false;
 }
 
 private function enumerationEffect(rule:ArtifactRule, requirementId:String, limits:DiscoveryLimits):EffectWire

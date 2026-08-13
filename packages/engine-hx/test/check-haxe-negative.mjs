@@ -17,6 +17,12 @@ const fixtures = [
     /should be gamecarry\.engine\.plugin\.AdmittedTreeObservation/,
   ],
   ['MutateArtifactCandidateSet', /has no field push/],
+  ['ConstructProcessAdmission', /Cannot access private constructor/],
+  [
+    'ProjectDecodedProcessObservation',
+    /should be gamecarry\.engine\.plugin\.AdmittedProcessObservation/,
+  ],
+  ['MutateProcessAdmission', /cannot be accessed for writing/i],
 ];
 
 for (const [name, expected] of fixtures) {
@@ -53,5 +59,5 @@ for (const [name, expected] of fixtures) {
 }
 
 console.log(
-  'Haxe rejects forged executions and admissions, private authority access, replacement effect payloads, and discovery snapshot mutation',
+  'Haxe rejects forged executions and admissions, decoded audit-data substitution, private authority access, replacement effect payloads, and discovery snapshot mutation',
 );
