@@ -79,13 +79,25 @@ enum NativeTreeTransportWriteResult {
 }
 
 /**
+ * Narrow process-I/O seam consumed by the contained-tree read session.
+ *
+ * The interface exposes framed writes and lifecycle requests only. It cannot
+ * reveal a process, PID, executable, native path, descriptor, or diagnostic.
+ */
+interface NativeTreeSessionTransport {
+  public function write(frame:Bytes):Future<NativeTreeTransportWriteResult>;
+  public function closeInput():Bool;
+  public function terminate():Bool;
+}
+
+/**
  * Asynchronous framed transport for the fixed packaged helper executable.
  *
  * This class has no root or executable parameter. It exposes no process, PID,
  * path, environment, stderr text, or shell surface. The engine conversation
  * remains responsible for deciding which closed frame is legal next.
  */
-class ContainedTreeHelperTransport {
+class ContainedTreeHelperTransport implements NativeTreeSessionTransport {
   final onEvent:NativeTreeTransportEvent->Void;
   final stream = new NativeTreeFrameStream();
   var host:Null<FixedNativeTreeHelperSession> = null;

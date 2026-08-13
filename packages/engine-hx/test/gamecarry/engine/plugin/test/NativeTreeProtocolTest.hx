@@ -298,6 +298,12 @@ class NativeTreeProtocolTest {
       case DecodedPayload(LimitExceeded):
       default: throw "closed outcome code did not round-trip";
     }
+    final expectedMismatch = requirePayload(
+      NativeTreePayload.encodeOutcome(NativeTreeOutcomeCode.ExpectedDigestMismatch));
+    switch NativeTreePayload.decodeOutcome(expectedMismatch) {
+      case DecodedPayload(ExpectedDigestMismatch):
+      default: throw "expected digest mismatch did not round-trip";
+    }
     switch NativeTreePayload.validateEmpty(NativeTreePayload.empty()) {
       case DecodedPayload(true):
       default: throw "exact empty setup body was rejected";

@@ -82,9 +82,21 @@ Current tests prove three states:
 3. Protocol input and client termination produce closed failure states, not
    evidence.
 
-This is an asynchronous transport proof. The helper still has no root and
-rejects every operation. It does not implement `FilesystemReadSession`, and it
-does not change any platform support report.
+`ContainedTreeReadSession` now supplies the Haxe session semantics above this
+transport. It owns the root handshake, one active effect, evidence validation,
+closed outcome mapping, cancellation, and terminal settlement. Its focused tests
+use a powerless fake transport, so they can exercise every legal helper result
+without opening a native path.
+
+No product factory constructs this session yet. The packaged helper still has no
+root and rejects every operation. Therefore, this work does not change a
+platform support report or give a plugin access to the filesystem.
+
+Haxe `private` controls Haxe source access, but it is not a JavaScript security
+boundary after generation. Downloaded plugins cannot execute JavaScript. The
+trusted Node host is part of the trusted computing base. Before a real root is
+added, the product factory must require a runtime-enforced one-shot grant that
+ordinary JavaScript cannot create or reuse.
 
 ## Why there is one raw bigint expression
 

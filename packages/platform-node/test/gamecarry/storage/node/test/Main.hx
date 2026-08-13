@@ -21,6 +21,7 @@ import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportEve
 import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportStartResult;
 import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportWriteResult;
 import gamecarry.plugin.node.ContainedTreeHelperTransport.NativeTreeTransportWriteProblem;
+import gamecarry.plugin.node.test.ContainedTreeReadSessionTest;
 import haxe.io.Bytes;
 import js.lib.Promise;
 import js.node.Fs;
@@ -93,9 +94,15 @@ class Main {
   }
 
   static function verifyContainedTreeTransport():Promise<StorageAck>
-    return verifyCleanHelperHandshake()
+    return runContainedTreeReadSessionTests()
+      .then(_ -> verifyCleanHelperHandshake())
       .then(_ -> verifyDisabledHelperRejectsInput())
       .then(_ -> verifyHelperTermination());
+
+  static function runContainedTreeReadSessionTests():Promise<StorageAck> {
+    ContainedTreeReadSessionTest.run();
+    return Promise.resolve(Done);
+  }
 
   static function verifyCleanHelperHandshake():Promise<StorageAck>
     return new Promise((resolve, reject) -> {

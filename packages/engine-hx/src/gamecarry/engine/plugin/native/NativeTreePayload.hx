@@ -63,6 +63,7 @@ enum abstract NativeTreeOutcomeCode(Int) {
   final LimitExceeded = 5;
   final NativeOperationFailed = 6;
   final NativeStateUncertain = 7;
+  final ExpectedDigestMismatch = 8;
 
   public inline function code():Int
     return this;
@@ -76,6 +77,7 @@ enum abstract NativeTreeOutcomeCode(Int) {
       case 5: LimitExceeded;
       case 6: NativeOperationFailed;
       case 7: NativeStateUncertain;
+      case 8: ExpectedDigestMismatch;
       default: null;
     };
 }
