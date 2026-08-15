@@ -10,6 +10,7 @@ import caf.protocol.ProvenanceRoleId;
 import caf.protocol.Rfc3339Timestamp;
 import caf.protocol.ScopeRef;
 import caf.protocol.ScopeRefs;
+import caf.system.cafops.CafopsPlanContract;
 import gamecarry.ops.plan.DesiredStateInput;
 import gamecarry.ops.plan.PlanningArtifact;
 import gamecarry.ops.plan.TargetObservation;
@@ -70,7 +71,7 @@ class PlanningTestSupport {
 	}
 
 	public static function devboxEffect(target:ScopeRef):EffectRef {
-		return {id: effectId("caf.effect.gamecarry.devbox.managed-toolset.publish"), target: target};
+		return {id: effectId(CafopsPlanContract.ManagedReleaseEffectId), target: target};
 	}
 
 	public static function targetA():ScopeRef {

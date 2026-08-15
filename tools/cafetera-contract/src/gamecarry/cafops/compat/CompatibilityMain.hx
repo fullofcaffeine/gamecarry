@@ -5,6 +5,9 @@ import caf.module.WorkspaceLockWire;
 import caf.protocol.Action;
 import caf.protocol.SchemaRef;
 import caf.system.action_host.ActionHostSchema;
+import caf.system.cafops.CafopsPlanActionContract;
+import caf.system.cafops.CafopsPlanBundleBuilder;
+import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.effect_policy.EffectPolicyApproval;
 import caf.system.effect_policy.EffectPolicyContracts.evaluateEffectPolicy;
@@ -30,6 +33,7 @@ class CompatibilityMain {
 		final inventory = [
 			schemaLine("action-host.adapter-attempt-plan", ActionHostSchema.adapterAttemptPlanRef()),
 			schemaLine("action-host.target", ActionHostSchema.hostTargetRef()),
+			schemaLine("cafops.plan-bundle", CafopsPlanBundleSchema.ref()),
 			schemaLine("cafops.toolset-intent", CafopsToolsetIntentSchema.intentRef()),
 			schemaLine("generated-artifact-lineage", GeneratedArtifactLineageSchema.lineageRef()),
 			schemaLine("infra.profile", InfraProfileSchema.profileRef()),
@@ -78,6 +82,15 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.cafops.CafopsDesiredToolset"),
 			ContractShape.describe("caf.system.cafops.CafopsModule"),
 			ContractShape.describe("caf.system.cafops.CafopsObservedTool"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanActionContract"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanBundle"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanBundleArtifact"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanBundleBuilder"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanBundleRequest"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanBundleSchema"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanComponentRef"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanComponentRole"),
+			ContractShape.describe("caf.system.cafops.CafopsPlanContract"),
 			ContractShape.describe("caf.system.cafops.CafopsToolAuthority"),
 			ContractShape.describe("caf.system.cafops.CafopsToolIdentity"),
 			ContractShape.describe("caf.system.cafops.CafopsToolIntent"),

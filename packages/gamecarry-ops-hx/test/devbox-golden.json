@@ -1,12 +1,14 @@
 {
+  "cafActionId": "caf:action-run:cafops:21b7c2f7ac8668f176c8b4a16cb66196ddab7ec3256976e42315785372e1e236",
+  "cafPlanBundleDigest": "sha256:41cce8778bb55ff2045182e74da5f06ed9a759380b185e4f5cddd5c1b197af0b",
   "changedDecision": "blocked",
   "changedKinds": ["manual-prerequisite", "acquire-portable"],
   "exactApplyDecision": "apply",
-  "exactDesiredStateDigest": "sha256:787dfe1cf7dc4819ac4b877e52f50d90bad4f7d5d3755a15ba981e0af1ff5381",
+  "exactDesiredStateDigest": "sha256:d83beab567554eb38a4dd141702b25c438be57e01fde200905cb183f70856214",
   "exactNoChangeDecision": "no-change",
-  "exactStableStateDigest": "sha256:690125b1acb81154d7c65bec4d20c91680a10ddfd51e3d0443a5cc1be8999eb3",
+  "exactStableStateDigest": "sha256:b15ca6d87884ed4570ed3b6ff25183c8cda3fef9fde04c0daa0c6d2850fc6222",
   "inspectionDigest": "sha256:b543aa3050c82a160ed1f40cd3cfb86817ab03f0868a86b8dbc835376bf4e610",
-  "noChangePlanDigest": "sha256:0647e49b92f13606ab47dbce30de185c2cf66d7b85e35d2f7e230a6834c8744d",
+  "noChangePlanDigest": "sha256:f094b9afc05857a22c65ff4a1b6e84c8724f9ecf2d47108ce58cbab0fb1a4f79",
   "schemas": [
     "gamecarry.ops.devbox-toolset@1",
     "gamecarry.ops.devbox-inspection@1"

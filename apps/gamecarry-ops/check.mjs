@@ -296,6 +296,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
       '-cp',
       path.join(cafeteraRoot, 'src'),
       '-cp',
+      path.join(cafeteraRoot, 'modules/system/cafops/src'),
+      '-cp',
       path.join(cafeteraRoot, 'modules/system/action_evidence/src'),
       '-cp',
       path.join(cafeteraRoot, 'modules/system/artifact_store/src'),
