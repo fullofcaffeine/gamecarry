@@ -5,6 +5,7 @@ import caf.system.test_strategy.TestLaneMarkup;
 import caf.system.test_strategy.TestLaneMarkupChild;
 import caf.system.test_strategy.TestLaneSpec;
 import caf.system.test_strategy.TestStrategyMarkupAuthoring.testLaneFromMarkup;
+import caf.test.TestRunEvidenceProfile;
 
 using StringTools;
 
@@ -46,8 +47,9 @@ class GameCarryVerification {
 	public static inline final AuditLane = "caf:test-lane:gamecarry:audit-dependencies";
 
 	static inline final Owner = "caf:gamecarry:project:main";
+	static inline final EvidenceProfile = TestRunEvidenceProfile.ActionBackedRunV1;
 	public static inline final SourceUri = "caf://project/caf:gamecarry:project:main/source/caf/workflows/GameCarryVerification.hx";
-	static inline final AdapterReason = "the current pnpm entrypoint remains a native compatibility path; GameCarry has not yet bound this lane to the action-backed Caf test runner";
+	static inline final AdapterReason = "the CML lane declares action-backed evidence, but GameCarry has not yet supplied the native lifecycle observation and durable commit adapter";
 
 	/** Returns every leaf lane in native execution order, followed by the aggregate gate. **/
 	public static function lanes():Array<TestLaneSpec> {
@@ -85,7 +87,7 @@ class GameCarryVerification {
 
 	public static function checksumsMarkup():TestLaneMarkup {
 		return
-			<testLane suite={SuiteId} lane={ChecksumsLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" command="pnpm" hxml="verify:checksums">
+			<testLane suite={SuiteId} lane={ChecksumsLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="verify:checksums">
 				<selection>pnpm:root:verify:checksums</selection>
 				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
@@ -95,7 +97,7 @@ class GameCarryVerification {
 
 	public static function lockMarkup():TestLaneMarkup {
 		return
-			<testLane suite={SuiteId} lane={LockLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" command="pnpm" hxml="verify:lock">
+			<testLane suite={SuiteId} lane={LockLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="verify:lock">
 				<dependencyLaneRef>{ChecksumsLane}</dependencyLaneRef><selection>pnpm:root:verify:lock</selection>
 				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
@@ -156,7 +158,7 @@ class GameCarryVerification {
 
 	public static function auditMarkup():TestLaneMarkup {
 		return
-			<testLane suite={SuiteId} lane={AuditLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" command="pnpm" hxml="audit:dependencies">
+			<testLane suite={SuiteId} lane={AuditLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="audit:dependencies">
 				<dependencyLaneRef>{FormatLane}</dependencyLaneRef><selection>pnpm:root:audit:dependencies</selection>
 				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
@@ -166,7 +168,7 @@ class GameCarryVerification {
 
 	public static function checkGateMarkup():TestLaneMarkup {
 		return
-			<testLane suite={SuiteId} lane={CheckGateLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" command="pnpm" hxml="ci:verify">
+			<testLane suite={SuiteId} lane={CheckGateLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="ci:verify">
 				<dependencyLaneRef>{AuditLane}</dependencyLaneRef><selection>pnpm:root:ci:verify</selection>
 				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
@@ -176,7 +178,7 @@ class GameCarryVerification {
 
 	static function basicLane(laneId:String, dependency:String, binding:String, selectionToken:String):TestLaneMarkup {
 		return
-			<testLane suite={SuiteId} lane={laneId} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" command="pnpm" hxml={binding}>
+			<testLane suite={SuiteId} lane={laneId} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml={binding}>
 				<dependencyLaneRef>{dependency}</dependencyLaneRef><selection>{selectionToken}</selection>
 				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
@@ -186,7 +188,7 @@ class GameCarryVerification {
 
 	static function writeLane(laneId:String, dependency:String, binding:String, selectionToken:String):TestLaneMarkup {
 		return
-			<testLane suite={SuiteId} lane={laneId} laneKind="caf.test-lane.integration" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" command="pnpm" hxml={binding}>
+			<testLane suite={SuiteId} lane={laneId} laneKind="caf.test-lane.integration" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml={binding}>
 				<dependencyLaneRef>{dependency}</dependencyLaneRef><selection>{selectionToken}</selection>
 				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
@@ -211,6 +213,7 @@ class GameCarryVerification {
 		final executionPosture:String;
 		final runner:String;
 		final action:String;
+		final evidenceProfile:String;
 		final command:String;
 		final hxml:String;
 		final children:Array<TestLaneMarkupChild>;
@@ -223,6 +226,7 @@ class GameCarryVerification {
 			executionPosture: attr.executionPosture,
 			runner: attr.runner,
 			action: attr.action,
+			evidenceProfile: attr.evidenceProfile,
 			command: attr.command,
 			hxml: attr.hxml,
 			children: attr.children

@@ -33,6 +33,7 @@ process, and publish evidence:
 return
   <testLane
     lane="caf:test-lane:gamecarry:format-check"
+    evidenceProfile="action-backed-run-v1"
     command="pnpm"
     hxml="format:check">
     <dependencyLaneRef>
@@ -50,6 +51,23 @@ shell script or permission to run a process. The future native runner will own
 the exact executable path, arguments, working directory, environment, process
 lifecycle, output, and exit status.
 
+The evidence profile adds seven closed requirements. They cover process
+lifecycle, three bounded streams, effect observations, artifact-set commit, and
+terminal receipt commit. A declaration of these requirements is not evidence.
+
+GameCarry now compiles Caf's version-2 run Action for the real checksum lane.
+The consumer fixture validates four native-observation shapes:
+
+- a clean process exit with no semantic pass claim;
+- a process that did not start;
+- a requested cancellation followed by an observed signal; and
+- an attempt whose child state is still uncertain.
+
+The fixture does not start those processes. It proves that GameCarry can supply
+typed facts to Caf's generic contract without adding product fields to Caf.
+Every adapter remains unsupported until native execution and durable commits
+produce the complete required evidence.
+
 The root `package.json` remains a compatibility launcher. A bounded parity check
 proves that its current `&&` chains select the same 20 lanes in the same order.
 The check rejects an unknown native command instead of guessing its meaning.
@@ -57,10 +75,10 @@ This bridge can be removed after an action-backed Caf runner executes the CML
 plan directly.
 
 The compiled CML can produce a dependency-first plan and a rebuildable graph.
-Neither projection runs a check or proves that it passed. AgentSpec can direct
-an agent to the aggregate CML gate, but it must not copy or redefine the lane
-topology. Search, VFS, headless, and graph views remain derived navigation over
-the same declarations and admitted evidence.
+Neither projection runs a check or proves that it passed. GameCarry's AgentSpec
+policy points to `caf:test-lane:gamecarry:ci-verify`. It does not copy or
+redefine the lane topology. Search, VFS, headless, and graph views remain
+derived navigation over the same declarations and admitted evidence.
 
 `ci:verify` performs these gates:
 

@@ -29,6 +29,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'modules/system/cafops/src'),
     '-cp',
+    path.join(cafeteraRoot, 'modules/system/agentspec/src'),
+    '-cp',
     path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/ops_intent/src'),
@@ -157,6 +159,46 @@ await withSelectedCafetera(async (cafeteraRoot) => {
       }),
     /unsupported command/u,
     'An unmodeled verification command must fail closed.',
+  );
+  const testRunFirst = runMain(
+    'gamecarry.ops.test.TestRunLifecycleCompileMain',
+  );
+  const testRunSecond = runMain(
+    'gamecarry.ops.test.TestRunLifecycleCompileMain',
+  );
+  assert.equal(
+    testRunSecond,
+    testRunFirst,
+    'Cold GameCarry test-run consumer evidence changed.',
+  );
+  const testRunSummary = JSON.parse(testRunFirst);
+  const testRunGolden = JSON.parse(
+    await readFile(
+      path.join(
+        projectRoot,
+        'packages/gamecarry-ops-hx/test/test-run-lifecycle-golden.json',
+      ),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(
+    testRunSummary,
+    testRunGolden,
+    'GameCarry test-run consumer conformance golden changed.',
+  );
+  assert.equal(testRunSummary.adapterSupported, false);
+  assert.equal(testRunSummary.nativeExecutionAttempted, false);
+  assert.equal(testRunSummary.receiptPublished, false);
+  const testRunNegativeFirst = runMain(
+    'gamecarry.ops.test.TestRunLifecycleNegativeMain',
+  );
+  const testRunNegativeSecond = runMain(
+    'gamecarry.ops.test.TestRunLifecycleNegativeMain',
+  );
+  assert.equal(
+    testRunNegativeSecond,
+    testRunNegativeFirst,
+    'Cold GameCarry test-run negative controls changed.',
   );
   const devboxFirst = runMain('gamecarry.ops.test.DevboxCompileMain');
   const devboxSecond = runMain('gamecarry.ops.test.DevboxCompileMain');

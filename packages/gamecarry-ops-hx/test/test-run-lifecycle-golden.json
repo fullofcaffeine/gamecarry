@@ -1,0 +1,13 @@
+{
+  "adapterKind": "caf.test-runner.node-script-compat",
+  "adapterSupported": false,
+  "cleanActionId": "caf:test-run:request:032d283dea1a86345744ed297364271e19dd2a552f130ce928fe1ca63a10e523",
+  "cleanCandidateDigest": "sha256:01723c4af3a98b5e351fc50e7b27189fafad54d145ed25d0da1dcc45071c7c2f",
+  "cleanSemanticResult": "not-reported",
+  "didNotStartCandidateDigest": "sha256:f9597f4a787777d096313534a28e4afbedbc56669aaee1e0a830e8c018d1f6f1",
+  "interruptedCandidateDigest": "sha256:9d83a743e5236b17c09788b4a54c3bedf3b23417446b89143295ae86caa01a87",
+  "lane": "caf:test-lane:gamecarry:verify-checksums",
+  "nativeExecutionAttempted": false,
+  "receiptPublished": false,
+  "uncertainChildCandidateDigest": "sha256:81abe9454f7c835efe9dc10fcc3af106278d4bf6753c9fb13a065064c000701b"
+}

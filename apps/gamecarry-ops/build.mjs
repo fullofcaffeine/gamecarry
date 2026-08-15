@@ -86,6 +86,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'modules/system/cafops/src'),
     '-cp',
+    path.join(cafeteraRoot, 'modules/system/agentspec/src'),
+    '-cp',
     path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/ops_intent/src'),

@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "2ddc6c75a06817c8a79e6ac8eef2d488af7b5f5d",
+  "cafeteraRevision": "7f9812b12a1be6e8a4e187445fedaa9bae5cd8f7",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -200,6 +200,23 @@
       "consumerDisposition": "Reuse Caf plan admission. Keep GameCarry adapters, operator policy, native observations, approvals, and outcome validation under gamecarry.ops until their generic contracts are proven."
     },
     {
+      "id": "agentspec-cml",
+      "implementationStatus": "implemented",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/agentspec/src/caf/system/agentspec/AgentSpecPolicyMarkupAuthoring.hx",
+        "modules/system/agentspec/src/caf/system/agentspec/AgentSpecSchema.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/AgentSpecCmlHxAuthoringTest.hx",
+        "tests/unit/caf/tests/AgentSpecModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/agentspec-v0.md"
+      ],
+      "consumerDisposition": "Reuse the closed AgentSpec policy schema so GameCarry guidance selects the aggregate Test Strategy lane by semantic identity. Do not copy the lane graph into guidance, infer activation from module availability, or treat generated guidance as execution evidence."
+    },
+    {
       "id": "test-strategy-cml",
       "implementationStatus": "implemented",
       "documentationStatus": "current",
@@ -223,6 +240,26 @@
         "modules/system/test_strategy/README.md"
       ],
       "consumerDisposition": "Reuse the inline CML-HX lane schema, deterministic dependency plan, graph projection, canonical search-label artifact, read-only VFS descriptors, and rebuildable headless views for GameCarry verification intent. Keep package-manager argv, process state, output, pass or fail, and receipt evidence in the native runner boundary. SearchLabels remains unavailable until a selected backend implements an accepted typed contract."
+    },
+    {
+      "id": "test-run-lifecycle",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "src/caf/test/TestRunActionContract.hx",
+        "src/caf/test/TestRunLifecycleContract.hx",
+        "src/caf/test/TestRunNativeAttemptArtifact.hx",
+        "src/caf/test/TestRunNativeAttemptObservation.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/TestRunActionContractTest.hx",
+        "tests/unit/caf/tests/TestRunLifecycleContractTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/testing-v0.md",
+        "docs/oracle/test-run-lifecycle-evidence-disposition.md"
+      ],
+      "consumerDisposition": "Reuse the exact invocation/run Action and pure native-attempt lifecycle contract. GameCarry must reserve identity before effects and supply its own typed native observation adapter. The returned artifact is an immutable candidate only; durable artifact publication, terminal receipt commit, restart recovery, and product result claims remain separate later authorities."
     },
     {
       "id": "release-ota-store-intents",
