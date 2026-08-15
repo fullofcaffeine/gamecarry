@@ -44,8 +44,9 @@ provider to publish it.
 
 ## Why there is one raw bigint expression
 
-The pinned hxnodejs 10 facade predates Node's bigint `statfs` overload. This
-package declares the missing host shape locally and confines multiplication to:
+The pinned hxnodejs facade does not expose Node's bigint `statfs` overload.
+This package declares the missing host shape locally and confines the
+multiplication to:
 
 ```ts
 (stats.bavail * stats.bsize).toString();

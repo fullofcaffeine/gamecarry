@@ -8,9 +8,9 @@
   "typescript": "5.5.4",
   "typesNode": "22.20.1",
   "hxnodejs": {
-    "version": "10.0.0",
+    "version": "12.1.0",
     "repository": "https://github.com/fullofcaffeine/hxnodejs.git",
-    "revision": "8559bddc6182c8515c03593f9cbeddb0efdbc390"
+    "revision": "3d99f07ef881edb42590eb7d721c3882f59f59c5"
   },
   "genes": {
     "version": "1.39.0",

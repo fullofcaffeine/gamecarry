@@ -1,6 +1,6 @@
-# @install: lix --silent download "gh://github.com/fullofcaffeine/hxnodejs#8559bddc6182c8515c03593f9cbeddb0efdbc390" into hxnodejs/10.0.0/github/8559bddc6182c8515c03593f9cbeddb0efdbc390
--cp ${HAXE_LIBCACHE}/hxnodejs/10.0.0/github/8559bddc6182c8515c03593f9cbeddb0efdbc390/src
--D hxnodejs=10.0.0
+# @install: lix --silent download "gh://github.com/fullofcaffeine/hxnodejs#3d99f07ef881edb42590eb7d721c3882f59f59c5" into hxnodejs/12.1.0/github/3d99f07ef881edb42590eb7d721c3882f59f59c5
+-cp ${HAXE_LIBCACHE}/hxnodejs/12.1.0/github/3d99f07ef881edb42590eb7d721c3882f59f59c5/src
+-D hxnodejs=12.1.0
 --macro allowPackage('sys')
 # should behave like other target defines and not be defined in macro context
 --macro define('nodejs')
