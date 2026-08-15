@@ -1,8 +1,8 @@
 {
   "schema": "gamecarry.cafetera-source-lock@1",
   "sourceId": "cafetera:source:gamecarry-ops",
-  "gitRevision": "61433c4f8822177262197d79b1cb00df65048d2d",
-  "gitTree": "4c0d3a7f4a74d983de45652996672ac17ad5d5ea",
+  "gitRevision": "2ddc6c75a06817c8a79e6ac8eef2d488af7b5f5d",
+  "gitTree": "0bd9ce9c7a09ac8d87b18cb64583ac6ce99c1c13",
   "haxeVersion": "4.3.7",
-  "fixtureSha256": "85140b144432783555393596c3d4a1015a5cfe31a4d9afcd2500fd236c876fad"
+  "fixtureSha256": "5068f498928e00633784e2dda5a6e11940733063c9efb868a4853e3d63eddf4e"
 }

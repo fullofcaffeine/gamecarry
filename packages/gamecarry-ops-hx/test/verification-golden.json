@@ -48,5 +48,8 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:bc073e9c491e404bbd5ce3d572543cc041c091f5753a071f29dfec23f619d4ce"
+  "planDigest": "sha256:bc073e9c491e404bbd5ce3d572543cc041c091f5753a071f29dfec23f619d4ce",
+  "projectionHeadlessDigest": "sha256:cf7dcdea1fff9102925836d9df92a6727c66ee80513d2191d9e5d9c827158e80",
+  "projectionResourceManifestDigest": "sha256:8928aa78751614b29ac444ffb53c6ffa7f1f90ae9af59f8588178d67a7c16d80",
+  "projectionSearchDigest": "sha256:2d32924994b885d6f6d52400db07216d8826f337bd39fc3d95cd29939e355a5b"
 }

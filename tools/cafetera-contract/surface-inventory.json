@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "61433c4f8822177262197d79b1cb00df65048d2d",
+  "cafeteraRevision": "2ddc6c75a06817c8a79e6ac8eef2d488af7b5f5d",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -206,18 +206,23 @@
       "sourceRefs": [
         "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyGraphProjector.hx",
         "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyMarkupAuthoring.hx",
+        "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyProjection.hx",
+        "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyProjectionResult.hx",
         "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategySchema.hx",
+        "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategySearchLabel.hx",
         "src/caf/test/TestArtifactContracts.hx",
         "src/caf/test/TestResolveService.hx"
       ],
       "testRefs": [
+        "modules/system/test_strategy/tests/haxe/caf/system/test_strategy/tests/TestStrategyProjectionTest.hx",
         "tests/unit/caf/tests/TestArtifactContractsTest.hx",
         "tests/unit/caf/tests/TestStrategySurfaceTest.hx"
       ],
       "docRefs": [
-        "docs/architecture/caf-cli-compile-test-v0.md"
+        "docs/architecture/caf-cli-compile-test-v0.md",
+        "modules/system/test_strategy/README.md"
       ],
-      "consumerDisposition": "Reuse the inline CML-HX lane schema, deterministic dependency plan, and graph projection for GameCarry verification intent. Keep package-manager argv, process state, output, and pass or fail evidence in the native runner boundary."
+      "consumerDisposition": "Reuse the inline CML-HX lane schema, deterministic dependency plan, graph projection, canonical search-label artifact, read-only VFS descriptors, and rebuildable headless views for GameCarry verification intent. Keep package-manager argv, process state, output, pass or fail, and receipt evidence in the native runner boundary. SearchLabels remains unavailable until a selected backend implements an accepted typed contract."
     },
     {
       "id": "release-ota-store-intents",

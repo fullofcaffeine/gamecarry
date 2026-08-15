@@ -106,6 +106,14 @@ Compiled CML and admitted evidence feed rebuildable graph, headless, search, and
 VFS views. These views provide scope, navigation, and explanation. They do not
 approve effects, run commands, or prove success.
 
+The GameCarry compatibility proof now calls Cafetera's reviewed Test Strategy
+projection with the real compiled workspace, 21-lane catalog, and aggregate
+plan. Its golden pins the search-label, VFS-resource, and headless-read-model
+digests. The proof also checks that each label points to the same lane graph
+node, every VFS descriptor stays unreadable and mutation-free, and the query
+does not advertise an unproved `SearchLabels` backend. This is a real consumer
+proof of the generic Caf contract. It is not a search service or test result.
+
 ## Cafops extraction boundary
 
 GameCarry is the production proving ground for Cafops. Reusable operations
