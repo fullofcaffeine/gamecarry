@@ -13,6 +13,10 @@ bootstrap_require_command() {
   command -v "$1" >/dev/null 2>&1 || bootstrap_die "required command is missing: $1"
 }
 
+bootstrap_run_node() {
+  NODE_OPTIONS= NODE_PATH= "$@"
+}
+
 bootstrap_sha256() {
   if command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | awk '{ print $1 }'
@@ -38,6 +42,7 @@ bootstrap_launcher_bytes() {
     '#!/bin/sh' \
     'case "$0" in */*) cafops_release_parent=${0%/*} ;; *) cafops_release_parent=. ;; esac' \
     'cafops_release_directory=$(CDPATH= cd -- "$cafops_release_parent" && pwd -P) || exit 1' \
+    'unset NODE_OPTIONS NODE_PATH' \
     'exec "$cafops_release_directory/node/bin/node" "$cafops_release_directory/bundle/cafops-bootstrap.mjs" "$@"'
 }
 
@@ -250,7 +255,7 @@ esac
 
 bootstrap_node_directory="$bootstrap_install_root/versions/node-v$bootstrap_node_version-$bootstrap_platform-$bootstrap_architecture"
 bootstrap_bundle_directory="$bootstrap_install_root/versions/cafops-bootstrap-$bootstrap_bundle_sha"
-bootstrap_release_id="node-$bootstrap_node_version-$bootstrap_platform-$bootstrap_architecture-bundle-$(printf '%s' "$bootstrap_bundle_sha" | cut -c 1-16)"
+bootstrap_release_id="node-$bootstrap_node_version-$bootstrap_platform-$bootstrap_architecture-bundle-$(printf '%s' "$bootstrap_bundle_sha" | cut -c 1-16)-launcher-v2"
 bootstrap_release_directory="$bootstrap_install_root/releases/$bootstrap_release_id"
 bootstrap_current="$bootstrap_install_root/current"
 bootstrap_receipts="$bootstrap_install_root/receipts"
@@ -319,7 +324,7 @@ bootstrap_node_directory_is_valid() {
 	[ "$(wc -c < "$bootstrap_node_source_marker" | tr -d '[:space:]')" = 65 ] || return 1
 	[ "$(tr -d '\n' < "$bootstrap_node_source_marker")" = "$bootstrap_node_archive_sha" ] || return 1
 	[ "$(bootstrap_sha256 "$bootstrap_node_directory/bin/node")" = "$bootstrap_node_executable_sha" ] || return 1
-	[ "$("$bootstrap_node_directory/bin/node" --version)" = "v$bootstrap_node_version" ] || return 1
+	[ "$(bootstrap_run_node "$bootstrap_node_directory/bin/node" --version)" = "v$bootstrap_node_version" ] || return 1
 }
 
 bootstrap_bundle_directory_is_valid() {
@@ -357,7 +362,7 @@ bootstrap_emit_receipt() {
     CAFOPS_BOOTSTRAP_SIGNED_CHECKSUMS_SHA256="$bootstrap_signed_checksums_sha" \
     CAFOPS_BOOTSTRAP_SIGNER_FINGERPRINT="$bootstrap_signer_fingerprint" \
     CAFOPS_BOOTSTRAP_STATUS="$bootstrap_receipt_status" \
-    "$bootstrap_node_directory/bin/node" "$bootstrap_bundle_directory/cafops-bootstrap.mjs" dev setup
+    bootstrap_run_node "$bootstrap_node_directory/bin/node" "$bootstrap_bundle_directory/cafops-bootstrap.mjs" dev setup
 }
 
 if [ "$bootstrap_command" = plan ]; then
@@ -479,7 +484,7 @@ if [ ! -e "$bootstrap_node_directory" ]; then
 	tar -xJf "$bootstrap_node_archive_path" -C "$bootstrap_extract_root"
 	[ -x "$bootstrap_extract_root/$bootstrap_node_top_directory/bin/node" ] || bootstrap_die 'the Node archive did not contain the expected runtime'
 	[ "$(bootstrap_sha256 "$bootstrap_extract_root/$bootstrap_node_top_directory/bin/node")" = "$bootstrap_node_executable_sha" ] || bootstrap_die 'the extracted Node executable did not match the lock'
-	[ "$("$bootstrap_extract_root/$bootstrap_node_top_directory/bin/node" --version)" = "v$bootstrap_node_version" ] || bootstrap_die 'the extracted Node runtime reported the wrong version'
+	[ "$(bootstrap_run_node "$bootstrap_extract_root/$bootstrap_node_top_directory/bin/node" --version)" = "v$bootstrap_node_version" ] || bootstrap_die 'the extracted Node runtime reported the wrong version'
 	printf '%s\n' "$bootstrap_node_archive_sha" > "$bootstrap_extract_root/$bootstrap_node_top_directory/.cafops-source-sha256"
 	chmod 400 "$bootstrap_extract_root/$bootstrap_node_top_directory/.cafops-source-sha256"
 	[ ! -e "$bootstrap_node_directory" ] && [ ! -L "$bootstrap_node_directory" ] || bootstrap_die 'Node publication destination appeared during apply'

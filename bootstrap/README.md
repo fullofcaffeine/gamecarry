@@ -26,6 +26,15 @@ checks. The previous release remains available if a later upgrade is
 interrupted. Repeating `apply` leaves the managed runtime, release, and current
 link unchanged; it appends an `already-converged` evidence receipt.
 
+The installed launcher removes `NODE_OPTIONS` and `NODE_PATH` before it starts
+Node. These variables can make Node load unreviewed code before Cafops starts.
+The launcher must therefore ignore values inherited from the calling shell.
+
+This hardened launcher uses a new `launcher-v2` release identity. The new
+identity prevents old launcher bytes from sharing a release directory with the
+new bytes. Cafops can then install and verify the change as an ordinary,
+immutable release instead of editing an existing release in place.
+
 Only one `apply` may publish into a bootstrap root at a time. The launcher takes
 an atomic directory lock before checking or changing managed state. A live owner
 makes a competing apply fail closed; a lock owned by a dead process is removed
@@ -115,7 +124,8 @@ a changed Node executable even when it reports the expected version, proves a
 second apply does not rewrite managed state, exercises an atomic switch away
 from a previous release, rejects a competing live writer, recovers a dead-owner
 lock, removes failed attempt state, scans the receipt for a secret canary and
-local path, and runs an independent verification.
+local path, and runs an independent verification. A preload canary also proves
+that inherited `NODE_OPTIONS` and `NODE_PATH` cannot run code before Cafops.
 
 The initial real-host proof additionally downloaded the official macOS arm64
 archive, verified the pinned PGP chain, installed it in an isolated `/tmp` root,

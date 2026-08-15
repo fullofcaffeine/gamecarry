@@ -9,7 +9,9 @@ import caf.protocol.AuthoredDocument;
 import caf.schema.SchemaWireTools.schemaRef;
 import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.ops_intent.OpsIntentSchema;
+import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.tool_plan.ToolPlanSchema;
+import caf.workspace.GameCarryCafopsToolset;
 import caf.workspace.GameCarryDevbox;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
@@ -25,6 +27,7 @@ class Workspace {
 		final health = GameCarryOperations.healthIntent();
 		final rollback = GameCarryOperations.rollbackIntent();
 		final devbox = GameCarryDevbox.profile();
+		final cafopsToolset = GameCarryCafopsToolset.intent();
 
 		return {
 			schema: schemaRef("caf.cml", 1),
@@ -46,7 +49,9 @@ class Workspace {
 				declaration(rollback.id, OpsIntentSchema.rollbackIntentRef(), rollback.owner, rollback.scope, rollback.provenance,
 					OpsIntentSchema.encodeRollbackIntent(rollback)),
 				declaration(devbox.id, ToolPlanSchema.devboxProfileRef(), devbox.owner, devbox.scope, devbox.provenance,
-					ToolPlanSchema.encodeDevboxProfile(devbox))
+					ToolPlanSchema.encodeDevboxProfile(devbox)),
+				declaration(cafopsToolset.id, CafopsToolsetIntentSchema.intentRef(), cafopsToolset.owner, cafopsToolset.scope,
+					cafopsToolset.provenance, CafopsToolsetIntentSchema.encode(cafopsToolset))
 			]
 		};
 	}

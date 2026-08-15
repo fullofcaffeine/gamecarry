@@ -15,6 +15,7 @@ import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 import gamecarry.ops.devbox.DevboxConvergencePlanner;
 import gamecarry.ops.devbox.DevboxEvaluation;
 import gamecarry.ops.devbox.DevboxInspection;
+import gamecarry.ops.devbox.DevboxPlanDecision;
 import gamecarry.ops.devbox.DevboxToolset;
 import gamecarry.ops.devbox.GameCarryDevboxSelections;
 import gamecarry.ops.plan.ChangePlan;
@@ -31,7 +32,7 @@ typedef DevboxRun = {
 	final inspection:PlanningArtifact<DevboxInspection>;
 	final evaluation:DevboxEvaluation;
 	final desired:PlanningArtifact<DesiredStatePlan>;
-	final change:PlanningArtifact<ChangePlan>;
+	final change:Null<PlanningArtifact<ChangePlan>>;
 }
 
 /** Composes CML, native evidence, and pure planning without attempting effects. **/
@@ -59,7 +60,11 @@ class DevboxService {
 			artifactSetDigest: toolset.digest,
 			allowedEffects: [devboxEffect(target)]
 		}), "devbox desired-state plan failed validation");
-		final change = require(ChangePlanner.build(desired, evaluation.targetObservation, inspection.value.observedAt), "devbox change plan failed validation");
+		final change = switch evaluation.decision {
+			case Blocked: null;
+			case NoChange | Apply:
+				require(ChangePlanner.build(desired, evaluation.targetObservation, inspection.value.observedAt), "devbox change plan failed validation");
+		};
 		return {
 			binding: binding,
 			workspaceDigest: workspaceDigest,
@@ -79,7 +84,7 @@ class DevboxService {
 
 	static function devboxEffect(target:caf.protocol.ScopeRef):EffectRef {
 		return {
-			id: switch EffectId.create("caf.effect.gamecarry.devbox.mutate") {
+			id: switch EffectId.create("caf.effect.gamecarry.devbox.managed-toolset.publish") {
 				case Ok(value): value;
 				case Err(_): throw "GameCarry devbox effect ID is invalid";
 			},

@@ -5,6 +5,7 @@ import caf.module.WorkspaceLockWire;
 import caf.protocol.Action;
 import caf.protocol.SchemaRef;
 import caf.system.action_host.ActionHostSchema;
+import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.effect_policy.EffectPolicyApproval;
 import caf.system.effect_policy.EffectPolicyContracts.evaluateEffectPolicy;
 import caf.system.effect_policy.EffectPolicyDecision;
@@ -29,6 +30,7 @@ class CompatibilityMain {
 		final inventory = [
 			schemaLine("action-host.adapter-attempt-plan", ActionHostSchema.adapterAttemptPlanRef()),
 			schemaLine("action-host.target", ActionHostSchema.hostTargetRef()),
+			schemaLine("cafops.toolset-intent", CafopsToolsetIntentSchema.intentRef()),
 			schemaLine("generated-artifact-lineage", GeneratedArtifactLineageSchema.lineageRef()),
 			schemaLine("infra.profile", InfraProfileSchema.profileRef()),
 			schemaLine("infra.provider-binding", InfraProviderBindingSchema.bindingRef()),
@@ -68,6 +70,23 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.action_host.ActionHostArtifactRole"),
 			ContractShape.describe("caf.system.action_host.ActionHostAttemptPosture"),
 			ContractShape.describe("caf.system.action_host.ActionHostEffectPosture"),
+			ContractShape.describe("caf.system.cafops.CafopsAuthorityBlockReason"),
+			ContractShape.describe("caf.system.cafops.CafopsAuthorityBlocker"),
+			ContractShape.describe("caf.system.cafops.CafopsAuthorityDecision"),
+			ContractShape.describe("caf.system.cafops.CafopsAuthorityEvaluation"),
+			ContractShape.describe("caf.system.cafops.CafopsAuthorityPlanner"),
+			ContractShape.describe("caf.system.cafops.CafopsDesiredToolset"),
+			ContractShape.describe("caf.system.cafops.CafopsModule"),
+			ContractShape.describe("caf.system.cafops.CafopsObservedTool"),
+			ContractShape.describe("caf.system.cafops.CafopsToolAuthority"),
+			ContractShape.describe("caf.system.cafops.CafopsToolIdentity"),
+			ContractShape.describe("caf.system.cafops.CafopsToolIntent"),
+			ContractShape.describe("caf.system.cafops.CafopsToolsetIntent"),
+			ContractShape.describe("caf.system.cafops.CafopsToolsetIntentHxxAuthoring"),
+			ContractShape.describe("caf.system.cafops.CafopsToolsetIntentMarkup"),
+			ContractShape.describe("caf.system.cafops.CafopsToolsetIntentMarkupChild"),
+			ContractShape.describe("caf.system.cafops.CafopsToolsetIntentSchema"),
+			ContractShape.describe("caf.system.cafops.CafopsToolsetObservation"),
 			ContractShape.describe("caf.system.effect_policy.EffectPolicyRule"),
 			ContractShape.describe("caf.system.effect_policy.EffectPolicyApproval"),
 			ContractShape.describe("caf.system.effect_policy.EffectPolicySatisfier"),

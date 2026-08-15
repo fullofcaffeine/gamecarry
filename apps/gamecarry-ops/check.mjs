@@ -83,6 +83,10 @@ assert.match(
   sourceDirectoryState.stderr,
   /local setup state may need inspection/u,
 );
+await assert.rejects(
+  lstat(path.join(projectRoot, 'apps', 'bindings')),
+  'a rejected source-directory state root created managed state',
+);
 
 const linkedAncestorParent = await mkdtemp(
   path.join(os.tmpdir(), 'gamecarry-cafops-linked-ancestor-'),
@@ -236,11 +240,13 @@ try {
   assert.equal(plan.status, 0, plan.stderr);
   const planReport = JSON.parse(plan.stdout);
   assert.equal(planReport.schema, 'gamecarry.cafops-devbox-plan-report@1');
-  assert.ok(
-    ['no-change', 'changes-require-approval'].includes(planReport.status),
-  );
-  assert.match(planReport.changePlanDigest, /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(planReport.status, 'blocked');
+  assert.equal(planReport.planDecision, 'blocked');
+  assert.equal(planReport.approvalRequired, false);
+  assert.equal(planReport.changePlanDigest, null);
+  assert.deepEqual(planReport.effects, []);
   assert.match(planReport.inspectionDigest, /^sha256:[0-9a-f]{64}$/u);
+  assert.match(planReport.stableStateDigest, /^sha256:[0-9a-f]{64}$/u);
   assert.equal(plan.stdout.includes(projectRoot), false);
   assert.equal(plan.stdout.includes(stateRoot), false);
   assert.deepEqual(await stateEntries(stateRoot), beforePlan);

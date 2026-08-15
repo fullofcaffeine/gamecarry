@@ -13,6 +13,9 @@ import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
 import caf.system.infra_profile.InfraProfileHeadlessProjection;
 import caf.system.infra_profile.InfraProfileModule;
+import caf.system.cafops.CafopsIntentHeadlessProjection;
+import caf.system.cafops.CafopsModule;
+import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.ops_intent.OpsIntentHeadlessProjection;
 import caf.system.ops_intent.OpsIntentModule;
 import caf.system.tool_plan.ToolPlanHeadlessProjection;
@@ -33,8 +36,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 8) {
-			throw "expected eight compiled declarations";
+		if (artifact.document.declarations.length != 9) {
+			throw "expected nine compiled declarations";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -77,8 +80,20 @@ class SchemaCompileMain {
 			|| profile.devboxProfileRefs.length != 1) {
 			throw "operations profile does not select the intended declarations";
 		}
+		final toolset = switch CafopsToolsetIntentSchema.decode(findDeclaration(artifact.document.declarations, "caf.cafops.toolset-intent").value) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "compiled Cafops toolset failed to decode: " + diagnostics.length;
+		};
+		final managedReleaseEffect = switch toolset.managedReleaseEffect {
+			case null: "";
+			case value: value.toString();
+		};
+		if (toolset.tools.length != 6 || managedReleaseEffect != "caf.effect.gamecarry.devbox.managed-toolset.publish") {
+			throw "Cafops toolset does not select the intended GameCarry tool authority";
+		}
 
 		final graph = switch GraphProjection.build(artifact, [
+			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(InfraProfileModule.manifest()), projector: InfraProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(OpsIntentModule.manifest()), projector: OpsIntentModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector}
@@ -91,7 +106,9 @@ class SchemaCompileMain {
 		final infraHeadless = headlessDigest(InfraProfileHeadlessProjection.build(project, client, artifact), "infra");
 		final opsHeadless = headlessDigest(OpsIntentHeadlessProjection.build(project, client, artifact), "ops");
 		final toolHeadless = headlessDigest(ToolPlanHeadlessProjection.build(project, client, artifact), "tool");
+		final cafopsHeadless = headlessDigest(CafopsIntentHeadlessProjection.build(project, client, artifact), "cafops");
 		final summary:WireValue = ObjectValue([
+			field("cafopsHeadlessDigest", StringValue(cafopsHeadless)),
 			field("compiledDigest", StringValue(artifact.digest.toString())),
 			field("declarationCount", NumberValue(Std.string(artifact.document.declarations.length))),
 			field("graphDigest", StringValue(graph.digest.toString())),

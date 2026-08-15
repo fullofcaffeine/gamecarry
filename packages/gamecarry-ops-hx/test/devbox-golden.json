@@ -1,12 +1,16 @@
 {
-  "approvalDigest": "sha256:7b2053ea5d22934c5a61afb8f71bc1cefd42b1ea70fe9f432cdfcdfbf3020a60",
+  "changedDecision": "blocked",
   "changedKinds": ["manual-prerequisite", "acquire-portable"],
-  "changedPlanDigest": "sha256:757d19a18a08d8aaef4ce72bf285db6705748bd3589208c503b325bc79018ad7",
+  "exactApplyDecision": "apply",
+  "exactDesiredStateDigest": "sha256:787dfe1cf7dc4819ac4b877e52f50d90bad4f7d5d3755a15ba981e0af1ff5381",
+  "exactNoChangeDecision": "no-change",
+  "exactStableStateDigest": "sha256:690125b1acb81154d7c65bec4d20c91680a10ddfd51e3d0443a5cc1be8999eb3",
   "inspectionDigest": "sha256:b543aa3050c82a160ed1f40cd3cfb86817ab03f0868a86b8dbc835376bf4e610",
-  "noChangePlanDigest": "sha256:1785c54f44bfc26adfb7f0f18aacd33f126afc831cc32ca1577c404762080a17",
+  "noChangePlanDigest": "sha256:0647e49b92f13606ab47dbce30de185c2cf66d7b85e35d2f7e230a6834c8744d",
   "schemas": [
     "gamecarry.ops.devbox-toolset@1",
     "gamecarry.ops.devbox-inspection@1"
   ],
+  "stableStateDigest": "sha256:ba07bf53951f1e12cfc40119eaa0812c01db4f2a783efff0a301c1f17cb54cad",
   "toolsetDigest": "sha256:57b5e726af7044622ba3c09eaf9eaa3c4e44c738c11452bfd354b271d4db9a82"
 }

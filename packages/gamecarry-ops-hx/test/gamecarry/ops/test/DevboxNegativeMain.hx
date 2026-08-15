@@ -14,6 +14,7 @@ import gamecarry.ops.devbox.DevboxDiagnosticCodes.InputMismatch;
 import gamecarry.ops.devbox.DevboxDiagnosticCodes.SensitiveValueRejected;
 import gamecarry.ops.devbox.DevboxInspection;
 import gamecarry.ops.devbox.DevboxManagement;
+import gamecarry.ops.devbox.DevboxPlanDecision;
 import gamecarry.ops.devbox.DevboxRequirementRule;
 import gamecarry.ops.devbox.DevboxToolFact;
 import gamecarry.ops.devbox.DevboxToolRequirement;
@@ -116,8 +117,8 @@ class DevboxNegativeMain {
 		final mismatched = matchingFacts();
 		mismatched[0] = fact("node", true, "22.22.0", digest("8"));
 		final mismatchEvaluation = require(DevboxConvergencePlanner.evaluate(desired, inspection(mismatched)), "source mismatch evaluation");
-		if (mismatchEvaluation.changes.length != 1)
-			throw "source digest mismatch must plan one bounded change";
+		if (mismatchEvaluation.changes.length != 1 || mismatchEvaluation.decision != DevboxPlanDecision.Blocked)
+			throw "version 1 source mismatch must remain blocked";
 		fixtures++;
 
 		Sys.print("devbox-negative=" + fixtures);

@@ -38,7 +38,9 @@ binding exists:
 - pnpm, Lix, Haxe, Git, and Beads remain absent/unverified in this slice instead
   of executing whatever program a `PATH` entry happens to select;
 - planning compares those facts with the reviewed repository locks and reports
-  bounded differences; and
+  bounded differences;
+- version-1 differences report `blocked` and never create an approval-bearing
+  change plan; and
 - verification performs a fresh inspection and exits non-zero while any
   difference remains.
 
@@ -51,9 +53,17 @@ The reports contain semantic IDs, digests, versions, and freshness facts. They
 do not contain local paths, commands, credentials, or a deployment/readiness
 receipt.
 
+Each report also contains `stableStateDigest`. This digest excludes observation
+times, so two fresh observations of the same facts have the same precondition
+identity. The full inspection digest still includes time and evidence lineage.
+
 There is deliberately no `dev apply` command yet. GCOPS-6 supplies the security
 and evidence foundation for that future command, but it does not supply a host
 adapter.
+
+The future command will use the exact
+`caf.effect.gamecarry.devbox.managed-toolset.publish` effect. The earlier broad
+`caf.effect.gamecarry.devbox.mutate` effect is not part of the new apply path.
 
 The pure core now admits an authenticated operator, a product permission, and
 one exact approval. It then creates a bounded Caf `Action` and applies

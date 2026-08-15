@@ -77,6 +77,8 @@ class ProjectLayout {
 		final projectStateRoot = Path.join(projectRoot, ".caf");
 		if (candidate == projectStateRoot || isContained(projectStateRoot, candidate))
 			return projectRoot;
+		if (candidate == projectRoot || isContained(projectRoot, candidate))
+			return null;
 		for (root in ["/tmp", "/private/tmp", "/var/folders"]) {
 			if (NativeFs.existsSync(root) && isContained(root, candidate))
 				return root;

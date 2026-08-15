@@ -34,7 +34,7 @@ class GameCarryEffectPolicy {
 		final risk:EffectPolicyRisk = switch effect.id.toString() {
 			case "caf.effect.gamecarry.preview.observe" | "caf.effect.gamecarry.target.observe":
 				EffectPolicyRisk.ReadOnly;
-			case "caf.effect.gamecarry.devbox.mutate":
+			case "caf.effect.gamecarry.devbox.managed-toolset.publish":
 				EffectPolicyRisk.LocalWrite;
 			case "caf.effect.gamecarry.static-release.write" | "caf.effect.gamecarry.nginx-config.write":
 				EffectPolicyRisk.Publication;

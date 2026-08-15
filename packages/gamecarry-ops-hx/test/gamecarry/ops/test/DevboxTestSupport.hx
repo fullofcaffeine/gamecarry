@@ -60,15 +60,16 @@ class DevboxTestSupport {
 		}), "devbox toolset");
 	}
 
-	public static function inspection(?facts:Array<DevboxToolFact>, ?platform:String, ?architecture:String):PlanningArtifact<DevboxInspection> {
+	public static function inspection(?facts:Array<DevboxToolFact>, ?platform:String, ?architecture:String,
+			?observedAt:caf.protocol.Rfc3339Timestamp, ?validUntil:caf.protocol.Rfc3339Timestamp):PlanningArtifact<DevboxInspection> {
 		return require(DevboxConvergenceSchema.inspectionArtifact({
 			id: id("caf:gamecarry:devbox-inspection:fixture"),
 			target: targetA(),
 			targetFingerprint: digest("4"),
 			platform: platform == null ? "darwin" : platform,
 			architecture: architecture == null ? "arm64" : architecture,
-			observedAt: timestamp("2026-08-02T09:00:00Z"),
-			validUntil: timestamp("2026-08-02T09:10:00Z"),
+			observedAt: observedAt == null ? timestamp("2026-08-02T09:00:00Z") : observedAt,
+			validUntil: validUntil == null ? timestamp("2026-08-02T09:10:00Z") : validUntil,
 			tools: facts == null ? matchingFacts() : facts,
 			provenance: [provenance("native devbox inspection", "caf.provenance.native-observation", digest("5"))]
 		}), "devbox inspection");

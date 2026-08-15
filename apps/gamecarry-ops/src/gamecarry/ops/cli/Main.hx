@@ -4,6 +4,7 @@ import haxe.Json;
 import gamecarry.ops.cli.devbox.DevboxReport;
 import gamecarry.ops.cli.devbox.DevboxService;
 import gamecarry.ops.cli.native.ProjectLayout;
+import gamecarry.ops.devbox.DevboxPlanDecision;
 
 typedef CafopsVersion = {
 	final schema:String;
@@ -39,7 +40,7 @@ class Main {
 					case "verify":
 						final run = DevboxService.plan(layout);
 						write(DevboxReport.verify(run));
-						if (run.evaluation.changes.length > 0)
+						if (run.evaluation.decision != DevboxPlanDecision.NoChange)
 							Sys.exit(1);
 					case _:
 						return unknown();

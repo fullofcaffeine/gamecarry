@@ -24,7 +24,8 @@ class ManagedBootstrap {
 				+ "-"
 				+ architecture
 				+ "-bundle-"
-				+ bundleSha256.substr(0, 16);
+				+ bundleSha256.substr(0, 16)
+				+ "-launcher-v2";
 			final releaseDirectory = Path.join(root, "releases", releaseId);
 			final nodePath = Path.join(nodeDirectory, "bin", "node");
 			final bundlePath = Path.join(bundleDirectory, "cafops-bootstrap.mjs");

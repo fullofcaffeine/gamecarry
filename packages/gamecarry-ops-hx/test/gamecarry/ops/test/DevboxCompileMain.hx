@@ -1,23 +1,34 @@
 package gamecarry.ops.test;
 
+import caf.protocol.CafId;
+import caf.protocol.Digest;
+import caf.protocol.EffectRef;
 import caf.protocol.Outcome;
+import caf.protocol.Rfc3339Timestamp;
 import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaWireTools.field;
+import caf.system.cafops.CafopsAuthorityDecision;
+import caf.system.cafops.CafopsAuthorityEvaluation;
+import caf.system.cafops.CafopsAuthorityPlanner;
+import caf.system.cafops.CafopsDesiredToolset;
+import caf.system.cafops.CafopsObservedTool;
+import caf.system.cafops.CafopsToolIdentity;
+import caf.system.cafops.CafopsToolIntent;
+import caf.system.cafops.CafopsToolsetObservation;
+import caf.workspace.GameCarryCafopsToolset;
 import gamecarry.ops.devbox.DevboxConvergencePlanner;
 import gamecarry.ops.devbox.DevboxConvergenceSchema;
+import gamecarry.ops.devbox.DevboxPlanDecision;
 import gamecarry.ops.devbox.DevboxToolChangeKind;
 import gamecarry.ops.plan.ChangePlanKind;
 import gamecarry.ops.plan.ChangePlanner;
 import gamecarry.ops.plan.DesiredStatePlanSchema;
 import gamecarry.ops.plan.DesiredStatePlanner;
-import gamecarry.ops.plan.PlanBoundApprovalBuilder;
-import gamecarry.ops.plan.PlanBoundApprovalValidator;
 import gamecarry.ops.test.DevboxTestSupport.inspection;
 import gamecarry.ops.test.DevboxTestSupport.matchingFacts;
 import gamecarry.ops.test.DevboxTestSupport.require;
 import gamecarry.ops.test.DevboxTestSupport.toolset;
-import gamecarry.ops.test.PlanningTestSupport.approver;
 import gamecarry.ops.test.PlanningTestSupport.devboxEffect;
 import gamecarry.ops.test.PlanningTestSupport.digest;
 import gamecarry.ops.test.PlanningTestSupport.id;
@@ -52,7 +63,8 @@ class DevboxCompileMain {
 
 		final matchingInspection = inspection();
 		final matching = require(DevboxConvergencePlanner.evaluate(desiredToolset, matchingInspection), "matching evaluation");
-		if (matching.changes.length != 0) throw "matching inspection must have no changes";
+		if (matching.changes.length != 0 || matching.decision != DevboxPlanDecision.NoChange)
+			throw "matching inspection must have no changes";
 		final noChange = require(ChangePlanner.build(desired, matching.targetObservation, timestamp("2026-08-02T09:05:00Z")), "devbox no-change");
 		if (noChange.value.kind != ChangePlanKind.NoChange || noChange.value.effects.length != 0 || noChange.value.approvalRequired)
 			throw "matching devbox must produce an effect-free no-change plan";
@@ -67,13 +79,35 @@ class DevboxCompileMain {
 			|| changedEvaluation.changes[1].kind != DevboxToolChangeKind.AcquirePortable) {
 			throw "changed devbox must preserve sorted bounded change kinds";
 		}
-		final changed = require(ChangePlanner.build(desired, changedEvaluation.targetObservation, timestamp("2026-08-02T09:05:00Z")), "devbox apply plan");
-		if (changed.value.kind != ChangePlanKind.Apply || changed.value.effects.length != 1 || !changed.value.approvalRequired)
-			throw "changed devbox must require the one declared mutation effect";
-		final approval = require(PlanBoundApprovalBuilder.build(changed, approver(), timestamp("2026-08-02T09:06:00Z"),
-			timestamp("2026-08-02T09:09:00Z")), "devbox approval");
-		require(PlanBoundApprovalValidator.validate(approval, changed, desired, changedEvaluation.targetObservation,
-			timestamp("2026-08-02T09:07:00Z")), "devbox approval validation");
+		if (changedEvaluation.decision != DevboxPlanDecision.Blocked)
+			throw "version 1 devbox evidence must not authorize an apply plan";
+
+		final laterInspection = inspection(null, null, null, timestamp("2026-08-02T09:02:00Z"), timestamp("2026-08-02T09:12:00Z"));
+		final later = require(DevboxConvergencePlanner.evaluate(desiredToolset, laterInspection), "later matching evaluation");
+		if (matchingInspection.digest.toString() == laterInspection.digest.toString())
+			throw "fresh inspection evidence must retain its exact timestamp identity";
+		if (matching.stableStateDigest.toString() != later.stableStateDigest.toString())
+			throw "stable devbox state must not change when only observation time changes";
+
+		final exactDesired = exactDesiredToolset();
+		final exactMatching = authority(exactDesired, exactObservation(exactDesired, null), timestamp("2026-08-02T09:05:00Z"), "exact matching");
+		if (exactMatching.decision != CafopsAuthorityDecision.NoChange || exactMatching.effects.length != 0)
+			throw "exact matching authority must be effect-free";
+		final exactManagedApply = authority(exactDesired,
+			exactObservation(exactDesired, id("caf:gamecarry:tool-family:pnpm-10-13-1")), timestamp("2026-08-02T09:05:00Z"),
+			"exact managed apply");
+		if (exactManagedApply.decision != CafopsAuthorityDecision.Apply
+			|| exactManagedApply.effects.length != 1
+			|| exactManagedApply.effects[0].id.toString() != "caf.effect.gamecarry.devbox.managed-toolset.publish")
+			throw "one exact managed difference must select one bounded effect";
+		assertBlocked(exactDesired, "caf:gamecarry:tool-family:node-22-22-0", "stage-zero mismatch");
+		assertBlocked(exactDesired, "caf:gamecarry:tool-family:git", "trusted Git mismatch");
+		assertBlocked(exactDesired, "caf:gamecarry:tool-family:beads-1-1-0-c3e600c94", "unsupported Beads mismatch");
+		assertMissingManagedArtifactRejected(exactDesired);
+		final exactLaterObservation = exactObservation(exactDesired, null, timestamp("2026-08-02T09:02:00Z"), timestamp("2026-08-02T09:12:00Z"));
+		final exactLater = authority(exactDesired, exactLaterObservation, timestamp("2026-08-02T09:06:00Z"), "exact later matching");
+		if (exactMatching.stableStateDigest.toString() != exactLater.stableStateDigest.toString())
+			throw "exact stable state must exclude observation time";
 
 		assertRoundTrip(desiredToolset.bytes.toString(), DevboxConvergenceSchema.decodeToolset, DevboxConvergenceSchema.encodeToolset, "toolset");
 		assertRoundTrip(matchingInspection.bytes.toString(), DevboxConvergenceSchema.decodeInspection, DevboxConvergenceSchema.encodeInspection,
@@ -81,15 +115,19 @@ class DevboxCompileMain {
 		assertRoundTrip(desired.bytes.toString(), DesiredStatePlanSchema.codec().decode, DesiredStatePlanSchema.codec().encode, "desired plan");
 
 		final summary:WireValue = ObjectValue([
-			field("approvalDigest", StringValue(approval.digest.toString())),
+			field("changedDecision", StringValue(changedEvaluation.decision)),
 			field("changedKinds", ArrayValue([for (change in changedEvaluation.changes) StringValue(change.kind)])),
-			field("changedPlanDigest", StringValue(changed.digest.toString())),
+			field("exactApplyDecision", StringValue(exactManagedApply.decision)),
+			field("exactDesiredStateDigest", StringValue(exactMatching.desiredStateDigest.toString())),
+			field("exactNoChangeDecision", StringValue(exactMatching.decision)),
+			field("exactStableStateDigest", StringValue(exactMatching.stableStateDigest.toString())),
 			field("inspectionDigest", StringValue(matchingInspection.digest.toString())),
 			field("noChangePlanDigest", StringValue(noChange.digest.toString())),
 			field("schemas", ArrayValue([
 				StringValue(DevboxConvergenceSchema.toolsetRef().id.toString() + "@" + DevboxConvergenceSchema.toolsetRef().version),
 				StringValue(DevboxConvergenceSchema.inspectionRef().id.toString() + "@" + DevboxConvergenceSchema.inspectionRef().version)
 			])),
+			field("stableStateDigest", StringValue(matching.stableStateDigest.toString())),
 			field("toolsetDigest", StringValue(desiredToolset.digest.toString()))
 		]);
 		Sys.print(switch CanonicalJsonCodec.stringifyDocument(summary) {
@@ -97,6 +135,89 @@ class DevboxCompileMain {
 			case Err(diagnostics): throw "devbox summary failed: " + diagnostics.length;
 		});
 	}
+
+	static function exactDesiredToolset():CafopsDesiredToolset {
+		final intent = GameCarryCafopsToolset.intent();
+		final characters = ["1", "2", "3", "4", "5", "6"];
+		final tools:Array<CafopsToolIdentity> = [];
+		for (index in 0...intent.tools.length)
+			tools.push(exactIdentity(intent.tools[index], characters[index]));
+		final managedReleaseEffect:Null<EffectRef> = switch intent.managedReleaseEffect {
+			case null: null;
+			case effectId: {id: effectId, target: intent.target};
+		};
+		return {id: intent.id, target: intent.target, tools: tools, managedReleaseEffect: managedReleaseEffect};
+	}
+
+	static function exactIdentity(tool:CafopsToolIntent, character:String):CafopsToolIdentity {
+		return {
+			tool: tool.tool,
+			authority: tool.authority,
+			selectionDigest: digest(character),
+			artifactDigest: tool.artifactRef == null ? null : digest(character.toUpperCase()),
+			realizationDigest: digest(nextCharacter(character, 1)),
+			entrypointDigest: digest(nextCharacter(character, 2)),
+			provenanceDigest: digest(nextCharacter(character, 3))
+		};
+	}
+
+	static function exactObservation(desired:CafopsDesiredToolset, missing:Null<CafId>, ?observedAt:Rfc3339Timestamp,
+			?validUntil:Rfc3339Timestamp):CafopsToolsetObservation {
+		return {
+			target: desired.target,
+			targetFingerprint: digest("f"),
+			tools: [
+				for (tool in desired.tools)
+					{
+						tool: tool.tool,
+						authority: tool.authority,
+						identity: missing != null && missing.toString() == tool.tool.toString() ? null : tool
+					}
+			],
+			observedAt: observedAt == null ? timestamp("2026-08-02T09:00:00Z") : observedAt,
+			validUntil: validUntil == null ? timestamp("2026-08-02T09:10:00Z") : validUntil
+		};
+	}
+
+	static function authority(desired:CafopsDesiredToolset, observation:CafopsToolsetObservation, plannedAt:Rfc3339Timestamp,
+			label:String):CafopsAuthorityEvaluation {
+		return require(CafopsAuthorityPlanner.evaluate(desired, observation, plannedAt), label);
+	}
+
+	static function assertBlocked(desired:CafopsDesiredToolset, toolId:String, label:String):Void {
+		final result = authority(desired, exactObservation(desired, id(toolId)), timestamp("2026-08-02T09:05:00Z"), label);
+		if (result.decision != CafopsAuthorityDecision.Blocked || result.effects.length != 0 || result.blockers.length != 1)
+			throw label + " must block without an effect";
+	}
+
+	static function assertMissingManagedArtifactRejected(desired:CafopsDesiredToolset):Void {
+		final tools = desired.tools.copy();
+		for (index in 0...tools.length)
+			if (tools[index].authority == caf.system.cafops.CafopsToolAuthority.ManagedRelease) {
+				final tool = tools[index];
+				tools[index] = {
+					tool: tool.tool,
+					authority: tool.authority,
+					selectionDigest: tool.selectionDigest,
+					artifactDigest: null,
+					realizationDigest: tool.realizationDigest,
+					entrypointDigest: tool.entrypointDigest,
+					provenanceDigest: tool.provenanceDigest
+				};
+				break;
+			}
+		final invalid:CafopsDesiredToolset = {id: desired.id, target: desired.target, tools: tools, managedReleaseEffect: desired.managedReleaseEffect};
+		switch CafopsAuthorityPlanner.evaluate(invalid, exactObservation(invalid, null), timestamp("2026-08-02T09:05:00Z")) {
+			case Ok(_): throw "managed authority without an artifact must fail";
+			case Err(_):
+		}
+	}
+
+	static function nextCharacter(value:String, offset:Int):String
+		return switch value.charCodeAt(0) {
+			case null: throw "fixture digest character must not be empty";
+			case code: String.fromCharCode(code + offset);
+		}
 
 	static function assertRoundTrip<T>(json:String, decode:WireValue->Outcome<T, Array<caf.protocol.Diagnostic>>,
 			encode:T->Outcome<WireValue, Array<caf.protocol.Diagnostic>>, label:String):Void {

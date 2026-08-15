@@ -9,7 +9,8 @@ The files have intentionally separate owners:
 - `apps/` owns product applications, deployables, hostname, and routes;
 - `infra/` supplies GameCarry values to Cafetera's infrastructure and
   operations-intent contracts;
-- `workspace/` supplies the desired development-tool posture;
+- `workspace/` supplies the desired development-tool posture and the concrete
+  GameCarry values for Cafetera's reusable Cafops tool-intent schema;
 - `policies/` names product policy refs but grants no effect; and
 - `modules/` selects schema handlers from the exact locked Cafetera source.
 
@@ -72,6 +73,28 @@ prevents an authoring helper from changing product meaning.
 Inline markup must not contain commands, executable paths, process arguments,
 working directories, process IDs, tool output, observed status, or secrets.
 Those values belong to a trusted native binding or to runtime evidence.
+
+`workspace/GameCarryCafopsToolset.hx` applies the same rule to development
+tools. It names the reviewed Node, pnpm, Lix, Haxe, Git, and Beads selections.
+The generic tags and validation remain owned by Cafetera. The exact versions,
+lock references, effect, and target policy remain owned by GameCarry.
+
+## CML-first workflow boundary
+
+Stable workflow meaning should start in Test Strategy CML. This includes lane
+identity, dependencies, selections, expected effects, and expected evidence.
+AgentSpec can tell an agent to use that workflow, but it does not own the test
+topology.
+
+The current root `pnpm ci:verify` command is still a native bootstrap entry. A
+follow-up must describe its stable lane topology with Cafetera's Test Strategy
+CML and prove parity before making the native wrapper thinner. The command,
+process, exit status, and logs remain native facts. They do not become authored
+CML or graph truth.
+
+Compiled CML and admitted evidence feed rebuildable graph, headless, search, and
+VFS views. These views provide scope, navigation, and explanation. They do not
+approve effects, run commands, or prove success.
 
 ## Cafops extraction boundary
 

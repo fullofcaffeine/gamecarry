@@ -4,6 +4,7 @@ import caf.protocol.Outcome;
 import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaWireTools.field;
+import gamecarry.ops.devbox.DevboxPlanDecision;
 import gamecarry.ops.devbox.DevboxToolChange;
 import gamecarry.ops.cli.devbox.DevboxService.DevboxRun;
 import gamecarry.ops.cli.devbox.DevboxTargetBinding.DevboxBindingResult;
@@ -24,12 +25,16 @@ class DevboxReport {
 	}
 
 	public static function plan(run:DevboxRun):String {
-		final status = run.evaluation.changes.length == 0 ? "no-change" : "changes-require-approval";
+		final status = switch run.evaluation.decision {
+			case NoChange: "no-change";
+			case Blocked: "blocked";
+			case Apply: "changes-require-approval";
+		};
 		return report("gamecarry.cafops-devbox-plan-report@1", status, run, true);
 	}
 
 	public static function verify(run:DevboxRun):String {
-		final status = run.evaluation.changes.length == 0 ? "converged" : "not-converged";
+		final status = run.evaluation.decision == DevboxPlanDecision.NoChange ? "converged" : "not-converged";
 		return report("gamecarry.cafops-devbox-verification-report@1", status, run, true);
 	}
 
@@ -41,7 +46,9 @@ class DevboxReport {
 			field("inspectionDigest", StringValue(run.inspection.digest.toString())),
 			field("observedAt", StringValue(run.inspection.value.observedAt.toString())),
 			field("platform", StringValue(run.toolset.value.platform)),
+			field("planDecision", StringValue(run.evaluation.decision)),
 			field("schema", StringValue(schema)),
+			field("stableStateDigest", StringValue(run.evaluation.stableStateDigest.toString())),
 			field("status", StringValue(status)),
 			field("target", StringValue(run.binding.targetId.toString())),
 			field("targetFingerprint", StringValue(run.binding.targetFingerprint.toString())),
@@ -59,11 +66,19 @@ class DevboxReport {
 			field("workspaceDigest", StringValue(run.workspaceDigest.toString()))
 		];
 		if (includePlan) {
-			fields.push(field("approvalRequired", BoolValue(run.change.value.approvalRequired)));
-			fields.push(field("changePlanDigest", StringValue(run.change.digest.toString())));
 			fields.push(field("desiredPlanDigest", StringValue(run.desired.digest.toString())));
-			fields.push(field("effects", ArrayValue([for (effect in run.change.value.effects) StringValue(effect.id.toString())])));
-			fields.push(field("planKind", StringValue(run.change.value.kind)));
+			final change = run.change;
+			if (change == null) {
+				fields.push(field("approvalRequired", BoolValue(false)));
+				fields.push(field("changePlanDigest", NullValue));
+				fields.push(field("effects", ArrayValue([])));
+				fields.push(field("planKind", StringValue(run.evaluation.decision)));
+			} else {
+				fields.push(field("approvalRequired", BoolValue(change.value.approvalRequired)));
+				fields.push(field("changePlanDigest", StringValue(change.digest.toString())));
+				fields.push(field("effects", ArrayValue([for (effect in change.value.effects) StringValue(effect.id.toString())])));
+				fields.push(field("planKind", StringValue(change.value.kind)));
+			}
 		}
 		return stringify(ObjectValue(fields));
 	}
