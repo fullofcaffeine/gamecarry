@@ -146,7 +146,7 @@ async function buildConvergedFixture(root, lock) {
     'versions',
     `cafops-bootstrap-${bundleSha}`,
   );
-  const releaseId = `node-${lock.nodeVersion}-${selectedPlatform}-${selectedArchitecture}-bundle-${bundleSha.slice(0, 16)}`;
+  const releaseId = `node-${lock.nodeVersion}-${selectedPlatform}-${selectedArchitecture}-bundle-${bundleSha.slice(0, 16)}-launcher-v2`;
   const releaseDirectory = path.join(root, 'releases', releaseId);
   await mkdir(path.join(nodeDirectory, 'bin'), { recursive: true });
   await symlink(process.execPath, path.join(nodeDirectory, 'bin', 'node'));
@@ -169,6 +169,7 @@ async function buildConvergedFixture(root, lock) {
     '#!/bin/sh\n' +
       'case "$0" in */*) cafops_release_parent=${0%/*} ;; *) cafops_release_parent=. ;; esac\n' +
       'cafops_release_directory=$(CDPATH= cd -- "$cafops_release_parent" && pwd -P) || exit 1\n' +
+      'unset NODE_OPTIONS NODE_PATH\n' +
       'exec "$cafops_release_directory/node/bin/node" "$cafops_release_directory/bundle/cafops-bootstrap.mjs" "$@"\n',
     { mode: 0o500 },
   );
@@ -391,6 +392,34 @@ try {
   );
   const fixture = await buildConvergedFixture(convergedRoot, lock);
   const before = await inventory(convergedRoot);
+
+  const preloadRoot = await makeTemporaryRoot(
+    'gamecarry-cafops-preload-canary',
+  );
+  const preloadMarker = path.join(preloadRoot, 'executed');
+  const preloadModule = path.join(preloadRoot, 'preload.cjs');
+  await writeFile(
+    preloadModule,
+    `require('node:fs').writeFileSync(${JSON.stringify(preloadMarker)}, 'executed');\n`,
+  );
+  const preloadAttempt = spawnSync(
+    path.join(fixture.releaseDirectory, 'cafops'),
+    ['invalid'],
+    {
+      cwd: bootstrapRoot,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        NODE_OPTIONS: `--require=${preloadModule}`,
+        NODE_PATH: preloadRoot,
+      },
+    },
+  );
+  assert.notEqual(preloadAttempt.status, 0);
+  await assert.rejects(
+    lstat(preloadMarker),
+    'the installed launcher allowed a Node preload before Cafops',
+  );
 
   const applyLock = path.join(convergedRoot, '.apply.lock');
   await mkdir(applyLock);

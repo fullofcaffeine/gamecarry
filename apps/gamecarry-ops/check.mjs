@@ -6,6 +6,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   readdir,
   rm,
   symlink,
@@ -14,6 +15,10 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  runChecked,
+  withSelectedCafetera,
+} from '../../tools/cafetera-contract/source.mjs';
 
 const appRoot = fileURLToPath(new URL('./', import.meta.url));
 const projectRoot = path.resolve(appRoot, '../..');
@@ -77,6 +82,10 @@ assert.equal(sourceDirectoryState.status, 1);
 assert.match(
   sourceDirectoryState.stderr,
   /local setup state may need inspection/u,
+);
+await assert.rejects(
+  lstat(path.join(projectRoot, 'apps', 'bindings')),
+  'a rejected source-directory state root created managed state',
 );
 
 const linkedAncestorParent = await mkdtemp(
@@ -231,11 +240,13 @@ try {
   assert.equal(plan.status, 0, plan.stderr);
   const planReport = JSON.parse(plan.stdout);
   assert.equal(planReport.schema, 'gamecarry.cafops-devbox-plan-report@1');
-  assert.ok(
-    ['no-change', 'changes-require-approval'].includes(planReport.status),
-  );
-  assert.match(planReport.changePlanDigest, /^sha256:[0-9a-f]{64}$/u);
+  assert.equal(planReport.status, 'blocked');
+  assert.equal(planReport.planDecision, 'blocked');
+  assert.equal(planReport.approvalRequired, false);
+  assert.equal(planReport.changePlanDigest, null);
+  assert.deepEqual(planReport.effects, []);
   assert.match(planReport.inspectionDigest, /^sha256:[0-9a-f]{64}$/u);
+  assert.match(planReport.stableStateDigest, /^sha256:[0-9a-f]{64}$/u);
   assert.equal(plan.stdout.includes(projectRoot), false);
   assert.equal(plan.stdout.includes(stateRoot), false);
   assert.deepEqual(await stateEntries(stateRoot), beforePlan);
@@ -261,6 +272,132 @@ try {
 } finally {
   await rm(stateRoot, { force: true, recursive: true });
 }
+
+await withSelectedCafetera(async (cafeteraRoot) => {
+  const proofCandidate = await mkdtemp(
+    path.join(os.tmpdir(), 'gamecarry-cafops-action-store-'),
+  );
+  const proofRoot = await realpath(proofCandidate);
+  const generatedRoot = path.join(proofRoot, 'src-gen');
+  const outputRoot = path.join(proofRoot, 'dist');
+  const tsconfigPath = path.join(proofRoot, 'tsconfig.json');
+  try {
+    await mkdir(generatedRoot);
+    await writeFile(
+      path.join(proofRoot, 'package.json'),
+      '{"private":true,"type":"module"}\n',
+      'utf8',
+    );
+    runChecked('haxe', [
+      '-lib',
+      'genes-ts',
+      '-lib',
+      'hxnodejs',
+      '-cp',
+      path.join(cafeteraRoot, 'src'),
+      '-cp',
+      path.join(cafeteraRoot, 'modules/system/action_evidence/src'),
+      '-cp',
+      path.join(cafeteraRoot, 'modules/system/artifact_store/src'),
+      '-cp',
+      path.join(cafeteraRoot, 'modules/system/effect_policy/src'),
+      '-cp',
+      path.join(cafeteraRoot, 'modules/system/evidence_store/src'),
+      '-cp',
+      projectRoot,
+      '-cp',
+      path.join(projectRoot, 'packages/cloud-auth-hx/src'),
+      '-cp',
+      path.join(projectRoot, 'packages/gamecarry-ops-hx/src'),
+      '-cp',
+      path.join(projectRoot, 'packages/gamecarry-ops-hx/test'),
+      '-cp',
+      path.join(appRoot, 'src'),
+      '-cp',
+      path.join(appRoot, 'test'),
+      '--main',
+      'gamecarry.ops.cli.test.ActionRunStoreMain',
+      '--macro',
+      'nullSafety("caf", Strict)',
+      '--macro',
+      'nullSafety("gamecarry", Strict)',
+      '-js',
+      path.join(generatedRoot, 'index.ts'),
+      '-D',
+      'genes.ts',
+      '-debug',
+    ]);
+    await writeFile(
+      tsconfigPath,
+      `${JSON.stringify(
+        {
+          compilerOptions: {
+            target: 'ES2022',
+            module: 'NodeNext',
+            moduleResolution: 'NodeNext',
+            types: ['node'],
+            typeRoots: [path.join(projectRoot, 'node_modules/@types')],
+            strict: true,
+            declaration: true,
+            sourceMap: true,
+            rootDir: generatedRoot,
+            outDir: outputRoot,
+            verbatimModuleSyntax: true,
+            skipLibCheck: false,
+            noUncheckedIndexedAccess: true,
+            exactOptionalPropertyTypes: true,
+          },
+          include: [path.join(generatedRoot, '**/*.ts')],
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
+    runChecked('pnpm', ['exec', 'tsc', '-p', tsconfigPath]);
+
+    const runRoot = path.join(proofRoot, 'state');
+    await mkdir(runRoot);
+    const proof = spawnSync(
+      process.execPath,
+      [path.join(outputRoot, 'index.js'), runRoot],
+      { cwd: projectRoot, encoding: 'utf8' },
+    );
+    assert.equal(proof.status, 0, `${proof.stdout}\n${proof.stderr}`);
+    assert.deepEqual(JSON.parse(proof.stdout), {
+      claim: 'new-attempt',
+      interruptedRetry: 'recovery-required',
+      terminalRetry: 'already-terminal',
+      eventCount: 1,
+      artifactCount: 1,
+    });
+    const records = await stateEntries(runRoot);
+    assert.ok(records.some((entry) => entry.endsWith('/claim.json')));
+    assert.ok(records.some((entry) => entry.endsWith('/event-00000001.json')));
+    assert.ok(records.some((entry) => entry.endsWith('/terminal.json')));
+    for (const relative of records) {
+      const absolute = path.join(runRoot, relative);
+      const metadata = await lstat(absolute);
+      assert.equal(metadata.isSymbolicLink(), false);
+      if (metadata.isFile()) assert.equal(metadata.nlink, 1);
+    }
+
+    const linkedState = path.join(proofRoot, 'linked-state');
+    const outside = path.join(proofRoot, 'outside');
+    await mkdir(linkedState);
+    await mkdir(outside);
+    await symlink(outside, path.join(linkedState, 'runs'));
+    const linkedProof = spawnSync(
+      process.execPath,
+      [path.join(outputRoot, 'index.js'), linkedState],
+      { cwd: projectRoot, encoding: 'utf8' },
+    );
+    assert.notEqual(linkedProof.status, 0);
+    assert.deepEqual(await stateEntries(outside), []);
+  } finally {
+    await rm(proofRoot, { force: true, recursive: true });
+  }
+});
 
 async function generatedProductSources(root) {
   const files = [];

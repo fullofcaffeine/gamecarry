@@ -19,8 +19,14 @@ import {
 
 await withSelectedCafetera(async (cafeteraRoot) => {
   const baseHaxeArgs = [
+    '-lib',
+    'tink_hxx',
     '-cp',
     path.join(cafeteraRoot, 'src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/cml_authoring/src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/cafops/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
     '-cp',
@@ -32,11 +38,21 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'modules/system/generated_artifact_lineage/src'),
     '-cp',
+    path.join(cafeteraRoot, 'modules/system/action_evidence/src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/artifact_store/src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/effect_policy/src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/evidence_store/src'),
+    '-cp',
     projectRoot,
     '-cp',
     path.join(projectRoot, 'packages/gamecarry-ops-hx/src'),
     '-cp',
     path.join(projectRoot, 'packages/gamecarry-ops-hx/test'),
+    '-cp',
+    path.join(projectRoot, 'packages/cloud-auth-hx/src'),
     '--macro',
     'nullSafety("caf", Strict)',
     '--macro',
@@ -166,6 +182,20 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     generationNegativeFirst,
     'Cold GameCarry Ops generation negative-fixture output changed.',
   );
+  const actionFirst = runMain('gamecarry.ops.test.ActionCompileMain');
+  const actionSecond = runMain('gamecarry.ops.test.ActionCompileMain');
+  assert.equal(
+    actionSecond,
+    actionFirst,
+    'Cold GameCarry Ops action/evidence output changed.',
+  );
+  const actionNegativeFirst = runMain('gamecarry.ops.test.ActionNegativeMain');
+  const actionNegativeSecond = runMain('gamecarry.ops.test.ActionNegativeMain');
+  assert.equal(
+    actionNegativeSecond,
+    actionNegativeFirst,
+    'Cold GameCarry Ops action/evidence negative fixtures changed.',
+  );
   const nativePreview = JSON.parse(
     runMain('gamecarry.ops.test.GenerationPreviewDumpMain'),
   );
@@ -292,6 +322,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     }
   }
   process.stdout.write(
-    `Verified GameCarry Ops CML against Cafetera ${sourceLock.gitRevision}: ${first}; ${negativeFirst}; planning=${planningFirst}; ${planningNegativeFirst}; devbox=${devboxFirst}; ${devboxNegativeFirst}; generation=${generationFirst}; ${generationNegativeFirst}\n`,
+    `Verified GameCarry Ops CML against Cafetera ${sourceLock.gitRevision}: ${first}; ${negativeFirst}; planning=${planningFirst}; ${planningNegativeFirst}; devbox=${devboxFirst}; ${devboxNegativeFirst}; generation=${generationFirst}; ${generationNegativeFirst}; actions=${actionFirst}; ${actionNegativeFirst}\n`,
   );
 });

@@ -1,0 +1,6 @@
+# @install: lix --silent download "gh://github.com/haxetink/tink_hxx#75ef63c78851fcd7c1846d74959cbd4cea0b4ced" into tink_hxx/0.25.1/github/75ef63c78851fcd7c1846d74959cbd4cea0b4ced
+-lib html-entities
+-lib tink_anon
+-lib tink_parse
+-cp ${HAXE_LIBCACHE}/tink_hxx/0.25.1/github/75ef63c78851fcd7c1846d74959cbd4cea0b4ced/src
+-D tink_hxx=0.25.1

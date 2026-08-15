@@ -9,10 +9,104 @@ The files have intentionally separate owners:
 - `apps/` owns product applications, deployables, hostname, and routes;
 - `infra/` supplies GameCarry values to Cafetera's infrastructure and
   operations-intent contracts;
-- `workspace/` supplies the desired development-tool posture;
+- `workspace/` supplies the desired development-tool posture and the concrete
+  GameCarry values for Cafetera's reusable Cafops tool-intent schema;
 - `policies/` names product policy refs but grants no effect; and
 - `modules/` selects schema handlers from the exact locked Cafetera source.
 
 This workspace describes intent only. It cannot inspect a machine, resolve a
 secret, execute a command, approve an effect, claim deployment or health, or
 mint an observation or receipt.
+
+## CML authoring
+
+GameCarry uses Cafetera's hosted CML-HX frontend. A class opts in to inline
+markup, then it composes schema-owned tags:
+
+```haxe
+final owner = source(
+  "GameCarry application topology",
+  "caf://project/gamecarry/source/caf/apps/GameCarryApps.hx",
+);
+
+return
+  <gameCarrySystem
+    id={id("caf:gamecarry:system:main")}
+    title="GameCarry"
+    owner={owner}
+    scope={projectScope()}
+    provenance={provenance(owner)}
+    publicOriginId={id("caf:gamecarry:origin:public")}
+    publicHostname="gamecarry.f12.co">
+    <application
+      id={id("caf:gamecarry:app:web-landing")}
+      sourceRef={id("caf:gamecarry:source:web-landing")}
+      kind={ApplicationKind.StaticWeb}
+      buildTaskRef={id("caf:gamecarry:task:web-landing-build")}
+      artifactRole={ArtifactRole.StaticSiteRelease}
+      deployableRef={id("caf:gamecarry:deployable:web-landing")} />
+    <route
+      path="/"
+      targetDeployableRef={id(
+        "caf:gamecarry:deployable:web-landing",
+      )} />
+    <route
+      path="/download"
+      targetDeployableRef={id(
+        "caf:gamecarry:deployable:web-landing",
+      )} />
+    <authorityBoundary>
+      Authored product topology and route intent only; no runtime status or
+      receipt truth.
+    </authorityBoundary>
+  </gameCarrySystem>;
+```
+
+The tags are a readable authoring layer. They do not define a second data model.
+Each tag returns a closed Haxe type. The module lowerer then uses the normal
+schema validator and canonical CML compiler.
+
+The test suite compares this markup with an independently written typed
+reference. Both forms must produce identical canonical CML bytes. This check
+prevents an authoring helper from changing product meaning.
+
+Inline markup must not contain commands, executable paths, process arguments,
+working directories, process IDs, tool output, observed status, or secrets.
+Those values belong to a trusted native binding or to runtime evidence.
+
+`workspace/GameCarryCafopsToolset.hx` applies the same rule to development
+tools. It names the reviewed Node, pnpm, Lix, Haxe, Git, and Beads selections.
+The generic tags and validation remain owned by Cafetera. The exact versions,
+lock references, effect, and target policy remain owned by GameCarry.
+
+## CML-first workflow boundary
+
+Stable workflow meaning should start in Test Strategy CML. This includes lane
+identity, dependencies, selections, expected effects, and expected evidence.
+AgentSpec can tell an agent to use that workflow, but it does not own the test
+topology.
+
+The current root `pnpm ci:verify` command is still a native bootstrap entry. A
+follow-up must describe its stable lane topology with Cafetera's Test Strategy
+CML and prove parity before making the native wrapper thinner. The command,
+process, exit status, and logs remain native facts. They do not become authored
+CML or graph truth.
+
+Compiled CML and admitted evidence feed rebuildable graph, headless, search, and
+VFS views. These views provide scope, navigation, and explanation. They do not
+approve effects, run commands, or prove success.
+
+## Cafops extraction boundary
+
+GameCarry is the production proving ground for Cafops. Reusable operations
+behavior must remain easy to move into Cafetera.
+
+Cafops owns reusable operation schemas, ordered preview rules, planners, backend
+seams, effect contracts, evidence, receipts, validators, and conformance
+fixtures. GameCarry owns only its product composition. This includes application
+IDs, routes, its public domain, deployable choices, policy, environment
+bindings, and operator decisions.
+
+Do not add a generic Cafops contract under a `gamecarry.*` name. A temporary
+local proof must have a clear extraction seam. Move the proven neutral contract
+to Cafetera through its own Bead, worktree, and reviewed pull request.

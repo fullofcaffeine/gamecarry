@@ -19,6 +19,12 @@ authored CML surface owns only two product-specific schemas:
 - `gamecarry.ops.profile@1` selects declarations implemented by Cafetera's
   infra-profile, operations-intent, tool-plan, graph, and headless modules.
 
+It also consumes Cafetera's product-neutral `caf.cafops.toolset-intent@1`
+schema. GameCarry supplies its concrete tool, selection, artifact, target,
+effect, and evidence references through inline CML-HX. Cafetera owns the closed
+vocabulary and projections. Native installed state and the exact lock-derived
+planning artifact remain separate owners.
+
 Its runtime planning surface adds four product-local schemas that exercise a
 candidate reusable seam without pretending it is already a Cafetera framework:
 
@@ -33,10 +39,30 @@ candidate reusable seam without pretending it is already a Cafetera framework:
   and validity window.
 
 That approval is a pure structural candidate, not proof of identity or
-permission. A future trusted action host must authenticate the actor, admit the
-approval through policy, and bind the resulting authority to the attempted Caf
-`Action`. This package deliberately cannot turn a matching string into
-permission to mutate a machine.
+permission. GCOPS-6 now admits it through a separate security path:
+
+```text
+verified login session
+  -> product permission
+  -> exact plan-bound approval
+  -> bounded Caf Action
+  -> target-scoped Caf effect policy
+```
+
+For example, an operator can approve one exact static-release plan for one exact
+server. Cafops rejects the request if the session expired, the actor changed,
+the plan changed, or the effect list changed. The same rejection occurs when a
+native adapter is available but policy did not permit its effect.
+
+An admitted `BoundedAttemptPlan` is permission to start one bounded attempt. It
+is not proof that an adapter ran or that the server changed. The plan has no
+command, path, environment, provider ID, credential, or open metadata object.
+
+The evidence validator then requires the same action, actor identity, effects,
+plan digest, approval digest, artifacts, and terminal output. It uses Cafetera's
+generic event, artifact, effect-receipt, receipt, replay, and canonical bundle
+contracts. A deterministic guard rejects obvious credentials and machine-local
+paths before any event or artifact can enter durable storage.
 
 The desired-state schema calls the reviewed thing a `subjectRef`. A static-site
 deployment supplies its deployable ID; devbox convergence supplies the exact Caf
@@ -70,10 +96,16 @@ devbox profile:
 change meanings: acquire a portable tool, reconcile a workspace-managed tool, or
 ask the operator to satisfy a system prerequisite. It contains no command, path,
 package-manager invocation, or secret. A matching inspection binds the desired
-toolset digest into the existing target observation; a mismatch feeds the same
-approval-shaped `ChangePlanner` used by deployment. A `sourceDigest` means the
+toolset digest into the existing target observation. It also produces a stable
+state digest that excludes evidence timestamps. A `sourceDigest` means the
 observation cites admitted source evidence; a matching version string without
 that evidence is not convergence.
+
+Version 1 uses one `sourceDigest` field for several identity meanings. It is
+therefore evidence only. Any version-1 difference produces `Blocked`, not an
+apply plan or approval request. A later version-2 schema must name exact
+selection, artifact, installed-tree, entrypoint, and provenance identities
+before `Apply` becomes available.
 
 The generated Ansible artifact is forcibly `check_mode`/`diff` preview-only in
 this slice. It cannot become the apply backend by changing a command-line flag.
@@ -82,12 +114,13 @@ staging, native nginx validation, publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes eight authored declarations:
+`caf/Workspace.hx` composes nine authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera infrastructure profile;
-- Cafetera build, deploy, health-check, and rollback intents; and
-- one Cafetera devbox profile.
+- Cafetera build, deploy, health-check, and rollback intents;
+- one Cafetera devbox profile; and
+- one Cafetera Cafops toolset-intent declaration with GameCarry values.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates
@@ -100,6 +133,13 @@ round-trips untrusted wire data, and runs a systematic property-mutation matrix.
 Those mutations prove that stale evidence, forged artifacts, target drift,
 changed workspace or implementation input, changed artifact or effects, and
 expired or mismatched approval all fail closed.
+
+The action fixture authenticates a typed operator, applies the product
+permission rule, admits one exact approval, and lowers it to a Caf `Action`. It
+also creates and replays one canonical terminal evidence bundle. Negative
+fixtures cover expired sessions, changed actors, unknown effects, stale approval
+input, mismatched events and receipts, missing lineage, and unsafe durable text.
+The fixture proves that adapter availability never grants permission.
 
 It also creates desired devbox tools and matching/mismatching evidence fixtures
 twice, round-trips both untrusted wire shapes, proves fully admitted matching

@@ -70,7 +70,7 @@ class PlanningTestSupport {
 	}
 
 	public static function devboxEffect(target:ScopeRef):EffectRef {
-		return {id: effectId("caf.effect.gamecarry.devbox.mutate"), target: target};
+		return {id: effectId("caf.effect.gamecarry.devbox.managed-toolset.publish"), target: target};
 	}
 
 	public static function targetA():ScopeRef {

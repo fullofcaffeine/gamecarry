@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "57bee5c62005fce09ab3df7317faa6e78802426d",
+  "cafeteraRevision": "6724683accc74eaf6a64f82cc62f540685e18b6d",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -103,6 +103,24 @@
       "consumerDisposition": "Reuse intent schemas. Tool installation, process state, and workstation mutation are absent and stay native/product-local."
     },
     {
+      "id": "cml-inline-authoring",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cml_authoring/src/caf/system/cml_authoring/CmlInlineMarkup.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/CmlInlineMarkupFrontendTest.hx",
+        "tests/unit/caf/tests/CliSurfaceHxxTest.hx"
+      ],
+      "docRefs": [
+        "modules/system/cml_authoring/README.md",
+        "docs/architecture/cml-authoring-contribution-contract.md",
+        "docs/architecture/hxx-authoring.md"
+      ],
+      "consumerDisposition": "Reuse the bounded class opt-in and schema-owned tag lowering. A CML host compiled by Genes must add @:jsx_no_inline_markup so React and CML cannot claim the same Haxe markup. Do not create a global tag registry or let markup claim runtime facts."
+    },
+    {
       "id": "generated-artifact-lineage",
       "implementationStatus": "implemented",
       "documentationStatus": "mismatched-spec-only-posture",
@@ -116,6 +134,40 @@
         "docs/architecture/generated-artifact-lineage-v0.md"
       ],
       "consumerDisposition": "Reuse the implemented schema and codec. The selected documentation's spec-only wording is stale."
+    },
+    {
+      "id": "cafops-authority-admission",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cafops/src/caf/system/cafops/CafopsAuthorityPlanner.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsToolIdentity.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/CafopsAuthorityModuleTest.hx"
+      ],
+      "docRefs": [
+        "modules/system/cafops/README.md"
+      ],
+      "consumerDisposition": "Reuse the pure exact-identity comparison when GameCarry has version 2 tool identities. Action admission, approvals, native execution, receipts, and convergence remain separate follow-up owners."
+    },
+    {
+      "id": "cafops-cml-tool-intent",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cafops/src/caf/system/cafops/CafopsToolsetIntentSchema.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsToolsetIntentHxxAuthoring.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/CafopsIntentCmlTest.hx",
+        "tests/unit/caf/tests/CafopsIntentGraphIdentityTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/cafops-cml-authority-flow.md",
+        "modules/system/cafops/README.md"
+      ],
+      "consumerDisposition": "Reuse the closed CML-HX toolset-intent schema for stable desired tool authority. Keep GameCarry topology, versions, paths, commands, observations, policy, and outcomes in their existing product or native owners."
     },
     {
       "id": "native-operations-execution",
