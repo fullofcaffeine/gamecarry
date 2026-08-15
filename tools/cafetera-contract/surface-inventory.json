@@ -200,6 +200,26 @@
       "consumerDisposition": "Reuse Caf plan admission. Keep GameCarry adapters, operator policy, native observations, approvals, and outcome validation under gamecarry.ops until their generic contracts are proven."
     },
     {
+      "id": "test-strategy-cml",
+      "implementationStatus": "implemented",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyGraphProjector.hx",
+        "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyMarkupAuthoring.hx",
+        "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategySchema.hx",
+        "src/caf/test/TestArtifactContracts.hx",
+        "src/caf/test/TestResolveService.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/TestArtifactContractsTest.hx",
+        "tests/unit/caf/tests/TestStrategySurfaceTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/caf-cli-compile-test-v0.md"
+      ],
+      "consumerDisposition": "Reuse the inline CML-HX lane schema, deterministic dependency plan, and graph projection for GameCarry verification intent. Keep package-manager argv, process state, output, and pass or fail evidence in the native runner boundary."
+    },
+    {
       "id": "release-ota-store-intents",
       "implementationStatus": "docs-only",
       "documentationStatus": "deferred",

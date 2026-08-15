@@ -48,6 +48,35 @@ reviewed Haxe/CML intent
 The graph or status screen is a rebuildable explanation of this evidence. It
 cannot approve, execute, or prove an operation.
 
+## CML-first verification workflows
+
+Stable workflow meaning starts in CML when Cafetera has a closed schema for it.
+GameCarry now describes its full local verification gate with Cafetera's Test
+Strategy CML. The declarations own:
+
+- 20 stable leaf-lane identities;
+- their dependency order;
+- semantic selections such as `pnpm:@gamecarry/contracts-hx:test`;
+- bounded effect ceilings; and
+- one aggregate `caf:test-lane:gamecarry:ci-verify` gate.
+
+This is CML-first, not CML-only. The current `pnpm ci:verify` script still owns
+the native bootstrap path. A bounded compatibility check proves that the script
+selects the same lanes in the same order. The CML resolver produces a
+deterministic dependency-first plan, but every current adapter is marked
+unsupported. Therefore, the plan cannot start a process or claim a result.
+
+A future action-backed runner will bind each lane selection to exact native
+facts. These facts include the executable path, arguments, working directory,
+environment, process lifecycle, output, exit status, and evidence. The runner
+must admit the declared effect ceiling before it starts an effect.
+
+AgentSpec can instruct an agent to use the aggregate gate. It must reference the
+CML identity instead of copying the lane list. Compiled CML and admitted
+evidence can also feed graph, headless, search, and VFS views. Those views help
+an agent find and understand the workflow. They do not become execution,
+approval, or result authority.
+
 ### What admission means
 
 Suppose an operator wants to publish release `A` to server `B`. A login alone
@@ -110,8 +139,10 @@ bounded host work such as:
 - switching the active release atomically; and
 - reloading nginx only after its native configuration check succeeds.
 
-The authored CML contains no `command`, `shell`, `argv`, SSH user, host path, or
-inventory bag. The adapter owns fixed native commands and machine-local
+The authored infrastructure and operations CML contains no `command`, `shell`,
+`argv`, SSH user, host path, or inventory bag. Test Strategy CML can name a
+closed runner command label such as `pnpm`, but that label is not arbitrary
+shell authority. The adapter owns fixed native commands and machine-local
 bindings. Its generated playbook digest, inventory-binding digest, output, and
 exit status become redacted evidence.
 
@@ -188,6 +219,7 @@ Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
 | Capability                                                         | Current state                                       |
 | ------------------------------------------------------------------ | --------------------------------------------------- |
 | GameCarry topology and operations CML                              | Implemented and deterministically validated         |
+| Test Strategy CML for the local `ci:verify` topology               | Implemented as a descriptive, non-executing plan    |
 | Desired state, target observation, and change planning             | Implemented as pure product-local Haxe              |
 | Immutable toolset plan bundle and candidate Caf Action             | Implemented in Caf and proved by GameCarry CML      |
 | Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission |

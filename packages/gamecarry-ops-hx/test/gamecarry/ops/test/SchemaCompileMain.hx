@@ -21,6 +21,9 @@ import caf.system.ops_intent.OpsIntentHeadlessProjection;
 import caf.system.ops_intent.OpsIntentModule;
 import caf.system.tool_plan.ToolPlanHeadlessProjection;
 import caf.system.tool_plan.ToolPlanModule;
+import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
+import caf.system.test_strategy.TestStrategyModule;
+import caf.workflows.GameCarryVerification;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
 import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
@@ -37,8 +40,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 9) {
-			throw "expected nine compiled declarations";
+		if (artifact.document.declarations.length != 30) {
+			throw "expected nine product declarations and twenty-one verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -97,11 +100,18 @@ class SchemaCompileMain {
 			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(InfraProfileModule.manifest()), projector: InfraProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(OpsIntentModule.manifest()), projector: OpsIntentModule.projectorContributions()[0].projector},
-			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector}
+			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(TestStrategyModule.manifest()), projector: TestStrategyModule.projectorContributions()[0].projector}
 		]) {
 			case Ok(value): value;
 			case Err(diagnostics): throw "graph projection failed: " + diagnostics.map(item -> item.code.toString()).join(",");
 		};
+		for (lane in GameCarryVerification.lanes()) {
+			final expectedNode = laneNodeId(lane.lane).toString();
+			if (!hasNode(graph.snapshot.nodes, expectedNode)) {
+				throw "verification lane is missing from the derived graph: " + lane.lane.toString();
+			}
+		}
 		final project = cafId("caf:gamecarry:project:main");
 		final client = cafId("caf:gamecarry:client:cafops-headless");
 		final infraHeadless = headlessDigest(InfraProfileHeadlessProjection.build(project, client, artifact), "infra");
@@ -123,6 +133,15 @@ class SchemaCompileMain {
 			case Ok(json): json;
 			case Err(diagnostics): throw "summary encoding failed: " + diagnostics.length;
 		});
+	}
+
+	static function hasNode(nodes:Array<caf.graph.GraphNode>, expected:String):Bool {
+		for (node in nodes) {
+			if (node.id.toString() == expected) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static function decodeSystem(declaration:CompiledDeclaration):gamecarry.ops.cml.GameCarrySystem {

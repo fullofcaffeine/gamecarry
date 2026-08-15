@@ -7,12 +7,60 @@ directory left by a previous developer.
 
 ## One local command
 
-Run the same main verification contract used by GitHub Actions:
+Run the main local verification contract:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm ci:verify
 ```
+
+Private-repository GitHub jobs are not acceptance evidence for this project. Run
+the complete contract locally and record the exact command and result.
+
+## Where the workflow meaning lives
+
+[`caf/workflows/GameCarryVerification.hx`](../caf/workflows/GameCarryVerification.hx)
+describes the stable verification topology with Cafetera's Test Strategy CML. It
+contains 20 leaf lanes and one aggregate `ci:verify` gate. Each lane has a
+stable identity, one dependency, one semantic selection, and a bounded effect
+ceiling.
+
+For example, the CML says that the formatting lane follows the secret scan. It
+also says that the formatting lane can read files, start a bounded test-runner
+process, and publish evidence:
+
+```haxe
+return
+  <testLane
+    lane="caf:test-lane:gamecarry:format-check"
+    command="pnpm"
+    hxml="format:check">
+    <dependencyLaneRef>
+      caf:test-lane:gamecarry:test-secrets
+    </dependencyLaneRef>
+    <selection>pnpm:root:format:check</selection>
+    <expectedEffect>caf.effect.process.spawn</expectedEffect>
+    <expectedEffect>caf.effect.fs.read</expectedEffect>
+    <expectedEffect>caf.effect.artifact.write</expectedEffect>
+  </testLane>;
+```
+
+The `command` and `hxml` fields are closed Test Strategy labels. They are not a
+shell script or permission to run a process. The future native runner will own
+the exact executable path, arguments, working directory, environment, process
+lifecycle, output, and exit status.
+
+The root `package.json` remains a compatibility launcher. A bounded parity check
+proves that its current `&&` chains select the same 20 lanes in the same order.
+The check rejects an unknown native command instead of guessing its meaning.
+This bridge can be removed after an action-backed Caf runner executes the CML
+plan directly.
+
+The compiled CML can produce a dependency-first plan and a rebuildable graph.
+Neither projection runs a check or proves that it passed. AgentSpec can direct
+an agent to the aggregate CML gate, but it must not copy or redefine the lane
+topology. Search, VFS, headless, and graph views remain derived navigation over
+the same declarations and admitted evidence.
 
 `ci:verify` performs these gates:
 

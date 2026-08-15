@@ -6,6 +6,7 @@ import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.ops_intent.OpsIntentSchema;
 import caf.system.tool_plan.ToolPlanSchema;
+import caf.system.test_strategy.TestStrategySchema.testLane;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
 
@@ -27,7 +28,8 @@ class CafeteraSources {
 			OpsIntentSchema.deployIntentHandler(),
 			OpsIntentSchema.healthCheckIntentHandler(),
 			OpsIntentSchema.rollbackIntentHandler(),
-			ToolPlanSchema.devboxProfileHandler()
+			ToolPlanSchema.devboxProfileHandler(),
+			testLane()
 		];
 	}
 }

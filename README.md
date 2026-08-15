@@ -116,10 +116,17 @@ Before proposing a change, run the same clean-build contract used by hosted CI:
 pnpm ci:verify
 ```
 
-It validates the frozen lock/toolchain, regenerates all Haxe output twice,
-compares deterministic file hashes, runs contract and CLI tests, scans for
-secrets, checks formatting, and audits production dependencies. The exact gates
-and their safe cleanup scope are documented in [docs/CI.md](docs/CI.md).
+The stable verification topology is authored in
+[`caf/workflows/GameCarryVerification.hx`](caf/workflows/GameCarryVerification.hx)
+with Cafetera's Test Strategy CML. It names each lane, its dependency, its
+selection, and its bounded effect ceiling. `pnpm ci:verify` remains the native
+compatibility entrypoint while GameCarry develops an action-backed Caf runner.
+
+The current entrypoint validates the frozen lock and toolchain, regenerates all
+Haxe output twice, compares deterministic file hashes, runs contract and CLI
+tests, scans for secrets, checks formatting, and audits production dependencies.
+The exact gates, authority split, and safe cleanup scope are documented in
+[docs/CI.md](docs/CI.md).
 
 Genes is pinned to the authoritative merge of
 [PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136). That release

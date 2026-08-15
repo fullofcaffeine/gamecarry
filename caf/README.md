@@ -70,9 +70,13 @@ The test suite compares this markup with an independently written typed
 reference. Both forms must produce identical canonical CML bytes. This check
 prevents an authoring helper from changing product meaning.
 
-Inline markup must not contain commands, executable paths, process arguments,
-working directories, process IDs, tool output, observed status, or secrets.
-Those values belong to a trusted native binding or to runtime evidence.
+Infrastructure and operations markup must not contain commands, executable
+paths, process arguments, working directories, process IDs, tool output,
+observed status, or secrets. Cafetera's closed Test Strategy schema can name a
+runner command label such as `pnpm`. That label is not an arbitrary command and
+does not contain the executable path, arguments, working directory, process
+state, output, or result. Those facts belong to a trusted native binding or to
+runtime evidence.
 
 `workspace/GameCarryCafopsToolset.hx` applies the same rule to development
 tools. It names the reviewed Node, pnpm, Lix, Haxe, Git, and Beads selections.
@@ -86,11 +90,17 @@ identity, dependencies, selections, expected effects, and expected evidence.
 AgentSpec can tell an agent to use that workflow, but it does not own the test
 topology.
 
-The current root `pnpm ci:verify` command is still a native bootstrap entry. A
-follow-up must describe its stable lane topology with Cafetera's Test Strategy
-CML and prove parity before making the native wrapper thinner. The command,
-process, exit status, and logs remain native facts. They do not become authored
-CML or graph truth.
+`workflows/GameCarryVerification.hx` now describes the current `pnpm ci:verify`
+topology with Cafetera's Test Strategy CML. It defines 20 ordered leaf lanes and
+one aggregate gate. A fail-closed parity check proves that the native package
+scripts still select the same lanes in the same order.
+
+The CML compiler and resolver can create a deterministic dependency-first plan,
+but the declared adapter is intentionally unsupported. The root pnpm command is
+still the native bootstrap entry. Its executable path, arguments, working
+directory, process state, exit status, and logs remain native facts. They do not
+become authored CML or graph truth. A later action-backed runner can replace
+this compatibility bridge without changing the authored lane identities.
 
 Compiled CML and admitted evidence feed rebuildable graph, headless, search, and
 VFS views. These views provide scope, navigation, and explanation. They do not

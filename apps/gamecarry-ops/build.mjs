@@ -92,6 +92,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'modules/system/tool_plan/src'),
     '-cp',
+    path.join(cafeteraRoot, 'modules/system/test_strategy/src'),
+    '-cp',
     projectRoot,
     '-cp',
     path.join(projectRoot, 'packages/gamecarry-ops-hx/src'),
