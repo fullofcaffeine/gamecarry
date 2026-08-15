@@ -1,5 +1,6 @@
 package caf.workspace;
 
+import caf.system.cafops.CafopsPlanContract;
 import caf.system.cafops.CafopsToolsetIntent;
 import caf.system.cafops.CafopsToolsetIntentHxxAuthoring.*;
 import caf.system.cafops.CafopsToolsetIntentMarkup;
@@ -30,7 +31,7 @@ class GameCarryCafopsToolset {
 			<tool id="caf:gamecarry:tool-family:haxe-4-3-7" authority="managed-release" selectionRef="caf:gamecarry:tool-selection:haxe:toolchain-lock" artifactRef="caf:gamecarry:artifact:haxe:toolchain-lock" />
 			<tool id="caf:gamecarry:tool-family:git" authority="trusted-system" selectionRef="caf:gamecarry:tool-policy:git:trusted-system" />
 			<tool id="caf:gamecarry:tool-family:beads-1-1-0-c3e600c94" authority="trusted-system" selectionRef="caf:gamecarry:tool-policy:beads:reviewed-wrapper" />
-			<managedReleaseEffect id="caf.effect.gamecarry.devbox.managed-toolset.publish" />
+			<managedReleaseEffect id={CafopsPlanContract.ManagedReleaseEffectId} />
 			<evidenceExpectationRef>caf:gamecarry:evidence-expectation:devbox-target-observation</evidenceExpectationRef>
 			<evidenceExpectationRef>caf:gamecarry:evidence-expectation:devbox-terminal-receipt</evidenceExpectationRef>
 			<nonGoal>No command, path, installed version, process output, provider state, or secret value.</nonGoal>

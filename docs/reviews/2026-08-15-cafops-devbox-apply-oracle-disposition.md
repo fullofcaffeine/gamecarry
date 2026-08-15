@@ -13,10 +13,13 @@ branch base. The Oracle inspected this exact GameCarry commit.
 
 The Oracle also inspected Cafetera commit
 `3b8cbe25c20e9be7853559b8c5b3e354cfa1b0e0`. GameCarry now pins the later
-reviewed Cafetera merge commit `6724683accc74eaf6a64f82cc62f540685e18b6d` and
-tree `2534fe91acafb810032bcd7f28430106cf1a0126`. This selection includes the
-exact authority planner, CML-HX tool intent, and the Caf/Genes markup-owner
-diagnostic proved by the GameCarry consumer.
+reviewed Cafetera merge commit `61433c4f8822177262197d79b1cb00df65048d2d` and
+tree `4c0d3a7f4a74d983de45652996672ac17ad5d5ea`.
+
+This Caf selection includes the generic tool intent, exact authority planner,
+immutable plan bundle, and candidate Action. Caf also owns the reusable
+`caf.effect.toolset.publish` effect. GameCarry still owns the tool selections,
+target, operator policy, approval window, native adapter, and outcome.
 
 This Cafetera mismatch does not invalidate the product-local plan. However,
 GameCarry must validate every reused Caf contract against its pinned revision.

@@ -16,9 +16,10 @@ records the live status of the later apply work.
   the active release.
 - **Pulumi is optional.** Add it only when Cafops must provision a host or
   manage provider resources such as DNS, certificates, or object storage.
-- **Cafops remains the product authority.** It owns GameCarry's typed plans,
-  operations lowering, effect limits, evidence requirements, and validated
-  product outcomes. It reuses Cafetera's generic action and receipt contracts.
+- **Caf owns the reusable planning contract.** It builds one immutable bundle
+  and one candidate Action from compiled CML and fresh observations.
+- **GameCarry remains the product authority.** It selects the tools, target,
+  components, operator policy, approval window, adapters, and product outcome.
 - **Identity is verified before admission.** A reviewed authentication provider
   establishes the operator identity. The action host then admits that identity
   and an approval for one exact attempt.
@@ -85,16 +86,17 @@ does not mean that no effect occurred.
 
 ## What each layer owns
 
-| Layer                           | Owns                                                                                                                      | Must not claim                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Product CML                     | Apps, relationships, intended origin and routes, requirements, and policy references                                      | Live server/provider state, credentials, or successful execution                  |
-| Cafetera protocol               | Generic `Action`, `Artifact`, `Receipt`, canonical encoding, and lineage contracts                                        | GameCarry topology, product policy, credentials, or native execution              |
-| Pure Cafops core                | GameCarry schemas, desired/observed diff, operations lowering, effect ceiling, backend inputs, and product evidence rules | Filesystem, process, network, provider, or secret authority                       |
-| Authentication provider/adapter | Credential verification and the resulting operator identity                                                               | Approval, effect permission, or execution                                         |
-| Action host                     | Admission of verified identity and an exact approval, plus idempotency and lifecycle orchestration                        | Identity based only on a claimed actor, an effect outside the plan, or success    |
-| Ansible/Pulumi adapter          | One bounded native attempt using exact generated inputs                                                                   | Permission, broader desired state, independent health, or a Caf receipt by itself |
-| Native observer                 | File digests, nginx checks, HTTP/DNS/TLS observations, freshness, and provenance                                          | That an attempted change caused every observed fact                               |
-| Product receipt validator       | A GameCarry outcome supported by exact generic action, effect, artifact, receipt, and observation evidence                | Facts outside the cited evidence scope                                            |
+| Layer                           | Owns                                                                                                                        | Must not claim                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Product CML                     | Apps, relationships, intended origin and routes, requirements, and policy references                                        | Live server/provider state, credentials, or successful execution                  |
+| Cafetera protocol               | Generic `Action`, `Artifact`, `Receipt`, canonical encoding, and lineage contracts                                          | GameCarry topology, product policy, credentials, or native execution              |
+| Caf Cafops module               | Generic tool intent, desired/observed comparison, immutable plan bundle, candidate Action, and exact toolset effect ceiling | Product policy, approval, execution, receipts, or convergence                     |
+| Pure GameCarry Ops core         | Product selections, component bindings, approval policy, backend inputs, and product evidence rules                         | Filesystem, process, network, provider, or secret authority                       |
+| Authentication provider/adapter | Credential verification and the resulting operator identity                                                                 | Approval, effect permission, or execution                                         |
+| Action host                     | Admission of verified identity and an exact approval, plus idempotency and lifecycle orchestration                          | Identity based only on a claimed actor, an effect outside the plan, or success    |
+| Ansible/Pulumi adapter          | One bounded native attempt using exact generated inputs                                                                     | Permission, broader desired state, independent health, or a Caf receipt by itself |
+| Native observer                 | File digests, nginx checks, HTTP/DNS/TLS observations, freshness, and provenance                                            | That an attempted change caused every observed fact                               |
+| Product receipt validator       | A GameCarry outcome supported by exact generic action, effect, artifact, receipt, and observation evidence                  | Facts outside the cited evidence scope                                            |
 
 ## Ansible: first host backend
 
@@ -187,6 +189,7 @@ Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
 | ------------------------------------------------------------------ | --------------------------------------------------- |
 | GameCarry topology and operations CML                              | Implemented and deterministically validated         |
 | Desired state, target observation, and change planning             | Implemented as pure product-local Haxe              |
+| Immutable toolset plan bundle and candidate Caf Action             | Implemented in Caf and proved by GameCarry CML      |
 | Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission |
 | Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates             |
 | Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                       |
@@ -229,10 +232,17 @@ Cafetera operations module requires stronger proof. It needs:
 - a mechanical move that leaves a smaller GameCarry wrapper; and
 - acceptance of the authority boundary by the Cafetera owner.
 
-Likely extraction candidates include:
+The Caf contribution now owns these proven generic contracts:
+
+- `caf.cafops.toolset-intent@1`;
+- `caf.cafops.plan-bundle@1`;
+- `caf.action.cafops.apply-toolset@1`; and
+- `caf.effect.toolset.publish`.
+
+Later extraction candidates include:
 
 - generic desired-state, observation, and change-plan relationships;
-- plan/target/effect-bound approval and action-attempt contracts;
+- plan/target/effect-bound approval and admitted attempt contracts;
 - backend capability and effect-ceiling vocabulary;
 - deterministic generated-artifact and lineage helpers;
 - generic evidence, receipt, idempotency, recovery, and outcome validators; and

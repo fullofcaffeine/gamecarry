@@ -61,9 +61,14 @@ There is deliberately no `dev apply` command yet. GCOPS-6 supplies the security
 and evidence foundation for that future command, but it does not supply a host
 adapter.
 
-The future command will use the exact
-`caf.effect.gamecarry.devbox.managed-toolset.publish` effect. The earlier broad
-`caf.effect.gamecarry.devbox.mutate` effect is not part of the new apply path.
+The future command will use the exact `caf.effect.toolset.publish` effect owned
+by Caf. The earlier broad `caf.effect.gamecarry.devbox.mutate` effect is not
+part of the new apply path.
+
+Caf also owns the immutable `caf.cafops.plan-bundle@1` record. GameCarry fills
+that record with its compiled CML, observations, locks, and generated artifact
+digests. The record is a reviewable plan. It is not permission to change the
+workstation, and it is not proof that a change occurred.
 
 The pure core now admits an authenticated operator, a product permission, and
 one exact approval. It then creates a bounded Caf `Action` and applies

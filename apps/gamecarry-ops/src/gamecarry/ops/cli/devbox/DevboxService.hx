@@ -7,6 +7,7 @@ import caf.protocol.EffectId;
 import caf.protocol.EffectRef;
 import caf.protocol.Outcome;
 import caf.schema.SchemaRegistry;
+import caf.system.cafops.CafopsPlanContract;
 import gamecarry.ops.cli.BuildProvenance;
 import gamecarry.ops.cli.devbox.DevboxTargetBinding.DevboxBinding;
 import gamecarry.ops.cli.devbox.DevboxTargetBinding.DevboxBindingResult;
@@ -84,7 +85,7 @@ class DevboxService {
 
 	static function devboxEffect(target:caf.protocol.ScopeRef):EffectRef {
 		return {
-			id: switch EffectId.create("caf.effect.gamecarry.devbox.managed-toolset.publish") {
+			id: switch EffectId.create(CafopsPlanContract.ManagedReleaseEffectId) {
 				case Ok(value): value;
 				case Err(_): throw "GameCarry devbox effect ID is invalid";
 			},

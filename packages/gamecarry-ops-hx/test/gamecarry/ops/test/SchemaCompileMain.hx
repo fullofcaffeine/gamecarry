@@ -15,6 +15,7 @@ import caf.system.infra_profile.InfraProfileHeadlessProjection;
 import caf.system.infra_profile.InfraProfileModule;
 import caf.system.cafops.CafopsIntentHeadlessProjection;
 import caf.system.cafops.CafopsModule;
+import caf.system.cafops.CafopsPlanContract;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.ops_intent.OpsIntentHeadlessProjection;
 import caf.system.ops_intent.OpsIntentModule;
@@ -88,7 +89,7 @@ class SchemaCompileMain {
 			case null: "";
 			case value: value.toString();
 		};
-		if (toolset.tools.length != 6 || managedReleaseEffect != "caf.effect.gamecarry.devbox.managed-toolset.publish") {
+		if (toolset.tools.length != 6 || managedReleaseEffect != CafopsPlanContract.ManagedReleaseEffectId) {
 			throw "Cafops toolset does not select the intended GameCarry tool authority";
 		}
 

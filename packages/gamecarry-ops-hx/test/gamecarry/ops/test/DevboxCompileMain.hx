@@ -1,22 +1,35 @@
 package gamecarry.ops.test;
 
+import caf.Workspace;
+import caf.modules.CafeteraSources;
 import caf.protocol.CafId;
 import caf.protocol.Digest;
 import caf.protocol.EffectRef;
 import caf.protocol.Outcome;
 import caf.protocol.Rfc3339Timestamp;
+import caf.protocol.SchemaId;
+import caf.protocol.SchemaRef;
 import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
+import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
 import caf.system.cafops.CafopsAuthorityDecision;
 import caf.system.cafops.CafopsAuthorityEvaluation;
 import caf.system.cafops.CafopsAuthorityPlanner;
 import caf.system.cafops.CafopsDesiredToolset;
 import caf.system.cafops.CafopsObservedTool;
+import caf.system.cafops.CafopsPlanActionContract;
+import caf.system.cafops.CafopsPlanBundleArtifact;
+import caf.system.cafops.CafopsPlanBundleBuilder;
+import caf.system.cafops.CafopsPlanBundleRequest;
+import caf.system.cafops.CafopsPlanComponentRef;
+import caf.system.cafops.CafopsPlanComponentRole;
+import caf.system.cafops.CafopsPlanContract;
 import caf.system.cafops.CafopsToolIdentity;
 import caf.system.cafops.CafopsToolIntent;
 import caf.system.cafops.CafopsToolsetObservation;
 import caf.workspace.GameCarryCafopsToolset;
+import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 import gamecarry.ops.devbox.DevboxConvergencePlanner;
 import gamecarry.ops.devbox.DevboxConvergenceSchema;
 import gamecarry.ops.devbox.DevboxPlanDecision;
@@ -32,6 +45,7 @@ import gamecarry.ops.test.DevboxTestSupport.toolset;
 import gamecarry.ops.test.PlanningTestSupport.devboxEffect;
 import gamecarry.ops.test.PlanningTestSupport.digest;
 import gamecarry.ops.test.PlanningTestSupport.id;
+import gamecarry.ops.test.PlanningTestSupport.provenance;
 import gamecarry.ops.test.PlanningTestSupport.targetA;
 import gamecarry.ops.test.PlanningTestSupport.timestamp;
 
@@ -98,12 +112,41 @@ class DevboxCompileMain {
 			"exact managed apply");
 		if (exactManagedApply.decision != CafopsAuthorityDecision.Apply
 			|| exactManagedApply.effects.length != 1
-			|| exactManagedApply.effects[0].id.toString() != "caf.effect.gamecarry.devbox.managed-toolset.publish")
+			|| exactManagedApply.effects[0].id.toString() != CafopsPlanContract.ManagedReleaseEffectId)
 			throw "one exact managed difference must select one bounded effect";
 		assertBlocked(exactDesired, "caf:gamecarry:tool-family:node-22-22-0", "stage-zero mismatch");
 		assertBlocked(exactDesired, "caf:gamecarry:tool-family:git", "trusted Git mismatch");
 		assertBlocked(exactDesired, "caf:gamecarry:tool-family:beads-1-1-0-c3e600c94", "unsupported Beads mismatch");
 		assertMissingManagedArtifactRejected(exactDesired);
+		final bundleRequest = exactBundleRequest(exactDesired);
+		final bundle = builtBundle(bundleRequest);
+		final repeatedBundle = builtBundle(exactBundleRequest(exactDesired));
+		if (bundle.bytes.toString() != repeatedBundle.bytes.toString()
+			|| bundle.digest.toString() != repeatedBundle.digest.toString())
+			throw "exact Caf plan bundle must be deterministic";
+		final operatorProvenance = provenance("authenticated GameCarry operator fixture", "caf.provenance.operator-identity", digest("a"));
+		final candidateAction = require(CafopsPlanActionContract.build(bundleRequest, bundle, operatorProvenance), "exact Caf Action candidate");
+		if (candidateAction.action.id.toString() != CafopsPlanContract.ApplyActionId
+			|| candidateAction.effects.length != 1
+			|| candidateAction.effects[0].id.toString() != CafopsPlanContract.ManagedReleaseEffectId)
+			throw "plan bundle must select only the generic Caf toolset Action and effect";
+		if (bundle.bytes.toString().indexOf("command") >= 0 || bundle.bytes.toString().indexOf("\"receiptStatus\":") >= 0)
+			throw "plan bundle must not contain a command or a receipt claim";
+		final changedComponents = exactComponents();
+		changedComponents[0] = component(CafopsPlanComponentRole.SourceLockSet, "source-lock-set", "b");
+		final changedRequest:CafopsPlanBundleRequest = {
+			compiled: bundleRequest.compiled,
+			sourceIntent: bundleRequest.sourceIntent,
+			desired: bundleRequest.desired,
+			observation: bundleRequest.observation,
+			components: changedComponents,
+			plannedAt: bundleRequest.plannedAt,
+			provenance: bundleRequest.provenance
+		};
+		switch CafopsPlanActionContract.build(changedRequest, bundle, operatorProvenance) {
+			case Ok(_): throw "changed source-lock bytes must invalidate the reviewed plan bundle";
+			case Err(_):
+		}
 		final exactLaterObservation = exactObservation(exactDesired, null, timestamp("2026-08-02T09:02:00Z"), timestamp("2026-08-02T09:12:00Z"));
 		final exactLater = authority(exactDesired, exactLaterObservation, timestamp("2026-08-02T09:06:00Z"), "exact later matching");
 		if (exactMatching.stableStateDigest.toString() != exactLater.stableStateDigest.toString())
@@ -115,6 +158,8 @@ class DevboxCompileMain {
 		assertRoundTrip(desired.bytes.toString(), DesiredStatePlanSchema.codec().decode, DesiredStatePlanSchema.codec().encode, "desired plan");
 
 		final summary:WireValue = ObjectValue([
+			field("cafActionId", StringValue(candidateAction.id.toString())),
+			field("cafPlanBundleDigest", StringValue(bundle.digest.toString())),
 			field("changedDecision", StringValue(changedEvaluation.decision)),
 			field("changedKinds", ArrayValue([for (change in changedEvaluation.changes) StringValue(change.kind)])),
 			field("exactApplyDecision", StringValue(exactManagedApply.decision)),
@@ -136,6 +181,52 @@ class DevboxCompileMain {
 		});
 	}
 
+	static function exactBundleRequest(desired:CafopsDesiredToolset):CafopsPlanBundleRequest {
+		final registry = require(SchemaRegistry.create(CafeteraSources.schemaHandlers()), "GameCarry CML schema registry");
+		final compiled = require(GameCarryWorkspaceCompiler.compile(Workspace.document(), registry), "compiled GameCarry CML workspace");
+		return {
+			compiled: compiled,
+			sourceIntent: GameCarryCafopsToolset.intent().id,
+			desired: desired,
+			observation: exactObservation(desired, id("caf:gamecarry:tool-family:pnpm-10-13-1")),
+			components: exactComponents(),
+			plannedAt: timestamp("2026-08-02T09:05:00Z"),
+			provenance: [provenance("GameCarry Cafops plan composition fixture", "caf.provenance.derived-from", digest("f"))]
+		};
+	}
+
+	static function exactComponents():Array<CafopsPlanComponentRef> {
+		return [
+			component(CafopsPlanComponentRole.SourceLockSet, "source-lock-set", "7"),
+			component(CafopsPlanComponentRole.Mechanics, "mechanics", "8"),
+			component(CafopsPlanComponentRole.ImplementationLock, "implementation-lock", "9"),
+			component(CafopsPlanComponentRole.GeneratedArtifactSet, "generated-artifact-set", "0")
+		];
+	}
+
+	static function component(role:CafopsPlanComponentRole, name:String, character:String):CafopsPlanComponentRef {
+		return {
+			role: role,
+			artifact: id("caf:gamecarry:artifact:cafops:" + name),
+			schema: schema("gamecarry.ops.cafops-component." + name),
+			digest: digest(character)
+		};
+	}
+
+	static function schema(value:String):SchemaRef {
+		return {
+			id: switch SchemaId.create(value) {
+				case Ok(result): result;
+				case Err(_): throw "invalid fixture schema id: " + value;
+			},
+			version: 1
+		};
+	}
+
+	static function builtBundle(request:CafopsPlanBundleRequest):CafopsPlanBundleArtifact {
+		return require(CafopsPlanBundleBuilder.build(request), "exact Caf plan bundle");
+	}
+
 	static function exactDesiredToolset():CafopsDesiredToolset {
 		final intent = GameCarryCafopsToolset.intent();
 		final characters = ["1", "2", "3", "4", "5", "6"];
@@ -153,7 +244,9 @@ class DevboxCompileMain {
 		return {
 			tool: tool.tool,
 			authority: tool.authority,
+			selectionRef: tool.selectionRef,
 			selectionDigest: digest(character),
+			artifactRef: tool.artifactRef,
 			artifactDigest: tool.artifactRef == null ? null : digest(character.toUpperCase()),
 			realizationDigest: digest(nextCharacter(character, 1)),
 			entrypointDigest: digest(nextCharacter(character, 2)),
@@ -175,7 +268,8 @@ class DevboxCompileMain {
 					}
 			],
 			observedAt: observedAt == null ? timestamp("2026-08-02T09:00:00Z") : observedAt,
-			validUntil: validUntil == null ? timestamp("2026-08-02T09:10:00Z") : validUntil
+			validUntil: validUntil == null ? timestamp("2026-08-02T09:10:00Z") : validUntil,
+			provenance: [provenance("native tool observation fixture", "caf.provenance.native-observation", digest("e"))]
 		};
 	}
 
@@ -198,7 +292,9 @@ class DevboxCompileMain {
 				tools[index] = {
 					tool: tool.tool,
 					authority: tool.authority,
+					selectionRef: tool.selectionRef,
 					selectionDigest: tool.selectionDigest,
+					artifactRef: tool.artifactRef,
 					artifactDigest: null,
 					realizationDigest: tool.realizationDigest,
 					entrypointDigest: tool.entrypointDigest,

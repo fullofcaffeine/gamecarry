@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "6724683accc74eaf6a64f82cc62f540685e18b6d",
+  "cafeteraRevision": "61433c4f8822177262197d79b1cb00df65048d2d",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -149,7 +149,7 @@
       "docRefs": [
         "modules/system/cafops/README.md"
       ],
-      "consumerDisposition": "Reuse the pure exact-identity comparison when GameCarry has version 2 tool identities. Action admission, approvals, native execution, receipts, and convergence remain separate follow-up owners."
+      "consumerDisposition": "Reuse the pure exact-identity comparison and complete observation digest. Keep concrete tool selections and native observation adapters in GameCarry."
     },
     {
       "id": "cafops-cml-tool-intent",
@@ -170,6 +170,24 @@
       "consumerDisposition": "Reuse the closed CML-HX toolset-intent schema for stable desired tool authority. Keep GameCarry topology, versions, paths, commands, observations, policy, and outcomes in their existing product or native owners."
     },
     {
+      "id": "cafops-plan-bundle-action",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cafops/src/caf/system/cafops/CafopsPlanActionContract.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPlanBundleBuilder.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPlanBundleSchema.hx"
+      ],
+      "testRefs": [
+        "tests/unit/caf/tests/CafopsPlanBundleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/cafops-cml-authority-flow.md",
+        "modules/system/cafops/README.md"
+      ],
+      "consumerDisposition": "Reuse the canonical machine-produced plan bundle and exact candidate Action. GameCarry owns operator enrollment and approval policy; adapters, events, receipts, and later convergence proof remain separate owners."
+    },
+    {
       "id": "native-operations-execution",
       "implementationStatus": "absent",
       "documentationStatus": "deferred",
@@ -179,7 +197,7 @@
         "docs/architecture/infra-profile-v0.md",
         "docs/architecture/tool-plan-devbox-v0.md"
       ],
-      "consumerDisposition": "Keep GameCarry planning, adapters, observations, approvals, and outcome validation under gamecarry.ops until extraction evidence exists."
+      "consumerDisposition": "Reuse Caf plan admission. Keep GameCarry adapters, operator policy, native observations, approvals, and outcome validation under gamecarry.ops until their generic contracts are proven."
     },
     {
       "id": "release-ota-store-intents",

@@ -1,6 +1,7 @@
 package caf.modules;
 
 import caf.schema.SchemaHandler;
+import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.ops_intent.OpsIntentSchema;
@@ -19,6 +20,7 @@ class CafeteraSources {
 		return [
 			GameCarrySystemSchema.codec(),
 			GameCarryOpsProfileSchema.codec(),
+			CafopsPlanBundleSchema.handler(),
 			CafopsToolsetIntentSchema.intentHandler(),
 			InfraProfileSchema.profileHandler(),
 			OpsIntentSchema.buildProfileHandler(),

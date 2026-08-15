@@ -5,6 +5,7 @@ import caf.protocol.EffectRef;
 import caf.system.effect_policy.EffectPolicyApproval;
 import caf.system.effect_policy.EffectPolicyRisk;
 import caf.system.effect_policy.EffectPolicyRule;
+import caf.system.cafops.CafopsPlanContract;
 import gamecarry.ops.plan.PlanBoundApproval;
 
 /** Product policy classification supplied to Cafetera's pure evaluator. **/
@@ -34,7 +35,7 @@ class GameCarryEffectPolicy {
 		final risk:EffectPolicyRisk = switch effect.id.toString() {
 			case "caf.effect.gamecarry.preview.observe" | "caf.effect.gamecarry.target.observe":
 				EffectPolicyRisk.ReadOnly;
-			case "caf.effect.gamecarry.devbox.managed-toolset.publish":
+			case CafopsPlanContract.ManagedReleaseEffectId:
 				EffectPolicyRisk.LocalWrite;
 			case "caf.effect.gamecarry.static-release.write" | "caf.effect.gamecarry.nginx-config.write":
 				EffectPolicyRisk.Publication;
