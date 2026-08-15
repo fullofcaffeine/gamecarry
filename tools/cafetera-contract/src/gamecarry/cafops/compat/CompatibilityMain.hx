@@ -5,6 +5,7 @@ import caf.module.WorkspaceLockWire;
 import caf.protocol.Action;
 import caf.protocol.SchemaRef;
 import caf.system.action_host.ActionHostSchema;
+import caf.system.agentspec.AgentSpecSchema.policyRef;
 import caf.system.cafops.CafopsPlanActionContract;
 import caf.system.cafops.CafopsPlanBundleBuilder;
 import caf.system.cafops.CafopsPlanBundleSchema;
@@ -21,6 +22,8 @@ import caf.system.ops_intent.OpsIntentSchema;
 import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategyModule;
 import caf.system.test_strategy.TestStrategySchema.testLaneRef;
+import caf.test.TestArtifactContracts;
+import caf.test.TestRunActionContract;
 
 /**
 	Cold-compile proof for the exact Cafetera contracts selected by GameCarry Ops.
@@ -35,6 +38,7 @@ class CompatibilityMain {
 		final inventory = [
 			schemaLine("action-host.adapter-attempt-plan", ActionHostSchema.adapterAttemptPlanRef()),
 			schemaLine("action-host.target", ActionHostSchema.hostTargetRef()),
+			schemaLine("agentspec.policy", policyRef()),
 			schemaLine("cafops.plan-bundle", CafopsPlanBundleSchema.ref()),
 			schemaLine("cafops.toolset-intent", CafopsToolsetIntentSchema.intentRef()),
 			schemaLine("generated-artifact-lineage", GeneratedArtifactLineageSchema.lineageRef()),
@@ -49,6 +53,9 @@ class CompatibilityMain {
 			schemaLine("tool.devbox-profile", ToolPlanSchema.devboxProfileRef()),
 			schemaLine("tool.plan", ToolPlanSchema.toolPlanRef()),
 			schemaLine("test.lane", testLaneRef()),
+			"test.plan=" + TestArtifactContracts.PlanSchema + "@" + TestArtifactContracts.Version,
+			"test.run-result=" + TestArtifactContracts.RunResultSchema + "@" + TestArtifactContracts.Version,
+			"test.run-action=" + TestRunActionContract.RunTestLaneAction + "@2",
 			"protocol.action=typed",
 			"protocol.artifact=typed",
 			"protocol.receipt=typed",
@@ -77,6 +84,8 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.action_host.ActionHostArtifactRole"),
 			ContractShape.describe("caf.system.action_host.ActionHostAttemptPosture"),
 			ContractShape.describe("caf.system.action_host.ActionHostEffectPosture"),
+			ContractShape.describe("caf.system.agentspec.AgentSpecPolicy"),
+			ContractShape.describe("caf.system.agentspec.AgentSpecPolicyMarkup"),
 			ContractShape.describe("caf.system.cafops.CafopsAuthorityBlockReason"),
 			ContractShape.describe("caf.system.cafops.CafopsAuthorityBlocker"),
 			ContractShape.describe("caf.system.cafops.CafopsAuthorityDecision"),
@@ -130,7 +139,25 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.test_strategy.TestLaneSpec"),
 			ContractShape.describe("caf.system.test_strategy.TestStrategyModule"),
 			ContractShape.describe("caf.test.TestArtifactContracts"),
+			ContractShape.describe("caf.test.RunTestLaneActionRequest"),
 			ContractShape.describe("caf.test.TestResolveService"),
+			ContractShape.describe("caf.test.TestRunActionContract"),
+			ContractShape.describe("caf.test.TestRunCaptureExtent"),
+			ContractShape.describe("caf.test.TestRunEffectObservation"),
+			ContractShape.describe("caf.test.TestRunEffectObserver"),
+			ContractShape.describe("caf.test.TestRunEvidenceRole"),
+			ContractShape.describe("caf.test.TestRunLifecycleContract"),
+			ContractShape.describe("caf.test.TestRunManagedChildDisposition"),
+			ContractShape.describe("caf.test.TestRunNativeAttemptArtifact"),
+			ContractShape.describe("caf.test.TestRunNativeAttemptObservation"),
+			ContractShape.describe("caf.test.TestRunProcessOutcome"),
+			ContractShape.describe("caf.test.TestRunRequestIntent"),
+			ContractShape.describe("caf.test.TestRunSemanticResult"),
+			ContractShape.describe("caf.test.TestRunSignal"),
+			ContractShape.describe("caf.test.TestRunStopReason"),
+			ContractShape.describe("caf.test.TestRunStopRequest"),
+			ContractShape.describe("caf.test.TestRunTerminationRequest"),
+			ContractShape.describe("caf.test.TestRunTerminationStage"),
 			ContractShape.describe("gamecarry.cafops.compat.ContractShapeWireProbe")
 		];
 

@@ -57,25 +57,36 @@ Strategy CML. The declarations own:
 - 20 stable leaf-lane identities;
 - their dependency order;
 - semantic selections such as `pnpm:@gamecarry/contracts-hx:test`;
-- bounded effect ceilings; and
+- bounded effect ceilings;
+- the complete `action-backed-run-v1` evidence requirements; and
 - one aggregate `caf:test-lane:gamecarry:ci-verify` gate.
 
 This is CML-first, not CML-only. The current `pnpm ci:verify` script still owns
 the native bootstrap path. A bounded compatibility check proves that the script
 selects the same lanes in the same order. The CML resolver produces a
-deterministic dependency-first plan, but every current adapter is marked
+deterministic dependency-first plan. Every current adapter is marked
 unsupported. Therefore, the plan cannot start a process or claim a result.
+
+The first consumer tracer uses Caf's generic version-2 test Action and lifecycle
+contract with the real GameCarry checksum lane. It proves identity binding,
+canonical observation bytes, defensive ownership, clean exit, start failure,
+cancellation, and uncertain-child states. It also rejects another binding and a
+fabricated semantic pass.
+
+This tracer does not execute a process. It does not publish an artifact or a
+receipt. Those actions need Caf's later artifact-commit and receipt-journal
+contracts plus a GameCarry native adapter.
 
 A future action-backed runner will bind each lane selection to exact native
 facts. These facts include the executable path, arguments, working directory,
 environment, process lifecycle, output, exit status, and evidence. The runner
 must admit the declared effect ceiling before it starts an effect.
 
-AgentSpec can instruct an agent to use the aggregate gate. It must reference the
-CML identity instead of copying the lane list. Compiled CML and admitted
-evidence can also feed graph, headless, search, and VFS views. Those views help
-an agent find and understand the workflow. They do not become execution,
-approval, or result authority.
+GameCarry's AgentSpec CML instructs an agent to use the aggregate gate. It
+references the CML identity instead of copying the lane list. Compiled CML and
+admitted evidence can also feed graph, headless, search, and VFS views. Those
+views help an agent find and understand the workflow. They do not become
+execution, approval, or result authority.
 
 ### What admission means
 
@@ -216,25 +227,28 @@ Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
 
 ## Current implementation status
 
-| Capability                                                         | Current state                                       |
-| ------------------------------------------------------------------ | --------------------------------------------------- |
-| GameCarry topology and operations CML                              | Implemented and deterministically validated         |
-| Test Strategy CML for the local `ci:verify` topology               | Implemented as a descriptive, non-executing plan    |
-| Desired state, target observation, and change planning             | Implemented as pure product-local Haxe              |
-| Immutable toolset plan bundle and candidate Caf Action             | Implemented in Caf and proved by GameCarry CML      |
-| Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission |
-| Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates             |
-| Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                       |
-| Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect   |
-| `cafops dev setup/inspect/plan/verify`                             | Implemented. Ambient PATH tools remain unverified   |
-| Bounded Caf Action and target-scoped effect-policy admission       | Implemented as pure product-local Haxe              |
-| Event, artifact, effect-receipt, and terminal-bundle validation    | Implemented with Cafetera protocol contracts        |
-| Native exclusive claim and immutable action-run store              | Implemented. Full crash recovery remains GCOPS-8    |
-| Public Cafops apply command and native mutation adapter            | Not implemented                                     |
-| Ansible host apply                                                 | Not implemented                                     |
-| Pulumi provider apply                                              | Not implemented and not yet required                |
-| Disposable server apply, second-apply proof, rollback, and destroy | Not implemented                                     |
-| DNS/TLS staging and production cutover                             | Not implemented                                     |
+| Capability                                                         | Current state                                        |
+| ------------------------------------------------------------------ | ---------------------------------------------------- |
+| GameCarry topology and operations CML                              | Implemented and deterministically validated          |
+| Test Strategy CML for the local `ci:verify` topology               | Implemented as a descriptive, non-executing plan     |
+| AgentSpec reference to the aggregate verification lane             | Implemented without copying the lane topology        |
+| Test Action and native-lifecycle consumer conformance              | Implemented as deterministic in-memory candidates    |
+| Native test execution, artifact commit, and receipt-journal commit | Not implemented; every GameCarry adapter is disabled |
+| Desired state, target observation, and change planning             | Implemented as pure product-local Haxe               |
+| Immutable toolset plan bundle and candidate Caf Action             | Implemented in Caf and proved by GameCarry CML       |
+| Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission  |
+| Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates              |
+| Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                        |
+| Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect    |
+| `cafops dev setup/inspect/plan/verify`                             | Implemented. Ambient PATH tools remain unverified    |
+| Bounded Caf Action and target-scoped effect-policy admission       | Implemented as pure product-local Haxe               |
+| Event, artifact, effect-receipt, and terminal-bundle validation    | Implemented with Cafetera protocol contracts         |
+| Native exclusive claim and immutable action-run store              | Implemented. Full crash recovery remains GCOPS-8     |
+| Public Cafops apply command and native mutation adapter            | Not implemented                                      |
+| Ansible host apply                                                 | Not implemented                                      |
+| Pulumi provider apply                                              | Not implemented and not yet required                 |
+| Disposable server apply, second-apply proof, rollback, and destroy | Not implemented                                      |
+| DNS/TLS staging and production cutover                             | Not implemented                                      |
 
 ## What may later belong in Cafetera
 

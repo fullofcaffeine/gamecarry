@@ -95,12 +95,25 @@ topology with Cafetera's Test Strategy CML. It defines 20 ordered leaf lanes and
 one aggregate gate. A fail-closed parity check proves that the native package
 scripts still select the same lanes in the same order.
 
-The CML compiler and resolver can create a deterministic dependency-first plan,
-but the declared adapter is intentionally unsupported. The root pnpm command is
-still the native bootstrap entry. Its executable path, arguments, working
-directory, process state, exit status, and logs remain native facts. They do not
-become authored CML or graph truth. A later action-backed runner can replace
-this compatibility bridge without changing the authored lane identities.
+Each lane now selects Caf's `action-backed-run-v1` evidence profile. This
+profile requires process, stream, effect, artifact-commit, and receipt-commit
+evidence. The profile describes required evidence. It does not create it.
+
+The CML compiler and resolver create a deterministic dependency-first plan. The
+declared adapter is still unsupported. The root pnpm command remains the native
+bootstrap entry. Its path, arguments, working directory, process state, exit
+status, and logs remain native facts. They do not become authored CML or graph
+truth.
+
+The consumer fixture builds Caf's version-2 test Action from the real GameCarry
+checksum lane. It binds the Action to the plan and native-binding digests. It
+also validates clean exit, start failure, cancellation, and uncertain-child
+observations. These are deterministic in-memory candidates. No process runs, no
+artifact is published, and no receipt is created by this fixture.
+
+`agents/GameCarryVerificationPolicy.hx` contains one AgentSpec CML rule. The
+rule points to `caf:test-lane:gamecarry:ci-verify`. It does not repeat the lane
+list. This keeps Test Strategy CML as the only workflow-topology owner.
 
 Compiled CML and admitted evidence feed rebuildable graph, headless, search, and
 VFS views. These views provide scope, navigation, and explanation. They do not

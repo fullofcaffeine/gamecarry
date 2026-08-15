@@ -114,7 +114,7 @@ staging, native nginx validation, publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 30 authored declarations:
+`caf/Workspace.hx` composes 31 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera infrastructure profile;
@@ -122,7 +122,8 @@ staging, native nginx validation, publication, and postcondition evidence.
 - one Cafetera devbox profile; and
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
 - 20 ordered Test Strategy leaf lanes; and
-- one aggregate `ci:verify` gate.
+- one aggregate `ci:verify` gate; and
+- one AgentSpec policy that refers to the aggregate gate by identity.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates
@@ -135,6 +136,15 @@ with the current root package-script chain. It also proves that an unsupported
 native command fails closed. The plan is descriptive: every current adapter is
 marked unsupported, and the output cannot claim execution, process output, an
 exit code, or a receipt.
+
+The test-run consumer fixture then selects the real GameCarry checksum lane. It
+builds Caf's version-2 Action from the exact plan and native-binding digests. It
+validates clean exit, start failure, cancellation, and uncertain-child
+observations. It produces canonical candidate bytes twice and checks defensive
+ownership of mutable input and byte buffers. Negative controls reject another
+binding, reused invocation/run identity, and a semantic pass invented by the
+compatibility adapter. The fixture performs no native execution and publishes no
+receipt.
 
 The same check creates the four planning artifacts twice, compares them with a
 checked-in canonical golden, verifies the exact effect-free no-change behavior,

@@ -1,10 +1,12 @@
 package gamecarry.ops.test;
 
 import caf.Workspace;
+import caf.agents.GameCarryVerificationPolicy;
 import caf.modules.CafeteraSources;
 import caf.protocol.AuthorityClass;
 import caf.protocol.CafId;
 import caf.protocol.CafUri;
+import caf.protocol.CompiledDeclaration;
 import caf.protocol.Diagnostic;
 import caf.protocol.Digest;
 import caf.protocol.Outcome;
@@ -14,6 +16,7 @@ import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
 import caf.system.headless.HeadlessReadModelCachePolicy;
+import caf.system.agentspec.AgentSpecSchema.policyFromWire;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
 import caf.system.test_strategy.TestStrategyProjection.build;
 import caf.test.TestArtifactContracts;
@@ -29,6 +32,7 @@ import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
 class VerificationCompileMain {
 	static function main():Void {
 		final compiled = require(GameCarryWorkspaceCompiler.compile(Workspace.document(), registry()), "GameCarry workspace compile");
+		assertAgentPolicy(compiled.document.declarations);
 		final resolved = TestResolveService.resolve({
 			compiledJson: compiled.bytes.toString(),
 			compiledDigest: compiled.digest,
@@ -183,6 +187,28 @@ class VerificationCompileMain {
 		}) {
 			case Ok(_): throw "missing verification dependency must fail closed";
 			case Err(_):
+		}
+	}
+
+	static function assertAgentPolicy(declarations:Array<CompiledDeclaration>):Void {
+		var matched:Null<CompiledDeclaration> = null;
+		for (declaration in declarations) {
+			if (declaration.schema.id.toString() == "caf.agentspec.policy") {
+				if (matched != null)
+					throw "GameCarry workspace must contain one verification AgentSpec policy";
+				matched = declaration;
+			}
+		}
+		if (matched == null)
+			throw "GameCarry workspace is missing its verification AgentSpec policy";
+		final policy = require(policyFromWire(matched.value), "GameCarry verification AgentSpec policy");
+		if (policy.id.toString() != GameCarryVerificationPolicy.PolicyId || policy.rules.length != 1) {
+			throw "GameCarry verification AgentSpec policy identity or rule count changed";
+		}
+		final instruction = policy.rules[0].instruction;
+		if (instruction.indexOf(GameCarryVerification.CheckGateLane) < 0
+			|| instruction.indexOf(GameCarryVerification.ChecksumsLane) >= 0) {
+			throw "AgentSpec must select only the aggregate verification lane instead of copying topology";
 		}
 	}
 
