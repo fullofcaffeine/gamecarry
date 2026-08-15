@@ -114,18 +114,27 @@ staging, native nginx validation, publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes nine authored declarations:
+`caf/Workspace.hx` composes 30 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera infrastructure profile;
 - Cafetera build, deploy, health-check, and rollback intents;
 - one Cafetera devbox profile; and
-- one Cafetera Cafops toolset-intent declaration with GameCarry values.
+- one Cafetera Cafops toolset-intent declaration with GameCarry values;
+- 20 ordered Test Strategy leaf lanes; and
+- one aggregate `ci:verify` gate.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates
 cross-declaration selections, projects Cafetera-owned graph and headless views,
 and runs fail-closed fixtures for dangerous or misplaced authored data.
+
+The Test Strategy fixture resolves the aggregate gate into the exact
+dependency-first lane order. It compares that plan with a canonical golden and
+with the current root package-script chain. It also proves that an unsupported
+native command fails closed. The plan is descriptive: every current adapter is
+marked unsupported, and the output cannot claim execution, process output, an
+exit code, or a receipt.
 
 The same check creates the four planning artifacts twice, compares them with a
 checked-in canonical golden, verifies the exact effect-free no-change behavior,

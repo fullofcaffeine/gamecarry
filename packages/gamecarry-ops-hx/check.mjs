@@ -10,6 +10,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { verificationSelectionsFromPackageScripts } from '../../tools/verification/ci-parity.mjs';
 import {
   projectRoot,
   runChecked,
@@ -33,6 +34,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     path.join(cafeteraRoot, 'modules/system/ops_intent/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/tool_plan/src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/test_strategy/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/headless/src'),
     '-cp',
@@ -110,6 +113,50 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     planningNegativeSecond,
     planningNegativeFirst,
     'Cold GameCarry Ops planning negative-fixture output changed.',
+  );
+  const verificationFirst = runMain(
+    'gamecarry.ops.test.VerificationCompileMain',
+  );
+  const verificationSecond = runMain(
+    'gamecarry.ops.test.VerificationCompileMain',
+  );
+  assert.equal(
+    verificationSecond,
+    verificationFirst,
+    'Cold GameCarry verification CML output changed.',
+  );
+  const verificationGolden = JSON.parse(
+    await readFile(
+      path.join(
+        projectRoot,
+        'packages/gamecarry-ops-hx/test/verification-golden.json',
+      ),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(
+    JSON.parse(verificationFirst),
+    verificationGolden,
+    'GameCarry verification CML golden changed.',
+  );
+  const rootPackageJson = JSON.parse(
+    await readFile(path.join(projectRoot, 'package.json'), 'utf8'),
+  );
+  assert.deepEqual(
+    verificationSelectionsFromPackageScripts(rootPackageJson),
+    verificationGolden.nativeSelections,
+    'pnpm ci:verify no longer matches the CML verification selections.',
+  );
+  assert.throws(
+    () =>
+      verificationSelectionsFromPackageScripts({
+        scripts: {
+          ...rootPackageJson.scripts,
+          'ci:verify': `${rootPackageJson.scripts['ci:verify']} && node surprise.mjs`,
+        },
+      }),
+    /unsupported command/u,
+    'An unmodeled verification command must fail closed.',
   );
   const devboxFirst = runMain('gamecarry.ops.test.DevboxCompileMain');
   const devboxSecond = runMain('gamecarry.ops.test.DevboxCompileMain');
@@ -322,6 +369,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     }
   }
   process.stdout.write(
-    `Verified GameCarry Ops CML against Cafetera ${sourceLock.gitRevision}: ${first}; ${negativeFirst}; planning=${planningFirst}; ${planningNegativeFirst}; devbox=${devboxFirst}; ${devboxNegativeFirst}; generation=${generationFirst}; ${generationNegativeFirst}; actions=${actionFirst}; ${actionNegativeFirst}\n`,
+    `Verified GameCarry Ops CML against Cafetera ${sourceLock.gitRevision}: ${first}; ${negativeFirst}; planning=${planningFirst}; ${planningNegativeFirst}; verification=${verificationFirst}; devbox=${devboxFirst}; ${devboxNegativeFirst}; generation=${generationFirst}; ${generationNegativeFirst}; actions=${actionFirst}; ${actionNegativeFirst}\n`,
   );
 });

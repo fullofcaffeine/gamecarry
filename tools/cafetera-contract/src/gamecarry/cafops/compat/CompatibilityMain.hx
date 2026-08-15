@@ -19,6 +19,8 @@ import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.infra_provider_binding.InfraProviderBindingSchema;
 import caf.system.ops_intent.OpsIntentSchema;
 import caf.system.tool_plan.ToolPlanSchema;
+import caf.system.test_strategy.TestStrategyModule;
+import caf.system.test_strategy.TestStrategySchema.testLaneRef;
 
 /**
 	Cold-compile proof for the exact Cafetera contracts selected by GameCarry Ops.
@@ -46,6 +48,7 @@ class CompatibilityMain {
 			schemaLine("ops.rollback-intent", OpsIntentSchema.rollbackIntentRef()),
 			schemaLine("tool.devbox-profile", ToolPlanSchema.devboxProfileRef()),
 			schemaLine("tool.plan", ToolPlanSchema.toolPlanRef()),
+			schemaLine("test.lane", testLaneRef()),
 			"protocol.action=typed",
 			"protocol.artifact=typed",
 			"protocol.receipt=typed",
@@ -124,6 +127,10 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.tool_plan.DevboxProfile"),
 			ContractShape.describe("caf.system.tool_plan.ToolPlanSchema"),
 			ContractShape.describe("caf.system.tool_plan.ToolOperationKind"),
+			ContractShape.describe("caf.system.test_strategy.TestLaneSpec"),
+			ContractShape.describe("caf.system.test_strategy.TestStrategyModule"),
+			ContractShape.describe("caf.test.TestArtifactContracts"),
+			ContractShape.describe("caf.test.TestResolveService"),
 			ContractShape.describe("gamecarry.cafops.compat.ContractShapeWireProbe")
 		];
 

@@ -1,0 +1,239 @@
+package gamecarry.ops.test;
+
+import caf.Workspace;
+import caf.modules.CafeteraSources;
+import caf.protocol.AuthorityClass;
+import caf.protocol.CafId;
+import caf.protocol.CafUri;
+import caf.protocol.Diagnostic;
+import caf.protocol.Digest;
+import caf.protocol.Outcome;
+import caf.protocol.SourceRef;
+import caf.protocol.WireValue;
+import caf.protocol.json.CanonicalJsonCodec;
+import caf.schema.SchemaRegistry;
+import caf.schema.SchemaWireTools.field;
+import caf.system.headless.HeadlessReadModelCachePolicy;
+import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
+import caf.system.test_strategy.TestStrategyProjection.build;
+import caf.test.TestArtifactContracts;
+import caf.test.TestLaneCatalog;
+import caf.test.TestLaneCatalogContracts;
+import caf.test.TestPlan;
+import caf.test.TestResolveService;
+import caf.vfs.VfsMutationRoute;
+import caf.workflows.GameCarryVerification;
+import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
+
+/** Proves that CML selects the current GameCarry verification topology exactly. **/
+class VerificationCompileMain {
+	static function main():Void {
+		final compiled = require(GameCarryWorkspaceCompiler.compile(Workspace.document(), registry()), "GameCarry workspace compile");
+		final resolved = TestResolveService.resolve({
+			compiledJson: compiled.bytes.toString(),
+			compiledDigest: compiled.digest,
+			workspaceLockDigest: digest("d"),
+			surfaceConfigs: [],
+			selection: {
+				lanes: [],
+				suites: [],
+				modules: [],
+				profile: null,
+				all: true
+			}
+		});
+		if (!resolved.ok || resolved.catalog == null) {
+			throw "GameCarry verification catalog failed: " + diagnosticSummary(resolved.diagnostics);
+		}
+		final catalog:TestLaneCatalog = resolved.catalog;
+		final expected = GameCarryVerification.lanes();
+		if (catalog.executed || catalog.lanes.length != expected.length) {
+			throw "verification catalog must contain every CML lane without claiming execution";
+		}
+
+		final plan = buildPlan(catalog);
+		if (plan.selectedLanes.length != expected.length) {
+			throw "aggregate verification plan must select every dependency lane";
+		}
+		for (index in 0...expected.length) {
+			final selected = plan.selectedLanes[index];
+			if (selected.lane != expected[index].lane.toString()) {
+				throw "verification plan order changed at lane " + Std.string(index);
+			}
+			if (selected.adapter.supported) {
+				throw "CML must not claim that the GameCarry action-backed runner already supports " + selected.lane;
+			}
+		}
+		final selections = GameCarryVerification.nativeSelections();
+		for (index in 0...selections.length) {
+			if (plan.selectedLanes[index].selection[0] != selections[index]) {
+				throw "verification package-script selection changed at lane " + Std.string(index);
+			}
+		}
+
+		final catalogArtifact = require(TestLaneCatalogContracts.artifact(catalog), "GameCarry verification catalog artifact");
+		final planArtifact = require(TestArtifactContracts.planArtifact(plan), "GameCarry verification plan artifact");
+		final projection = require(build(projectId(), clientId(), projectionSource(), compiled, catalogArtifact, planArtifact),
+			"GameCarry verification client projection");
+		assertProjectionMatchesPlan(projection, plan);
+		final planBytes = planArtifact.bytes.toString();
+		for (forbidden in ["\"stdout\":", "\"stderr\":", "\"passed\":", "\"receiptStatus\":", "\"exitCode\":"]) {
+			if (planBytes.indexOf(forbidden) >= 0) {
+				throw "verification plan contains a forbidden native result claim: " + forbidden;
+			}
+		}
+		assertMissingDependencyRejected(catalog);
+
+		final summary:WireValue = ObjectValue([
+			field("catalogDigest", StringValue(catalogArtifact.digest.toString())),
+			field("checkGateLane", StringValue(GameCarryVerification.CheckGateLane)),
+			field("executed", BoolValue(catalog.executed)),
+			field("laneCount", NumberValue(Std.string(plan.selectedLanes.length))),
+			field("laneOrder", ArrayValue([for (lane in plan.selectedLanes) StringValue(lane.lane)])),
+			field("nativeSelections", ArrayValue([for (selection in selections) StringValue(selection)])),
+			field("planDigest", StringValue(planArtifact.digest.toString())),
+			field("projectionHeadlessDigest", StringValue(projection.headlessReadModel.readModelDigest.toString())),
+			field("projectionResourceManifestDigest", StringValue(projection.resourceManifest.digest.toString())),
+			field("projectionSearchDigest", StringValue(projection.searchArtifact.digest.toString()))
+		]);
+		Sys.print(switch CanonicalJsonCodec.stringifyDocument(summary) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "verification summary encoding failed: " + diagnosticSummary(diagnostics);
+		});
+	}
+
+	static function assertProjectionMatchesPlan(projection:caf.system.test_strategy.TestStrategyProjectionResult, plan:TestPlan):Void {
+		if (projection.searchLabels.length != plan.selectedLanes.length) {
+			throw "verification client projection must contain every selected lane";
+		}
+		for (index in 0...plan.selectedLanes.length) {
+			final lane = plan.selectedLanes[index];
+			final label = projection.searchLabels[index];
+			if (label.lane.toString() != lane.lane || label.planOrder != index) {
+				throw "verification client projection order changed at lane " + Std.string(index);
+			}
+			if (label.graphNodeRef.toString() != laneNodeId(cafId(lane.lane)).toString()) {
+				throw "verification client projection graph identity changed for " + lane.lane;
+			}
+			if (!querySelects(projection.headlessQuery.selections, label.graphNodeRef)) {
+				throw "verification headless query does not select " + label.graphNodeRef.toString();
+			}
+		}
+		if (projection.resourceManifest.manifest.resources.length != 4) {
+			throw "verification VFS projection must contain four exact artifact descriptors";
+		}
+		for (resource in projection.resourceManifest.manifest.resources) {
+			if (resource.authority != AuthorityClass.Derived || resource.readable || resource.materializedPath != null
+				|| resource.mutationRoute != VfsMutationRoute.None) {
+				throw "verification VFS projection must stay derived, unreadable, non-materialized, and mutation-free";
+			}
+		}
+		if (projection.headlessReadModel.cachePolicy != HeadlessReadModelCachePolicy.Rebuildable) {
+			throw "verification headless read model must remain rebuildable";
+		}
+		for (surface in projection.headlessQuery.exposedGraphQueries) {
+			if (surface == caf.graph.GraphIndexQuerySurface.SearchLabels) {
+				throw "verification headless query must not advertise an unproved SearchLabels backend";
+			}
+		}
+		final searchBytes = projection.searchArtifact.bytes.toString();
+		for (forbidden in ["\"stdout\":", "\"stderr\":", "\"passed\":", "\"receiptStatus\":", "\"exitCode\":"]) {
+			if (searchBytes.indexOf(forbidden) >= 0) {
+				throw "verification search projection contains a forbidden native result claim: " + forbidden;
+			}
+		}
+	}
+
+	static function querySelects(values:Array<caf.system.headless.HeadlessQuerySelection>, expected:CafId):Bool {
+		for (value in values) {
+			if (value.ref.toString() == expected.toString()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static function buildPlan(catalog:TestLaneCatalog):TestPlan {
+		return require(TestArtifactContracts.buildPlan(catalog, {
+			lanes: [GameCarryVerification.CheckGateLane],
+			suites: [],
+			modules: [],
+			tags: [],
+			all: false,
+			withDeps: true
+		}), "GameCarry aggregate verification plan");
+	}
+
+	static function assertMissingDependencyRejected(catalog:TestLaneCatalog):Void {
+		final missing:TestLaneCatalog = {
+			schema: catalog.schema,
+			version: catalog.version,
+			sourceCompiledDigest: catalog.sourceCompiledDigest,
+			workspaceLockDigest: catalog.workspaceLockDigest,
+			executed: catalog.executed,
+			lanes: catalog.lanes.slice(1)
+		};
+		switch TestArtifactContracts.buildPlan(missing, {
+			lanes: [GameCarryVerification.CheckGateLane],
+			suites: [],
+			modules: [],
+			tags: [],
+			all: false,
+			withDeps: true
+		}) {
+			case Ok(_): throw "missing verification dependency must fail closed";
+			case Err(_):
+		}
+	}
+
+	static function registry():SchemaRegistry {
+		return require(SchemaRegistry.create(CafeteraSources.schemaHandlers()), "GameCarry schema registry");
+	}
+
+	static function digest(character:String):Digest {
+		return switch Digest.create("sha256:" + [for (_ in 0...64) character].join("")) {
+			case Ok(value): value;
+			case Err(_): throw "invalid verification fixture digest";
+		};
+	}
+
+	static function projectId():CafId {
+		return cafId("caf:gamecarry:project:main");
+	}
+
+	static function clientId():CafId {
+		return cafId("caf:headless:client:gamecarry-verification");
+	}
+
+	static function projectionSource():SourceRef {
+		return {
+			uri: cafUri("caf://project/caf:gamecarry:project:main/semantic/test-strategy/projection"),
+			label: "GameCarry verification client projection"
+		};
+	}
+
+	static function cafId(value:String):CafId {
+		return switch CafId.create(value) {
+			case Ok(result): result;
+			case Err(_): throw "invalid verification CafId: " + value;
+		};
+	}
+
+	static function cafUri(value:String):CafUri {
+		return switch CafUri.create(value) {
+			case Ok(result): result;
+			case Err(_): throw "invalid verification CafUri: " + value;
+		};
+	}
+
+	static function require<T>(outcome:Outcome<T, Array<Diagnostic>>, label:String):T {
+		return switch outcome {
+			case Ok(value): value;
+			case Err(diagnostics): throw label + " failed: " + diagnosticSummary(diagnostics);
+		};
+	}
+
+	static function diagnosticSummary(diagnostics:Array<Diagnostic>):String {
+		return diagnostics.map(diagnostic -> diagnostic.code.toString() + ":" + diagnostic.message).join("|");
+	}
+}

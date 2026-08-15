@@ -24,6 +24,7 @@ const classPaths = Object.freeze([
   'modules/system/infra_provider_binding/src',
   'modules/system/ops_intent/src',
   'modules/system/tool_plan/src',
+  'modules/system/test_strategy/src',
 ]);
 const haxeLibraryPaths = Object.freeze([
   'haxe_libraries/html-entities.hxml',
