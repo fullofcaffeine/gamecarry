@@ -121,6 +121,12 @@ class BundleVerifier {
       trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
       return;
     }
+    final observedCount = observedPayloadCount(observation.entries);
+    final observedBytes = observedPayloadBytes(observation.entries);
+    if (observedBytes == null) {
+      trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+      return;
+    }
     if (cancellation.isRequested()) {
       trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
       return;
@@ -149,8 +155,8 @@ class BundleVerifier {
       manifestDigest: observedManifestDigest,
       verifiedAt: verifiedAt,
       outcome: issues.length == 0 ? BundleVerificationOutcome.Verified : BundleVerificationOutcome.Invalid,
-      observedEntryCount: observedPayloadCount(observation.entries),
-      observedPayloadBytes: observedPayloadBytes(observation.entries),
+      observedEntryCount: observedCount,
+      observedPayloadBytes: observedBytes,
       issues: issues
     };
     final ownedReceipt = switch ContractCodec.bundleLifecycle({
@@ -361,11 +367,15 @@ class BundleVerifier {
     return Std.string(count);
   }
 
-  static function observedPayloadBytes(observed:Array<BundleVerificationEntryObservation>):String {
+  static function observedPayloadBytes(observed:Array<BundleVerificationEntryObservation>):Null<String> {
     var total = "0";
-    for (entry in observed)
-      if (!isMetadataPath(entry.archivePath))
-        total = addDecimal(total, entry.sizeBytes);
+    for (entry in observed) {
+      if (isMetadataPath(entry.archivePath))
+        continue;
+      total = addDecimal(total, entry.sizeBytes);
+      if (!canonicalUnsigned(total))
+        return null;
+    }
     return total;
   }
 

@@ -108,14 +108,14 @@ interface BundleVerificationReceiptPublisher {
   function publish(publication:BundleVerificationReceiptPublication):Future<BundleVerificationReceiptCommitResult>;
 }
 
-/** Frozen cancellation methods whose requested state cannot be reset. */
+/** Cancellation port checked by the verifier and its native reader. */
 @:ts.type("Readonly<{ requestCancellation: () => void; isRequested: () => boolean }>")
 typedef BundleVerificationCancellation = {
   final requestCancellation:Void->Void;
   final isRequested:Void->Bool;
 }
 
-/** Creates one request-local verification cancellation identity. */
+/** Creates one frozen request-local token whose requested state cannot reset. */
 class BundleVerificationCancellationToken {
   public static function create():BundleVerificationCancellation {
     var requested = false;

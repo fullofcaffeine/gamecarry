@@ -257,7 +257,7 @@ class NodeBundleVerifierTest {
           final publisher = new CountingReceiptPublisher();
           final reader = new NodeBundleVerificationReader("local-conformance", root,
             store.bundleArchiveReader());
-          final mutateInode = new PhaseCancellation(6, false, () -> {
+          final mutateInode = new PhaseCancellation(8, false, () -> {
             Fs.appendFileSync(changingPath, "x");
             Fs.truncateSync(changingPath, initialSize);
           });

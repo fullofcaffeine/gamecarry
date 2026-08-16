@@ -97,6 +97,9 @@ For an `invalid` result, the count includes every observed non-metadata entry.
 An extra file therefore increases the count and byte total. A changed manifest
 entry records its observed digest instead of the expected digest.
 
+The verifier rejects an observed payload total that exceeds an unsigned 64-bit
+value. This malformed native value cannot become a receipt.
+
 The receipt codec validates the complete creation-to-verification lifecycle. The
 native reader cannot create this receipt.
 

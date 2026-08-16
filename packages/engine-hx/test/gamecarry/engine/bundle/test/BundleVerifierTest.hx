@@ -44,6 +44,7 @@ class BundleVerifierTest {
     verifyObservedManifestDigestIsTruthful();
     verifyEntrySetMismatchIsPublishedTruthfully();
     verifyMalformedObservationFailsBeforePublication();
+    verifyObservedAggregateOverflowFailsBeforePublication();
     verifyPublicationMismatchFailsClosed();
     verifyInvalidClockStopsBeforePublication();
     verifyInvalidRequestStopsBeforeEffects();
@@ -174,6 +175,26 @@ class BundleVerifierTest {
       ObservationInvalid, "oversized native entry observation");
     assert(oversizedPublisher.calls == 0,
       "an oversized untrusted array must stop before the verifier copies it");
+  }
+
+  static function verifyObservedAggregateOverflowFailsBeforePublication():Void {
+    final maximum = "18446744073709551615";
+    final atMaximum = validObservation();
+    atMaximum.entries[0].sizeBytes = maximum;
+    atMaximum.entries[1].sizeBytes = "0";
+    assertInvalidIssue(atMaximum, "bundle.verification.size-mismatch",
+      "maximum observed payload total", "2", maximum);
+
+    final overflow = validObservation();
+    overflow.entries[0].sizeBytes = maximum;
+    overflow.entries[1].sizeBytes = "1";
+    final publisher = new FakeVerificationPublisher();
+    final clock = new FakeVerificationClock();
+    assertFailure(immediate(BundleVerifier.verify(new FakeVerificationReader(overflow), publisher,
+      clock, SOURCE, request(), BundleVerificationCancellationToken.create())), ObservationInvalid,
+      "observed payload total overflow");
+    assert(clock.calls == 0 && publisher.calls == 0,
+      "an overflowing native total must stop before the clock and publisher effects");
   }
 
   static function verifyPublicationMismatchFailsClosed():Void {
