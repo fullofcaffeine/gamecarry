@@ -7,6 +7,7 @@ import caf.GameCarryCmlSupport.source;
 import caf.agents.GameCarryVerificationPolicy;
 import caf.apps.GameCarryApps;
 import caf.infra.GameCarryOperations;
+import caf.infra.GameCarryPreviewPipeline;
 import caf.infra.GameCarryProduction;
 import caf.protocol.AuthoredDocument;
 import caf.schema.SchemaWireTools.schemaRef;
@@ -15,6 +16,7 @@ import caf.system.agentspec.AgentSpecSchema.policyRef;
 import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.ops_intent.OpsIntentSchema;
 import caf.system.cafops.CafopsToolsetIntentSchema;
+import caf.system.cafops.CafopsPreviewSchema;
 import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategySchema.testLane;
 import caf.system.test_strategy.TestStrategySchema.testLaneRef;
@@ -36,6 +38,7 @@ class Workspace {
 		final rollback = GameCarryOperations.rollbackIntent();
 		final devbox = GameCarryDevbox.profile();
 		final cafopsToolset = GameCarryCafopsToolset.intent();
+		final previewPipeline = GameCarryPreviewPipeline.pipeline();
 		final verificationLanes = GameCarryVerification.lanes();
 		final verificationPolicy = GameCarryVerificationPolicy.policy();
 
@@ -58,6 +61,8 @@ class Workspace {
 				ToolPlanSchema.encodeDevboxProfile(devbox)),
 			declaration(cafopsToolset.id, CafopsToolsetIntentSchema.intentRef(), cafopsToolset.owner, cafopsToolset.scope,
 				cafopsToolset.provenance, CafopsToolsetIntentSchema.encode(cafopsToolset)),
+			declaration(previewPipeline.id, CafopsPreviewSchema.ref(), source("GameCarry infrastructure preview CML",
+				GameCarryPreviewPipeline.SourceUri), previewPipeline.scope, previewPipeline.provenance, CafopsPreviewSchema.encode(previewPipeline)),
 			declaration(verificationPolicy.id, policyRef(), source("GameCarry verification AgentSpec CML",
 				GameCarryVerificationPolicy.SourceUri), projectScope(), verificationPolicy.provenance, policy().encode(verificationPolicy))
 		];

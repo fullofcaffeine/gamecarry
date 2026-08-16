@@ -25,6 +25,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'src'),
     '-cp',
+    path.join(cafeteraRoot, 'modules/system/actionflow/src'),
+    '-cp',
     path.join(cafeteraRoot, 'modules/system/cml_authoring/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/cafops/src'),
@@ -34,6 +36,8 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/ops_intent/src'),
+    '-cp',
+    path.join(cafeteraRoot, 'modules/system/process_adapter_runtime/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/tool_plan/src'),
     '-cp',
@@ -271,6 +275,40 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     generationNegativeFirst,
     'Cold GameCarry Ops generation negative-fixture output changed.',
   );
+  const previewFirst = runMain('gamecarry.ops.test.PreviewCompileMain');
+  const previewSecond = runMain('gamecarry.ops.test.PreviewCompileMain');
+  assert.equal(
+    previewSecond,
+    previewFirst,
+    'Cold GameCarry preview Action plan changed.',
+  );
+  const previewGolden = JSON.stringify(
+    JSON.parse(
+      await readFile(
+        path.join(
+          projectRoot,
+          'packages/gamecarry-ops-hx/test/preview-golden.json',
+        ),
+        'utf8',
+      ),
+    ),
+  );
+  assert.equal(
+    previewFirst,
+    previewGolden,
+    'GameCarry preview Action plan golden changed.',
+  );
+  const previewNegativeFirst = runMain(
+    'gamecarry.ops.test.PreviewNegativeMain',
+  );
+  const previewNegativeSecond = runMain(
+    'gamecarry.ops.test.PreviewNegativeMain',
+  );
+  assert.equal(
+    previewNegativeSecond,
+    previewNegativeFirst,
+    'Cold GameCarry preview negative fixtures changed.',
+  );
   const actionFirst = runMain('gamecarry.ops.test.ActionCompileMain');
   const actionSecond = runMain('gamecarry.ops.test.ActionCompileMain');
   assert.equal(
@@ -316,7 +354,7 @@ await withSelectedCafetera(async (cafeteraRoot) => {
       });
       const ansibleSyntax = spawnSync(
         'ansible-playbook',
-        ['--syntax-check', '-i', 'localhost,', previewPath],
+        ['--syntax-check', '-i', 'cafops_static_site,', previewPath],
         { encoding: 'utf8', env: environment },
       );
       assert.equal(
@@ -330,7 +368,7 @@ await withSelectedCafetera(async (cafeteraRoot) => {
           '--check',
           '--diff',
           '-i',
-          'localhost,',
+          'cafops_static_site,',
           previewPath,
           '--extra-vars',
           JSON.stringify({
@@ -341,7 +379,10 @@ await withSelectedCafetera(async (cafeteraRoot) => {
             cafops_nginx_template: nginxTemplate,
             cafops_release_archive: releasePath,
             cafops_release_digest: nativePreview.releaseDigest,
-            cafops_releases_root: releasesRoot,
+            cafops_release_root: path.join(
+              releasesRoot,
+              nativePreview.releaseDigest,
+            ),
           }),
         ],
         { encoding: 'utf8', env: environment },

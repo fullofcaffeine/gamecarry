@@ -10,7 +10,7 @@
   "hxnodejs": {
     "version": "12.1.0",
     "repository": "https://github.com/fullofcaffeine/hxnodejs.git",
-    "revision": "3d99f07ef881edb42590eb7d721c3882f59f59c5"
+    "revision": "fa1521f6268d37667beb54f7b1e2299c87af142a"
   },
   "genes": {
     "version": "1.39.0",

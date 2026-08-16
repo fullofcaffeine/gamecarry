@@ -6,7 +6,6 @@ import caf.protocol.Diagnostic;
 import caf.protocol.DiagnosticTools;
 import caf.protocol.Outcome;
 import caf.protocol.Rfc3339Timestamp;
-import caf.system.effect_policy.EffectPolicyDecisionStatus;
 import caf.system.effect_policy.EffectPolicySatisfier;
 import caf.system.effect_policy.EffectPolicyContracts.evaluateEffectPolicy;
 import gamecarry.auth.AuthenticatedContext;
@@ -74,11 +73,11 @@ class GameCarryChangeAttemptPlanner {
 		};
 		final decision = evaluateEffectPolicy(action, GameCarryEffectPolicy.rules(action.effects),
 			GameCarryEffectPolicy.approvals(checkedApproval), satisfiers);
-		if (decision.status != EffectPolicyDecisionStatus.Allowed || !sameEffects(decision.approvedEffects, action.effects)) {
+		if (!caf.system.effect_policy.EffectPolicyContracts.allowsExactAction(action, decision)) {
 			final diagnostics = [
 				DiagnosticTools.errorCode(EffectPolicyRejected, "Caf effect policy rejected the bounded GameCarry action")
 			];
-			for (diagnostic in decision.diagnostics) {
+			for (diagnostic in decision.diagnostics()) {
 				diagnostics.push(diagnostic);
 			}
 			diagnostics.sort(caf.protocol.Ordering.compareDiagnostics);
@@ -118,7 +117,4 @@ class GameCarryChangeAttemptPlanner {
 		};
 	}
 
-	static function sameEffects(left:Array<caf.protocol.EffectRef>, right:Array<caf.protocol.EffectRef>):Bool {
-		return gamecarry.ops.plan.PlanningWire.sameEffects(left, right);
-	}
 }

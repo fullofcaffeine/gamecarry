@@ -90,6 +90,48 @@ bounded Ansible adapter and independent server observations. Until then,
 `cafops dev apply` fails as an unknown command instead of offering a shell or
 optimistic installer shortcut.
 
+## Native preview tracer
+
+The test suite contains one native tracer for the generated nginx and Ansible
+inputs. It is not a public Cafops command and it cannot publish a release.
+
+The tracer compiles three closed preview operations from CML. Caf then turns
+each operation into one exact `Action` with a fixed target and effect set.
+GameCarry supplies one fixed native adapter for each action. No action accepts
+an arbitrary command, executable, argument list, or environment from CML.
+
+The operations run in this order:
+
+1. nginx validates the candidate site configuration.
+2. Ansible validates the generated playbook syntax.
+3. Ansible runs the playbook with `--check --diff` on disposable local state.
+
+The third operation verifies the release archive by SHA-256. It does not expand
+the archive because Ansible cannot safely simulate that step in check mode.
+Actual expansion belongs to the later approved apply action.
+
+Ansible is useful here because it provides mature Linux modules, check mode,
+diffs, and an operator-readable manual fallback. Caf does not trust Ansible as
+the control plane. Caf owns planning, action identity, effect policy,
+sequencing, evidence requirements, and receipt validation.
+
+The runner starts the next action only after the previous action has a valid
+terminal receipt. It writes only canonical evidence under an owner-private
+directory whose full controlling path passes Caf's native trust check. Raw
+arguments, output, native paths, and credentials do not enter durable evidence.
+The record retains the safe adapter and executable digests needed to verify the
+exact native binding.
+
+The full native runner uses standard Haxe-to-Node output. Caf's current native
+process adapter is verified on that supported path. Product planning and CML
+fixtures continue to use strict Genes TypeScript. A future Genes compatibility
+slice can remove this split only after Caf's native runtime passes the same
+security and lifecycle tests through Genes.
+
+The disposable Linux proof runs inside Docker. Docker supplies an isolated test
+host; it is not an infrastructure backend. Two fresh runs completed all three
+actions, validated all three receipts, and left both publication targets absent.
+
 ## Build and test
 
 The app is compiled from Haxe to strict TypeScript by Genes, then checked by
@@ -113,6 +155,11 @@ proves exclusive claims, exact retries, interruption handling, event order,
 immutable artifact bytes, terminal reuse, and symbolic-link rejection. It also
 rejects secret-like durable evidence, extra event files, and a corrupt terminal
 record before those records can authorize another attempt.
+
+The test also compiles the complete native preview tracer from Haxe to Node
+JavaScript and checks the generated program's syntax. The default gate does not
+require nginx, Ansible, or Docker. The separate disposable-host proof owns those
+native prerequisites and runtime observations.
 
 ## Extraction boundary
 

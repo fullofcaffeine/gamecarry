@@ -1,6 +1,7 @@
 package gamecarry.ops.action;
 
 import caf.protocol.CafId;
+import caf.protocol.EffectId;
 import caf.protocol.EffectRef;
 import caf.system.effect_policy.EffectPolicyApproval;
 import caf.system.effect_policy.EffectPolicyRisk;
@@ -10,6 +11,14 @@ import gamecarry.ops.plan.PlanBoundApproval;
 
 /** Product policy classification supplied to Cafetera's pure evaluator. **/
 class GameCarryEffectPolicy {
+	/** Returns the product read-only effect used by generated-input previews. **/
+	public static function previewObservationEffectId():EffectId {
+		return switch EffectId.create("caf.effect.gamecarry.preview.observe") {
+			case Ok(value): value;
+			case Err(_): throw "invalid GameCarry preview effect ID";
+		};
+	}
+
 	public static function rules(effects:Array<EffectRef>):Array<EffectPolicyRule> {
 		final values:Array<EffectPolicyRule> = [];
 		for (effect in effects) {

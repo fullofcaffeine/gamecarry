@@ -109,12 +109,17 @@ before `Apply` becomes available.
 
 The generated Ansible artifact is forcibly `check_mode`/`diff` preview-only in
 this slice. It cannot become the apply backend by changing a command-line flag.
-GCOPS-7 must introduce and verify the separately approved mutation plan,
-staging, native nginx validation, publication, and postcondition evidence.
+The preview hashes the release archive but does not expand it. Ansible cannot
+safely simulate expansion when check mode only predicts the destination
+directory. The generated directory, nginx template, and release-link tasks still
+produce their normal read-only diffs. Cafops validates the archive bytes and
+paths separately before this preview. GCOPS-7 must introduce and verify the
+separately approved mutation plan, staging, native nginx validation,
+publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 31 authored declarations:
+`caf/Workspace.hx` composes 32 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera infrastructure profile;
@@ -138,7 +143,7 @@ marked unsupported, and the output cannot claim execution, process output, an
 exit code, or a receipt.
 
 The test-run consumer fixture then selects the real GameCarry checksum lane. It
-builds Caf's version-2 Action from the exact plan and native-binding digests. It
+builds Caf's version-3 Action from the exact plan and native-binding digests. It
 validates clean exit, start failure, cancellation, and uncertain-child
 observations. It produces canonical candidate bytes twice and checks defensive
 ownership of mutable input and byte buffers. Negative controls reject another
