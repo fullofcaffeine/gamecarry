@@ -38,6 +38,7 @@ import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
 import gamecarry.engine.bundle.test.BundleInspectorTest;
+import gamecarry.engine.bundle.test.BundleWriterPlannerTest;
 
 /** Runtime conformance checks for the request-local authority boundary. */
 class Main {
@@ -112,6 +113,7 @@ class Main {
 
   static function main():Void {
     BundleInspectorTest.run();
+    BundleWriterPlannerTest.run();
     verifyExactBindingAndReplayProtection();
     verifyApprovalAndPlanRejection();
     verifyCrossExecutionSubstitution();

@@ -25,6 +25,7 @@ import gamecarry.contracts.BundleManifest.BundleSourceInstallation;
 import gamecarry.contracts.BundleManifest.BundleWarning;
 import gamecarry.contracts.BundleReceipt.BundleCreationOutcome;
 import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
+import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.contracts.BundleReceipt.BundleLifecycleEvidence;
 import gamecarry.contracts.BundleReceipt.BundlePublicationDestination;
 import gamecarry.contracts.BundleReceipt.BundlePublicationOutcome;
@@ -914,9 +915,9 @@ class BundleManifestCodec {
 
   static function normalizeManifest(value:BundleManifest):BundleManifest {
     final artifacts = value.artifacts.map(normalizeArtifact);
-    artifacts.sort((left, right) -> compareCanonicalString(left.artifactId, right.artifactId));
+    artifacts.sort((left, right) -> compareStrings(left.artifactId, right.artifactId));
     final exclusions = value.exclusions.copy();
-    exclusions.sort((left, right) -> compareCanonicalString(left.exclusionId, right.exclusionId));
+    exclusions.sort((left, right) -> compareStrings(left.exclusionId, right.exclusionId));
     return {
       formatVersion: MANIFEST_VERSION,
       bundleId: value.bundleId,
@@ -936,11 +937,11 @@ class BundleManifestCodec {
 
   static function normalizeArtifact(value:BundleArtifactRecord):BundleArtifactRecord {
     final rawEntries = value.rawEntries.copy();
-    rawEntries.sort((left, right) -> compareCanonicalString(left.archivePath, right.archivePath));
+    rawEntries.sort((left, right) -> compareStrings(left.archivePath, right.archivePath));
     final projections = value.portableProjections.map(normalizeProjection);
-    projections.sort((left, right) -> compareCanonicalString(left.projectionId, right.projectionId));
+    projections.sort((left, right) -> compareStrings(left.projectionId, right.projectionId));
     final compatibility = value.compatibility.copy();
-    compatibility.sort((left, right) -> compareCanonicalString(left.compatibilityId, right.compatibilityId));
+    compatibility.sort((left, right) -> compareStrings(left.compatibilityId, right.compatibilityId));
     return {
       artifactId: value.artifactId,
       kind: value.kind,
@@ -956,9 +957,9 @@ class BundleManifestCodec {
 
   static function normalizeProjection(value:BundlePortableProjection):BundlePortableProjection {
     final entries = value.entries.copy();
-    entries.sort((left, right) -> compareCanonicalString(left.archivePath, right.archivePath));
+    entries.sort((left, right) -> compareStrings(left.archivePath, right.archivePath));
     final limitations = value.limitations.copy();
-    limitations.sort((left, right) -> compareCanonicalString(
+    limitations.sort((left, right) -> compareStrings(
       '${left.code}\u0000${left.message}',
       '${right.code}\u0000${right.message}'
     ));
@@ -976,7 +977,7 @@ class BundleManifestCodec {
 
   static function normalizeWarnings(values:Array<BundleWarning>):Array<BundleWarning> {
     final result = values.copy();
-    result.sort((left, right) -> compareCanonicalString(
+    result.sort((left, right) -> compareStrings(
       '${left.code}\u0000${left.artifactId == null ? "" : left.artifactId}\u0000${left.message}',
       '${right.code}\u0000${right.artifactId == null ? "" : right.artifactId}\u0000${right.message}'
     ));
@@ -1667,20 +1668,11 @@ class BundleManifestCodec {
   }
 
   static function compareDecimal(left:String, right:String):Int
-    return left.length == right.length ? compareCanonicalString(left, right) : compareInt(left.length, right.length);
+    return left.length == right.length ? compareStrings(left, right) : compareInt(left.length, right.length);
 
   /** Compares canonical UTC text after padding its optional fractional part. */
   static function compareTimestamp(left:String, right:String):Int
-    return compareCanonicalString(timestampOrderKey(left), timestampOrderKey(right));
-
-  /**
-   * Provides typed ordinal comparison for canonical text.
-   *
-   * Haxe 4.3 has no non-deprecated typed String comparator. Keeping this tiny
-   * helper avoids the generic `Reflect.compare` runtime boundary.
-   */
-  static inline function compareCanonicalString(left:String, right:String):Int
-    return left < right ? -1 : left > right ? 1 : 0;
+    return compareStrings(timestampOrderKey(left), timestampOrderKey(right));
 
   static inline function compareInt(left:Int, right:Int):Int
     return left < right ? -1 : left > right ? 1 : 0;

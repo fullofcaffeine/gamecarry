@@ -1,6 +1,7 @@
 package gamecarry.bundle.node;
 
 import gamecarry.contracts.BundleManifestCodec;
+import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveEntryKind;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveEntryObservation;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation;
@@ -516,7 +517,7 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
 
   static function compareDecimal(left:String, right:String):Int
     return left.length == right.length
-      ? (left < right ? -1 : left > right ? 1 : 0)
+      ? compareStrings(left, right)
       : (left.length < right.length ? -1 : 1);
 
   static function closeDescriptor(descriptor:Int, done:Bool->Void):Void
