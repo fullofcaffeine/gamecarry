@@ -259,6 +259,23 @@ class BundleManifestCodec {
   public static function decodePublicationReceipt(json:String):ContractDecodeResult<BundlePublicationReceipt>
     return decode(json, readPublicationReceipt);
 
+  /** Validates one archive-relative path with the same rules as the manifest. */
+  public static function archivePath(value:String):ContractDecodeResult<String> {
+    try {
+      validateRelativePath(value, "$", false);
+      return Decoded(value);
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
+  }
+
+  /** Returns the portable NFC-plus-lowercase collision key for a valid path. */
+  public static function archivePathAlias(value:String):ContractDecodeResult<String>
+    return switch archivePath(value) {
+      case Decoded(path): Decoded(path.toLowerCase());
+      case Rejected(error): Rejected(error);
+    };
+
   public static function encodeManifest(value:BundleManifest):String {
     final normalized = normalizeManifest(value);
     final validated = readManifest(genes.ts.Unknown.fromBoundary(manifestWire(normalized)), "$");

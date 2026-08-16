@@ -37,6 +37,7 @@ import gamecarry.engine.plugin.PluginSessions.ProcessObservationSession;
 import gamecarry.engine.plugin.PluginSessions.SessionBindResult;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
+import gamecarry.engine.bundle.test.BundleInspectorTest;
 
 /** Runtime conformance checks for the request-local authority boundary. */
 class Main {
@@ -110,6 +111,7 @@ class Main {
   }';
 
   static function main():Void {
+    BundleInspectorTest.run();
     verifyExactBindingAndReplayProtection();
     verifyApprovalAndPlanRejection();
     verifyCrossExecutionSubstitution();
@@ -120,7 +122,7 @@ class Main {
     verifyClosedProblemsAreRedacted();
     verifyCurrentPlatformContainmentReports();
     NativeTreeProtocolTest.run();
-    trace("Verified request-local plugin authority binding and the disabled native tree frame protocol.");
+    trace("Verified bundle inspection, request-local plugin authority, and the disabled native tree frame protocol.");
   }
 
   static function verifyExactBindingAndReplayProtection():Void {

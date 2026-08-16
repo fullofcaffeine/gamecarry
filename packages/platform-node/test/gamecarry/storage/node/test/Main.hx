@@ -29,13 +29,14 @@ import js.node.Fs.SymlinkType;
 import js.node.Os;
 import js.node.Path;
 import tink.core.Outcome;
+import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
 
 class Main {
   static function main():Void {
     final root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "gamecarry-storage-"));
     run(root).then(_ -> {
       cleanup(root);
-      trace("Verified the shared storage-provider contract and local filesystem security rules.");
+      trace("Verified bounded bundle inspection, the storage contract, and local filesystem security rules.");
       Done;
     }).catchError(problem -> {
       cleanup(root);
@@ -88,7 +89,8 @@ class Main {
         state: Final
       };
       return expectFailure(store.stat(link), InvalidReference, Never);
-    }).then(_ -> verifyExternalCollision(store, root))
+    }).then(_ -> NodeBundleArchiveReaderTest.run(store, root))
+      .then(_ -> verifyExternalCollision(store, root))
       .then(_ -> verifyClosedPartialRecovery(store, root))
       .then(_ -> verifyContainedTreeTransport());
   }

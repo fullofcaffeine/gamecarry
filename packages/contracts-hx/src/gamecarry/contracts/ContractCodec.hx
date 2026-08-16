@@ -69,6 +69,12 @@ class ContractCodec {
   public static function bundlePublicationReceipt(json:String):ContractDecodeResult<BundlePublicationReceipt>
     return BundleManifestCodec.decodePublicationReceipt(json);
 
+  public static function bundleArchivePath(value:String):ContractDecodeResult<String>
+    return BundleManifestCodec.archivePath(value);
+
+  public static function bundleArchivePathAlias(value:String):ContractDecodeResult<String>
+    return BundleManifestCodec.archivePathAlias(value);
+
   public static function bundleLifecycle(value:BundleLifecycleEvidence):ContractDecodeResult<BundleLifecycleEvidence>
     return BundleManifestCodec.validateLifecycle(value);
 

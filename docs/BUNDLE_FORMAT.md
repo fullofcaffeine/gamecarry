@@ -82,6 +82,9 @@ The version-2 format stores canonical manifest bytes in
 `gamecarry/manifest.json`. It stores their digest in `gamecarry/manifest.sha256`
 after the manifest bytes are final.
 
+The digest file contains exact `sha256:<64 lowercase hex>` text without a
+trailing newline.
+
 The final archive digest also stays outside the open archive. A verification
 receipt records that digest only after an independent reader closes and reads
 the archive.
@@ -195,6 +198,9 @@ not prove that the archive closed, passed verification, or reached storage.
 Native archive readers, writers, and storage adapters produce those
 observations. Separate receipts preserve the difference between declared data
 and observed results.
+
+Read-only inspection is described in
+[`BUNDLE_INSPECTION.md`](./BUNDLE_INSPECTION.md).
 
 The current executable codec runs through Genes on JavaScript. Its NFC path
 check uses `String.prototype.normalize` through one narrow Haxe extern.

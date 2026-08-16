@@ -106,12 +106,21 @@ class BundleManifestCodecTest {
       "The ContractCodec facade must delegate publication receipt bytes.");
 
     validateCanonicalManifest(manifest);
+    validateArchivePathSurface();
     validateCanonicalReceipts(creation, verification, publication);
     validateLifecycleChain(manifest, creation, verification, publication, creationJson, verificationJson, publicationJson);
     validateVersionBoundaries(manifestJson, creationJson, verificationJson, publicationJson);
     validateManifestRejections(manifestJson);
     validateReceiptRejections(creationJson, verificationJson, publicationJson);
     validateEncoderRejection(manifestJson);
+  }
+
+  static function validateArchivePathSurface():Void {
+    assertDecoded(ContractCodec.bundleArchivePath("raw/world-1/level.dat"), "public bundle path validator");
+    final alias = decoded(ContractCodec.bundleArchivePathAlias("raw/World-1/level.dat"), "public bundle path alias");
+    assert(alias == "raw/world-1/level.dat", "The public alias must use the manifest codec's exact lowercase rule.");
+    assertRejectedCode(ContractCodec.bundleArchivePath("../escape"), "bundle.path.traversal",
+      "public bundle path traversal");
   }
 
   static function validateCanonicalManifest(manifest:BundleManifest):Void {
