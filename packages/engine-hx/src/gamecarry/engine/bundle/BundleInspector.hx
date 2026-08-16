@@ -5,6 +5,7 @@ import gamecarry.contracts.BundleManifestCodec;
 import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveEntryObservation;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
@@ -102,7 +103,7 @@ class BundleInspector {
     }
 
     final payloads = declaredPayloads(manifest);
-    payloads.sort((left, right) -> compareText(left.archivePath, right.archivePath));
+    payloads.sort((left, right) -> compareStrings(left.archivePath, right.archivePath));
     final orderedPaths = [for (payload in payloads) payload.archivePath];
     orderedPaths.push(BundleManifestCodec.CREATION_RECEIPT_PATH);
     orderedPaths.push(MANIFEST_PATH);
@@ -266,16 +267,14 @@ class BundleInspector {
       if ("0123456789".indexOf(value.charAt(index)) < 0)
         return false;
     return value.length < MAX_UNSIGNED_64.length
-      || (value.length == MAX_UNSIGNED_64.length && compareText(value, MAX_UNSIGNED_64) <= 0);
+      || (value.length == MAX_UNSIGNED_64.length && compareStrings(value, MAX_UNSIGNED_64) <= 0);
   }
 
   static inline function decimalGreaterThan(left:String, right:String):Bool
-    return left.length > right.length || (left.length == right.length && compareText(left, right) > 0);
+    return left.length > right.length || (left.length == right.length && compareStrings(left, right) > 0);
 
   static inline function utf8Length(value:String):Int
     return Bytes.ofString(value).length;
 
   /** Haxe 4.3 has no non-deprecated typed String comparator. */
-  static inline function compareText(left:String, right:String):Int
-    return left < right ? -1 : left > right ? 1 : 0;
 }

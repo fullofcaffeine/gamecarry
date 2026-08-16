@@ -202,6 +202,9 @@ and observed results.
 Read-only inspection is described in
 [`BUNDLE_INSPECTION.md`](./BUNDLE_INSPECTION.md).
 
+Streaming creation and its closed-partial boundary are described in
+[`BUNDLE_CREATION.md`](./BUNDLE_CREATION.md).
+
 The current executable codec runs through Genes on JavaScript. Its NFC path
 check uses `String.prototype.normalize` through one narrow Haxe extern.
 

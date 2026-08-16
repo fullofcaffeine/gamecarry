@@ -30,13 +30,14 @@ import js.node.Os;
 import js.node.Path;
 import tink.core.Outcome;
 import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
+import gamecarry.bundle.node.test.NodeBundleWriterTest;
 
 class Main {
   static function main():Void {
     final root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "gamecarry-storage-"));
     run(root).then(_ -> {
       cleanup(root);
-      trace("Verified bounded bundle inspection, the storage contract, and local filesystem security rules.");
+      trace("Verified streaming bundle creation, bounded inspection, storage, and local filesystem security rules.");
       Done;
     }).catchError(problem -> {
       cleanup(root);
@@ -89,7 +90,8 @@ class Main {
         state: Final
       };
       return expectFailure(store.stat(link), InvalidReference, Never);
-    }).then(_ -> NodeBundleArchiveReaderTest.run(store, root))
+    }).then(_ -> NodeBundleWriterTest.run(store, root))
+      .then(_ -> NodeBundleArchiveReaderTest.run(store, root))
       .then(_ -> verifyExternalCollision(store, root))
       .then(_ -> verifyClosedPartialRecovery(store, root))
       .then(_ -> verifyContainedTreeTransport());
