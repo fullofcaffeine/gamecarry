@@ -103,6 +103,10 @@ value. This malformed native value cannot become a receipt.
 The receipt codec validates the complete creation-to-verification lifecycle. The
 native reader cannot create this receipt.
 
+The shared operation owner can publish sampled progress while this work runs. It
+creates a separate terminal operation receipt after verification settles. See
+[`OPERATION_EVENTS.md`](./OPERATION_EVENTS.md) for these application events.
+
 ### 3. The local publisher stores the receipt
 
 `LocalBundleVerificationReceiptPublisher` creates a digest-addressed JSON

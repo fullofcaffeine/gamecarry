@@ -10,6 +10,9 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryOb
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservationResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgress;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressPhase;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.storage.node.NodeJsError;
@@ -181,7 +184,8 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
   }
 
   public function observeVerification(source:BundleInspectionSource,
-      cancellation:BundleVerificationCancellation):Future<BundleVerificationObservationResult> {
+      cancellation:BundleVerificationCancellation,
+      ?progress:BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
     final trigger = new FutureTrigger<BundleVerificationObservationResult>();
     if (source.providerId != providerId || !gamecarry.engine.bundle.BundleInspector.sourceIsValid(source)) {
       trigger.trigger(Failure(problem(BundleVerificationProblemKind.RequestInvalid)));
@@ -199,7 +203,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
         if (cancellation.isRequested())
           trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
         else
-          readPinnedArchive(ownedSource, archive, cancellation, trigger);
+          readPinnedArchive(ownedSource, archive, cancellation, progress, trigger);
     });
     return trigger.asFuture();
   }
@@ -207,6 +211,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
   function readPinnedArchive(source:BundleInspectionSource,
       archive:gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation,
       cancellation:BundleVerificationCancellation,
+      progress:Null<BundleVerificationProgressObserver>,
       trigger:FutureTrigger<BundleVerificationObservationResult>):Void {
     if (cancellation.isRequested()) {
       trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
@@ -237,10 +242,10 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
             closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.ArchiveInvalid));
             return;
           }
-          hashArchive(descriptor, identity, cancellation, result -> switch result {
+          hashArchive(descriptor, identity, cancellation, progress, result -> switch result {
             case Failure(failure): closeWith(descriptor, trigger, failure);
             case Success(bundleDigest):
-              readZip(descriptor, identity, bundleDigest, source, archive, cancellation, trigger);
+              readZip(descriptor, identity, bundleDigest, source, archive, cancellation, progress, trigger);
           });
         });
       });
@@ -249,6 +254,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
   /** Reads the exact closed object with positional bounded reads. */
   function hashArchive(descriptor:Int, identity:VerificationFileIdentity,
       cancellation:BundleVerificationCancellation,
+      progress:Null<BundleVerificationProgressObserver>,
       done:Outcome<String, BundleVerificationProblem>->Void):Void {
     final hash = VerificationNodeCrypto.createHash("sha256");
     final buffer = Buffer.alloc(MAX_HASH_CHUNK);
@@ -273,6 +279,14 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
           return;
         }
         hash.update(buffer.subarray(0, readBytes));
+        if (!report(progress, {
+          phase: BundleVerificationProgressPhase.ArchiveHash,
+          sourceItemId: "bundle-archive",
+          processedBytes: Std.string(readBytes)
+        })) {
+          done(Failure(problem(BundleVerificationProblemKind.ObservationInvalid)));
+          return;
+        }
         pull(position + readBytes);
       });
     }
@@ -283,6 +297,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       source:BundleInspectionSource,
       archive:gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation,
       cancellation:BundleVerificationCancellation,
+      progress:Null<BundleVerificationProgressObserver>,
       trigger:FutureTrigger<BundleVerificationObservationResult>):Void {
     final options:VerificationYauzlOptions = {
       autoClose: false,
@@ -339,7 +354,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
             finish(Failure(localProblem));
             return;
           }
-          hashEntries(zip, entries, 0, [], cancellation, hashed -> switch hashed {
+          hashEntries(zip, entries, 0, [], cancellation, progress, hashed -> switch hashed {
             case Failure(failure): finish(Failure(failure));
             case Success(observed):
               if (cancellation.isRequested()) {
@@ -411,6 +426,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
 
   function hashEntries(zip:VerificationYauzlFile, entries:Array<VerificationYauzlEntry>, index:Int,
       result:Array<BundleVerificationEntryObservation>, cancellation:BundleVerificationCancellation,
+      progress:Null<BundleVerificationProgressObserver>,
       done:Outcome<Array<BundleVerificationEntryObservation>, BundleVerificationProblem>->Void):Void {
     if (cancellation.isRequested()) {
       done(Failure(problem(BundleVerificationProblemKind.Cancelled)));
@@ -447,6 +463,15 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
         }
         hash.update(bytes);
         total += bytes.length;
+        if (!report(progress, {
+          phase: BundleVerificationProgressPhase.EntryHash,
+          sourceItemId: entry.fileNameRaw.toString("utf8"),
+          processedBytes: Std.string(bytes.length)
+        })) {
+          settled = true;
+          stream.destroy();
+          done(Failure(problem(BundleVerificationProblemKind.ObservationInvalid)));
+        }
       });
       stream.onceError(ErrorEvent, _ -> {
         if (!settled) {
@@ -467,9 +492,21 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
           sizeBytes: Std.string(total),
           sha256: 'sha256:${hash.digest("hex")}'
         });
-        hashEntries(zip, entries, index + 1, result, cancellation, done);
+        hashEntries(zip, entries, index + 1, result, cancellation, progress, done);
       });
     });
+  }
+
+  /** Contains callback failure at the native-observation boundary. */
+  static function report(observer:Null<BundleVerificationProgressObserver>,
+      progress:BundleVerificationProgress):Bool {
+    if (observer == null)
+      return true;
+    try {
+      return observer.report(progress);
+    } catch (_:haxe.Exception) {
+      return false;
+    }
   }
 
   static function validateCentral(entry:VerificationYauzlEntry, index:Int,

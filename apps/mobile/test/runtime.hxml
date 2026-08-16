@@ -1,4 +1,5 @@
 -cp src-hx
+-cp ../../packages/contracts-hx/src
 -cp test
 -main gamecarry.mobile.handoff.test.MobileHandoffWorkflowMain
 -js runtime-gen/mobile-handoff-workflow.js

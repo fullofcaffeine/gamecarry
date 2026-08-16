@@ -81,10 +81,41 @@ class BundleVerificationProblem {
 
 typedef BundleVerificationObservationResult = Outcome<BundleVerificationObservation, BundleVerificationProblem>;
 
+/** Native read phases that can report byte progress without claiming success. */
+@:ts.type("'archiveHash' | 'entryHash'")
+enum abstract BundleVerificationProgressPhase(String) {
+  final ArchiveHash = "archiveHash";
+  final EntryHash = "entryHash";
+}
+
+/**
+ * One bounded byte delta observed by the native verifier.
+ *
+ * `sourceItemId` identifies the item inside the trusted engine boundary. The
+ * operation owner must replace source archive names before publication.
+ */
+typedef BundleVerificationProgress = {
+  final phase:BundleVerificationProgressPhase;
+  final sourceItemId:String;
+  final processedBytes:String;
+}
+
+/**
+ * Request-local progress observer.
+ *
+ * `report` returns false when the Haxe owner cannot admit or publish the fact.
+ * The native reader then stops instead of continuing with an incomplete event
+ * stream. A progress fact never grants receipt or completion authority.
+ */
+interface BundleVerificationProgressObserver {
+  function report(progress:BundleVerificationProgress):Bool;
+}
+
 /** Native port that rereads one closed archive and reports bounded facts. */
 interface BundleVerificationReader {
   function observeVerification(source:BundleInspectionSource,
-    cancellation:BundleVerificationCancellation):Future<BundleVerificationObservationResult>;
+    cancellation:BundleVerificationCancellation,
+    ?progress:BundleVerificationProgressObserver):Future<BundleVerificationObservationResult>;
 }
 
 /** Exact canonical receipt bytes offered to a durable sidecar or catalog. */

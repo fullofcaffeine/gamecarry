@@ -70,6 +70,15 @@ The cancellation request can name only an operation identifier. The current
 read-only inspection finishes immediately, so cancellation reports `not-active`.
 Active cancellation starts with the later utility-process engine slice.
 
+`DesktopOperationAdapter` defines the next event boundary. It copies one shared
+operation event and adds the renderer request ID. It cannot change the event
+sequence, phase, byte count, terminal status, or receipt reference.
+
+The current inspection stub still emits its existing shell events. This slice
+does not connect the Electron shell to real bundle verification yet. See
+[`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for the shared
+model.
+
 There is no generic IPC sender. The page never receives `ipcRenderer`, a channel
 name, a host path, or file bytes. Later operations will add one named method for
 each reviewed command. Privileged effects will run outside the renderer.

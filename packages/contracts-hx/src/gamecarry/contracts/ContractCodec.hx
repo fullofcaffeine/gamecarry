@@ -14,6 +14,12 @@ import gamecarry.contracts.Common.PortabilityClass;
 import gamecarry.contracts.Common.RestoreAction;
 import gamecarry.contracts.Common.RestoreMechanism;
 import gamecarry.contracts.Common.SensitivityClass;
+import gamecarry.contracts.ContractOrdering.compareStrings;
+import gamecarry.contracts.OperationEvent.OperationEvent;
+import gamecarry.contracts.OperationEvent.OperationPhase;
+import gamecarry.contracts.OperationEvent.OperationReceiptReference;
+import gamecarry.contracts.OperationEvent.OperationTerminal;
+import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
 
 /**
  * Strict JSON decoding for GameCarry's shared thin waist.
@@ -33,6 +39,8 @@ class ContractCodec {
   public static inline final BACKUP_PLAN_VERSION = "gamecarry.backup-plan@1";
   public static inline final RESTORE_PLAN_VERSION = "gamecarry.restore-plan@1";
   public static inline final OPERATION_RECEIPT_VERSION = "gamecarry.operation-receipt@1";
+  public static inline final OPERATION_EVENT_VERSION = OperationContract.EVENT_VERSION;
+  public static inline final OPERATION_TERMINAL_RECEIPT_VERSION = OperationContract.TERMINAL_RECEIPT_VERSION;
   public static inline final BUNDLE_MANIFEST_VERSION = BundleManifestCodec.MANIFEST_VERSION;
   public static inline final BUNDLE_CREATION_RECEIPT_VERSION = BundleManifestCodec.CREATION_RECEIPT_VERSION;
   public static inline final BUNDLE_VERIFICATION_RECEIPT_VERSION = BundleManifestCodec.VERIFICATION_RECEIPT_VERSION;
@@ -56,6 +64,12 @@ class ContractCodec {
 
   public static function operationReceipt(json:String):ContractDecodeResult<OperationReceipt>
     return decode(json, readOperationReceipt);
+
+  public static function operationEvent(json:String):ContractDecodeResult<OperationEvent>
+    return decode(json, readOperationEvent);
+
+  public static function operationTerminalReceipt(json:String):ContractDecodeResult<OperationTerminalReceipt>
+    return decode(json, readOperationTerminalReceipt);
 
   public static function bundleManifest(json:String):ContractDecodeResult<BundleManifest>
     return BundleManifestCodec.decodeManifest(json);
@@ -97,6 +111,12 @@ class ContractCodec {
     return haxe.Json.stringify(value);
 
   public static function encodeOperationReceipt(value:OperationReceipt):String
+    return haxe.Json.stringify(value);
+
+  public static function encodeOperationEvent(value:OperationEvent):String
+    return haxe.Json.stringify(value);
+
+  public static function encodeOperationTerminalReceipt(value:OperationTerminalReceipt):String
     return haxe.Json.stringify(value);
 
   public static function encodeBundleManifest(value:BundleManifest):String
@@ -228,6 +248,107 @@ class ContractCodec {
     };
   }
 
+  static function readOperationEvent(value:Dynamic, path:String):OperationEvent {
+    final object = expectObject(value, path);
+    final formatVersion = readVersion(object, path, "gamecarry.operation-event");
+    final sequence = positiveIntField(object, "sequence", path);
+    final phase:OperationPhase = cast enumField(object, "phase", path, [
+      "started", "reading", "writing", "hashing", "verifying", "publishing", "handingOff", "terminal"
+    ]);
+    final completedBytes = unsigned64Field(object, "completedBytes", path);
+    final totalBytes = nullableUnsigned64Field(object, "totalBytes", path);
+    if (totalBytes != null && compareUnsignedDecimal(completedBytes, totalBytes) > 0)
+      reject("operation.bytes.range", '$path.completedBytes', "Completed bytes exceed the declared total.");
+    final terminal = nullableOperationTerminal(object, "terminal", path);
+    if ((phase == OperationPhase.Terminal) != (terminal != null))
+      reject("operation.terminal.shape", '$path.terminal',
+        "Only the terminal phase carries terminal receipt evidence.");
+    return {
+      formatVersion: formatVersion,
+      operationId: identifierField(object, "operationId", path),
+      sequence: sequence,
+      phase: phase,
+      itemId: nullableIdentifierField(object, "itemId", path),
+      completedBytes: completedBytes,
+      totalBytes: totalBytes,
+      terminal: terminal
+    };
+  }
+
+  static function readOperationTerminalReceipt(value:Dynamic, path:String):OperationTerminalReceipt {
+    final object = expectObject(value, path);
+    final formatVersion = readVersion(object, path, "gamecarry.operation-terminal-receipt");
+    final status:OperationTerminalStatus = cast enumField(object, "status", path, [
+      "completed", "cancelled", "failed", "handoffStarted", "userConfirmationRequired"
+    ]);
+    final completedBytes = unsigned64Field(object, "completedBytes", path);
+    final totalBytes = nullableUnsigned64Field(object, "totalBytes", path);
+    if (totalBytes != null && compareUnsignedDecimal(completedBytes, totalBytes) > 0)
+      reject("operation.bytes.range", '$path.completedBytes', "Completed bytes exceed the declared total.");
+    final resultReceipt = nullableReceiptReference(object, "resultReceipt", path);
+    switch status {
+      case Completed | HandoffStarted | UserConfirmationRequired if (resultReceipt == null):
+        reject("operation.result.receipt", '$path.resultReceipt',
+          "This terminal status requires exact domain receipt evidence.");
+      case Cancelled | Failed if (resultReceipt != null):
+        reject("operation.result.receipt", '$path.resultReceipt',
+          "Cancellation and failure must not claim a completed domain result.");
+      case _:
+    }
+    final issueCodes = identifierArrayField(object, "issueCodes", path);
+    if (status == Completed && issueCodes.length != 0)
+      reject("operation.completed.issues", '$path.issueCodes', "A completed operation cannot carry issue codes.");
+    if (status == Failed && issueCodes.length == 0)
+      reject("operation.failed.issues", '$path.issueCodes', "A failed operation requires at least one issue code.");
+    final startedAt = timestampField(object, "startedAt", path);
+    final finishedAt = timestampField(object, "finishedAt", path);
+    switch BundleManifestCodec.timestampNotBefore(finishedAt, startedAt) {
+      case Decoded(true):
+      case Decoded(false):
+        reject("operation.time-order", '$path.finishedAt', "The finish time must not be before the start time.");
+      case Rejected(error): reject(error.code, '$path.finishedAt', error.message);
+    }
+    return {
+      formatVersion: formatVersion,
+      receiptId: identifierField(object, "receiptId", path),
+      operationId: identifierField(object, "operationId", path),
+      startedAt: startedAt,
+      finishedAt: finishedAt,
+      finalSequence: positiveIntField(object, "finalSequence", path),
+      status: status,
+      completedBytes: completedBytes,
+      totalBytes: totalBytes,
+      resultReceipt: resultReceipt,
+      issueCodes: issueCodes
+    };
+  }
+
+  static function nullableOperationTerminal(object:Dynamic, name:String, path:String):Null<OperationTerminal> {
+    final value = required(object, name, path);
+    if (value == null)
+      return null;
+    final terminal = expectObject(value, '$path.$name');
+    return {
+      status: cast enumField(terminal, "status", '$path.$name', [
+        "completed", "cancelled", "failed", "handoffStarted", "userConfirmationRequired"
+      ]),
+      receipt: readReceiptReference(required(terminal, "receipt", '$path.$name'), '$path.$name.receipt')
+    };
+  }
+
+  static function nullableReceiptReference(object:Dynamic, name:String, path:String):Null<OperationReceiptReference> {
+    final value = required(object, name, path);
+    return value == null ? null : readReceiptReference(value, '$path.$name');
+  }
+
+  static function readReceiptReference(value:Dynamic, path:String):OperationReceiptReference {
+    final object = expectObject(value, path);
+    return {
+      receiptId: identifierField(object, "receiptId", path),
+      receiptDigest: digestField(object, "receiptDigest", path)
+    };
+  }
+
   static function readArtifactSource(value:Dynamic, path:String):ArtifactSource {
     final object = expectObject(value, path);
     return {
@@ -333,6 +454,13 @@ class ContractCodec {
     return cast value;
   }
 
+  static function positiveIntField(object:Dynamic, name:String, path:String):Int {
+    final value = nonNegativeIntField(object, name, path);
+    if (value == 0)
+      reject("field.integer", '$path.$name', "Expected a positive integer.");
+    return value;
+  }
+
   static function nonNegativeIntField(object:Dynamic, name:String, path:String):Int {
     final value = required(object, name, path);
     final result = switch Type.typeof(value) {
@@ -361,6 +489,67 @@ class ContractCodec {
     if (value == null)
       return null;
     return decimalString(value, '$path.$name');
+  }
+
+  static function identifierField(object:Dynamic, name:String, path:String):String
+    return identifierString(required(object, name, path), '$path.$name');
+
+  static function nullableIdentifierField(object:Dynamic, name:String, path:String):Null<String> {
+    final value = required(object, name, path);
+    return value == null ? null : identifierString(value, '$path.$name');
+  }
+
+  static function identifierString(value:Dynamic, path:String):String {
+    final text = nonEmptyString(value, path);
+    return switch BundleManifestCodec.identifier(text) {
+      case Decoded(owned): owned;
+      case Rejected(error): reject(error.code, path, error.message);
+    };
+  }
+
+  static function timestampField(object:Dynamic, name:String, path:String):String {
+    final text = nonEmptyField(object, name, path);
+    return switch BundleManifestCodec.timestamp(text) {
+      case Decoded(owned): owned;
+      case Rejected(error): reject(error.code, '$path.$name', error.message);
+    };
+  }
+
+  static function digestField(object:Dynamic, name:String, path:String):String {
+    final value = nonEmptyField(object, name, path);
+    if (!~/^sha256:[0-9a-f]{64}$/.match(value))
+      reject("field.digest", '$path.$name', "Expected a lowercase SHA-256 digest.");
+    return value;
+  }
+
+  static function unsigned64Field(object:Dynamic, name:String, path:String):String
+    return unsigned64String(required(object, name, path), '$path.$name');
+
+  static function nullableUnsigned64Field(object:Dynamic, name:String, path:String):Null<String> {
+    final value = required(object, name, path);
+    return value == null ? null : unsigned64String(value, '$path.$name');
+  }
+
+  static function unsigned64String(value:Dynamic, path:String):String {
+    final text = decimalString(value, path);
+    if (compareUnsignedDecimal(text, "18446744073709551615") > 0)
+      reject("field.decimal-string", path, "Expected canonical unsigned 64-bit base-10 text.");
+    return text;
+  }
+
+  static function compareUnsignedDecimal(left:String, right:String):Int
+    return left.length < right.length ? -1 : left.length > right.length ? 1 : compareStrings(left, right);
+
+  static function identifierArrayField(object:Dynamic, name:String, path:String):Array<String> {
+    final values = arrayField(object, name, path, identifierString);
+    final seen = new Map<String, Bool>();
+    for (index in 0...values.length) {
+      final value = values[index];
+      if (seen.exists(value))
+        reject("field.duplicate", '$path.$name[$index]', 'Duplicate identifier "$value".');
+      seen[value] = true;
+    }
+    return values;
   }
 
   static function decimalString(value:Dynamic, path:String):String {

@@ -20,6 +20,8 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObserva
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservationResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgress;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressPhase;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptCommitObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptCommitResult;
@@ -28,6 +30,16 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceipt
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationRequest;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationResult;
 import gamecarry.engine.bundle.BundleVerifier;
+import gamecarry.engine.operation.BundleVerificationOperation;
+import gamecarry.engine.operation.OperationTimeline.OperationTimelineProblem;
+import gamecarry.engine.operation.OperationTimeline.OperationTimelineProblemKind;
+import gamecarry.engine.operation.OperationTypes.BundleVerificationOperationResult;
+import gamecarry.engine.operation.OperationTypes.OperationClock;
+import gamecarry.engine.operation.OperationTypes.OperationClockResult;
+import gamecarry.engine.operation.OperationTypes.OperationEventPublisher;
+import gamecarry.contracts.OperationEvent;
+import gamecarry.contracts.OperationEvent.OperationPhase;
+import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
 import haxe.crypto.Sha256;
 import haxe.io.Bytes;
 import tink.core.Future;
@@ -51,6 +63,8 @@ class BundleVerifierTest {
     verifyCancellationStopsBeforeRead();
     verifyInputsAreOwnedAcrossAsyncRead();
     verifyInputsAreOwnedAcrossAsyncPublication();
+    verifySharedOperationProgressAndReceipt();
+    verifySharedOperationSamplesProgress();
   }
 
   static function verifyPublishedSuccess():Void {
@@ -78,6 +92,109 @@ class BundleVerifierTest {
         assert(publisher.calls == 1, "one verified candidate must publish one receipt");
         assert(clock.calls == 1 && summary.receipt().verifiedAt == FakeVerificationClock.TIME,
           "the trusted clock must own the post-read completion time");
+    }
+  }
+
+  static function verifySharedOperationProgressAndReceipt():Void {
+    final events = new FakeOperationEventPublisher();
+    final result = immediateOperation(BundleVerificationOperation.run(
+      new FakeVerificationReader(validObservation()),
+      new FakeVerificationPublisher(),
+      new FakeVerificationClock(),
+      new FakeOperationClock(),
+      SOURCE,
+      request(),
+      {operationId: "verify-operation-1", operationReceiptId: "operation-receipt-1"},
+      BundleVerificationCancellationToken.create(),
+      events
+    ));
+    switch result {
+      case Failure(problem): throw 'valid shared operation failed with ${problem.code}';
+      case Success(summary):
+        final timeline = summary.timeline();
+        final eventCount = timeline.events().length;
+        assert(eventCount == 4
+          && timeline.events()[0].phase == OperationPhase.Started
+          && timeline.events()[1].phase == OperationPhase.Hashing
+          && timeline.events()[2].phase == OperationPhase.Hashing
+          && timeline.events()[3].phase == OperationPhase.Terminal,
+          "the verifier must emit one ordered shared lifecycle");
+        assert(timeline.events()[1].completedBytes == "4"
+          && timeline.events()[2].completedBytes == "10",
+          "native byte deltas must become monotonic operation totals");
+        final itemId = timeline.events()[2].itemId;
+        assert(itemId != null && itemId != "raw/world-1/level.dat"
+          && StringTools.startsWith(itemId, "entry-"),
+          "public progress must replace archive paths with stable logical item IDs");
+        final operationReceipt = summary.receipt();
+        final resultReceipt = operationReceipt.resultReceipt;
+        final verificationSummary = summary.verificationSummary();
+        assert(operationReceipt.status == OperationTerminalStatus.Completed
+          && operationReceipt.finalSequence == 4
+          && resultReceipt != null && verificationSummary != null
+          && resultReceipt.receiptId == verificationSummary.receipt().receiptId,
+          "the terminal operation receipt must link the durable verification receipt");
+        assert(events.events.length == eventCount,
+          "the host event boundary must receive the same shared sequence");
+    }
+
+    final cancelledEvents = new FakeOperationEventPublisher();
+    final cancellation = BundleVerificationCancellationToken.create();
+    cancellation.requestCancellation();
+    final cancelled = immediateOperation(BundleVerificationOperation.run(
+      new FakeVerificationReader(validObservation()), new FakeVerificationPublisher(),
+      new FakeVerificationClock(), new FakeOperationClock(), SOURCE, request(),
+      {operationId: "verify-operation-2", operationReceiptId: "operation-receipt-2"},
+      cancellation, cancelledEvents
+    ));
+    switch cancelled {
+      case Failure(problem): throw 'cancelled shared operation lost its receipt with ${problem.code}';
+      case Success(summary):
+        assert(summary.receipt().status == OperationTerminalStatus.Cancelled
+          && summary.receipt().resultReceipt == null
+          && summary.verificationProblem().kind == BundleVerificationProblemKind.Cancelled,
+          "cancellation must terminate without inventing a domain result receipt");
+    }
+
+    final inconsistentClock = immediateOperation(BundleVerificationOperation.run(
+      new FakeVerificationReader(validObservation()), new FakeVerificationPublisher(),
+      new FakeVerificationClock(), new LateOperationClock(), SOURCE, request(),
+      {operationId: "verify-operation-3", operationReceiptId: "operation-receipt-3"},
+      BundleVerificationCancellationToken.create(), new FakeOperationEventPublisher()
+    ));
+    switch inconsistentClock {
+      case Failure(problem): assert(problem.kind == OperationTimelineProblemKind.ClockInvalid,
+          "the operation must reject a linked result that predates its own start");
+      case Success(_): throw "the operation accepted inconsistent receipt times";
+    }
+  }
+
+  static function verifySharedOperationSamplesProgress():Void {
+    final publishedEvents = new FakeOperationEventPublisher();
+    final result = immediateOperation(BundleVerificationOperation.run(
+      new SamplingVerificationReader(validObservation()), new FakeVerificationPublisher(),
+      new FakeVerificationClock(), new FakeOperationClock(), SOURCE, request(),
+      {operationId: "verify-operation-sampled", operationReceiptId: "operation-receipt-sampled"},
+      BundleVerificationCancellationToken.create(), publishedEvents
+    ));
+    switch result {
+      case Failure(problem): throw 'sampled shared operation failed with ${problem.code}';
+      case Success(summary):
+        var hashingCount = 0;
+        var firstHashBytes = "";
+        var lastHashBytes = "";
+        for (event in publishedEvents.events)
+          if (event.phase == OperationPhase.Hashing) {
+            hashingCount++;
+            if (firstHashBytes.length == 0)
+              firstHashBytes = event.completedBytes;
+            lastHashBytes = event.completedBytes;
+          }
+        assert(hashingCount == 2
+          && firstHashBytes == "1"
+          && lastHashBytes == "8388609"
+          && summary.receipt().completedBytes == "8388609",
+          "the operation must sample intermediate progress and retain the exact terminal byte total");
     }
   }
 
@@ -405,6 +522,14 @@ class BundleVerifierTest {
     };
   }
 
+  static function immediateOperation(future:Future<BundleVerificationOperationResult>):BundleVerificationOperationResult {
+    var result:Null<BundleVerificationOperationResult> = null;
+    future.handle(value -> result = value);
+    if (result == null)
+      throw "the fake operation future did not resolve synchronously";
+    return result;
+  }
+
   static function assertFailure(result:BundleVerificationResult,
       expected:BundleVerificationProblemKind, label:String):Void
     switch result {
@@ -459,8 +584,36 @@ private class FakeVerificationReader implements BundleVerificationReader {
     this.observation = observation;
 
   public function observeVerification(source:BundleInspectionSource,
-      cancellation:BundleVerificationCancellation):Future<BundleVerificationObservationResult> {
+      cancellation:BundleVerificationCancellation,
+      ?progress:gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
     calls++;
+    if (progress != null
+      && (!progress.report({phase: ArchiveHash, sourceItemId: "bundle-archive", processedBytes: "4"})
+        || !progress.report({phase: EntryHash, sourceItemId: "raw/world-1/level.dat", processedBytes: "6"})))
+      return Future.sync(Failure(new BundleVerificationProblem(ObservationInvalid)));
+    return Future.sync(Success(observation));
+  }
+}
+
+private class SamplingVerificationReader implements BundleVerificationReader {
+  final observation:BundleVerificationObservation;
+
+  public function new(observation:BundleVerificationObservation)
+    this.observation = observation;
+
+  public function observeVerification(source:BundleInspectionSource,
+      cancellation:BundleVerificationCancellation,
+      ?progress:gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
+    if (progress == null)
+      return Future.sync(Success(observation));
+    final facts:Array<BundleVerificationProgress> = [
+      {phase: ArchiveHash, sourceItemId: "bundle-archive", processedBytes: "1"},
+      {phase: EntryHash, sourceItemId: "raw/world-1/level.dat", processedBytes: "1"},
+      {phase: EntryHash, sourceItemId: "raw/world-1/level.dat", processedBytes: "8388607"}
+    ];
+    for (fact in facts)
+      if (!progress.report(fact))
+        return Future.sync(Failure(new BundleVerificationProblem(ObservationInvalid)));
     return Future.sync(Success(observation));
   }
 }
@@ -474,7 +627,8 @@ private class DelayedVerificationReader implements BundleVerificationReader {
     this.observation = observation;
 
   public function observeVerification(source:BundleInspectionSource,
-      cancellation:BundleVerificationCancellation):Future<BundleVerificationObservationResult> {
+      cancellation:BundleVerificationCancellation,
+      ?progress:gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
     calls++;
     return trigger.asFuture();
   }
@@ -494,6 +648,39 @@ private class FakeVerificationClock implements BundleVerificationClock {
   public function completedAt():BundleVerificationClockResult {
     calls++;
     return Success(time);
+  }
+}
+
+private class FakeOperationClock implements OperationClock {
+  var calls = 0;
+
+  public function new() {}
+
+  public function observedAt():OperationClockResult {
+    calls++;
+    return Success(calls == 1 ? "2026-08-16T11:59:59Z" : "2026-08-16T12:00:01Z");
+  }
+}
+
+private class LateOperationClock implements OperationClock {
+  var calls = 0;
+
+  public function new() {}
+
+  public function observedAt():OperationClockResult {
+    calls++;
+    return Success(calls == 1 ? "2026-08-16T12:00:01Z" : "2026-08-16T12:00:02Z");
+  }
+}
+
+private class FakeOperationEventPublisher implements OperationEventPublisher {
+  public final events:Array<OperationEvent> = [];
+
+  public function new() {}
+
+  public function publish(event:OperationEvent):Bool {
+    events.push(event);
+    return true;
   }
 }
 

@@ -358,6 +358,130 @@
     },
 
     {
+      "name": "operation-event-valid",
+      "contract": "operationEvent",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.operation-event@1",
+        "operationId": "operation-1",
+        "sequence": 2,
+        "phase": "hashing",
+        "itemId": "artifact-1",
+        "completedBytes": "4096",
+        "totalBytes": "8192",
+        "terminal": null
+      }
+    },
+    {
+      "name": "operation-event-invalid",
+      "contract": "operationEvent",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.operation-event@1",
+        "operationId": "operation-1",
+        "sequence": 2,
+        "phase": "hashing",
+        "itemId": null,
+        "completedBytes": "9",
+        "totalBytes": "8",
+        "terminal": null
+      }
+    },
+    {
+      "name": "operation-event-forward-minor",
+      "contract": "operationEvent",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.operation-event@1.1",
+        "operationId": "operation-1",
+        "sequence": 3,
+        "phase": "terminal",
+        "itemId": null,
+        "completedBytes": "8192",
+        "totalBytes": "8192",
+        "terminal": {
+          "status": "completed",
+          "receipt": {
+            "receiptId": "operation-receipt-1",
+            "receiptDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "futureElapsedMs": 12
+      }
+    },
+    {
+      "name": "operation-event-unknown-major",
+      "contract": "operationEvent",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.operation-event@2" }
+    },
+
+    {
+      "name": "operation-terminal-receipt-valid",
+      "contract": "operationTerminalReceipt",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.operation-terminal-receipt@1",
+        "receiptId": "operation-receipt-1",
+        "operationId": "operation-1",
+        "startedAt": "2026-08-16T12:00:00Z",
+        "finishedAt": "2026-08-16T12:00:01Z",
+        "finalSequence": 3,
+        "status": "completed",
+        "completedBytes": "8192",
+        "totalBytes": "8192",
+        "resultReceipt": {
+          "receiptId": "verification-receipt-1",
+          "receiptDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "issueCodes": []
+      }
+    },
+    {
+      "name": "operation-terminal-receipt-invalid",
+      "contract": "operationTerminalReceipt",
+      "expectation": "rejected",
+      "value": {
+        "formatVersion": "gamecarry.operation-terminal-receipt@1",
+        "receiptId": "operation-receipt-1",
+        "operationId": "operation-1",
+        "startedAt": "2026-08-16T12:00:00Z",
+        "finishedAt": "2026-08-16T12:00:01Z",
+        "finalSequence": 3,
+        "status": "completed",
+        "completedBytes": "8192",
+        "totalBytes": "8192",
+        "resultReceipt": null,
+        "issueCodes": []
+      }
+    },
+    {
+      "name": "operation-terminal-receipt-forward-minor",
+      "contract": "operationTerminalReceipt",
+      "expectation": "decoded",
+      "value": {
+        "formatVersion": "gamecarry.operation-terminal-receipt@1.3",
+        "receiptId": "operation-receipt-2",
+        "operationId": "operation-2",
+        "startedAt": "2026-08-16T12:00:00Z",
+        "finishedAt": "2026-08-16T12:00:02Z",
+        "finalSequence": 4,
+        "status": "failed",
+        "completedBytes": "4096",
+        "totalBytes": "8192",
+        "resultReceipt": null,
+        "issueCodes": ["bundle.verification.failed"],
+        "futureRecovery": "available"
+      }
+    },
+    {
+      "name": "operation-terminal-receipt-unknown-major",
+      "contract": "operationTerminalReceipt",
+      "expectation": "unknown-major",
+      "value": { "formatVersion": "gamecarry.operation-terminal-receipt@2" }
+    },
+
+    {
       "name": "plugin-manifest-valid",
       "contract": "pluginManifest",
       "expectation": "decoded",

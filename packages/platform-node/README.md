@@ -50,6 +50,14 @@ complete ZIP and streams every uncompressed entry with a 1 MiB chunk ceiling.
 The reader reports facts only. `BundleVerifier` compares those facts with the
 canonical manifest and constructs the typed verification receipt.
 
+The reader can also report bounded byte deltas to the Haxe operation owner.
+These facts contain `bundle-archive` or an archive entry path inside the trusted
+engine boundary. Haxe replaces entry paths before it publishes progress.
+
+The Node adapter does not assign operation sequence numbers, sample display
+events, or create a terminal operation receipt. See
+[`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for those owners.
+
 `LocalBundleVerificationReceiptPublisher` stores that receipt in a
 digest-addressed JSON sidecar. It syncs the storage directory after atomic
 finalization. Then it rereads the exact final bytes before it reports success.

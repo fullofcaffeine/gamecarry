@@ -121,6 +121,17 @@ and rejects every other cast, `Dynamic`, `any`, reflection, or raw target
 injection. A generic Genes improvement can remove the helpers later without
 changing this product state model.
 
+`MobileOperationProgress` now converts shared operation events into display
+state. It rejects another operation ID, a skipped sequence, and any event after
+the terminal event.
+
+The reducer treats `handoffStarted` as a handoff request only. It never changes
+that state into a confirmed import. The current application does not connect
+this reducer to a local bundle verifier yet.
+
+See [`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for the shared
+event and receipt rules.
+
 [expo-sdk]: https://docs.expo.dev/versions/latest/
 [expo-dev-build]: https://docs.expo.dev/develop/development-builds/introduction/
 [expo-cng]: https://docs.expo.dev/workflow/overview/

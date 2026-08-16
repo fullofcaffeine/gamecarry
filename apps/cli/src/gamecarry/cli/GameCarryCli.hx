@@ -1,9 +1,10 @@
 package gamecarry.cli;
 
-import haxe.Json;
+import gamecarry.cli.OperationEventFormatter.OperationEventFormatResult;
 import gamecarry.cli.doctor.DoctorFormatter;
 import gamecarry.cli.doctor.DoctorService;
 import gamecarry.cli.doctor.NodeDoctorProbe;
+import haxe.Json;
 import tink.Cli;
 
 typedef VersionReport = {
@@ -43,6 +44,18 @@ final class GameCarryCli {
     final report = DoctorService.evaluate(new NodeDoctorProbe());
     Sys.println(json ? Json.stringify(report) : DoctorFormatter.human(report));
     requestedExitCode = report.exitCode;
+  }
+
+  /** Validates and renders one shared operation event. */
+  @:command
+  public function operationEvent(eventJson:String):Void {
+    switch OperationEventFormatter.format(eventJson) {
+      case Formatted(canonicalJson, human):
+        Sys.println(json ? canonicalJson : human);
+      case Rejected(code, message):
+        Sys.println(json ? Json.stringify({code: code, message: message}) : '$code: $message');
+        requestedExitCode = 2;
+    }
   }
 
   @:defaultCommand

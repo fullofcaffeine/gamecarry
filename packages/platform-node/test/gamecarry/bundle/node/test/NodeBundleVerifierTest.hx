@@ -19,6 +19,9 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClockRe
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservationResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgress;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressPhase;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummary;
@@ -26,6 +29,14 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceipt
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublication;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublisher;
 import gamecarry.engine.bundle.BundleVerifier;
+import gamecarry.engine.operation.BundleVerificationOperation;
+import gamecarry.engine.operation.OperationTypes.BundleVerificationOperationResult;
+import gamecarry.engine.operation.OperationTypes.OperationClock;
+import gamecarry.engine.operation.OperationTypes.OperationClockResult;
+import gamecarry.engine.operation.OperationTypes.OperationEventPublisher;
+import gamecarry.contracts.OperationEvent;
+import gamecarry.contracts.OperationEvent.OperationPhase;
+import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
 import gamecarry.storage.StorageTypes.StorageAck;
 import gamecarry.storage.StorageTypes.StorageObjectRef;
 import gamecarry.storage.node.LocalFilesystemStore;
@@ -95,7 +106,33 @@ class NodeBundleVerifierTest {
   static function verifyValid(store:LocalFilesystemStore, root:String,
       partial:StorageObjectRef):Promise<StorageAck> {
     final source = sourceOf(partial);
-    return verify(store, source, "verification-native-valid").then(result -> switch result {
+    final progress = new RecordingVerificationProgress();
+    return observe(store.bundleVerificationReader(), source,
+      BundleVerificationCancellationToken.create(), progress).then(observation -> {
+        switch observation {
+          case Failure(problem): throw 'valid progress observation failed with ${problem.code}';
+          case Success(_):
+        }
+        assert(progress.facts.length > 1
+          && progress.facts[0].phase == BundleVerificationProgressPhase.ArchiveHash,
+          "the real reader must report bounded archive and entry hash progress");
+        var entrySeen = false;
+        for (fact in progress.facts) {
+          assert(fact.processedBytes != "0",
+            "native progress must report positive byte deltas only");
+          if (fact.phase == BundleVerificationProgressPhase.EntryHash)
+            entrySeen = true;
+        }
+        assert(entrySeen, "the real reader did not report an entry hash fact");
+        final rejecting = new RejectingVerificationProgress();
+        return observe(store.bundleVerificationReader(), source,
+          BundleVerificationCancellationToken.create(), rejecting).then(rejected -> {
+            assertProblem(rejected, ObservationInvalid, "rejected native progress");
+            assert(rejecting.calls == 1,
+              "the native reader must stop after the progress owner rejects one fact");
+            return verify(store, source, "verification-native-valid");
+          });
+      }).then(result -> switch result {
       case Failure(problem): throw 'valid native verification failed with ${problem.code}';
       case Success(summary):
         assert(summary.outcome() == BundleVerificationOutcome.Verified,
@@ -108,7 +145,9 @@ class NodeBundleVerifierTest {
           && Fs.readFileSync(sidecarPath, {encoding: "utf8"})
             == gamecarry.contracts.ContractCodec.encodeBundleVerificationReceipt(summary.receipt()),
           "verified status must name exact bytes reread from an atomic sidecar");
-        verifyPublisherDurabilityAndRace(store, root, source, summary).then(_ ->
+        verifySharedOperation(store, source).then(_ ->
+          verifyPublisherDurabilityAndRace(store, root, source, summary)
+        ).then(_ ->
           verify(store, source, "verification-native-valid").then(second -> switch second {
             case Failure(problem): throw 'idempotent verification failed with ${problem.code}';
             case Success(replayed):
@@ -118,6 +157,60 @@ class NodeBundleVerifierTest {
               Done;
           })
         );
+    });
+  }
+
+  static function verifySharedOperation(store:LocalFilesystemStore,
+      source:BundleInspectionSource):Promise<StorageAck> {
+    final events = new RecordingOperationEvents();
+    return new Promise<BundleVerificationOperationResult>((resolve, _reject) ->
+      BundleVerificationOperation.run(
+        store.bundleVerificationReader(), store.bundleVerificationReceiptPublisher(),
+        store.bundleVerificationClock(), new NodeOperationClock(), source,
+        {receiptId: "verification-native-operation"},
+        {operationId: "verify-native-operation", operationReceiptId: "operation-native-receipt"},
+        BundleVerificationCancellationToken.create(), events
+      ).handle(resolve)
+    ).then(result -> {
+      switch result {
+        case Failure(problem): throw 'real shared operation failed with ${problem.code}';
+        case Success(summary):
+          final resultReceipt = summary.receipt().resultReceipt;
+          assert(summary.receipt().status == OperationTerminalStatus.Completed
+            && resultReceipt != null
+            && summary.verificationSummary() != null
+            && resultReceipt.receiptId == summary.verificationSummary().receipt().receiptId,
+            "the real operation must link the independently published verification receipt");
+          assert(events.events[0].phase == OperationPhase.Started
+            && events.events[events.events.length - 1].phase == OperationPhase.Terminal,
+            "the real operation must publish one complete shared sequence");
+          for (event in events.events)
+            if (event.itemId != null)
+              assert(event.itemId == "bundle-archive" || StringTools.startsWith(event.itemId, "entry-"),
+                "the real operation must remove archive paths from public progress");
+      }
+      final cancellation = BundleVerificationCancellationToken.create();
+      final cancellingEvents = new CancellingOperationEvents(cancellation);
+      return new Promise<BundleVerificationOperationResult>((resolve, _reject) ->
+        BundleVerificationOperation.run(
+          store.bundleVerificationReader(), store.bundleVerificationReceiptPublisher(),
+          store.bundleVerificationClock(), new NodeOperationClock(), source,
+          {receiptId: "verification-native-operation-cancelled"},
+          {operationId: "verify-native-cancelled", operationReceiptId: "operation-native-cancelled"},
+          cancellation, cancellingEvents
+        ).handle(resolve)
+      ).then(cancelled -> {
+        switch cancelled {
+          case Failure(problem): throw 'real cancelled operation failed with ${problem.code}';
+          case Success(summary):
+            assert(summary.receipt().status == OperationTerminalStatus.Cancelled
+              && summary.receipt().resultReceipt == null
+              && summary.verificationProblem() != null
+              && summary.verificationProblem().kind == BundleVerificationProblemKind.Cancelled,
+              "active native cancellation must produce a terminal cancelled operation");
+        }
+        return Done;
+      });
     });
   }
 
@@ -351,8 +444,9 @@ class NodeBundleVerifierTest {
 
   static function observe(reader:BundleVerificationReader,
       source:BundleInspectionSource,
-      cancellation:BundleVerificationCancellation):Promise<BundleVerificationObservationResult>
-    return new Promise((resolve, _reject) -> reader.observeVerification(source, cancellation).handle(resolve));
+      cancellation:BundleVerificationCancellation,
+      ?progress:BundleVerificationProgressObserver):Promise<BundleVerificationObservationResult>
+    return new Promise((resolve, _reject) -> reader.observeVerification(source, cancellation, progress).handle(resolve));
 
   static function assertCancelledPhase(reader:NodeBundleVerificationReader,
       source:BundleInspectionSource, cancelAt:Int, label:String):Promise<StorageAck> {
@@ -433,6 +527,66 @@ private class CountingReceiptPublisher implements BundleVerificationReceiptPubli
   public function publish(publication:BundleVerificationReceiptPublication):Future<BundleVerificationReceiptCommitResult> {
     calls++;
     return Future.sync(Failure(new BundleVerificationProblem(ReceiptPublicationFailed)));
+  }
+}
+
+private class RecordingVerificationProgress implements BundleVerificationProgressObserver {
+  public final facts:Array<BundleVerificationProgress> = [];
+
+  public function new() {}
+
+  public function report(progress:BundleVerificationProgress):Bool {
+    facts.push({
+      phase: progress.phase,
+      sourceItemId: progress.sourceItemId,
+      processedBytes: progress.processedBytes
+    });
+    return true;
+  }
+}
+
+private class RejectingVerificationProgress implements BundleVerificationProgressObserver {
+  public var calls(default, null) = 0;
+
+  public function new() {}
+
+  public function report(_progress:BundleVerificationProgress):Bool {
+    calls++;
+    return false;
+  }
+}
+
+private class NodeOperationClock implements OperationClock {
+  public function new() {}
+
+  public function observedAt():OperationClockResult
+    return Success(NodeBundleVerificationClock.canonicalTimestamp(new js.lib.Date().toISOString()));
+}
+
+private class RecordingOperationEvents implements OperationEventPublisher {
+  public final events:Array<OperationEvent> = [];
+
+  public function new() {}
+
+  public function publish(event:OperationEvent):Bool {
+    events.push(event);
+    return true;
+  }
+}
+
+private class CancellingOperationEvents implements OperationEventPublisher {
+  final cancellation:BundleVerificationCancellation;
+  var requested = false;
+
+  public function new(cancellation:BundleVerificationCancellation)
+    this.cancellation = cancellation;
+
+  public function publish(event:OperationEvent):Bool {
+    if (!requested && event.phase == OperationPhase.Hashing) {
+      requested = true;
+      cancellation.requestCancellation();
+    }
+    return true;
   }
 }
 

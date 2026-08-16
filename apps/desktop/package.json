@@ -18,6 +18,7 @@
     "test:shell": "node --test test/security-policy.test.mjs test/electron-shell.test.mjs"
   },
   "dependencies": {
+    "@gamecarry/contracts-hx": "workspace:*",
     "@gamecarry/electron-hx": "workspace:*"
   },
   "devDependencies": {

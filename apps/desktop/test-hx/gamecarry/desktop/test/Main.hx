@@ -3,6 +3,10 @@ package gamecarry.desktop.test;
 import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
 import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
 import genes.ts.Unknown;
+import gamecarry.contracts.ContractCodec;
+import gamecarry.contracts.OperationEvent;
+import gamecarry.contracts.OperationEvent.OperationPhase;
+import gamecarry.desktop.DesktopOperationAdapter;
 
 /** Adversarial checks for the untrusted Electron message boundary. */
 class Main {
@@ -11,6 +15,29 @@ class Main {
     rejectsUnknownVersionsAndFields();
     rejectsObjectsWithRuntimeBehavior();
     rejectsInvalidIdentifiersAndEventSequences();
+    projectsSharedOperationEventsWithoutChangingMeaning();
+  }
+
+  static function projectsSharedOperationEventsWithoutChangingMeaning():Void {
+    final event:OperationEvent = {
+      formatVersion: ContractCodec.OPERATION_EVENT_VERSION,
+      operationId: "verify-operation-1",
+      sequence: 2,
+      phase: OperationPhase.Hashing,
+      itemId: "entry-abc123",
+      completedBytes: "4096",
+      totalBytes: null,
+      terminal: null
+    };
+    final projected = DesktopOperationAdapter.project("renderer-request-1", event);
+    assert(projected != null && projected.event.sequence == 2
+      && projected.event.completedBytes == "4096",
+      "the desktop adapter must preserve the shared event semantics");
+    TestObject.assignEvent(event, {completedBytes: "9999"});
+    assert(projected.event.completedBytes == "4096",
+      "the desktop adapter must not retain caller-owned event fields");
+    assert(DesktopOperationAdapter.project("../../private", event) == null,
+      "the desktop adapter must reject an invalid request identity");
   }
 
   static function acceptsTheExactInspectionRequest():Void {
@@ -87,6 +114,14 @@ class Main {
 
   static function fail<T>(message:String):T
     throw message;
+}
+
+private typedef OperationEventMutation = {var completedBytes:String;}
+
+@:native("Object")
+private extern class TestObject {
+  @:native("assign") static function assignEvent(target:OperationEvent,
+    source:OperationEventMutation):OperationEvent;
 }
 
 private class CommandLike {
