@@ -1,5 +1,8 @@
 package gamecarry.contracts;
 
+import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
+import gamecarry.contracts.BundleReceipt.BundlePublicationReceipt;
+import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
 import gamecarry.contracts.Common.ArtifactSource;
 import gamecarry.contracts.Common.CapabilityStatus;
 import gamecarry.contracts.Common.ConsistencyRequirement;
@@ -12,11 +15,15 @@ import gamecarry.contracts.Common.RestoreMechanism;
 import gamecarry.contracts.Common.SensitivityClass;
 
 /**
- * Strict, target-neutral JSON decoding for GameCarry's shared thin waist.
+ * Strict JSON decoding for GameCarry's shared thin waist.
  *
  * Known major version 1 accepts later minor versions and ignores unknown
  * fields. Known fields are always checked, so extension data cannot weaken the
  * contract that current code consumes.
+ *
+ * The version-2 bundle path checks currently use the Genes JavaScript runtime
+ * for exact Unicode NFC normalization. The Haxe record types contain no host
+ * paths or JavaScript framework types.
  */
 class ContractCodec {
   public static inline final ARTIFACT_VERSION = "gamecarry.artifact@1";
@@ -25,7 +32,10 @@ class ContractCodec {
   public static inline final BACKUP_PLAN_VERSION = "gamecarry.backup-plan@1";
   public static inline final RESTORE_PLAN_VERSION = "gamecarry.restore-plan@1";
   public static inline final OPERATION_RECEIPT_VERSION = "gamecarry.operation-receipt@1";
-  public static inline final BUNDLE_MANIFEST_VERSION = "gamecarry.bundle-manifest@1";
+  public static inline final BUNDLE_MANIFEST_VERSION = BundleManifestCodec.MANIFEST_VERSION;
+  public static inline final BUNDLE_CREATION_RECEIPT_VERSION = BundleManifestCodec.CREATION_RECEIPT_VERSION;
+  public static inline final BUNDLE_VERIFICATION_RECEIPT_VERSION = BundleManifestCodec.VERIFICATION_RECEIPT_VERSION;
+  public static inline final BUNDLE_PUBLICATION_RECEIPT_VERSION = BundleManifestCodec.PUBLICATION_RECEIPT_VERSION;
   public static inline final PLUGIN_MANIFEST_VERSION = "gamecarry.plugin@1";
 
   public static function artifact(json:String):ContractDecodeResult<Artifact>
@@ -47,7 +57,16 @@ class ContractCodec {
     return decode(json, readOperationReceipt);
 
   public static function bundleManifest(json:String):ContractDecodeResult<BundleManifest>
-    return decode(json, readBundleManifest);
+    return BundleManifestCodec.decodeManifest(json);
+
+  public static function bundleCreationReceipt(json:String):ContractDecodeResult<BundleCreationReceipt>
+    return BundleManifestCodec.decodeCreationReceipt(json);
+
+  public static function bundleVerificationReceipt(json:String):ContractDecodeResult<BundleVerificationReceipt>
+    return BundleManifestCodec.decodeVerificationReceipt(json);
+
+  public static function bundlePublicationReceipt(json:String):ContractDecodeResult<BundlePublicationReceipt>
+    return BundleManifestCodec.decodePublicationReceipt(json);
 
   public static function pluginManifest(json:String):ContractDecodeResult<PluginManifest>
     return PluginManifestCodec.decode(json);
@@ -71,7 +90,16 @@ class ContractCodec {
     return haxe.Json.stringify(value);
 
   public static function encodeBundleManifest(value:BundleManifest):String
-    return haxe.Json.stringify(value);
+    return BundleManifestCodec.encodeManifest(value);
+
+  public static function encodeBundleCreationReceipt(value:BundleCreationReceipt):String
+    return BundleManifestCodec.encodeCreationReceipt(value);
+
+  public static function encodeBundleVerificationReceipt(value:BundleVerificationReceipt):String
+    return BundleManifestCodec.encodeVerificationReceipt(value);
+
+  public static function encodeBundlePublicationReceipt(value:BundlePublicationReceipt):String
+    return BundleManifestCodec.encodePublicationReceipt(value);
 
   public static function encodePluginManifest(value:PluginManifest):String
     return haxe.Json.stringify(value);
@@ -175,21 +203,6 @@ class ContractCodec {
       warnings: stringArrayField(object, "warnings", path),
       engineVersion: nonEmptyField(object, "engineVersion", path),
       plugin: readPluginRef(required(object, "plugin", path), '$path.plugin')
-    };
-  }
-
-  static function readBundleManifest(value:Dynamic, path:String):BundleManifest {
-    final object = expectObject(value, path);
-    return {
-      formatVersion: readVersion(object, path, "gamecarry.bundle-manifest"),
-      bundleId: nonEmptyField(object, "bundleId", path),
-      createdAt: nonEmptyField(object, "createdAt", path),
-      engineVersion: nonEmptyField(object, "engineVersion", path),
-      sourcePlatform: nonEmptyField(object, "sourcePlatform", path),
-      plugin: readPluginRef(required(object, "plugin", path), '$path.plugin'),
-      artifacts: arrayField(object, "artifacts", path, readArtifact),
-      totalBytes: decimalString(required(object, "totalBytes", path), '$path.totalBytes'),
-      manifestDigest: nonEmptyField(object, "manifestDigest", path)
     };
   }
 

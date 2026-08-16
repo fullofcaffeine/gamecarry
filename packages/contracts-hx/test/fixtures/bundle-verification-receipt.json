@@ -1,0 +1,12 @@
+{
+  "formatVersion": "gamecarry.bundle-verification-receipt@1",
+  "receiptId": "verification-1",
+  "bundleId": "bundle-1",
+  "bundleDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "manifestDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "verifiedAt": "2026-08-16T00:00:02Z",
+  "outcome": "verified",
+  "observedEntryCount": "2",
+  "observedPayloadBytes": "10",
+  "issues": []
+}

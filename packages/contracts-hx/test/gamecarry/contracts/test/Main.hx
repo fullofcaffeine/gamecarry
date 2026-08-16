@@ -95,7 +95,7 @@ class Main {
     final requiredExpectations = ["decoded", "rejected", "unknown-major"];
     final requiredContracts = [
       "artifact", "installation", "capabilityReport", "backupPlan",
-      "restorePlan", "operationReceipt", "bundleManifest", "pluginManifest"
+      "restorePlan", "operationReceipt", "pluginManifest"
     ];
     for (contract in requiredContracts) {
       assert(seen.exists(contract), 'Missing golden cases for $contract.');
@@ -117,6 +117,7 @@ class Main {
 
     validatePluginExamples();
     PluginAuthorityPlanTest.run();
+    BundleManifestCodecTest.run();
     validateCloudContractTypes();
 
     trace('Verified ${suite.cases.length} versioned contract golden cases.');

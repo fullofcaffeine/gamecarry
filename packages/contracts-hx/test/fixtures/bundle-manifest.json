@@ -1,0 +1,131 @@
+{
+  "formatVersion": "gamecarry.bundle-manifest@2",
+  "bundleId": "bundle-1",
+  "createdAt": "2026-08-16T00:00:00Z",
+  "engineVersion": "0.1.0",
+  "source": {
+    "installationId": "minecraft-windows-release",
+    "gameId": "minecraft-bedrock",
+    "edition": "bedrock",
+    "gameVersion": "1.21.100",
+    "channel": "release",
+    "platform": "windows"
+  },
+  "plugin": {
+    "id": "minecraft-bedrock",
+    "version": "1.0.0",
+    "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "backupMode": "complete",
+  "artifacts": [
+    {
+      "artifactId": "world-1",
+      "kind": "world",
+      "displayName": "Synthetic world",
+      "portability": "crossPlatform",
+      "sensitivity": "personal",
+      "source": {
+        "logicalRootId": "minecraft-data",
+        "relativePath": "worlds/world-1",
+        "observedModifiedAt": "2026-08-15T23:59:00Z",
+        "observedSizeBytes": "4",
+        "observedDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      },
+      "rawEntries": [
+        {
+          "archivePath": "raw/world-1/level.dat",
+          "sourceRelativePath": "level.dat",
+          "sizeBytes": "4",
+          "sha256": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "modifiedAt": "2026-08-15T23:59:00Z"
+        }
+      ],
+      "portableProjections": [
+        {
+          "projectionId": "world-1-mcworld",
+          "sourceArtifactId": "world-1",
+          "kind": "mcworld",
+          "transformVersion": "1.0.0",
+          "transformDigest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "validation": "passed",
+          "entries": [
+            {
+              "archivePath": "portable/world-1/world.mcworld",
+              "sizeBytes": "6",
+              "sha256": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+            }
+          ],
+          "limitations": [
+            {
+              "code": "source-metadata-not-portable",
+              "message": "The portable package does not preserve host filesystem metadata."
+            }
+          ]
+        }
+      ],
+      "compatibility": [
+        {
+          "compatibilityId": "ios-native-import",
+          "target": {
+            "platform": "ios",
+            "gameId": "minecraft-bedrock",
+            "edition": "bedrock",
+            "gameVersion": null,
+            "channel": "release"
+          },
+          "status": "compatible",
+          "mechanism": "nativeImport",
+          "representation": "projection",
+          "projectionId": "world-1-mcworld",
+          "reason": null
+        },
+        {
+          "compatibilityId": "windows-direct",
+          "target": {
+            "platform": "windows",
+            "gameId": "minecraft-bedrock",
+            "edition": "bedrock",
+            "gameVersion": "1.21.100",
+            "channel": "release"
+          },
+          "status": "compatible",
+          "mechanism": "directCopy",
+          "representation": "raw",
+          "projectionId": null,
+          "reason": null
+        }
+      ]
+    }
+  ],
+  "exclusions": [
+    {
+      "exclusionId": "account-entitlement",
+      "artifactId": "world-1",
+      "relativePath": "entitlements/account.dat",
+      "reason": "accountManaged",
+      "message": "The game account owns this entitlement."
+    }
+  ],
+  "warnings": [
+    {
+      "code": "mobile-import-unconfirmed",
+      "artifactId": "world-1",
+      "message": "A future mobile handoff cannot prove that the game imported the file."
+    }
+  ],
+  "provenance": {
+    "planDigest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+    "sourceObservationDigest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+    "implementationDigest": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+  },
+  "creationReceipt": {
+    "receiptId": "creation-1",
+    "archivePath": "gamecarry/receipts/backup.json",
+    "digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "payloadEntryCount": "2",
+    "totalPayloadBytes": "10"
+  }
+}
