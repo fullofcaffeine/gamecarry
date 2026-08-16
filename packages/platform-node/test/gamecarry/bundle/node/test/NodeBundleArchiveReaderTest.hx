@@ -278,7 +278,7 @@ class NodeBundleArchiveReaderTest {
     return changed;
   }
 
-  /** Inserts a Unicode Path field into only the first local header. */
+  /** Inserts a Unicode Path field into only the final local header. */
   static function addLocalUnicodePathOverride(bytes:Buffer):Buffer {
     final unicodeField = Buffer.alloc(5);
     unicodeField.writeUInt16LE(0x7075, 0);
