@@ -358,62 +358,6 @@
     },
 
     {
-      "name": "bundle-manifest-valid",
-      "contract": "bundleManifest",
-      "expectation": "decoded",
-      "value": {
-        "formatVersion": "gamecarry.bundle-manifest@1",
-        "bundleId": "bundle-1",
-        "createdAt": "2026-07-31T00:00:00Z",
-        "engineVersion": "0.0.0",
-        "sourcePlatform": "windows",
-        "plugin": { "id": "example.plugin", "version": "0.1.0" },
-        "artifacts": [],
-        "totalBytes": "9007199254740993",
-        "manifestDigest": "sha256:def"
-      }
-    },
-    {
-      "name": "bundle-manifest-invalid",
-      "contract": "bundleManifest",
-      "expectation": "rejected",
-      "value": {
-        "formatVersion": "gamecarry.bundle-manifest@1",
-        "bundleId": "bundle-1",
-        "createdAt": "2026-07-31T00:00:00Z",
-        "engineVersion": "0.0.0",
-        "sourcePlatform": "windows",
-        "plugin": { "id": "example.plugin", "version": "0.1.0" },
-        "artifacts": [],
-        "totalBytes": 9007199254740992,
-        "manifestDigest": "sha256:def"
-      }
-    },
-    {
-      "name": "bundle-manifest-forward-minor",
-      "contract": "bundleManifest",
-      "expectation": "decoded",
-      "value": {
-        "formatVersion": "gamecarry.bundle-manifest@1.5",
-        "bundleId": "bundle-1",
-        "createdAt": "2026-07-31T00:00:00Z",
-        "engineVersion": "0.0.0",
-        "sourcePlatform": "windows",
-        "plugin": { "id": "example.plugin", "version": "0.1.0" },
-        "artifacts": [],
-        "totalBytes": "0",
-        "manifestDigest": "sha256:def",
-        "futureSignature": null
-      }
-    },
-    {
-      "name": "bundle-manifest-unknown-major",
-      "contract": "bundleManifest",
-      "expectation": "unknown-major",
-      "value": { "formatVersion": "gamecarry.bundle-manifest@2" }
-    },
-
-    {
       "name": "plugin-manifest-valid",
       "contract": "pluginManifest",
       "expectation": "decoded",

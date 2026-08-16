@@ -1,0 +1,13 @@
+{
+  "formatVersion": "gamecarry.bundle-creation-receipt@1",
+  "receiptId": "creation-1",
+  "operationId": "backup-operation-1",
+  "bundleId": "bundle-1",
+  "planDigest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+  "startedAt": "2026-08-16T00:00:00Z",
+  "finishedAt": "2026-08-16T00:00:01Z",
+  "outcome": "emitted",
+  "emittedEntryCount": "2",
+  "emittedPayloadBytes": "10",
+  "warnings": []
+}

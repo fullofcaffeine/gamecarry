@@ -1,0 +1,16 @@
+{
+  "formatVersion": "gamecarry.bundle-publication-receipt@1",
+  "receiptId": "publication-1",
+  "bundleId": "bundle-1",
+  "bundleDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "manifestDigest": "sha256:08dc1031b7e74e764c05423ece1779d14fa00b03123e0361de9c3bdf106256b8",
+  "verificationReceiptId": "verification-1",
+  "verificationReceiptDigest": "sha256:5d63ec600bd9d2ffa3d048630245f49ff347dc0a488d8f3729f0b8bba0de184c",
+  "destination": {
+    "providerId": "local-storage",
+    "objectId": "bundle-1.gpb"
+  },
+  "finishedAt": "2026-08-16T00:00:03Z",
+  "outcome": "published",
+  "issues": []
+}

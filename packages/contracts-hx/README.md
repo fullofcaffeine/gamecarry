@@ -7,7 +7,7 @@ types. Those details belong in adapters around these contracts.
 
 ## What is versioned
 
-The package defines eight historical version-1 JSON contracts:
+The package retains seven historical version-1 JSON contracts:
 
 - `Artifact`
 - `Installation`
@@ -15,7 +15,6 @@ The package defines eight historical version-1 JSON contracts:
 - `BackupPlan`
 - `RestorePlan`
 - `OperationReceipt`
-- `BundleManifest`
 - `PluginManifest`
 
 Every value has an explicit `formatVersion`, such as:
@@ -36,6 +35,11 @@ they understand, and ignore unknown extension fields. That lets a newer producer
 add optional information without breaking an older reader. Readers reject `@2`
 until code explicitly implements major version 2; accepting it speculatively
 could make old code misinterpret changed semantics.
+
+The complete `.gpb` manifest uses `gamecarry.bundle-manifest@2`. Version 1 was
+an incomplete prototype. It did not record raw-to-portable links, exclusions,
+compatibility choices, or separate receipt stages. See
+[the bundle format guide](../../docs/BUNDLE_FORMAT.md).
 
 `PluginManifest` is intentionally stricter because its fields request future
 host operations. Its operational objects reject unknown keys, while
@@ -148,8 +152,8 @@ provide the containment guarantee requested by the plan.
 
 ## Validation
 
-`test/fixtures/contracts.json` contains four data-driven cases for every
-top-level contract:
+`test/fixtures/contracts.json` contains data-driven cases for the seven
+historical contracts:
 
 - valid version 1;
 - malformed known field;
@@ -163,6 +167,12 @@ unknown capabilities, executable transforms, and invalid extension namespaces.
 The authority-plan suite checks strict TypeScript output, deterministic plan
 encoding, exact digests, scope relationships, trusted catalog IDs, and
 adversarial path aliases.
+
+The bundle suite has separate fixtures for the version-2 manifest and all three
+receipt stages. It checks deterministic bytes, digest separation, path aliases,
+cross-references, byte totals, version handling, and caller mutation. Its
+lifecycle validator also binds the four records into one digest and timestamp
+chain before a consumer treats them as related evidence.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 
