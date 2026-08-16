@@ -270,6 +270,26 @@ class BundleManifestCodec {
     }
   }
 
+  /** Validates one canonical identifier with the same rules as bundle records. */
+  public static function identifier(value:String):ContractDecodeResult<String> {
+    try {
+      validateIdentifier(value, "$");
+      return Decoded(value);
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
+  }
+
+  /** Validates one canonical UTC timestamp with the same rules as receipts. */
+  public static function timestamp(value:String):ContractDecodeResult<String> {
+    try {
+      validateTimestamp(value, "$");
+      return Decoded(value);
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
+  }
+
   /** Returns the portable NFC-plus-lowercase collision key for a valid path. */
   public static function archivePathAlias(value:String):ContractDecodeResult<String>
     return switch archivePath(value) {
@@ -1330,9 +1350,13 @@ class BundleManifestCodec {
 
   static function identifierField(object:UnknownRecord, name:String, path:String):String {
     final value = nonEmptyField(object, name, path);
-    if (value.length > 128 || !IDENTIFIER.match(value))
-      reject("field.identifier", '$path.$name', "Expected a canonical identifier.");
+    validateIdentifier(value, '$path.$name');
     return value;
+  }
+
+  static function validateIdentifier(value:String, path:String):Void {
+    if (value == null || value.length == 0 || value.length > 128 || !IDENTIFIER.match(value))
+      reject("field.identifier", path, "Expected a canonical identifier.");
   }
 
   static function nullableIdentifierField(object:UnknownRecord, name:String, path:String):Null<String> {
@@ -1530,9 +1554,13 @@ class BundleManifestCodec {
 
   static function timestampField(object:UnknownRecord, name:String, path:String):String {
     final value = nonEmptyField(object, name, path);
-    if (!validTimestamp(value))
-      reject("field.timestamp", '$path.$name', "Expected a canonical UTC timestamp.");
+    validateTimestamp(value, '$path.$name');
     return value;
+  }
+
+  static function validateTimestamp(value:String, path:String):Void {
+    if (value == null || !validTimestamp(value))
+      reject("field.timestamp", path, "Expected a canonical UTC timestamp.");
   }
 
   static function nullableTimestampField(object:UnknownRecord, name:String, path:String):Null<String> {

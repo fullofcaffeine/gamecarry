@@ -21,6 +21,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblem;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblemKind;
 import gamecarry.storage.StorageTypes.StorageAck;
 import gamecarry.storage.StorageWriteSession;
+import gamecarry.storage.StorageTypes.StorageObjectRef;
 import gamecarry.storage.node.LocalFilesystemStore;
 import haxe.crypto.Sha256;
 import haxe.io.Bytes;
@@ -60,6 +61,30 @@ class NodeBundleWriterTest {
       .then(_ -> verifyOversizedChunk(store))
       .then(_ -> verifyChangedSource(store)).then(_ -> verifyCancellation(store))
       .then(_ -> verifyActiveCancellation(store));
+  }
+
+  /** Creates one real closed partial for a later independent verifier test. */
+  public static function createValidCandidate(store:LocalFilesystemStore,
+      finalName:String):Promise<StorageObjectRef>
+    return expect(store.create({finalName: finalName, expectedSizeBytes: null})).then(destination ->
+      write(validPlan(), sources(false), destination, BundleWriteCancellationToken.create()).then(result -> switch result {
+        case Failure(problem): throw 'verification fixture write failed with ${problem.code}';
+        case Success(_): destination.partial;
+      })
+    );
+
+  /** Creates a large real partial used to prove bounded verification reads. */
+  public static function createSyntheticCandidate(store:LocalFilesystemStore,
+      finalName:String):Promise<StorageObjectRef> {
+    final raw = new SyntheticZeroSource("raw/world-1/level.dat", 16 * 1024 * 1024);
+    final inputs:Array<BundlePayloadSource> = [raw,
+      new MemoryPayloadSource("portable/world-1/world.mcworld", PORTABLE)];
+    return expect(store.create({finalName: finalName, expectedSizeBytes: null})).then(destination ->
+      write(syntheticPlan(), inputs, destination, BundleWriteCancellationToken.create()).then(result -> switch result {
+        case Failure(problem): throw 'large verification fixture write failed with ${problem.code}';
+        case Success(_): destination.partial;
+      })
+    );
   }
 
   static function verifyDeterminism(store:LocalFilesystemStore, root:String):Promise<StorageAck>

@@ -17,6 +17,8 @@
 - [Threat model](threat-model/THREAT_MODEL.md) — assets, boundaries, required
   controls, truthful outcome states, and validation evidence.
 - [Clean-build and CI contract](CI.md) — deterministic local/hosted gates.
+- [Independent bundle verification](BUNDLE_VERIFICATION.md) — how GameCarry
+  streams every closed archive entry and publishes an exact receipt sidecar.
 - [Test pyramid and platform conformance](quality/TEST_PYRAMID.md) — proof
   layers, synthetic fixtures, platform lanes, and required Bead gates.
 - [Minecraft Bedrock capability matrix](minecraft/BEDROCK_CAPABILITY_MATRIX.md)

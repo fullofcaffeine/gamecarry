@@ -31,6 +31,7 @@ import js.node.Path;
 import tink.core.Outcome;
 import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
 import gamecarry.bundle.node.test.NodeBundleWriterTest;
+import gamecarry.bundle.node.test.NodeBundleVerifierTest;
 
 class Main {
   static function main():Void {
@@ -91,6 +92,7 @@ class Main {
       };
       return expectFailure(store.stat(link), InvalidReference, Never);
     }).then(_ -> NodeBundleWriterTest.run(store, root))
+      .then(_ -> NodeBundleVerifierTest.run(store, root))
       .then(_ -> NodeBundleArchiveReaderTest.run(store, root))
       .then(_ -> verifyExternalCollision(store, root))
       .then(_ -> verifyClosedPartialRecovery(store, root))
