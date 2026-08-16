@@ -142,6 +142,11 @@ bd prime
 bd ready --json
 ```
 
+Codex users can see messages such as `UserPromptSubmit hook (completed)` while
+working here. [The Beads context-hook guide](docs/BEADS_CODEX_HOOKS.md) explains
+what runs, why `bd prime` context is injected, and why a successful refresh is
+not itself a task-database write.
+
 Print and validate the complete compiler/tool provenance with:
 
 ```sh

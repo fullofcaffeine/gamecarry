@@ -33,6 +33,7 @@ make later security reviews less trustworthy.
 | [0008](0008-gamecarry-ops-dogfood.md)                        | Dogfood product-local Cafops mechanics with a guarded path to Cafetera extraction          | Accepted |
 | [0009](0009-product-local-cafauth-proof.md)                  | Keep cafauth portable while adapting Better Auth through one bounded Hono host             | Accepted |
 | [0010](0010-optional-cloud-service-and-browser-companion.md) | Keep GameCarry Cloud optional and separate metadata, bytes, and local effects              | Accepted |
+| [0011](0011-local-environment-mirrors.md)                    | Progressively prove named realizations, promotion, and state transfer from one system      | Proposed |
 
 These records extract durable decisions from the implementation PRD. The PRD
 remains the design baseline, while Beads remains the live work authority.

@@ -39,6 +39,9 @@
   build-time HTML plus one client-hydrated island, without an always-on server.
 - [Beads planning-handle map](beads-handle-map.md) — stable PRD handles mapped
   to generated Beads IDs.
+- [Beads context hooks in Codex](BEADS_CODEX_HOOKS.md) — why Codex displays
+  lifecycle-hook messages, what Beads contributes, and whether a refresh writes
+  task data.
 
 The implementation PRD is the design baseline and Beads is the live task
 authority. These documents explain constraints; they do not replace Beads status
