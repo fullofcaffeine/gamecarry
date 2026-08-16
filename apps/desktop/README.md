@@ -114,10 +114,12 @@ For every event, the supervisor proves these facts:
 - The event sequence has no gap or duplicate.
 - The event belongs to the expected operation.
 - The renderer event publisher accepted the event.
+- The admitted prefix remains below the configured event limit.
 
 For the final result, the supervisor also proves these facts:
 
 - The operation receipt is canonical.
+- Both receipt identifiers are the exact identifiers issued by main.
 - Its digest matches its exact canonical bytes.
 - Its timeline matches every admitted event.
 - Its terminal event names the same receipt.
@@ -137,6 +139,11 @@ A normal cancellation produces a terminal operation receipt with status
 `cancelled`. A worker crash, malformed message, skipped event, receipt mismatch,
 or dispatch error cannot produce a terminal receipt.
 
+One request and source identity can start only one worker attempt. A repeated
+identity is rejected and cannot repeat privileged work. A retry must use a new
+request identifier, which creates a distinct operation and receipt identity.
+The supervisor also admits only one active privileged worker at a time.
+
 In those cases, the supervisor records this recovery information:
 
 ```ts
@@ -148,7 +155,8 @@ In those cases, the supervisor records this recovery information:
 ```
 
 The response outcome is `unresolved`. A later request starts a fresh utility
-process. It cannot reuse the failed process state.
+process. It cannot reuse the failed process state. Main also retains a
+synchronous worker-start failure before any child process exists.
 
 ## Electron containment
 

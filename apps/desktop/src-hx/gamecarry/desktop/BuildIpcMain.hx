@@ -4,13 +4,14 @@ import gamecarry.desktop.DesktopIpcMain.installDesktopIpc;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisorConfig;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisor;
 import gamecarry.desktop.ElectronDesktopUtilityProcess.ElectronDesktopUtilityProcessFactory;
+import gamecarry.engine.operation.OperationTimeline;
 
 /** Installs the Haxe-owned supervisor with one exact renderer origin. */
 @:expose("installDesktopIpcMain")
 @:genes.moduleFunction("installDesktopIpcMain")
 function installDesktopIpcMain(config:DesktopWorkerSupervisorConfig):Bool {
   final supervisor = DesktopWorkerSupervisor.create(config,
-    new ElectronDesktopUtilityProcessFactory());
+    new ElectronDesktopUtilityProcessFactory(), OperationTimeline.MAX_EVENTS);
   if (supervisor == null)
     return false;
   installDesktopIpc(event -> {

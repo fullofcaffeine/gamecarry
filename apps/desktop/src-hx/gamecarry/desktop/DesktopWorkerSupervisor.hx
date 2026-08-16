@@ -89,25 +89,31 @@ class DesktopWorkerSupervisor {
   static inline final CANCELLED_CODE = "bundle.verification.cancelled";
 
   final workerModulePath:String;
+  final maximumEvents:Int;
   final sources:Map<String, DesktopWorkerSourceBinding>;
   final factory:DesktopUtilityProcessFactory;
   final active:Map<String, ActiveDesktopWorker> = [];
+  final reserved:Map<String, Bool> = [];
   final recoveries:Map<String, DesktopWorkerRecovery> = [];
 
-  private function new(workerModulePath:String,
+  private function new(workerModulePath:String, maximumEvents:Int,
       sources:Map<String, DesktopWorkerSourceBinding>,
       factory:DesktopUtilityProcessFactory) {
     this.workerModulePath = workerModulePath;
+    this.maximumEvents = maximumEvents;
     this.sources = sources;
     this.factory = factory;
   }
 
   /** Snapshots and validates all privileged host bindings before use. */
   public static function create(config:DesktopWorkerSupervisorConfig,
-      factory:DesktopUtilityProcessFactory):Null<DesktopWorkerSupervisor> {
+      factory:DesktopUtilityProcessFactory,
+      maximumEvents:Int):Null<DesktopWorkerSupervisor> {
     if (config == null || factory == null || config.workerModulePath == null
       || config.workerModulePath.length == 0 || config.workerModulePath.length > 4096
       || config.sources == null)
+      return null;
+    if (maximumEvents <= 0 || maximumEvents > OperationTimeline.MAX_EVENTS)
       return null;
     final owned:Map<String, DesktopWorkerSourceBinding> = [];
     for (source in config.sources) {
@@ -124,7 +130,8 @@ class DesktopWorkerSupervisor {
         sourceObjectId: source.sourceObjectId
       });
     }
-    return new DesktopWorkerSupervisor(config.workerModulePath, owned, factory);
+    return new DesktopWorkerSupervisor(config.workerModulePath,
+      maximumEvents, owned, factory);
   }
 
   public function run(requestId:String, sourceId:String,
@@ -138,12 +145,19 @@ class DesktopWorkerSupervisor {
     final operationId = 'desktop-verify-$identity';
     if (active.exists(operationId))
       return Promise.resolve(Rejected("desktop.worker.operation-active"));
+    if (reserved.exists(operationId))
+      return Promise.resolve(Rejected("desktop.worker.operation-reused"));
+    if (active.iterator().hasNext())
+      return Promise.resolve(Rejected("desktop.worker.capacity"));
+    reserved.set(operationId, true);
 
     return new Promise((resolve, _reject) -> {
       final process = try factory.fork(workerModulePath) catch (_:haxe.Exception) {
-        resolve(Unresolved(recovery(operationId,
+        final value = recovery(operationId,
           DesktopWorkerRecoveryKind.DispatchFailed, 0,
-          "desktop.worker.fork-failed")));
+          "desktop.worker.fork-failed");
+        recoveries.set(operationId, value);
+        resolve(Unresolved(value));
         return;
       };
       final start:DesktopWorkerStart = {
@@ -247,6 +261,11 @@ class DesktopWorkerSupervisor {
 
   function receiveEvent(attempt:ActiveDesktopWorker,
       message:gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerEvent):Void {
+    if (attempt.events.length >= maximumEvents) {
+      settleUnresolved(attempt, DesktopWorkerRecoveryKind.ProtocolRejected,
+        "desktop.worker.event-limit");
+      return;
+    }
     if (!matches(attempt, message.requestId, message.operationId)) {
       settleUnresolved(attempt, DesktopWorkerRecoveryKind.ProtocolRejected,
         "desktop.worker.event-identity");
@@ -296,6 +315,11 @@ class DesktopWorkerSupervisor {
         "desktop.worker.receipt-invalid");
       return;
     }
+    if (receipt.receiptId != attempt.start.operationReceiptId) {
+      settleUnresolved(attempt, DesktopWorkerRecoveryKind.ProtocolRejected,
+        "desktop.worker.receipt-identity");
+      return;
+    }
     final digest = switch OperationTimeline.receiptDigest(receipt) {
       case Failure(_): null;
       case Success(value): value;
@@ -314,6 +338,12 @@ class DesktopWorkerSupervisor {
     }
 
     final verification = verificationReceipt(message.verificationReceiptJson);
+    if (verification != null
+      && verification.receiptId != attempt.start.verificationReceiptId) {
+      settleUnresolved(attempt, DesktopWorkerRecoveryKind.ProtocolRejected,
+        "desktop.worker.verification-receipt-identity");
+      return;
+    }
     if (!resultMatches(receipt, verification, message.problemCode)) {
       settleUnresolved(attempt, DesktopWorkerRecoveryKind.ProtocolRejected,
         "desktop.worker.result-mismatch");

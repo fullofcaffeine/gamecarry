@@ -42,6 +42,11 @@ class Main {
     testSupervisorRejectsPrivateDiagnosticText();
     testSupervisorRejectsSkippedAndDuplicateSequence();
     testSupervisorRejectsReceiptDigestMismatch();
+    testSupervisorRejectsUnissuedReceiptIdentities();
+    testSupervisorReservesEachOperationIdentity();
+    testSupervisorAllowsOnlyOneActiveWorker();
+    testSupervisorStopsAtTheConfiguredEventLimit();
+    testSupervisorRetainsForkFailure();
   }
 
   static function acceptsTheExactVerificationRequest():Void {
@@ -256,6 +261,115 @@ class Main {
       "a mismatched terminal receipt digest must not become success");
   }
 
+  static function testSupervisorRejectsUnissuedReceiptIdentities():Void {
+    final operation = beginAttempt("operation-receipt-identity");
+    operation.process.send(eventMessage(operation.start,
+      started(operation.start.operationId)));
+    sendCompletedResult(operation.process, operation.start, null,
+      "unissued-operation-receipt");
+    expectRecovery(operation.result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.receipt-identity", 2,
+      "main must reject an operation receipt identity that it did not issue");
+
+    final verification = beginAttempt("verification-receipt-identity");
+    verification.process.send(eventMessage(verification.start,
+      started(verification.start.operationId)));
+    sendCompletedResult(verification.process, verification.start, null, null,
+      "unissued-verification-receipt");
+    expectRecovery(verification.result,
+      DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.verification-receipt-identity", 2,
+      "main must reject a verification receipt identity that it did not issue");
+  }
+
+  static function testSupervisorReservesEachOperationIdentity():Void {
+    final crashFactory = new FakeProcessFactory();
+    final crashSupervisor = createSupervisor(crashFactory);
+    final crashed = crashSupervisor.run("reserved-after-crash",
+      "selected-bundle", _ -> true);
+    final crashProcess = crashFactory.last();
+    crashProcess.spawn();
+    crashProcess.exit(7);
+    crashed.then(_ -> {
+      final replay = crashSupervisor.run("reserved-after-crash",
+        "selected-bundle", _ -> true);
+      expectRejection(replay, "desktop.worker.operation-reused",
+        "a crashed operation identity must not execute a second time");
+      assert(crashFactory.count() == 1,
+        "a replay after a crash must not fork another worker");
+      return true;
+    });
+
+    final terminalFactory = new FakeProcessFactory();
+    final terminalSupervisor = createSupervisor(terminalFactory);
+    final terminal = terminalSupervisor.run("reserved-after-terminal",
+      "selected-bundle", _ -> true);
+    final terminalProcess = terminalFactory.last();
+    terminalProcess.spawn();
+    final start = terminalProcess.start();
+    terminalProcess.send(eventMessage(start, started(start.operationId)));
+    sendCompletedResult(terminalProcess, start);
+    terminal.then(_ -> {
+      final replay = terminalSupervisor.run("reserved-after-terminal",
+        "selected-bundle", _ -> true);
+      expectRejection(replay, "desktop.worker.operation-reused",
+        "a completed operation identity must not execute a second time");
+      assert(terminalFactory.count() == 1,
+        "a terminal replay must not fork another worker");
+      return true;
+    });
+  }
+
+  static function testSupervisorStopsAtTheConfiguredEventLimit():Void {
+    final factory = new FakeProcessFactory();
+    final supervisor = createSupervisor(factory, 2);
+    final result = supervisor.run("event-limit", "selected-bundle", _ -> true);
+    final process = factory.last();
+    process.spawn();
+    final start = process.start();
+    process.send(eventMessage(start, started(start.operationId)));
+    process.send(eventMessage(start,
+      progress(start.operationId, 2, OperationPhase.Reading)));
+    process.send(eventMessage(start,
+      progress(start.operationId, 3, OperationPhase.Hashing)));
+    expectRecovery(result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.event-limit", 2,
+      "main must stop before it publishes or retains an over-limit event");
+  }
+
+  static function testSupervisorAllowsOnlyOneActiveWorker():Void {
+    final factory = new FakeProcessFactory();
+    final supervisor = createSupervisor(factory);
+    final first = supervisor.run("capacity-first", "selected-bundle", _ -> true);
+    final process = factory.last();
+    final second = supervisor.run("capacity-second", "selected-bundle", _ -> true);
+    expectRejection(second, "desktop.worker.capacity",
+      "one renderer must not start unbounded privileged workers");
+    assert(factory.count() == 1,
+      "a capacity rejection must happen before another worker is forked");
+    process.exit(7);
+    expectRecovery(first, DesktopWorkerRecoveryKind.WorkerExited,
+      "desktop.worker.exited-nonzero", 0,
+      "the admitted worker must retain its independent recovery");
+  }
+
+  static function testSupervisorRetainsForkFailure():Void {
+    final supervisor = createSupervisor(new ThrowingProcessFactory());
+    final result = supervisor.run("fork-failure", "selected-bundle", _ -> true);
+    result.then(value -> {
+      switch value {
+        case Unresolved(recovery):
+          final retained = supervisor.recoveryFor(recovery.operationId);
+          assert(retained != null
+            && retained.kind == DesktopWorkerRecoveryKind.DispatchFailed
+            && retained.code == "desktop.worker.fork-failed",
+            "main must retain a synchronous fork failure");
+        case _: fail("a synchronous fork failure did not remain unresolved");
+      }
+      return true;
+    });
+  }
+
   static function beginAttempt(requestId:String):SupervisorAttempt {
     final factory = new FakeProcessFactory();
     final supervisor = createSupervisor(factory);
@@ -270,7 +384,8 @@ class Main {
     };
   }
 
-  static function createSupervisor(factory:FakeProcessFactory):DesktopWorkerSupervisor {
+  static function createSupervisor(factory:DesktopUtilityProcessFactory,
+      ?maximumEvents:Int):DesktopWorkerSupervisor {
     final supervisor = DesktopWorkerSupervisor.create({
       workerModulePath: "/private/utility-worker.mjs",
       sources: [{
@@ -279,7 +394,9 @@ class Main {
         sourceRoot: "/private/root",
         sourceObjectId: ".gamecarry-private-object.gpb.partial"
       }]
-    }, factory);
+    }, factory, maximumEvents == null
+      ? OperationTimeline.MAX_EVENTS
+      : maximumEvents);
     return supervisor == null
       ? fail("the exact supervisor binding was rejected")
       : supervisor;
@@ -299,13 +416,29 @@ class Main {
     });
   }
 
+  static function expectRejection(result:Promise<DesktopWorkerRunResult>,
+      code:String, message:String):Void {
+    result.then(value -> {
+      switch value {
+        case Rejected(actual): assert(actual == code, message);
+        case _: fail(message);
+      }
+      return true;
+    });
+  }
+
   static function sendCompletedResult(process:FakeProcess,
-      start:DesktopWorkerStart, ?reportedDigest:String):Void {
-    final verification = verificationReceipt(start.verificationReceiptId);
+      start:DesktopWorkerStart, ?reportedDigest:String,
+      ?operationReceiptId:String, ?verificationReceiptId:String):Void {
+    final verification = verificationReceipt(verificationReceiptId == null
+      ? start.verificationReceiptId
+      : verificationReceiptId);
     final verificationDigest = ContractCodec.bundleVerificationReceiptDigest(verification);
     final receipt:OperationTerminalReceipt = {
       formatVersion: ContractCodec.OPERATION_TERMINAL_RECEIPT_VERSION,
-      receiptId: start.operationReceiptId,
+      receiptId: operationReceiptId == null
+        ? start.operationReceiptId
+        : operationReceiptId,
       operationId: start.operationId,
       startedAt: "2026-08-16T00:00:00Z",
       finishedAt: "2026-08-16T00:00:02Z",
@@ -372,6 +505,19 @@ class Main {
       operationId: operationId,
       sequence: sequence,
       phase: OperationPhase.Started,
+      itemId: null,
+      completedBytes: "0",
+      totalBytes: null,
+      terminal: null
+    };
+
+  static function progress(operationId:String, sequence:Int,
+      phase:OperationPhase):OperationEvent
+    return {
+      formatVersion: ContractCodec.OPERATION_EVENT_VERSION,
+      operationId: operationId,
+      sequence: sequence,
+      phase: phase,
       itemId: null,
       completedBytes: "0",
       totalBytes: null,
@@ -489,6 +635,16 @@ private class FakeProcessFactory implements DesktopUtilityProcessFactory {
 
   public function last():FakeProcess
     return processes[processes.length - 1];
+
+  public function count():Int
+    return processes.length;
+}
+
+private class ThrowingProcessFactory implements DesktopUtilityProcessFactory {
+  public function new() {}
+
+  public function fork(_modulePath:String):DesktopUtilityProcessPort
+    throw "the fixture rejected worker creation";
 }
 
 private class FakeProcess implements DesktopUtilityProcessPort {
