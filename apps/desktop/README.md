@@ -141,8 +141,8 @@ or dispatch error cannot produce a terminal receipt.
 
 One request and source identity can start only one worker attempt. A repeated
 identity is rejected and cannot repeat privileged work. A retry must use a new
-request identifier, which creates a distinct operation and receipt identity.
-The supervisor also admits only one active privileged worker at a time.
+request identifier, which creates a distinct operation and receipt identity. The
+supervisor also admits only one active privileged worker at a time.
 
 In those cases, the supervisor records this recovery information:
 
