@@ -98,6 +98,10 @@ It uses ZIP data descriptors, so it does not seek back into payload entries.
 Each source read is at most 1 MiB. A source that returns a larger chunk fails
 the attempt.
 
+The Node adapter copies each bounded chunk before it hashes or streams it.
+Therefore, a source adapter cannot change archive bytes by reusing its buffer
+after the read completes.
+
 Each canonical manifest or creation receipt is at most 16 MiB in this backend.
 These small semantic entries use a buffer because `yazl` requires one.
 

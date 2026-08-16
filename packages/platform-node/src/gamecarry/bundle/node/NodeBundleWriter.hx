@@ -314,7 +314,9 @@ private class NodeBundleWriteState {
         stream.destroy();
         zip.emitError(ErrorEvent, new Error("bundle payload read failed"));
       case Success(chunk):
-        final buffer = Buffer.hxFromBytes(chunk.bytes);
+        // hxFromBytes shares storage with the source capability. Copy the
+        // bounded chunk so later source reuse cannot change hashed ZIP bytes.
+        final buffer = Buffer.from(Buffer.hxFromBytes(chunk.bytes));
         if (buffer.length == 0 && !chunk.endOfStream) {
           reader.close();
           activeReader = null;
