@@ -44,8 +44,8 @@ The adapter:
 - keeps that file descriptor open for the complete read.
 - reads central-directory entries one at a time.
 - validates each raw entry name as UTF-8 before it creates a Haxe string.
-- rejects the Info-ZIP Unicode Path override. One archive cannot give the same
-  entry two names.
+- rejects the Info-ZIP Unicode Path override in both the central and local
+  headers. One archive cannot give the same entry two names.
 - compares each raw local-header name with its central-directory name.
 - checks that local flags and compression match the central-directory values.
 - validates that each entry's data stays inside the file.
@@ -78,9 +78,10 @@ The adapter reports the size and local-header offset of each entry. It also
 reports a candidate `zip64Required` value. The Haxe inspector recomputes that
 value from the entry count, sizes, and offsets. It rejects a mismatch.
 
-`zip64Required` means that an observed value exceeds a classic ZIP limit. It
-does not report which end-record form the writer selected when classic limits
-were sufficient.
+`zip64Required` means that an observed value reaches a reserved ZIP64 sentinel.
+The first reserved values are 65,535 entries and 4,294,967,295 for a size or
+offset field. It does not report which end-record form the writer selected when
+all values stayed below those sentinels.
 
 ## What the Haxe inspector proves
 

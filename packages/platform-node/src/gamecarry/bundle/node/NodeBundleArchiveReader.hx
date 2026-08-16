@@ -139,7 +139,9 @@ private typedef NativeEntry = {
  */
 class NodeBundleArchiveReader implements BundleArchiveReader {
   static inline final MAX_SAFE_INTEGER_TEXT = "9007199254740991";
-  static inline final CLASSIC_ZIP_UINT32_MAX = 4294967295.0;
+  // ZIP reserves the all-ones values as ZIP64 sentinels.
+  static inline final CLASSIC_ZIP_ENTRY_COUNT_MAX = 0xfffe;
+  static inline final CLASSIC_ZIP_FIELD_MAX = 4294967294.0;
   public static inline final MAX_CENTRAL_METADATA_BYTES = 16 * 1024 * 1024;
   public static inline final MAX_CENTRAL_EXTRA_BYTES = 4096;
   static inline final MAX_ZIP_NAME_BYTES = 0xffff;
@@ -318,6 +320,7 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
       if (error != null || !safeNumber(header.fileDataStart)
         || !header.fileName.equals(entry.native.fileNameRaw)
         || header.extraField.length > MAX_CENTRAL_EXTRA_BYTES
+        || !validLocalExtraFields(header.extraField)
         || header.generalPurposeBitFlag != entry.native.generalPurposeBitFlag
         || header.compressionMethod != entry.native.compressionMethod) {
         done(new BundleInspectionProblem(ArchiveMalformed, index));
@@ -445,13 +448,29 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
   static inline function centralMetadataSize(entry:YauzlEntry):Int
     return CENTRAL_ENTRY_FIXED_BYTES + entry.fileNameRaw.length + entry.extraFieldRaw.length + entry.fileCommentRaw.length;
 
+  /** Validates local extra-field framing and rejects a second Unicode name. */
+  static function validLocalExtraFields(extraField:Buffer):Bool {
+    var offset = 0;
+    while (offset < extraField.length) {
+      if (extraField.length - offset < 4)
+        return false;
+      final fieldId = extraField.readUInt16LE(offset);
+      final fieldSize = extraField.readUInt16LE(offset + 2);
+      offset += 4;
+      if (fieldSize > extraField.length - offset || fieldId == INFO_ZIP_UNICODE_PATH_ID)
+        return false;
+      offset += fieldSize;
+    }
+    return offset == extraField.length;
+  }
+
   static function zip64Required(entries:Array<NativeEntry>, count:Int):Bool {
-    if (count > 0xffff)
+    if (count > CLASSIC_ZIP_ENTRY_COUNT_MAX)
       return true;
     for (entry in entries)
-      if (entry.native.compressedSize > CLASSIC_ZIP_UINT32_MAX
-        || entry.native.uncompressedSize > CLASSIC_ZIP_UINT32_MAX
-        || entry.native.relativeOffsetOfLocalHeader > CLASSIC_ZIP_UINT32_MAX)
+      if (entry.native.compressedSize > CLASSIC_ZIP_FIELD_MAX
+        || entry.native.uncompressedSize > CLASSIC_ZIP_FIELD_MAX
+        || entry.native.relativeOffsetOfLocalHeader > CLASSIC_ZIP_FIELD_MAX)
         return true;
     return false;
   }

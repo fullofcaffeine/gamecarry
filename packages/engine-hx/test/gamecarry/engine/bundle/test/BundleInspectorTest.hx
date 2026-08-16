@@ -102,16 +102,34 @@ class BundleInspectorTest {
       "noncanonical local-header offset");
     assertFailure(changed(entry -> entry.entries[0].relativeOffsetBytes = "9001"), ArchiveMalformed,
       "local-header offset outside the archive");
+    final classicBoundary = changed(entry -> {
+      entry.entries[0].relativeOffsetBytes = "4294967294";
+      entry.archiveSizeBytes = "4294967295";
+    });
+    success(BundleInspector.inspectObservation(classicBoundary), "largest non-sentinel classic ZIP offset");
     assertFailure(changed(entry -> {
-      entry.entries[0].relativeOffsetBytes = "4294967296";
-      entry.archiveSizeBytes = "4294967297";
-    }), ArchiveMalformed, "missing ZIP64 requirement");
+      entry.entries[0].relativeOffsetBytes = "4294967295";
+      entry.archiveSizeBytes = "4294967296";
+    }), ArchiveMalformed, "missing ZIP64 requirement at the reserved sentinel");
     final validZip64 = changed(entry -> {
-      entry.entries[0].relativeOffsetBytes = "4294967296";
-      entry.archiveSizeBytes = "4294967297";
+      entry.entries[0].relativeOffsetBytes = "4294967295";
+      entry.archiveSizeBytes = "4294967296";
       entry.zip64Required = true;
     });
-    success(BundleInspector.inspectObservation(validZip64), "valid required ZIP64 observation");
+    success(BundleInspector.inspectObservation(validZip64), "valid ZIP64 sentinel observation");
+    assertFailure(entryCountCandidate(65534, false), DeclaredEntryMismatch,
+      "largest non-sentinel classic ZIP entry count");
+    assertFailure(entryCountCandidate(65535, false), ArchiveMalformed,
+      "missing ZIP64 requirement at the entry-count sentinel");
+  }
+
+  static function entryCountCandidate(count:Int, zip64Required:Bool):MutableObservation {
+    final result = candidate();
+    result.entries.splice(0, result.entries.length);
+    for (index in 0...count)
+      result.entries.push(observed('payload-$index', "0"));
+    result.zip64Required = zip64Required;
+    return result;
   }
 
   static function candidate():MutableObservation {

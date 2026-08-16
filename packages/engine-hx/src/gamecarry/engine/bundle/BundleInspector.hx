@@ -39,8 +39,9 @@ class BundleInspector {
   public static inline final MAX_CREATION_RECEIPT_BYTES = 1024 * 1024;
   public static inline final MAX_DIGEST_BYTES = 71;
   static inline final MAX_UNSIGNED_64 = "18446744073709551615";
-  static inline final CLASSIC_ZIP_UINT16_MAX = "65535";
-  static inline final CLASSIC_ZIP_UINT32_MAX = "4294967295";
+  // ZIP reserves the all-ones values as ZIP64 sentinels.
+  static inline final CLASSIC_ZIP_ENTRY_COUNT_MAX = "65534";
+  static inline final CLASSIC_ZIP_FIELD_MAX = "4294967294";
   static final IDENTIFIER = ~/^[A-Za-z0-9][A-Za-z0-9._-]*$/;
   static final CONTROL_UNIT = ~/[\x00-\x1f\x7f]/;
   static final DIGEST = ~/^sha256:[0-9a-f]{64}$/;
@@ -146,15 +147,15 @@ class BundleInspector {
 
     final exact = new Map<String, Int>();
     final aliases = new Map<String, Int>();
-    var zip64Required = decimalGreaterThan(Std.string(observation.entries.length), CLASSIC_ZIP_UINT16_MAX);
+    var zip64Required = decimalGreaterThan(Std.string(observation.entries.length), CLASSIC_ZIP_ENTRY_COUNT_MAX);
     for (index in 0...observation.entries.length) {
       final entry = observation.entries[index];
       final validation = validateEntry(entry, index, observation.archiveSizeBytes, exact, aliases);
       if (validation != null)
         return validation;
-      if (decimalGreaterThan(entry.compressedSizeBytes, CLASSIC_ZIP_UINT32_MAX)
-        || decimalGreaterThan(entry.uncompressedSizeBytes, CLASSIC_ZIP_UINT32_MAX)
-        || decimalGreaterThan(entry.relativeOffsetBytes, CLASSIC_ZIP_UINT32_MAX))
+      if (decimalGreaterThan(entry.compressedSizeBytes, CLASSIC_ZIP_FIELD_MAX)
+        || decimalGreaterThan(entry.uncompressedSizeBytes, CLASSIC_ZIP_FIELD_MAX)
+        || decimalGreaterThan(entry.relativeOffsetBytes, CLASSIC_ZIP_FIELD_MAX))
         zip64Required = true;
     }
     if (observation.zip64Required != zip64Required)
