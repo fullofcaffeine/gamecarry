@@ -51,8 +51,11 @@ The reader reports facts only. `BundleVerifier` compares those facts with the
 canonical manifest and constructs the typed verification receipt.
 
 `LocalBundleVerificationReceiptPublisher` stores that receipt in a
-digest-addressed JSON sidecar. It uses atomic finalization and rereads the exact
-final bytes before it reports success.
+digest-addressed JSON sidecar. It syncs the storage directory after atomic
+finalization. Then it rereads the exact final bytes before it reports success.
+
+Atomic finalization controls visibility. The directory sync adds crash
+durability for the final name on the supported local filesystems.
 
 A payload mismatch produces a durable `invalid` receipt. An incomplete read,
 cancellation, or sidecar error produces no verified result.

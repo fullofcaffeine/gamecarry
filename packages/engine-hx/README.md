@@ -64,6 +64,9 @@ The verifier creates a canonical receipt only after every entry settles. A
 separate publisher must store and reread those exact bytes before the result can
 report `verified` or durable `invalid` evidence.
 
+The publisher is a trusted host capability. A structural summary object or an
+arbitrary publisher implementation is not receipt authority.
+
 See [`docs/BUNDLE_VERIFICATION.md`](../../docs/BUNDLE_VERIFICATION.md) for the
 complete flow and limitations.
 

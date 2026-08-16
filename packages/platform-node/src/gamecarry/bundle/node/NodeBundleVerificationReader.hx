@@ -2,6 +2,7 @@ package gamecarry.bundle.node;
 
 import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveEntryKind;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblemKind;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
@@ -172,6 +173,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
   final archiveReader:BundleArchiveReader;
 
   @:allow(gamecarry.storage.node.LocalFilesystemStore)
+  @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
   private function new(providerId:String, root:String, archiveReader:BundleArchiveReader) {
     this.providerId = providerId;
     this.root = root;
@@ -191,8 +193,13 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
     }
     final ownedSource:BundleInspectionSource = {providerId: source.providerId, objectId: source.objectId};
     archiveReader.observe(ownedSource).handle(inspected -> switch inspected {
-      case Failure(_): trigger.trigger(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
-      case Success(archive): readPinnedArchive(ownedSource, archive, cancellation, trigger);
+      case Failure(failure):
+        trigger.trigger(Failure(problem(verificationKind(failure.kind))));
+      case Success(archive):
+        if (cancellation.isRequested())
+          trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+        else
+          readPinnedArchive(ownedSource, archive, cancellation, trigger);
     });
     return trigger.asFuture();
   }
@@ -201,6 +208,10 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       archive:gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation,
       cancellation:BundleVerificationCancellation,
       trigger:FutureTrigger<BundleVerificationObservationResult>):Void {
+    if (cancellation.isRequested()) {
+      trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+      return;
+    }
     final noFollow = VerificationNodeFs.constants.O_NOFOLLOW;
     if (noFollow == null) {
       trigger.trigger(Failure(problem(BundleVerificationProblemKind.HostFailed)));
@@ -217,6 +228,10 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
             closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.HostFailed));
             return;
           }
+          if (cancellation.isRequested()) {
+            closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.Cancelled));
+            return;
+          }
           final identity = identityOf(stats);
           if (compareDecimal(identity.size, MAX_SAFE_INTEGER_TEXT) > 0) {
             closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.ArchiveInvalid));
@@ -224,8 +239,8 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
           }
           hashArchive(descriptor, identity, cancellation, result -> switch result {
             case Failure(failure): closeWith(descriptor, trigger, failure);
-            case Success(bundleDigest): readZip(descriptor, identity, bundleDigest, source,
-                archive, cancellation, trigger);
+            case Success(bundleDigest):
+              readZip(descriptor, identity, bundleDigest, source, archive, cancellation, trigger);
           });
         });
       });
@@ -299,6 +314,10 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       zip.onEntry(Entry, entry -> {
         if (settled)
           return;
+        if (cancellation.isRequested()) {
+          finish(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+          return;
+        }
         final validation = validateCentral(entry, entries.length, metadataBytes);
         if (validation != null) {
           finish(Failure(validation));
@@ -311,7 +330,11 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       zip.onceEnd(End, () -> {
         if (settled)
           return;
-        validateLocalHeaders(zip, entries, 0, localProblem -> {
+        if (cancellation.isRequested()) {
+          finish(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+          return;
+        }
+        validateLocalHeaders(zip, entries, 0, cancellation, localProblem -> {
           if (localProblem != null) {
             finish(Failure(localProblem));
             return;
@@ -319,9 +342,17 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
           hashEntries(zip, entries, 0, [], cancellation, hashed -> switch hashed {
             case Failure(failure): finish(Failure(failure));
             case Success(observed):
+              if (cancellation.isRequested()) {
+                finish(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+                return;
+              }
               VerificationNodeFs.fstat(descriptor, {bigint: true}, (statError, finalStats) -> {
                 if (statError != null) {
                   finish(Failure(problem(BundleVerificationProblemKind.HostFailed)));
+                  return;
+                }
+                if (cancellation.isRequested()) {
+                  finish(Failure(problem(BundleVerificationProblemKind.Cancelled)));
                   return;
                 }
                 if (!sameIdentity(initial, identityOf(finalStats))) {
@@ -339,7 +370,9 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
           });
         });
       });
-      if (zip.comment.length > 0)
+      if (cancellation.isRequested())
+        finish(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+      else if (zip.comment.length > 0)
         finish(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
       else
         zip.readEntry();
@@ -347,13 +380,22 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
   }
 
   function validateLocalHeaders(zip:VerificationYauzlFile, entries:Array<VerificationYauzlEntry>,
-      index:Int, done:Null<BundleVerificationProblem>->Void):Void {
+      index:Int, cancellation:BundleVerificationCancellation,
+      done:Null<BundleVerificationProblem>->Void):Void {
+    if (cancellation.isRequested()) {
+      done(problem(BundleVerificationProblemKind.Cancelled));
+      return;
+    }
     if (index >= entries.length) {
       done(null);
       return;
     }
     final entry = entries[index];
     zip.readLocalFileHeader(entry, {minimal: false}, (error, header) -> {
+      if (cancellation.isRequested()) {
+        done(problem(BundleVerificationProblemKind.Cancelled));
+        return;
+      }
       if (error != null || !safeNumber(header.fileDataStart)
         || !header.fileName.equals(entry.fileNameRaw)
         || header.extraField.length > NodeBundleArchiveReader.MAX_CENTRAL_EXTRA_BYTES
@@ -363,7 +405,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
         done(problem(BundleVerificationProblemKind.ArchiveInvalid));
         return;
       }
-      validateLocalHeaders(zip, entries, index + 1, done);
+      validateLocalHeaders(zip, entries, index + 1, cancellation, done);
     });
   }
 
@@ -505,6 +547,13 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
 
   static function problem(kind:BundleVerificationProblemKind):BundleVerificationProblem
     return new BundleVerificationProblem(kind);
+
+  static function verificationKind(kind:BundleInspectionProblemKind):BundleVerificationProblemKind
+    return switch kind {
+      case SourceInvalid: BundleVerificationProblemKind.RequestInvalid;
+      case HostFailed: BundleVerificationProblemKind.HostFailed;
+      case _: BundleVerificationProblemKind.ArchiveInvalid;
+    };
 
   static function closeWith(descriptor:Int, trigger:FutureTrigger<BundleVerificationObservationResult>,
       failure:BundleVerificationProblem):Void

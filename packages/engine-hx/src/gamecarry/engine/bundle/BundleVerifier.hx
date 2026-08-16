@@ -12,12 +12,14 @@ import gamecarry.contracts.ContractDecodeResult;
 import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClock;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublisher;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptCommitObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationRequest;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummary;
@@ -49,23 +51,42 @@ class BundleVerifier {
   static final DIGEST = ~/^sha256:[0-9a-f]{64}$/;
 
   public static function verify(reader:BundleVerificationReader, publisher:BundleVerificationReceiptPublisher,
-      source:BundleInspectionSource, request:BundleVerificationRequest,
+      clock:BundleVerificationClock, source:BundleInspectionSource, request:BundleVerificationRequest,
       cancellation:BundleVerificationCancellation):Future<BundleVerificationResult> {
     final trigger = new FutureTrigger<BundleVerificationResult>();
-    if (!BundleInspector.sourceIsValid(source) || cancellation.isRequested()) {
-      trigger.trigger(Failure(new BundleVerificationProblem(cancellation.isRequested() ? Cancelled : RequestInvalid)));
+    if (reader == null || publisher == null || clock == null || source == null
+      || request == null || cancellation == null) {
+      trigger.trigger(Failure(new BundleVerificationProblem(RequestInvalid)));
       return trigger.asFuture();
     }
-    reader.observeVerification({providerId: source.providerId, objectId: source.objectId}, cancellation)
+    final ownedSource:BundleInspectionSource = {
+      providerId: source.providerId,
+      objectId: source.objectId
+    };
+    final ownedRequest:BundleVerificationRequest = {receiptId: request.receiptId};
+    if (!BundleInspector.sourceIsValid(ownedSource)
+      || switch BundleManifestCodec.identifier(ownedRequest.receiptId) {
+        case Rejected(_): true;
+        case Decoded(_): false;
+      }) {
+      trigger.trigger(Failure(new BundleVerificationProblem(RequestInvalid)));
+      return trigger.asFuture();
+    }
+    if (cancellation.isRequested()) {
+      trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
+      return trigger.asFuture();
+    }
+    reader.observeVerification(ownedSource, cancellation)
       .handle(result -> switch result {
         case Failure(problem): trigger.trigger(Failure(problem));
-        case Success(candidate): admitAndPublish(candidate, publisher, source, request, cancellation, trigger);
+        case Success(candidate): admitAndPublish(candidate, publisher, clock, ownedSource,
+            ownedRequest, cancellation, trigger);
       });
     return trigger.asFuture();
   }
 
   static function admitAndPublish(candidate:BundleVerificationObservation,
-      publisher:BundleVerificationReceiptPublisher, source:BundleInspectionSource,
+      publisher:BundleVerificationReceiptPublisher, clock:BundleVerificationClock, source:BundleInspectionSource,
       request:BundleVerificationRequest, cancellation:BundleVerificationCancellation,
       trigger:FutureTrigger<BundleVerificationResult>):Void {
     if (cancellation.isRequested()) {
@@ -95,16 +116,41 @@ class BundleVerifier {
       trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
       return;
     }
+    final observedManifestDigest = observedDigest(observation.entries, BundleInspector.MANIFEST_PATH);
+    if (observedManifestDigest == null) {
+      trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+      return;
+    }
+    if (cancellation.isRequested()) {
+      trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
+      return;
+    }
+    final verifiedAt = switch clock.completedAt() {
+      case Failure(_):
+        trigger.trigger(Failure(new BundleVerificationProblem(HostFailed)));
+        return;
+      case Success(value):
+        switch BundleManifestCodec.timestamp(value) {
+          case Rejected(_):
+            trigger.trigger(Failure(new BundleVerificationProblem(HostFailed)));
+            return;
+          case Decoded(owned): owned;
+        }
+    };
+    if (cancellation.isRequested()) {
+      trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
+      return;
+    }
     final receipt:BundleVerificationReceipt = {
       formatVersion: BundleManifestCodec.VERIFICATION_RECEIPT_VERSION,
       receiptId: request.receiptId,
       bundleId: manifest.bundleId,
       bundleDigest: observation.bundleDigest,
-      manifestDigest: summary.manifestDigest(),
-      verifiedAt: request.verifiedAt,
+      manifestDigest: observedManifestDigest,
+      verifiedAt: verifiedAt,
       outcome: issues.length == 0 ? BundleVerificationOutcome.Verified : BundleVerificationOutcome.Invalid,
-      observedEntryCount: observedPayloadCount(expectations, observation.entries),
-      observedPayloadBytes: observedPayloadBytes(expectations, observation.entries),
+      observedEntryCount: observedPayloadCount(observation.entries),
+      observedPayloadBytes: observedPayloadBytes(observation.entries),
       issues: issues
     };
     final ownedReceipt = switch ContractCodec.bundleLifecycle({
@@ -133,10 +179,11 @@ class BundleVerifier {
     }).handle(result -> switch result {
       case Failure(problem): trigger.trigger(Failure(problem));
       case Success(committed):
-        if (committed.receiptSource.providerId != source.providerId
-          || !BundleInspector.sourceIsValid(committed.receiptSource)
-          || committed.canonicalReceipt != canonicalReceipt
-          || committed.receiptDigest != receiptDigest) {
+        final ownedCommitted = snapshotCommit(committed);
+        if (ownedCommitted == null || ownedCommitted.receiptSource.providerId != source.providerId
+          || !BundleInspector.sourceIsValid(ownedCommitted.receiptSource)
+          || ownedCommitted.canonicalReceipt != canonicalReceipt
+          || ownedCommitted.receiptDigest != receiptDigest) {
           trigger.trigger(Failure(new BundleVerificationProblem(ReceiptPublicationMismatch)));
           return;
         }
@@ -146,17 +193,46 @@ class BundleVerifier {
             return;
           case Decoded(value): value;
         };
-        trigger.trigger(Success(createSummary(source, committed.receiptSource, committedReceipt, receiptDigest)));
+        trigger.trigger(Success(createSummary(source, ownedCommitted.receiptSource, committedReceipt, receiptDigest)));
     });
+  }
+
+  static function snapshotCommit(value:BundleVerificationReceiptCommitObservation):Null<BundleVerificationReceiptCommitObservation> {
+    if (value == null)
+      return null;
+    final source = value.receiptSource;
+    final canonicalReceipt = value.canonicalReceipt;
+    final receiptDigest = value.receiptDigest;
+    if (source == null || canonicalReceipt == null || receiptDigest == null)
+      return null;
+    return {
+      receiptSource: {
+        providerId: source.providerId,
+        objectId: source.objectId
+      },
+      canonicalReceipt: canonicalReceipt,
+      receiptDigest: receiptDigest
+    };
   }
 
   /** Copies the complete untrusted observation before any asynchronous work. */
   static function snapshot(value:BundleVerificationObservation):Null<BundleVerificationObservation> {
-    if (value == null || value.entries == null || value.archive == null || value.source == null
-      || value.archive.source == null || value.archive.entries == null)
+    if (value == null)
+      return null;
+    final entries = value.entries;
+    final archive = value.archive;
+    final source = value.source;
+    if (entries == null || archive == null || source == null)
+      return null;
+    final archiveSource = archive.source;
+    final sourceEntries = archive.entries;
+    if (archiveSource == null || sourceEntries == null)
+      return null;
+    if (entries.length > BundleInspector.MAX_ENTRIES
+      || sourceEntries.length > BundleInspector.MAX_ENTRIES)
       return null;
     final archiveEntries = [];
-    for (entry in value.archive.entries) {
+    for (entry in sourceEntries) {
       if (entry == null)
         return null;
       archiveEntries.push({
@@ -172,7 +248,7 @@ class BundleVerifier {
       });
     }
     final verifiedEntries = [];
-    for (entry in value.entries) {
+    for (entry in entries) {
       if (entry == null)
         return null;
       verifiedEntries.push({
@@ -183,17 +259,17 @@ class BundleVerifier {
     }
     return {
       formatVersion: value.formatVersion,
-      source: {providerId: value.source.providerId, objectId: value.source.objectId},
+      source: {providerId: source.providerId, objectId: source.objectId},
       archive: {
-        formatVersion: value.archive.formatVersion,
-        source: {providerId: value.archive.source.providerId, objectId: value.archive.source.objectId},
-        archiveSizeBytes: value.archive.archiveSizeBytes,
-        zip64Required: value.archive.zip64Required,
-        archiveComment: value.archive.archiveComment,
+        formatVersion: archive.formatVersion,
+        source: {providerId: archiveSource.providerId, objectId: archiveSource.objectId},
+        archiveSizeBytes: archive.archiveSizeBytes,
+        zip64Required: archive.zip64Required,
+        archiveComment: archive.archiveComment,
         entries: archiveEntries,
-        manifestJson: value.archive.manifestJson,
-        manifestDigestText: value.archive.manifestDigestText,
-        creationReceiptJson: value.archive.creationReceiptJson
+        manifestJson: archive.manifestJson,
+        manifestDigestText: archive.manifestDigestText,
+        creationReceiptJson: archive.creationReceiptJson
       },
       bundleDigest: value.bundleDigest,
       entries: verifiedEntries
@@ -235,17 +311,23 @@ class BundleVerifier {
   /** Returns null for malformed native facts and issues for honest mismatches. */
   static function compareEntries(expected:Array<VerificationExpectation>,
       observed:Array<BundleVerificationEntryObservation>):Null<Array<BundleWarning>> {
+    final seen = new Map<String, Bool>();
+    for (candidate in observed) {
+      if (candidate.archivePath == null || candidate.sizeBytes == null || candidate.sha256 == null
+        || seen.exists(candidate.archivePath) || !canonicalUnsigned(candidate.sizeBytes)
+        || !DIGEST.match(candidate.sha256)
+        || switch BundleManifestCodec.archivePath(candidate.archivePath) {
+          case Rejected(_): true;
+          case Decoded(_): false;
+        })
+        return null;
+      seen[candidate.archivePath] = true;
+    }
     if (expected.length != observed.length)
       return [issue("bundle.verification.entry-set", null)];
     final issues:Array<BundleWarning> = [];
-    final seen = new Map<String, Bool>();
     for (index in 0...observed.length) {
       final candidate = observed[index];
-      if (candidate.archivePath == null || candidate.sizeBytes == null || candidate.sha256 == null
-        || seen.exists(candidate.archivePath) || !canonicalUnsigned(candidate.sizeBytes)
-        || !DIGEST.match(candidate.sha256))
-        return null;
-      seen[candidate.archivePath] = true;
       final requirement = expected[index];
       if (candidate.archivePath != requirement.archivePath)
         pushFirstIssue(issues, "bundle.verification.entry-set", null);
@@ -271,23 +353,32 @@ class BundleVerifier {
     if (issues.length == 0)
       issues.push(issue(code, artifactId));
 
-  static function observedPayloadCount(expected:Array<VerificationExpectation>,
-      observed:Array<BundleVerificationEntryObservation>):String {
+  static function observedPayloadCount(observed:Array<BundleVerificationEntryObservation>):String {
     var count = 0;
-    for (index in 0...observed.length)
-      if (index < expected.length && expected[index].payload && observed[index].archivePath == expected[index].archivePath)
+    for (entry in observed)
+      if (!isMetadataPath(entry.archivePath))
         count++;
     return Std.string(count);
   }
 
-  static function observedPayloadBytes(expected:Array<VerificationExpectation>,
-      observed:Array<BundleVerificationEntryObservation>):String {
+  static function observedPayloadBytes(observed:Array<BundleVerificationEntryObservation>):String {
     var total = "0";
-    for (index in 0...observed.length)
-      if (index < expected.length && expected[index].payload && observed[index].archivePath == expected[index].archivePath
-        && canonicalUnsigned(observed[index].sizeBytes))
-        total = addDecimal(total, observed[index].sizeBytes);
+    for (entry in observed)
+      if (!isMetadataPath(entry.archivePath))
+        total = addDecimal(total, entry.sizeBytes);
     return total;
+  }
+
+  static function isMetadataPath(path:String):Bool
+    return path == BundleManifestCodec.CREATION_RECEIPT_PATH
+      || path == BundleInspector.MANIFEST_PATH
+      || path == BundleInspector.MANIFEST_DIGEST_PATH;
+
+  static function observedDigest(entries:Array<BundleVerificationEntryObservation>, path:String):Null<String> {
+    for (entry in entries)
+      if (entry.archivePath == path)
+        return entry.sha256;
+    return null;
   }
 
   static function addDecimal(left:String, right:String):String {

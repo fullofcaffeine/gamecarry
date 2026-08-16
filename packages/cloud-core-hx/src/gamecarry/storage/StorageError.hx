@@ -37,6 +37,7 @@ enum abstract StorageOperation(String) from String to String {
   final DeletePartial = "deletePartial";
   final DeleteFinal = "deleteFinal";
   final AtomicFinalize = "atomicFinalize";
+  final SyncDirectory = "syncDirectory";
 }
 
 /**

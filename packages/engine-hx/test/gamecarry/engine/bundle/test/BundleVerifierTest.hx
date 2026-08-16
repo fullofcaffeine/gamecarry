@@ -13,6 +13,8 @@ import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspector;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellationToken;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClock;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClockResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservationResult;
@@ -39,17 +41,22 @@ class BundleVerifierTest {
   public static function run():Void {
     verifyPublishedSuccess();
     verifyInvalidPayloadIsPublishedTruthfully();
+    verifyObservedManifestDigestIsTruthful();
     verifyEntrySetMismatchIsPublishedTruthfully();
     verifyMalformedObservationFailsBeforePublication();
     verifyPublicationMismatchFailsClosed();
+    verifyInvalidClockStopsBeforePublication();
+    verifyInvalidRequestStopsBeforeEffects();
     verifyCancellationStopsBeforeRead();
+    verifyInputsAreOwnedAcrossAsyncRead();
     verifyInputsAreOwnedAcrossAsyncPublication();
   }
 
   static function verifyPublishedSuccess():Void {
     final reader = new FakeVerificationReader(validObservation());
     final publisher = new FakeVerificationPublisher();
-    final result = immediate(BundleVerifier.verify(reader, publisher, SOURCE, request(),
+    final clock = new FakeVerificationClock();
+    final result = immediate(BundleVerifier.verify(reader, publisher, clock, SOURCE, request(),
       BundleVerificationCancellationToken.create()));
     switch result {
       case Failure(problem): throw 'valid verification failed with ${problem.code}';
@@ -68,6 +75,8 @@ class BundleVerifierTest {
         assert(summary.receipt().issues.length == 0,
           "caller changes must not alter the owned verification receipt");
         assert(publisher.calls == 1, "one verified candidate must publish one receipt");
+        assert(clock.calls == 1 && summary.receipt().verifiedAt == FakeVerificationClock.TIME,
+          "the trusted clock must own the post-read completion time");
     }
   }
 
@@ -76,6 +85,7 @@ class BundleVerifierTest {
     observation.entries[0].sha256 = digest("changed");
     final publisher = new FakeVerificationPublisher();
     final result = immediate(BundleVerifier.verify(new FakeVerificationReader(observation), publisher,
+      new FakeVerificationClock(),
       SOURCE, request(), BundleVerificationCancellationToken.create()));
     switch result {
       case Failure(problem): throw 'invalid payload evidence was lost with ${problem.code}';
@@ -89,10 +99,26 @@ class BundleVerifierTest {
     }
   }
 
+  static function verifyObservedManifestDigestIsTruthful():Void {
+    final observation = validObservation();
+    final manifestEntry = findEntry(observation.entries, BundleInspector.MANIFEST_PATH);
+    final observed = digest("changed-manifest-bytes");
+    manifestEntry.sha256 = observed;
+    final result = immediate(BundleVerifier.verify(new FakeVerificationReader(observation),
+      new FakeVerificationPublisher(), new FakeVerificationClock(), SOURCE, request(),
+      BundleVerificationCancellationToken.create()));
+    switch result {
+      case Failure(problem): throw 'manifest mismatch evidence was lost with ${problem.code}';
+      case Success(summary):
+        assert(summary.outcome() == Invalid && summary.receipt().manifestDigest == observed,
+          "an invalid receipt must record the manifest digest observed in the closed archive");
+    }
+  }
+
   static function verifyEntrySetMismatchIsPublishedTruthfully():Void {
     final missing = validObservation();
-    missing.entries.pop();
-    assertInvalidIssue(missing, "bundle.verification.entry-set", "missing archive entry");
+    missing.entries.shift();
+    assertInvalidIssue(missing, "bundle.verification.entry-set", "missing archive entry", "1", "4");
 
     final extra = validObservation();
     extra.entries.push({
@@ -100,7 +126,13 @@ class BundleVerifierTest {
       sizeBytes: "1",
       sha256: digest("x")
     });
-    assertInvalidIssue(extra, "bundle.verification.entry-set", "extra archive entry");
+    assertInvalidIssue(extra, "bundle.verification.entry-set", "extra archive entry", "3", "11");
+
+    final reordered = validObservation();
+    final first = reordered.entries[0];
+    reordered.entries[0] = reordered.entries[1];
+    reordered.entries[1] = first;
+    assertInvalidIssue(reordered, "bundle.verification.entry-set", "reordered archive entries", "2", "10");
   }
 
   static function verifyMalformedObservationFailsBeforePublication():Void {
@@ -108,17 +140,70 @@ class BundleVerifierTest {
     observation.entries[1].archivePath = observation.entries[0].archivePath;
     final publisher = new FakeVerificationPublisher();
     assertFailure(immediate(BundleVerifier.verify(new FakeVerificationReader(observation), publisher,
+      new FakeVerificationClock(),
       SOURCE, request(), BundleVerificationCancellationToken.create())), ObservationInvalid,
       "duplicate native entry observation");
     assert(publisher.calls == 0, "malformed native facts must fail before receipt publication");
+
+    final malformedExtra = validObservation();
+    malformedExtra.entries.push({archivePath: "raw/unlisted.bin", sizeBytes: "01", sha256: "not-a-digest"});
+    final malformedPublisher = new FakeVerificationPublisher();
+    assertFailure(immediate(BundleVerifier.verify(new FakeVerificationReader(malformedExtra), malformedPublisher,
+      new FakeVerificationClock(), SOURCE, request(), BundleVerificationCancellationToken.create())),
+      ObservationInvalid, "malformed extra native entry observation");
+    assert(malformedPublisher.calls == 0,
+      "malformed extra facts must not become a durable invalid receipt");
+
+    final missingManifest = validObservation();
+    missingManifest.entries.remove(findEntry(missingManifest.entries, BundleInspector.MANIFEST_PATH));
+    final missingManifestPublisher = new FakeVerificationPublisher();
+    assertFailure(immediate(BundleVerifier.verify(new FakeVerificationReader(missingManifest),
+      missingManifestPublisher, new FakeVerificationClock(), SOURCE, request(),
+      BundleVerificationCancellationToken.create())), ObservationInvalid,
+      "missing observed manifest digest");
+    assert(missingManifestPublisher.calls == 0,
+      "a receipt must not invent a manifest digest when the second pass omitted it");
+
+    final oversized = validObservation();
+    final repeated = oversized.entries[0];
+    while (oversized.entries.length <= BundleInspector.MAX_ENTRIES)
+      oversized.entries.push(repeated);
+    final oversizedPublisher = new FakeVerificationPublisher();
+    assertFailure(immediate(BundleVerifier.verify(new FakeVerificationReader(oversized), oversizedPublisher,
+      new FakeVerificationClock(), SOURCE, request(), BundleVerificationCancellationToken.create())),
+      ObservationInvalid, "oversized native entry observation");
+    assert(oversizedPublisher.calls == 0,
+      "an oversized untrusted array must stop before the verifier copies it");
   }
 
   static function verifyPublicationMismatchFailsClosed():Void {
     final publisher = new FakeVerificationPublisher();
     publisher.wrongDigest = true;
     assertFailure(immediate(BundleVerifier.verify(new FakeVerificationReader(validObservation()), publisher,
+      new FakeVerificationClock(),
       SOURCE, request(), BundleVerificationCancellationToken.create())), ReceiptPublicationMismatch,
       "wrong receipt read-back digest");
+  }
+
+  static function verifyInvalidClockStopsBeforePublication():Void {
+    final reader = new FakeVerificationReader(validObservation());
+    final publisher = new FakeVerificationPublisher();
+    final clock = new FakeVerificationClock("2026-99-99T99:99:99Z");
+    assertFailure(immediate(BundleVerifier.verify(reader, publisher, clock, SOURCE, request(),
+      BundleVerificationCancellationToken.create())), HostFailed, "invalid host completion time");
+    assert(reader.calls == 1 && clock.calls == 1 && publisher.calls == 0,
+      "an invalid clock observation must stop after the read and before publication");
+  }
+
+  static function verifyInvalidRequestStopsBeforeEffects():Void {
+    final reader = new FakeVerificationReader(validObservation());
+    final publisher = new FakeVerificationPublisher();
+    final clock = new FakeVerificationClock();
+    assertFailure(immediate(BundleVerifier.verify(reader, publisher, clock, SOURCE,
+      {receiptId: "not a canonical identifier"}, BundleVerificationCancellationToken.create())),
+      RequestInvalid, "invalid receipt identity");
+    assert(reader.calls == 0 && clock.calls == 0 && publisher.calls == 0,
+      "an invalid original request must stop before every effect boundary");
   }
 
   static function verifyCancellationStopsBeforeRead():Void {
@@ -126,10 +211,40 @@ class BundleVerifierTest {
     cancellation.requestCancellation();
     final reader = new FakeVerificationReader(validObservation());
     final publisher = new FakeVerificationPublisher();
-    assertFailure(immediate(BundleVerifier.verify(reader, publisher, SOURCE, request(), cancellation)), Cancelled,
+    final clock = new FakeVerificationClock();
+    assertFailure(immediate(BundleVerifier.verify(reader, publisher, clock, SOURCE, request(), cancellation)), Cancelled,
       "pre-request cancellation");
-    assert(reader.calls == 0 && publisher.calls == 0,
+    assert(reader.calls == 0 && clock.calls == 0 && publisher.calls == 0,
       "pre-request cancellation must stop before either native boundary");
+  }
+
+  static function verifyInputsAreOwnedAcrossAsyncRead():Void {
+    final mutableSource:BundleInspectionSource = {providerId: "test-provider", objectId: "bundle.gpb"};
+    final mutableRequest:BundleVerificationRequest = {receiptId: "verification-owned-read"};
+    final reader = new DelayedVerificationReader(validObservation());
+    final publisher = new FakeVerificationPublisher();
+    final clock = new FakeVerificationClock();
+    var completed = false;
+    var result:BundleVerificationResult = Failure(new BundleVerificationProblem(ObservationInvalid));
+    BundleVerifier.verify(reader, publisher, clock, mutableSource, mutableRequest,
+      BundleVerificationCancellationToken.create()).handle(value -> {
+        result = value;
+        completed = true;
+      });
+    assert(reader.calls == 1 && clock.calls == 0 && !completed,
+      "the completion clock must not run before the archive observation settles");
+    TestObject.assignSource(mutableSource, {objectId: "other-bundle.gpb"});
+    TestObject.assignRequest(mutableRequest, {receiptId: "forged-receipt"});
+    reader.release();
+    assert(completed, "the delayed archive observation must settle");
+    switch result {
+      case Failure(problem): throw 'owned delayed verification failed with ${problem.code}';
+      case Success(summary):
+        assert(summary.bundleSource().objectId == "bundle.gpb"
+          && summary.receipt().receiptId == "verification-owned-read"
+          && summary.receipt().verifiedAt == FakeVerificationClock.TIME,
+          "the receipt and summary must use the synchronously owned request values");
+    }
   }
 
   static function verifyInputsAreOwnedAcrossAsyncPublication():Void {
@@ -138,7 +253,10 @@ class BundleVerifierTest {
     final publisher = new DelayedVerificationPublisher();
     var completed = false;
     var result:BundleVerificationResult = Failure(new BundleVerificationProblem(ObservationInvalid));
-    BundleVerifier.verify(reader, publisher, SOURCE, request(), BundleVerificationCancellationToken.create())
+    final mutableSource:BundleInspectionSource = {providerId: "test-provider", objectId: "bundle.gpb"};
+    final mutableRequest:BundleVerificationRequest = {receiptId: "verification-1"};
+    BundleVerifier.verify(reader, publisher, new FakeVerificationClock(), mutableSource, mutableRequest,
+      BundleVerificationCancellationToken.create())
       .handle(value -> {
         result = value;
         completed = true;
@@ -146,15 +264,22 @@ class BundleVerifierTest {
     assert(publisher.publication != null && !completed,
       "the delayed publisher must retain the asynchronous ownership window");
     observation.entries[0].sha256 = digest("forged-after-read");
+    TestObject.assignSource(mutableSource, {objectId: "forged-after-publication.gpb"});
+    TestObject.assignRequest(mutableRequest, {receiptId: "forged-after-publication"});
     if (publisher.publication == null)
       throw "the delayed publisher lost its publication";
     publisher.release();
+    publisher.mutateDeliveredCommit();
     assert(completed, "the delayed receipt publication must settle");
     switch result {
       case Failure(problem): throw 'owned verification failed with ${problem.code}';
       case Success(summary):
         assert(summary.outcome() == BundleVerificationOutcome.Verified && summary.receipt().issues.length == 0,
           "caller and publisher mutation must not alter the admitted receipt");
+        assert(summary.bundleSource().objectId == "bundle.gpb"
+          && summary.receiptSource().objectId != "forged-commit.json"
+          && summary.receipt().receiptId == "verification-1",
+          "publication completion must retain the pre-effect source and request identity");
     }
   }
 
@@ -216,7 +341,15 @@ class BundleVerifierTest {
     return {archivePath: path, sizeBytes: Std.string(Bytes.ofString(text).length), sha256: digest(text)};
 
   static function request():BundleVerificationRequest
-    return {receiptId: "verification-1", verifiedAt: "2026-08-16T12:00:00Z"};
+    return {receiptId: "verification-1"};
+
+  static function findEntry(entries:Array<BundleVerificationEntryObservation>,
+      path:String):BundleVerificationEntryObservation {
+    for (entry in entries)
+      if (entry.archivePath == path)
+        return entry;
+    throw 'missing test entry $path';
+  }
 
   static function observationDigest():String
     return digest("closed-bundle");
@@ -260,9 +393,10 @@ class BundleVerifierTest {
     }
 
   static function assertInvalidIssue(observation:BundleVerificationObservation,
-      expectedCode:String, label:String):Void {
+      expectedCode:String, label:String, ?observedCount:String, ?observedBytes:String):Void {
     final publisher = new FakeVerificationPublisher();
     final result = immediate(BundleVerifier.verify(new FakeVerificationReader(observation), publisher,
+      new FakeVerificationClock(),
       SOURCE, request(), BundleVerificationCancellationToken.create()));
     switch result {
       case Failure(problem): throw '$label lost its durable evidence with ${problem.code}';
@@ -271,6 +405,10 @@ class BundleVerifierTest {
           && summary.receipt().issues.length == 1
           && summary.receipt().issues[0].code == expectedCode,
           '$label did not produce the expected invalid receipt');
+        if (observedCount != null && observedBytes != null)
+          assert(summary.receipt().observedEntryCount == observedCount
+            && summary.receipt().observedPayloadBytes == observedBytes,
+            '$label did not preserve truthful path-based observed totals');
         assert(publisher.calls == 1, '$label must publish one truthful invalid receipt');
     }
   }
@@ -278,6 +416,18 @@ class BundleVerifierTest {
   static function assert(condition:Bool, message:String):Void
     if (!condition)
       throw message;
+}
+
+/** Precise test-only extern for mutating a readonly structural JS input. */
+private typedef SourceMutation = {var objectId:String;}
+private typedef RequestMutation = {var receiptId:String;}
+
+@:native("Object")
+private extern class TestObject {
+  @:native("assign") static function assignSource(target:BundleInspectionSource,
+    source:SourceMutation):BundleInspectionSource;
+  @:native("assign") static function assignRequest(target:BundleVerificationRequest,
+    source:RequestMutation):BundleVerificationRequest;
 }
 
 private class FakeVerificationReader implements BundleVerificationReader {
@@ -291,6 +441,38 @@ private class FakeVerificationReader implements BundleVerificationReader {
       cancellation:BundleVerificationCancellation):Future<BundleVerificationObservationResult> {
     calls++;
     return Future.sync(Success(observation));
+  }
+}
+
+private class DelayedVerificationReader implements BundleVerificationReader {
+  final trigger = new FutureTrigger<BundleVerificationObservationResult>();
+  final observation:BundleVerificationObservation;
+  public var calls(default, null) = 0;
+
+  public function new(observation:BundleVerificationObservation)
+    this.observation = observation;
+
+  public function observeVerification(source:BundleInspectionSource,
+      cancellation:BundleVerificationCancellation):Future<BundleVerificationObservationResult> {
+    calls++;
+    return trigger.asFuture();
+  }
+
+  public function release():Void
+    trigger.trigger(Success(observation));
+}
+
+private class FakeVerificationClock implements BundleVerificationClock {
+  public static inline final TIME = "2026-08-16T12:00:00Z";
+  public var calls(default, null) = 0;
+  final time:String;
+
+  public function new(?time:String)
+    this.time = time == null ? TIME : time;
+
+  public function completedAt():BundleVerificationClockResult {
+    calls++;
+    return Success(time);
   }
 }
 
@@ -319,6 +501,7 @@ private class FakeVerificationPublisher implements BundleVerificationReceiptPubl
 private class DelayedVerificationPublisher implements BundleVerificationReceiptPublisher {
   final trigger = new FutureTrigger<BundleVerificationReceiptCommitResult>();
   public var publication(default, null):Null<BundleVerificationReceiptPublication> = null;
+  var delivered:Null<BundleVerificationReceiptCommitObservation> = null;
 
   public function new() {}
 
@@ -331,13 +514,27 @@ private class DelayedVerificationPublisher implements BundleVerificationReceiptP
     final value = publication;
     if (value == null)
       throw "no verification publication is pending";
-    trigger.trigger(Success({
+    final commit:BundleVerificationReceiptCommitObservation = {
       receiptSource: {
         providerId: value.bundleSource.providerId,
         objectId: 'verification-${value.receiptDigest.substr(7)}.json'
       },
       canonicalReceipt: value.canonicalReceipt,
       receiptDigest: value.receiptDigest
-    }));
+    };
+    delivered = commit;
+    trigger.trigger(Success(commit));
   }
+
+  public function mutateDeliveredCommit():Void {
+    final value = delivered;
+    if (value == null)
+      throw "no verification commit was delivered";
+    value.receiptSource = {providerId: value.receiptSource.providerId, objectId: "forged-commit.json"};
+    value.canonicalReceipt = "{}";
+    value.receiptDigest = digest("forged-commit");
+  }
+
+  static function digest(text:String):String
+    return 'sha256:${Sha256.encode(text)}';
 }

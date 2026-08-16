@@ -30,8 +30,10 @@ import gamecarry.bundle.node.NodeBundleArchiveReader;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
 import gamecarry.bundle.node.NodeBundleVerificationReader;
 import gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher;
+import gamecarry.bundle.node.NodeBundleVerificationClock;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublisher;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClock;
 
 @:ts.type("bigint")
 private extern class NodeBigInt {
@@ -63,6 +65,7 @@ private typedef NodeFsConstants = {
   final O_CREAT:Int;
   final O_EXCL:Int;
   final O_NOFOLLOW:Int;
+  final ?O_DIRECTORY:Int;
 }
 
 /**
@@ -182,6 +185,10 @@ class LocalFilesystemStore implements StorageProvider {
     final archiveReader = new NodeBundleArchiveReader(providerId, root);
     return new NodeBundleVerificationReader(providerId, root, archiveReader);
   }
+
+  /** Supplies the host-observed completion time after a verifier finishes reading. */
+  public function bundleVerificationClock():BundleVerificationClock
+    return new NodeBundleVerificationClock();
 
   /** Opens the atomic, read-back-verified local receipt sidecar publisher. */
   public function bundleVerificationReceiptPublisher():BundleVerificationReceiptPublisher
@@ -372,6 +379,34 @@ class LocalFilesystemStore implements StorageProvider {
             }));
         });
       });
+    }));
+  }
+
+  /**
+   * Makes completed directory-entry changes durable before a receipt can be
+   * treated as published. Atomic finalization alone proves only visibility.
+   */
+  @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
+  @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
+  private function syncPublicationDirectory():StoragePromise<StorageAck> {
+    final directory = ExactNodeFs.constants.O_DIRECTORY;
+    if (directory == null)
+      return StorageResults.failure(new StorageError(Unsupported, SyncDirectory, Never,
+        "Directory syncing is unavailable on this host.", providerId));
+    final flags = ExactNodeFs.constants.O_RDONLY | ExactNodeFs.constants.O_NOFOLLOW | directory;
+    return new Promise((resolve, _reject) -> ExactNodeFs.openRead(root, flags, (openError, descriptor) -> {
+      if (openError != null) {
+        resolve(Failure(NodeStorageErrors.fromNode(openError, SyncDirectory, providerId)));
+        return;
+      }
+      ExactNodeFs.fsync(descriptor, syncError -> ExactNodeFs.close(descriptor, closeError -> {
+        if (syncError != null)
+          resolve(Failure(NodeStorageErrors.fromNode(syncError, SyncDirectory, providerId)));
+        else if (closeError != null)
+          resolve(Failure(NodeStorageErrors.fromNode(closeError, SyncDirectory, providerId)));
+        else
+          resolve(Success(Done));
+      }));
     }));
   }
 

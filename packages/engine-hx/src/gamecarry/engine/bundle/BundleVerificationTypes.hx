@@ -8,10 +8,16 @@ import js.lib.Object;
 import tink.core.Future;
 import tink.core.Outcome;
 
-/** Caller-owned identity and time for one verification attempt. */
+/** Caller-owned identity for one verification attempt. */
 typedef BundleVerificationRequest = {
   final receiptId:String;
-  final verifiedAt:String;
+}
+
+typedef BundleVerificationClockResult = Outcome<String, BundleVerificationProblem>;
+
+/** Trusted host clock used only after the complete archive observation settles. */
+interface BundleVerificationClock {
+  function completedAt():BundleVerificationClockResult;
 }
 
 /** One streamed uncompressed entry observation from a native ZIP adapter. */
@@ -131,8 +137,9 @@ typedef BundleVerificationSummaryWire = {
 }
 
 /**
- * Frozen method-only result. A caller cannot construct or mutate verified
- * state through the generated TypeScript surface.
+ * Frozen method-only result with detached reads and no exported class
+ * constructor. Its structural TypeScript shape is forgeable, so no authority
+ * boundary accepts this projection instead of canonical receipt evidence.
  */
 @:ts.type("Readonly<{ outcome: () => 'verified' | 'invalid'; bundleSource: () => BundleInspectionSource; receiptSource: () => BundleInspectionSource; receiptDigest: () => string; receipt: () => BundleVerificationReceipt; toJSON: () => BundleVerificationSummaryWire }>")
 typedef BundleVerificationSummary = {

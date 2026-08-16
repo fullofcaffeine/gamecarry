@@ -39,8 +39,10 @@ closed .gpb partial
   -> complete ZIP-byte digest
   -> streamed digest and size for every entry
   -> Haxe comparison with the canonical manifest
+  -> host-observed completion time
   -> canonical verification receipt
   -> atomic receipt sidecar publication
+  -> storage-directory sync
   -> exact receipt read-back
   -> verified or invalid result
 ```
@@ -86,9 +88,14 @@ A verified receipt binds the following values:
 
 - the bundle ID.
 - the digest of the complete closed ZIP.
-- the canonical manifest digest.
+- the manifest digest observed during the second pass.
 - the observed payload count and byte count.
-- the caller-owned receipt ID and UTC time.
+- the caller-owned receipt ID.
+- the completion time from the trusted host clock.
+
+For an `invalid` result, the count includes every observed non-metadata entry.
+An extra file therefore increases the count and byte total. A changed manifest
+entry records its observed digest instead of the expected digest.
 
 The receipt codec validates the complete creation-to-verification lifecycle. The
 native reader cannot create this receipt.
@@ -101,16 +108,24 @@ sidecar. The filename uses the receipt digest, not a native source path.
 The publisher writes a closed partial and flushes it. Then the local storage
 adapter creates the final object atomically.
 
-The publisher reopens the final sidecar and compares every byte with the
+The publisher syncs the storage directory after it creates the final name. This
+step makes the directory entry durable after a process or power loss.
+
+The publisher then reopens the final sidecar. It compares every byte with the
 canonical receipt. A matching existing sidecar is an idempotent success.
+
+Two concurrent publishers can create separate partial files. One final link
+wins. The other publisher removes its partial and adopts the winner only when
+the winner contains the exact same bytes.
 
 The public result exists only after this read-back succeeds. Therefore, an
 in-memory receipt candidate cannot become durable `verified` state.
 
 ## What `verified` means
 
-`verified` means that the observed closed ZIP bytes match the canonical manifest
-and that the exact receipt sidecar exists.
+`verified` means that the observed closed ZIP bytes match the canonical
+manifest. It also means that the local publisher durably stored the exact
+receipt sidecar.
 
 This result proves data integrity for one bundle digest. It does not prove any
 of these facts:
@@ -132,8 +147,12 @@ native path or raw operating-system message.
 A completed payload mismatch is different. The verifier publishes an `invalid`
 receipt because that negative result is useful durable evidence.
 
-Cancellation stops the active bounded read. It does not publish a receipt for an
-incomplete observation.
+During the second pass, cancellation stops the active bounded read. The verifier
+does not publish a receipt for an incomplete observation.
+
+The first strict metadata inspection does not accept a cancellation token. The
+verifier checks cancellation before and after that bounded pass. Later ZIP,
+header, payload, and final identity reads check the token while they run.
 
 The reader compares the file device, inode, size, modification time, and change
 time before and after its data pass. A change produces `archiveChanged`.
@@ -156,6 +175,23 @@ receipt is integrity evidence, not a defense against a hostile administrator.
 Cloud and mobile providers can implement the same Haxe ports. Each adapter must
 provide equivalent immutable-object and receipt-commit evidence.
 
+## Trusted composition and public projections
+
+The receipt publisher is a trusted host capability. The local production
+composition supplies the sidecar publisher and its directory-sync operation. A
+caller-provided fake publisher does not prove durable storage.
+
+The returned summary is a frozen method table. Its methods return detached
+values, and the generated module exports no summary class constructor.
+
+TypeScript uses structural types. A caller can create another object with the
+same method names. Therefore, a summary-shaped object is not independent
+evidence.
+
+An authority boundary must use the canonical receipt bytes, receipt digest,
+logical source evidence, and a trusted publisher. A UI or CLI must not accept a
+summary-shaped object as proof by itself.
+
 ## Focused validation
 
 Use the pinned Node and pnpm versions for these commands:
@@ -165,11 +201,16 @@ pnpm --filter @gamecarry/engine-hx test
 pnpm --filter @gamecarry/platform-node test
 ```
 
-The pure Haxe fixtures cover exact success, payload mismatch, malformed native
-facts, publication mismatch, cancellation, and mutation during publication.
+The pure Haxe fixtures cover exact success, observed totals and digests,
+malformed native facts, request ownership, the post-read clock, cancellation,
+and mutation during publication.
 
 The Node fixtures verify a real writer-produced ZIP and its complete digest.
-They also publish and reread a real receipt sidecar.
+They also sync, publish, and reread a real receipt sidecar.
+
+Additional fixtures cover concurrent publication, a wrong existing sidecar,
+directory-sync failure, pathname replacement, same-inode mutation, and
+cancellation between each later read phase.
 
 A separate real ZIP contains valid structure and incorrect payload bytes. It
 must produce `invalid`, never `verified`.

@@ -63,7 +63,7 @@ assert.ifError(result.error);
 assert.notEqual(
   result.status,
   0,
-  'the writable/constructible summary fixture compiled',
+  'the writable/class-constructor summary fixture compiled',
 );
 const diagnostic = `${result.stdout}${result.stderr}`;
 assert.match(
@@ -80,7 +80,7 @@ assert.match(
 );
 
 console.log(
-  'Generated TypeScript exposes a read-only, non-constructible bundle inspection summary',
+  'Generated TypeScript exposes a read-only bundle inspection summary with no class constructor',
 );
 
 const verificationResult = spawnSync(
@@ -105,7 +105,7 @@ assert.ifError(verificationResult.error);
 assert.notEqual(
   verificationResult.status,
   0,
-  'the writable/constructible verification summary fixture compiled',
+  'the writable/class-constructor verification summary fixture compiled',
 );
 const verificationDiagnostic = `${verificationResult.stdout}${verificationResult.stderr}`;
 assert.match(
@@ -122,5 +122,5 @@ assert.match(
 );
 
 console.log(
-  'Generated TypeScript exposes a read-only, non-constructible bundle verification summary',
+  'Generated TypeScript exposes a read-only bundle verification summary with no class constructor',
 );

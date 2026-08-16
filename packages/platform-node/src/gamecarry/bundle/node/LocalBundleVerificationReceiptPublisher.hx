@@ -11,6 +11,8 @@ import gamecarry.storage.StorageError.StorageErrorCode;
 import gamecarry.storage.StorageReadSession;
 import gamecarry.storage.StorageTypes.StorageObjectRef;
 import gamecarry.storage.StorageTypes.StorageObjectState;
+import gamecarry.storage.StorageTypes.StorageAck;
+import gamecarry.storage.StorageTypes.StoragePromise;
 import gamecarry.storage.StorageWriteSession;
 import gamecarry.storage.node.LocalFilesystemStore;
 import js.node.Buffer;
@@ -22,8 +24,8 @@ import tink.core.Outcome;
  * Atomic local sidecar publisher for canonical verification receipts.
  *
  * The final name is digest-addressed. Publication writes a closed partial,
- * atomically creates the final object, then rereads and compares every byte.
- * A matching existing object is an idempotent success.
+ * atomically creates the final object, syncs its directory, then rereads and
+ * compares every byte. A matching existing object is an idempotent success.
  */
 class LocalBundleVerificationReceiptPublisher implements BundleVerificationReceiptPublisher {
   static inline final MAX_RECEIPT_BYTES = 1024 * 1024;
@@ -38,13 +40,24 @@ class LocalBundleVerificationReceiptPublisher implements BundleVerificationRecei
 
   public function publish(publication:BundleVerificationReceiptPublication):Future<BundleVerificationReceiptCommitResult> {
     final trigger = new FutureTrigger<BundleVerificationReceiptCommitResult>();
+    if (publication == null) {
+      trigger.trigger(Failure(problem()));
+      return trigger.asFuture();
+    }
+    final bundleSource = publication.bundleSource;
     final canonical = publication.canonicalReceipt;
     final digest = publication.receiptDigest;
+    if (bundleSource == null || canonical == null || digest == null) {
+      trigger.trigger(Failure(problem()));
+      return trigger.asFuture();
+    }
     final decoded = switch ContractCodec.bundleVerificationReceipt(canonical) {
       case Rejected(_): null;
       case Decoded(value): value;
     };
-    if (publication.bundleSource.providerId != providerId || !~/^sha256:[0-9a-f]{64}$/.match(digest)
+    if (bundleSource.providerId != providerId
+      || !gamecarry.engine.bundle.BundleInspector.sourceIsValid(bundleSource)
+      || !~/^sha256:[0-9a-f]{64}$/.match(digest)
       || Buffer.byteLength(canonical, "utf8") > MAX_RECEIPT_BYTES || decoded == null
       || ContractCodec.encodeBundleVerificationReceipt(decoded) != canonical
       || ContractCodec.bundleVerificationReceiptDigest(decoded) != digest) {
@@ -61,7 +74,7 @@ class LocalBundleVerificationReceiptPublisher implements BundleVerificationRecei
     store.create({finalName: finalName, expectedSizeBytes: Std.string(Buffer.byteLength(canonical, "utf8"))})
       .then(created -> switch created {
         case Failure(error) if (error.code == StorageErrorCode.AlreadyExists):
-          readBack(finalObject, canonical, digest, trigger);
+          syncAndReadBack(finalObject, canonical, digest, trigger);
         case Failure(_): trigger.trigger(Failure(problem()));
         case Success(session): writeAndPublish(session, finalObject, canonical, digest, trigger);
       }, _ -> {
@@ -81,12 +94,19 @@ class LocalBundleVerificationReceiptPublisher implements BundleVerificationRecei
           case Failure(_): cleanup(session, trigger);
           case Success(_): store.atomicFinalize(session.partial).then(finalized -> {
             switch finalized {
+              case Failure(error) if (error.code == StorageErrorCode.AlreadyExists):
+                deleteClosedPartial(session, deleted -> {
+                  if (deleted)
+                    syncAndReadBack(finalObject, canonical, digest, trigger);
+                  else
+                    trigger.trigger(Failure(problem()));
+                });
               case Failure(_): cleanupClosed(session, trigger);
               case Success(result):
                 if (result.object.objectId != finalObject.objectId || result.object.providerId != providerId)
                   trigger.trigger(Failure(problem()));
                 else
-                  readBack(result.object, canonical, digest, trigger);
+                  syncAndReadBack(result.object, canonical, digest, trigger);
             }
             return null;
           }, _ -> {
@@ -106,6 +126,19 @@ class LocalBundleVerificationReceiptPublisher implements BundleVerificationRecei
       return null;
     });
   }
+
+  function syncAndReadBack(object:StorageObjectRef, expected:String, digest:String,
+      trigger:FutureTrigger<BundleVerificationReceiptCommitResult>):Void
+    store.syncPublicationDirectory().then(synced -> {
+      switch synced {
+        case Failure(_): trigger.trigger(Failure(problem()));
+        case Success(_): readBack(object, expected, digest, trigger);
+      }
+      return null;
+    }, _ -> {
+      trigger.trigger(Failure(problem()));
+      return null;
+    });
 
   function readBack(object:StorageObjectRef, expected:String, digest:String,
       trigger:FutureTrigger<BundleVerificationReceiptCommitResult>):Void {
@@ -165,11 +198,17 @@ class LocalBundleVerificationReceiptPublisher implements BundleVerificationRecei
 
   function cleanupClosed(session:StorageWriteSession,
       trigger:FutureTrigger<BundleVerificationReceiptCommitResult>):Void
-    store.deletePartial(session.partial).then(_ -> {
-      trigger.trigger(Failure(problem()));
+    deleteClosedPartial(session, _ -> trigger.trigger(Failure(problem())));
+
+  function deleteClosedPartial(session:StorageWriteSession, done:Bool->Void):Void
+    store.deletePartial(session.partial).then(result -> {
+      done(switch result {
+        case Success(_): true;
+        case Failure(_): false;
+      });
       return null;
     }, _ -> {
-      trigger.trigger(Failure(problem()));
+      done(false);
       return null;
     });
 
