@@ -48,3 +48,17 @@ system and Node version are expected to differ between machines.
 Human output is formatted from the same typed report used for JSON. Internal
 failures use a stable diagnostic and never copy the original exception, path, or
 host message into the report.
+
+## Operation event formatting
+
+`gamecarry operationEvent <json>` accepts one shared operation event. The CLI
+validates every known field before it prints any value.
+
+Use `--json` to print the canonical wire object. Without `--json`, the command
+prints one human progress line. Invalid input returns exit code `2` and a stable
+message that does not echo the rejected JSON.
+
+This command formats an event. It does not start an operation or prove that a
+terminal receipt exists. See
+[`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for the event
+model.

@@ -2,6 +2,7 @@
 -lib hxnodejs
 -lib tink_cli
 -cp src
+-cp ../../packages/contracts-hx/src
 --main gamecarry.cli.Main
 
 # Genes compiles on the Haxe JS platform while emitting split ESM TypeScript.

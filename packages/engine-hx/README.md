@@ -70,6 +70,14 @@ arbitrary publisher implementation is not receipt authority.
 See [`docs/BUNDLE_VERIFICATION.md`](../../docs/BUNDLE_VERIFICATION.md) for the
 complete flow and limitations.
 
+`BundleVerificationOperation` now runs this verifier through the shared
+operation-event contract. Native code reports byte deltas. Haxe owns sequence
+numbers, sampled progress, path redaction, and the terminal operation receipt.
+
+The operation receipt links the durable bundle-verification receipt when one
+exists. A completed operation can still link an `invalid` verification result.
+See [`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for this split.
+
 `close()` attempts every private session once. Its result reports uncertainty if
 any session throws while closing. A later call does not repeat the close and
 returns the same close status.

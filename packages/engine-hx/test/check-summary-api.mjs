@@ -19,6 +19,22 @@ const verificationDeclarations = readFileSync(
   'utf8',
 );
 
+const operationTimelineDeclarations = readFileSync(
+  new URL(
+    '../dist/gamecarry/engine/operation/OperationTimeline.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+
+const operationTypeDeclarations = readFileSync(
+  new URL(
+    '../dist/gamecarry/engine/operation/OperationTypes.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+
 assert.match(
   declarations,
   /export type BundleInspectionSummary = Readonly</,
@@ -123,4 +139,106 @@ assert.match(
 
 console.log(
   'Generated TypeScript exposes a read-only bundle verification summary with no class constructor',
+);
+
+assert.match(
+  operationTimelineDeclarations,
+  /export type OperationTimelineSnapshot = Readonly</,
+  'the generated operation timeline must be a read-only type',
+);
+assert.doesNotMatch(
+  operationTimelineDeclarations,
+  /class OperationTimelineSnapshot/,
+  'the generated operation timeline must not expose a class constructor',
+);
+
+const operationTimelineResult = spawnSync(
+  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  [
+    '--strict',
+    '--noEmit',
+    '--target',
+    'ES2022',
+    '--module',
+    'NodeNext',
+    '--moduleResolution',
+    'NodeNext',
+    '--types',
+    'node',
+    'test-negative-ts/OperationTimelineSnapshot.ts',
+  ],
+  { cwd: new URL('../', import.meta.url), encoding: 'utf8' },
+);
+
+assert.ifError(operationTimelineResult.error);
+assert.notEqual(
+  operationTimelineResult.status,
+  0,
+  'the writable/class-constructor operation timeline fixture compiled',
+);
+const operationTimelineDiagnostic = `${operationTimelineResult.stdout}${operationTimelineResult.stderr}`;
+assert.match(
+  operationTimelineDiagnostic,
+  /Cannot assign to 'operationId' because it is a read-only property/,
+);
+assert.match(
+  operationTimelineDiagnostic,
+  /Property 'push' does not exist on type 'readonly OperationEvent\[\]'/,
+);
+assert.match(
+  operationTimelineDiagnostic,
+  /only refers to a type, but is being used as a value here/,
+);
+
+console.log(
+  'Generated TypeScript exposes a read-only operation timeline with no class constructor',
+);
+
+assert.match(
+  operationTypeDeclarations,
+  /export type BundleVerificationOperationSummary = Readonly/,
+  'the generated operation summary must be a read-only type',
+);
+assert.doesNotMatch(
+  operationTypeDeclarations,
+  /class BundleVerificationOperationSummary/,
+  'the generated operation summary must not expose a class constructor',
+);
+
+const operationSummaryResult = spawnSync(
+  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  [
+    '--strict',
+    '--noEmit',
+    '--target',
+    'ES2022',
+    '--module',
+    'NodeNext',
+    '--moduleResolution',
+    'NodeNext',
+    '--types',
+    'node',
+    'test-negative-ts/BundleVerificationOperationSummary.ts',
+  ],
+  { cwd: new URL('../', import.meta.url), encoding: 'utf8' },
+);
+
+assert.ifError(operationSummaryResult.error);
+assert.notEqual(
+  operationSummaryResult.status,
+  0,
+  'the writable/class-constructor operation summary fixture compiled',
+);
+const operationSummaryDiagnostic = `${operationSummaryResult.stdout}${operationSummaryResult.stderr}`;
+assert.match(
+  operationSummaryDiagnostic,
+  /Cannot assign to 'receipt' because it is a read-only property/,
+);
+assert.match(
+  operationSummaryDiagnostic,
+  /only refers to a type, but is being used as a value here/,
+);
+
+console.log(
+  'Generated TypeScript exposes a read-only operation summary with no class constructor',
 );

@@ -2,6 +2,7 @@ package gamecarry.contracts.test;
 
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.OperationEventBoundary;
 import gamecarry.contracts.cloud.CatalogArchive;
 import gamecarry.contracts.cloud.CatalogInput;
 import gamecarry.contracts.cloud.CatalogPage;
@@ -95,7 +96,8 @@ class Main {
     final requiredExpectations = ["decoded", "rejected", "unknown-major"];
     final requiredContracts = [
       "artifact", "installation", "capabilityReport", "backupPlan",
-      "restorePlan", "operationReceipt", "pluginManifest"
+      "restorePlan", "operationReceipt", "operationEvent",
+      "operationTerminalReceipt", "pluginManifest"
     ];
     for (contract in requiredContracts) {
       assert(seen.exists(contract), 'Missing golden cases for $contract.');
@@ -115,12 +117,54 @@ class Main {
       "wrong contract schema"
     );
 
+    final canonicalEvent = OperationEventBoundary.decodeCanonical(
+      ContractCodec.encodeOperationEvent(switch ContractCodec.operationEvent(haxe.Json.stringify(
+        suite.cases.filter(golden -> golden.name == "operation-event-valid")[0].value
+      )) {
+        case Decoded(value): value;
+        case Rejected(error): fail('the operation event boundary fixture failed: $error');
+      })
+    );
+    assert(canonicalEvent != null && canonicalEvent.event.operationId == "operation-1",
+      "the focused operation-event boundary must retain canonical typed data");
+
     validatePluginExamples();
+    validateOperationContractControls();
     PluginAuthorityPlanTest.run();
     BundleManifestCodecTest.run();
     validateCloudContractTypes();
 
     trace('Verified ${suite.cases.length} versioned contract golden cases.');
+  }
+
+  static function validateOperationContractControls():Void {
+    final event = '{"formatVersion":"gamecarry.operation-event@1","operationId":"operation-1","sequence":1,"phase":"started","itemId":null,"completedBytes":"0","totalBytes":null,"terminal":null}';
+    assertRejectedCode(ContractCodec.operationEvent(StringTools.replace(event,
+      '"terminal":null', '"terminal":{"status":"cancelled","receipt":{"receiptId":"receipt-1","receiptDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}')),
+      "operation.terminal.shape", "nonterminal event with terminal evidence");
+    assertRejectedCode(ContractCodec.operationEvent(StringTools.replace(event,
+      '"phase":"started"', '"phase":"terminal"')),
+      "operation.terminal.shape", "terminal event without terminal evidence");
+    assertRejectedCode(ContractCodec.operationEvent(StringTools.replace(event,
+      '"completedBytes":"0"', '"completedBytes":"18446744073709551616"')),
+      "field.decimal-string", "operation byte overflow");
+    assertRejectedCode(ContractCodec.operationEvent(
+      '{"formatVersion":"gamecarry.operation-event@2","futureField":true}'),
+      "version.major", "unknown operation-event major with new fields");
+
+    final receipt = '{"formatVersion":"gamecarry.operation-terminal-receipt@1","receiptId":"operation-receipt-1","operationId":"operation-1","startedAt":"2026-08-16T12:00:00Z","finishedAt":"2026-08-16T12:00:01Z","finalSequence":3,"status":"failed","completedBytes":"5","totalBytes":null,"resultReceipt":null,"issueCodes":["operation.failed"]}';
+    assertRejectedCode(ContractCodec.operationTerminalReceipt(StringTools.replace(receipt,
+      '["operation.failed"]', '["operation.failed","operation.failed"]')),
+      "field.duplicate", "duplicate operation issue code");
+    assertRejectedCode(ContractCodec.operationTerminalReceipt(StringTools.replace(receipt,
+      '"finishedAt":"2026-08-16T12:00:01Z"', '"finishedAt":"2026-08-16T11:59:59Z"')),
+      "operation.time-order", "operation finish before start");
+    assertRejectedCode(ContractCodec.operationTerminalReceipt(StringTools.replace(receipt,
+      '"finishedAt":"2026-08-16T12:00:01Z"', '"finishedAt":"2026-99-99T99:99:99Z"')),
+      "field.timestamp", "invalid operation timestamp");
+    assertRejectedCode(ContractCodec.operationTerminalReceipt(StringTools.replace(receipt,
+      '"resultReceipt":null', '"resultReceipt":{"receiptId":"verification-1","receiptDigest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}')),
+      "operation.result.receipt", "failed operation with completed result receipt");
   }
 
   static function validateCloudContractTypes():Void {
@@ -354,6 +398,8 @@ class Main {
       case "backupPlan": erase(ContractCodec.backupPlan(json));
       case "restorePlan": erase(ContractCodec.restorePlan(json));
       case "operationReceipt": erase(ContractCodec.operationReceipt(json));
+      case "operationEvent": erase(ContractCodec.operationEvent(json));
+      case "operationTerminalReceipt": erase(ContractCodec.operationTerminalReceipt(json));
       case "bundleManifest": erase(ContractCodec.bundleManifest(json));
       case "pluginManifest": erase(ContractCodec.pluginManifest(json));
       default: fail('Unknown golden contract "$contract".');

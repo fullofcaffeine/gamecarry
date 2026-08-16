@@ -16,6 +16,7 @@
     "typecheck": "pnpm build:haxe && tsc --noEmit"
   },
   "dependencies": {
+    "@gamecarry/contracts-hx": "workspace:*",
     "expo": "catalog:expo-runtime",
     "expo-build-properties": "catalog:expo-runtime",
     "expo-dev-client": "catalog:expo-runtime",

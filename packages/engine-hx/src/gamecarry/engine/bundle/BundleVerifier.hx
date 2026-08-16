@@ -17,6 +17,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryOb
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublisher;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptCommitObservation;
@@ -52,7 +53,8 @@ class BundleVerifier {
 
   public static function verify(reader:BundleVerificationReader, publisher:BundleVerificationReceiptPublisher,
       clock:BundleVerificationClock, source:BundleInspectionSource, request:BundleVerificationRequest,
-      cancellation:BundleVerificationCancellation):Future<BundleVerificationResult> {
+      cancellation:BundleVerificationCancellation,
+      ?progress:BundleVerificationProgressObserver):Future<BundleVerificationResult> {
     final trigger = new FutureTrigger<BundleVerificationResult>();
     if (reader == null || publisher == null || clock == null || source == null
       || request == null || cancellation == null) {
@@ -76,7 +78,7 @@ class BundleVerifier {
       trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
       return trigger.asFuture();
     }
-    reader.observeVerification(ownedSource, cancellation)
+    reader.observeVerification(ownedSource, cancellation, progress)
       .handle(result -> switch result {
         case Failure(problem): trigger.trigger(Failure(problem));
         case Success(candidate): admitAndPublish(candidate, publisher, clock, ownedSource,

@@ -1,6 +1,7 @@
 -lib genes-ts
 -cp ../../packages/react-native-hx/src
 -cp ../../packages/expo-hx/src
+-cp ../../packages/contracts-hx/src
 -cp src-hx
 --main gamecarry.mobile.Main
 

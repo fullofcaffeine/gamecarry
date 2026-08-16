@@ -31,6 +31,51 @@ test('version --json executes the Haxe-authored tink_cli command', async () => {
   });
 });
 
+test('operation-event consumes the shared canonical event contract', async () => {
+  const event = {
+    formatVersion: 'gamecarry.operation-event@1',
+    operationId: 'verify-operation-1',
+    sequence: 2,
+    phase: 'hashing',
+    itemId: 'entry-abc123',
+    completedBytes: '4096',
+    totalBytes: null,
+    terminal: null,
+  };
+  const jsonRun = await execFileAsync(
+    process.execPath,
+    [entrypoint, 'operationEvent', JSON.stringify(event), '--json'],
+    { encoding: 'utf8' },
+  );
+  const humanRun = await execFileAsync(
+    process.execPath,
+    [entrypoint, 'operationEvent', JSON.stringify(event)],
+    { encoding: 'utf8' },
+  );
+
+  assert.deepEqual(JSON.parse(jsonRun.stdout), event);
+  assert.equal(
+    humanRun.stdout,
+    'verify-operation-1 #2 hashing item=entry-abc123 bytes=4096\n',
+  );
+
+  await assert.rejects(
+    execFileAsync(
+      process.execPath,
+      [entrypoint, 'operationEvent', '{"phase":"completed"}', '--json'],
+      { encoding: 'utf8' },
+    ),
+    (error) => {
+      assert.equal(error.code, 2);
+      assert.deepEqual(JSON.parse(error.stdout), {
+        code: 'operation.event.invalid',
+        message: 'The operation event is invalid.',
+      });
+      return true;
+    },
+  );
+});
+
 test('doctor --json reports one stable typed result without reading game data', async () => {
   const first = await execFileAsync(
     process.execPath,

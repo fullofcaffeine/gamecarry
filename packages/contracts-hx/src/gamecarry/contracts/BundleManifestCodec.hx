@@ -290,6 +290,16 @@ class BundleManifestCodec {
     }
   }
 
+  /** Compares two validated canonical UTC timestamps without target date APIs. */
+  public static function timestampNotBefore(value:String, baseline:String):ContractDecodeResult<Bool> {
+    return switch [timestamp(value), timestamp(baseline)] {
+      case [Decoded(ownedValue), Decoded(ownedBaseline)]:
+        Decoded(compareTimestamp(ownedValue, ownedBaseline) >= 0);
+      case [Rejected(error), _]: Rejected(error);
+      case [_, Rejected(error)]: Rejected(error);
+    };
+  }
+
   /** Returns the portable NFC-plus-lowercase collision key for a valid path. */
   public static function archivePathAlias(value:String):ContractDecodeResult<String>
     return switch archivePath(value) {
