@@ -4,7 +4,13 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@gamecarry/native-tree-helper": "workspace:*"
+    "@gamecarry/native-tree-helper": "workspace:*",
+    "yauzl": "3.4.0"
+  },
+  "devDependencies": {
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
+    "yazl": "3.3.1"
   },
   "scripts": {
     "build": "haxe build.hxml && tsc -p tsconfig.json",

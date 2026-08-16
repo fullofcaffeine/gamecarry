@@ -26,6 +26,8 @@ import js.node.Buffer;
 import tink.Chunk;
 import gamecarry.storage.StorageTypes.StorageAck;
 import tink.core.Outcome;
+import gamecarry.bundle.node.NodeBundleArchiveReader;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
 
 @:ts.type("bigint")
 private extern class NodeBigInt {
@@ -166,6 +168,10 @@ class LocalFilesystemStore implements StorageProvider {
       partialsDiscoverable: true,
       finalizeAtomicity: AtomicCreateIfAbsent
     };
+
+  /** Opens a random-access bundle reader without exposing the granted root. */
+  public function bundleArchiveReader():BundleArchiveReader
+    return new NodeBundleArchiveReader(providerId, root);
 
   public function capacity():StoragePromise<StorageCapacity> {
     return new Promise((resolve, _reject) -> ExactNodeFs.statfs(root, {bigint: true}, (nativeError, stats) -> {
