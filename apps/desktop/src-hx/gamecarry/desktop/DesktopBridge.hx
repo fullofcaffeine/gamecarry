@@ -3,17 +3,17 @@ package gamecarry.desktop;
 import electronhx.ipc.IpcRenderer;
 import electronhx.ipc.IpcRenderer.IpcRendererEvent;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelDisposition;
-import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelRequest;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponse;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponseSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectOutcome;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectRequest;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectResponse;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectResponseSchema;
-import gamecarry.desktop.DesktopIpcContract.DesktopOperationEvent;
+import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
 import gamecarry.desktop.DesktopIpcContract.DesktopValidationIssue;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyOutcome;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyRequest;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponse;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponseSchema;
+import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
 import js.lib.Promise;
 
 enum abstract DesktopShellStatusSchema(String) to String {
@@ -25,7 +25,7 @@ enum abstract DesktopRuntime(String) to String {
 }
 
 enum abstract DesktopAuthority(String) to String {
-  final PresentationOnly = "presentation-only";
+  final BoundedWorker = "bounded-worker-operations";
 }
 
 typedef DesktopShellStatus = {
@@ -37,34 +37,36 @@ typedef DesktopShellStatus = {
 
 typedef DesktopPreloadBridge = {
   final status:DesktopShellStatus;
-  final inspectShell:DesktopInspectRequest->Promise<DesktopInspectResponse>;
+  final verifyBundle:DesktopVerifyRequest->Promise<DesktopVerifyResponse>;
   final cancelOperation:DesktopCancelRequest->Promise<DesktopCancelResponse>;
-  final onOperationEvent:(DesktopOperationEvent->Void)->(Void->Void);
+  final onOperationEvent:(DesktopSharedOperationEvent->Void)->(Void->Void);
 }
 
 /**
-  Returns the complete renderer-visible desktop status. No host path,
-  credential, effectful command, or Electron object crosses this value.
+  Returns the renderer-visible authority summary.
+
+  The renderer can request one named verification by opaque source ID. Native
+  paths, archive bytes, Electron objects, and generic IPC remain unavailable.
 **/
 @:genes.moduleFunction("desktopShellStatus")
 function desktopShellStatus():DesktopShellStatus {
   return {
     schemaVersion: V1,
     runtime: Electron,
-    authority: PresentationOnly,
-    exposesPrivilegedCommands: false
+    authority: BoundedWorker,
+    exposesPrivilegedCommands: true
   };
 }
 
-/** Sends one typed read-only request through the private Electron channel. */
-@:genes.moduleFunction("inspectShell")
-function inspectShell(request:DesktopInspectRequest):Promise<DesktopInspectResponse> {
+/** Sends one closed verification request through the private Electron channel. */
+@:genes.moduleFunction("verifyBundle")
+function verifyBundle(request:DesktopVerifyRequest):Promise<DesktopVerifyResponse> {
   return IpcRenderer.invoke(
-    DesktopPreloadChannels.INSPECT,
-    DesktopIpcCodec.encodeInspectRequest(request)
-  ).then(raw -> switch DesktopIpcCodec.inspectResponse(raw) {
+    DesktopPreloadChannels.VERIFY,
+    DesktopIpcCodec.encodeVerifyRequest(request)
+  ).then(raw -> switch DesktopIpcCodec.verifyResponse(raw) {
     case Decoded(response): response;
-    case Rejected(problem): invalidInspectResponse(request.requestId, problem);
+    case Rejected(problem): invalidVerifyResponse(request.requestId, problem);
   });
 }
 
@@ -81,11 +83,11 @@ function cancelOperation(request:DesktopCancelRequest):Promise<DesktopCancelResp
 }
 
 /**
-  Subscribes to validated operation events and returns an exact cleanup
+  Subscribes to validated shared operation events and returns one cleanup
   function. Malformed native messages are ignored rather than passed to UI.
 **/
 @:genes.moduleFunction("onOperationEvent")
-function onOperationEvent(listener:DesktopOperationEvent->Void):Void->Void {
+function onOperationEvent(listener:DesktopSharedOperationEvent->Void):Void->Void {
   final nativeListener = (_event:IpcRendererEvent, raw:genes.ts.Unknown) -> {
     switch DesktopIpcCodec.operationEvent(raw) {
       case Decoded(event): listener(event);
@@ -99,39 +101,39 @@ function onOperationEvent(listener:DesktopOperationEvent->Void):Void->Void {
   );
 }
 
-/** Constructs the complete inert value copied into the page environment. */
+/** Constructs the complete bridge copied into the page environment. */
 @:genes.moduleFunction("desktopPreloadBridge")
 function desktopPreloadBridge():DesktopPreloadBridge {
   return {
     status: desktopShellStatus(),
-    inspectShell: inspectShell,
+    verifyBundle: verifyBundle,
     cancelOperation: cancelOperation,
     onOperationEvent: onOperationEvent
   };
 }
 
-private function invalidInspectResponse(
-  requestId:String,
-  problem:DesktopValidationIssue
-):DesktopInspectResponse {
+private function invalidVerifyResponse(requestId:String,
+    problem:DesktopValidationIssue):DesktopVerifyResponse {
   return {
-    formatVersion: DesktopInspectResponseSchema.V1,
+    formatVersion: DesktopVerifyResponseSchema.V1,
     requestId: requestId,
     operationId: null,
-    outcome: DesktopInspectOutcome.Rejected,
-    status: null,
+    outcome: DesktopVerifyOutcome.Rejected,
+    operationReceipt: null,
+    verificationReceipt: null,
+    bundleOutcome: null,
+    problemCode: null,
+    recovery: null,
     issue: {
       code: "bridge.response.invalid",
       path: problem.path,
-      message: "The desktop host returned an invalid inspection response."
+      message: "The desktop host returned an invalid verification response."
     }
   };
 }
 
-private function invalidCancelResponse(
-  request:DesktopCancelRequest,
-  problem:DesktopValidationIssue
-):DesktopCancelResponse {
+private function invalidCancelResponse(request:DesktopCancelRequest,
+    problem:DesktopValidationIssue):DesktopCancelResponse {
   return {
     formatVersion: DesktopCancelResponseSchema.V1,
     requestId: request.requestId,
@@ -146,7 +148,7 @@ private function invalidCancelResponse(
 }
 
 private class DesktopPreloadChannels {
-  public static inline final INSPECT = "gamecarry.desktop.inspect@1";
+  public static inline final VERIFY = "gamecarry.desktop.verify@1";
   public static inline final CANCEL = "gamecarry.desktop.cancel@1";
   public static inline final EVENT = "gamecarry.desktop.event@1";
 }

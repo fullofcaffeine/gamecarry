@@ -1,7 +1,42 @@
 import { app, BrowserWindow } from 'electron';
+import { fileURLToPath } from 'node:url';
 
-import '../src-gen/main/desktop-ipc-main.js';
+import { installDesktopIpcMain } from '../src-gen/main/desktop-ipc-main.js';
 import { createDesktopWindow } from './shell.mjs';
+
+const sourceRoot = process.env.GAMECARRY_DESKTOP_SOURCE_ROOT;
+const sourceId = process.env.GAMECARRY_DESKTOP_SOURCE_ID;
+const sourceObjectId = process.env.GAMECARRY_DESKTOP_SOURCE_OBJECT_ID;
+const sourceValues = [sourceRoot, sourceId, sourceObjectId];
+if (
+  sourceValues.some((value) => value === undefined) &&
+  sourceValues.some((value) => value !== undefined)
+)
+  throw new Error('The private desktop source binding is incomplete.');
+
+const sources =
+  sourceRoot === undefined ||
+  sourceId === undefined ||
+  sourceObjectId === undefined
+    ? []
+    : [
+        {
+          sourceId,
+          providerId: 'desktop-local',
+          sourceRoot,
+          sourceObjectId,
+        },
+      ];
+
+if (
+  !installDesktopIpcMain({
+    workerModulePath: fileURLToPath(
+      new URL('./utility-worker.cjs', import.meta.url),
+    ),
+    sources,
+  })
+)
+  throw new Error('The private desktop worker binding is invalid.');
 
 function reportStartupFailure(problem: unknown): void {
   const message = problem instanceof Error ? problem.message : String(problem);

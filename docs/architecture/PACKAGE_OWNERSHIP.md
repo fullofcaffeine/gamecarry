@@ -135,8 +135,13 @@ application slice. Their fixtures check Haxe types, strict generated output, and
 fail-closed forms where the boundary can otherwise widen.
 
 The desktop app owns `gamecarryDesktop`, channel names, request codecs, command
-behavior, origin policy, and lifecycle. The incubator must not copy Electron's
-complete declaration file. Add an API only when a real slice uses and tests it.
+behavior, private source bindings, origin policy, and recovery. The app runs
+bundle verification in one fresh utility process for each request.
+
+`packages/electron-hx` owns only the exact `utilityProcess` and
+`process.parentPort` APIs that this slice uses. The incubator must not copy
+Electron's complete declaration file. Add an API only when a real slice uses and
+tests it.
 
 The current React Native and Expo packages remain private incubators. Electron,
 React Native, and Expo do not share one artificial host abstraction.

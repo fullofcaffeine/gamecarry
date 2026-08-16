@@ -8,16 +8,11 @@ type RendererObservation = {
   readonly requireType: string;
   readonly bridgeKeys: readonly string[];
   readonly bridgeFrozen: boolean;
-  readonly status: {
-    readonly schemaVersion: string;
-    readonly runtime: string;
-    readonly authority: string;
-    readonly exposesPrivilegedCommands: boolean;
-  } | null;
-  readonly inspection: object;
-  readonly wrongVersionInspection: object;
-  readonly malformedInspection: object;
-  readonly cancellation: object;
+  readonly status: object | null;
+  readonly verification: object;
+  readonly wrongVersionVerification: object;
+  readonly malformedVerification: object;
+  readonly cancellation: object | null;
   readonly events: readonly object[];
   readonly newWindowDenied: boolean;
 };
@@ -49,40 +44,18 @@ function requireObjectArray(value: unknown, label: string): readonly object[] {
   return value.map((item, index) => requireRecord(item, `${label}[${index}]`));
 }
 
+function nullableRecord(value: unknown, label: string): object | null {
+  return value === null ? null : requireRecord(value, label);
+}
+
 function decodeRendererObservation(value: unknown): RendererObservation {
   const record = requireRecord(value, 'Renderer observation');
   const rawHeading = ownValue(record, 'heading');
   if (rawHeading !== null && typeof rawHeading !== 'string')
     throw new Error('Renderer heading is not text or null.');
-
   const rawKeys = ownValue(record, 'bridgeKeys');
   if (!Array.isArray(rawKeys) || rawKeys.some((key) => typeof key !== 'string'))
     throw new Error('Renderer bridge keys are not a string array.');
-
-  const rawStatus = ownValue(record, 'status');
-  let status: RendererObservation['status'] = null;
-  if (rawStatus !== null) {
-    const statusRecord = requireRecord(rawStatus, 'Renderer status');
-    status = {
-      schemaVersion: requireString(
-        ownValue(statusRecord, 'schemaVersion'),
-        'Renderer status schema',
-      ),
-      runtime: requireString(
-        ownValue(statusRecord, 'runtime'),
-        'Renderer status runtime',
-      ),
-      authority: requireString(
-        ownValue(statusRecord, 'authority'),
-        'Renderer status authority',
-      ),
-      exposesPrivilegedCommands: requireBoolean(
-        ownValue(statusRecord, 'exposesPrivilegedCommands'),
-        'Renderer privileged-command flag',
-      ),
-    };
-  }
-
   return {
     heading: rawHeading,
     processType: requireString(
@@ -98,20 +71,20 @@ function decodeRendererObservation(value: unknown): RendererObservation {
       ownValue(record, 'bridgeFrozen'),
       'Renderer bridge frozen flag',
     ),
-    status,
-    inspection: requireRecord(
-      ownValue(record, 'inspection'),
-      'Renderer inspection response',
+    status: nullableRecord(ownValue(record, 'status'), 'Renderer status'),
+    verification: requireRecord(
+      ownValue(record, 'verification'),
+      'Renderer verification response',
     ),
-    wrongVersionInspection: requireRecord(
-      ownValue(record, 'wrongVersionInspection'),
-      'Renderer wrong-version inspection response',
+    wrongVersionVerification: requireRecord(
+      ownValue(record, 'wrongVersionVerification'),
+      'Renderer wrong-version response',
     ),
-    malformedInspection: requireRecord(
-      ownValue(record, 'malformedInspection'),
-      'Renderer malformed inspection response',
+    malformedVerification: requireRecord(
+      ownValue(record, 'malformedVerification'),
+      'Renderer malformed response',
     ),
-    cancellation: requireRecord(
+    cancellation: nullableRecord(
       ownValue(record, 'cancellation'),
       'Renderer cancellation response',
     ),
@@ -126,41 +99,56 @@ function decodeRendererObservation(value: unknown): RendererObservation {
   };
 }
 
+function smokeScenario(): 'valid' | 'cancel' {
+  return process.env.GAMECARRY_ELECTRON_SMOKE_SCENARIO === 'cancel'
+    ? 'cancel'
+    : 'valid';
+}
+
 async function runSmoke(): Promise<void> {
   try {
     const window = await createDesktopWindow(false);
-    // Electron declares this host boundary as `any`. Contain it in `unknown`
-    // and validate every field before the smoke test trusts the observation.
+    const scenario = smokeScenario();
+    const sourceId = process.env.GAMECARRY_DESKTOP_SOURCE_ID;
+    if (sourceId === undefined)
+      throw new Error('The smoke source ID is missing.');
     const rawRenderer: unknown = await window.webContents.executeJavaScript(
       `(async () => {
       const bridge = window.gamecarryDesktop;
       const events = [];
-      const stopEvents = bridge.onOperationEvent((event) => events.push(event));
-      const inspection = await bridge.inspectShell({
-        formatVersion: 'gamecarry.desktop.inspect-request@1',
-        requestId: 'smoke-inspect'
+      let cancellationPromise = null;
+      const stopEvents = bridge.onOperationEvent((envelope) => {
+        events.push(envelope);
+        if (${JSON.stringify(scenario)} === 'cancel'
+          && envelope.event.phase === 'hashing'
+          && cancellationPromise === null) {
+          cancellationPromise = bridge.cancelOperation({
+            formatVersion: 'gamecarry.desktop.cancel-request@1',
+            requestId: 'smoke-cancel-request',
+            operationId: envelope.event.operationId
+          });
+        }
       });
-      const wrongVersionInspection = await bridge.inspectShell({
-        formatVersion: 'gamecarry.desktop.inspect-request@2',
-        requestId: 'smoke-wrong-version'
+      const verification = await bridge.verifyBundle({
+        formatVersion: 'gamecarry.desktop.verify-request@1',
+        requestId: 'smoke-${scenario}',
+        sourceId: ${JSON.stringify(sourceId)}
       });
-      const malformedInspection = await bridge.inspectShell({
-        formatVersion: 'gamecarry.desktop.inspect-request@1',
+      const cancellation = cancellationPromise === null
+        ? null
+        : await cancellationPromise;
+      const wrongVersionVerification = await bridge.verifyBundle({
+        formatVersion: 'gamecarry.desktop.verify-request@2',
+        requestId: 'smoke-wrong-version',
+        sourceId: ${JSON.stringify(sourceId)}
+      });
+      const malformedVerification = await bridge.verifyBundle({
+        formatVersion: 'gamecarry.desktop.verify-request@1',
         requestId: 'smoke-malformed',
+        sourceId: ${JSON.stringify(sourceId)},
         archiveBytes: 'must-not-cross-ipc'
       });
-      const cancellation = await bridge.cancelOperation({
-        formatVersion: 'gamecarry.desktop.cancel-request@1',
-        requestId: 'smoke-cancel',
-        operationId: inspection.operationId
-      });
-      await new Promise((resolve) => setTimeout(resolve, 25));
       stopEvents();
-      await bridge.inspectShell({
-        formatVersion: 'gamecarry.desktop.inspect-request@1',
-        requestId: 'smoke-after-unsubscribe'
-      });
-      await new Promise((resolve) => setTimeout(resolve, 25));
       return {
         heading: document.querySelector('h1')?.textContent ?? null,
         processType: typeof window.process,
@@ -174,9 +162,9 @@ async function runSmoke(): Promise<void> {
         status: typeof bridge === 'object' && bridge !== null
           ? bridge.status
           : null,
-        inspection,
-        wrongVersionInspection,
-        malformedInspection,
+        verification,
+        wrongVersionVerification,
+        malformedVerification,
         cancellation,
         events,
         newWindowDenied: window.open('https://example.com') === null
@@ -192,6 +180,7 @@ async function runSmoke(): Promise<void> {
 
     process.stdout.write(
       `${marker}${JSON.stringify({
+        scenario,
         renderer,
         currentUrl: window.webContents.getURL(),
         windowCount: BrowserWindow.getAllWindows().length,

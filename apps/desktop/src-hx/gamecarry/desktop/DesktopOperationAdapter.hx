@@ -11,6 +11,12 @@ typedef DesktopSharedOperationEvent = {
 @:jsRequire("@gamecarry/contracts-hx/dist/gamecarry/contracts/OperationEventBoundary.js", "OperationEventBoundary")
 private extern class SharedOperationEventBoundary {
   static function copy(value:OperationEvent):Null<OperationEvent>;
+  static function decodeCanonical(json:String):Null<CanonicalSharedOperationEvent>;
+}
+
+private typedef CanonicalSharedOperationEvent = {
+  final event:OperationEvent;
+  final canonicalJson:String;
 }
 
 /**
@@ -26,5 +32,16 @@ class DesktopOperationAdapter {
       return null;
     final owned = SharedOperationEventBoundary.copy(event);
     return owned == null ? null : {requestId: requestId, event: owned};
+  }
+
+  /** Admits exact canonical worker bytes and adds only renderer identity. */
+  public static function decodeCanonical(requestId:String,
+      json:String):Null<DesktopSharedOperationEvent> {
+    if (requestId == null || !~/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.match(requestId))
+      return null;
+    final decoded = SharedOperationEventBoundary.decodeCanonical(json);
+    return decoded == null || decoded.canonicalJson != json
+      ? null
+      : {requestId: requestId, event: decoded.event};
   }
 }

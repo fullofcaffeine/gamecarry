@@ -11,9 +11,9 @@ import genes.ts.Unknown;
 **/
 @:jsRequire("electron", "ipcMain")
 extern class IpcMain {
-  static function handle(
+  static function handle<Result>(
     channel:String,
-    listener:(IpcMainInvokeEvent, Unknown)->Unknown
+    listener:(IpcMainInvokeEvent, Unknown)->Result
   ):Void;
 
   static function removeHandler(channel:String):Void;

@@ -31,9 +31,8 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceipt
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.engine.operation.BundleVerificationOperation;
 import gamecarry.engine.operation.OperationTypes.BundleVerificationOperationResult;
-import gamecarry.engine.operation.OperationTypes.OperationClock;
-import gamecarry.engine.operation.OperationTypes.OperationClockResult;
 import gamecarry.engine.operation.OperationTypes.OperationEventPublisher;
+import gamecarry.operation.node.NodeOperationClock;
 import gamecarry.contracts.OperationEvent;
 import gamecarry.contracts.OperationEvent.OperationPhase;
 import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
@@ -554,13 +553,6 @@ private class RejectingVerificationProgress implements BundleVerificationProgres
     calls++;
     return false;
   }
-}
-
-private class NodeOperationClock implements OperationClock {
-  public function new() {}
-
-  public function observedAt():OperationClockResult
-    return Success(NodeBundleVerificationClock.canonicalTimestamp(new js.lib.Date().toISOString()));
 }
 
 private class RecordingOperationEvents implements OperationEventPublisher {

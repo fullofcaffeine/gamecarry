@@ -7,22 +7,28 @@
   "scripts": {
     "build": "pnpm build:renderer && pnpm build:shell",
     "build:renderer": "pnpm --filter @gamecarry/web-react-proof build",
-    "build:haxe": "haxe build.hxml && haxe build-main.hxml",
-    "build:ipc-main": "esbuild src/main.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/main.mjs && esbuild src/security-policy.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/security-policy.mjs",
+    "build:haxe": "haxe build.hxml && haxe build-main.hxml && haxe build-worker.hxml",
+    "build:ipc-main": "tsc -p tsconfig.worker.json && esbuild src/main.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/main.mjs && esbuild src-gen/worker/desktop-utility-worker.ts --bundle --platform=node --format=cjs --external:electron --sourcemap --outfile=dist-electron/utility-worker.cjs && esbuild src/security-policy.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/security-policy.mjs",
     "build:contract-test": "haxe build-contract-test.hxml && esbuild contract-test-gen/index.ts --bundle --platform=node --format=esm --sourcemap --outfile=dist-electron/contract-test.mjs",
+    "build:worker-fixture": "haxe build-worker-fixture.hxml && esbuild worker-fixture-gen/index.ts --bundle --platform=node --format=cjs --sourcemap --outfile=dist-electron/prepare-worker-fixture.cjs",
     "build:preload": "tsc -p tsconfig.preload.json && esbuild src-gen/desktop-preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.cjs",
     "build:shell": "pnpm build:haxe && tsc -p tsconfig.json && pnpm build:ipc-main && pnpm build:preload",
     "start": "pnpm build && electron dist-electron/main.mjs",
     "test": "pnpm build && pnpm test:contracts && pnpm test:shell",
     "test:contracts": "pnpm build:contract-test && node dist-electron/contract-test.mjs",
-    "test:shell": "node --test test/security-policy.test.mjs test/electron-shell.test.mjs"
+    "test:shell": "pnpm build:worker-fixture && node --test test/security-policy.test.mjs test/electron-shell.test.mjs"
   },
   "dependencies": {
     "@gamecarry/contracts-hx": "workspace:*",
-    "@gamecarry/electron-hx": "workspace:*"
+    "@gamecarry/electron-hx": "workspace:*",
+    "@gamecarry/engine-hx": "workspace:*",
+    "@gamecarry/platform-node": "workspace:*",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/yauzl": "3.4.0",
     "electron": "catalog:",
     "esbuild": "catalog:",
     "typescript": "catalog:"

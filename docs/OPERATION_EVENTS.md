@@ -111,9 +111,13 @@ The current application adapters have narrow roles:
   meaning.
 - The mobile reducer creates display state and rejects stale or skipped events.
 
-The existing Electron inspection stub does not run bundle verification yet. The
-mobile application does not run a local verifier yet. These adapters define the
-safe boundary for those later connections.
+The Electron adapter runs bundle verification in a fresh utility process. It
+adds a renderer request ID, but it does not change event meaning. The main
+process validates the complete event sequence and terminal receipt before it
+returns a terminal result.
+
+The mobile application does not run a local verifier yet. Its reducer defines
+the safe display boundary for that later connection.
 
 ## Failure behavior
 

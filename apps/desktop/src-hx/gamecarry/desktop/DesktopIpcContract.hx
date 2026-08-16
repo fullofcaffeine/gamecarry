@@ -1,23 +1,26 @@
 package gamecarry.desktop;
 
+import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
+import gamecarry.desktop.DesktopBridge.DesktopAuthority;
+import gamecarry.desktop.DesktopBridge.DesktopRuntime;
 import gamecarry.desktop.DesktopBridge.DesktopShellStatus;
 import gamecarry.desktop.DesktopBridge.DesktopShellStatusSchema;
-import gamecarry.desktop.DesktopBridge.DesktopRuntime;
-import gamecarry.desktop.DesktopBridge.DesktopAuthority;
+import gamecarry.desktop.DesktopDiagnosticCode;
+import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
 
-enum abstract DesktopInspectRequestSchema(String) to String {
-  final V1 = "gamecarry.desktop.inspect-request@1";
+enum abstract DesktopVerifyRequestSchema(String) to String {
+  final V1 = "gamecarry.desktop.verify-request@1";
 }
 
-enum abstract DesktopInspectResponseSchema(String) to String {
-  final V1 = "gamecarry.desktop.inspect-response@1";
+enum abstract DesktopVerifyResponseSchema(String) to String {
+  final V1 = "gamecarry.desktop.verify-response@1";
 }
 
-enum abstract DesktopOperationEventSchema(String) to String {
-  final V1 = "gamecarry.desktop.operation-event@1";
+enum abstract DesktopOperationEventWireSchema(String) to String {
+  final V1 = "gamecarry.desktop.operation-event-wire@1";
 }
 
 enum abstract DesktopCancelRequestSchema(String) to String {
@@ -28,24 +31,31 @@ enum abstract DesktopCancelResponseSchema(String) to String {
   final V1 = "gamecarry.desktop.cancel-response@1";
 }
 
-enum abstract DesktopInspectOutcome(String) to String {
-  final Inspected = "inspected";
+enum abstract DesktopVerifyOutcome(String) to String {
+  final Completed = "completed";
+  final Cancelled = "cancelled";
+  final Failed = "failed";
+  final Unresolved = "unresolved";
   final Rejected = "rejected";
 }
 
-enum abstract DesktopOperationPhase(String) to String {
-  final Accepted = "accepted";
-  final Completed = "completed";
-}
-
 enum abstract DesktopCancelDisposition(String) to String {
+  final Accepted = "accepted";
   final NotActive = "not-active";
   final Rejected = "rejected";
 }
 
-typedef DesktopInspectRequest = {
-  final formatVersion:DesktopInspectRequestSchema;
+enum abstract DesktopRecoveryKind(String) to String {
+  final WorkerExited = "worker-exited";
+  final ProtocolRejected = "protocol-rejected";
+  final WorkerFailed = "worker-failed";
+  final DispatchFailed = "dispatch-failed";
+}
+
+typedef DesktopVerifyRequest = {
+  final formatVersion:DesktopVerifyRequestSchema;
   final requestId:String;
+  final sourceId:String;
 }
 
 typedef DesktopValidationIssue = {
@@ -54,21 +64,34 @@ typedef DesktopValidationIssue = {
   final message:String;
 }
 
-typedef DesktopInspectResponse = {
-  final formatVersion:DesktopInspectResponseSchema;
+typedef DesktopReceiptReference = {
+  final receiptId:String;
+  final receiptDigest:String;
+}
+
+typedef DesktopRecoveryInfo = {
+  final kind:DesktopRecoveryKind;
+  final lastSequence:Int;
+  final code:String;
+}
+
+typedef DesktopVerifyResponse = {
+  final formatVersion:DesktopVerifyResponseSchema;
   final requestId:Null<String>;
   final operationId:Null<String>;
-  final outcome:DesktopInspectOutcome;
-  final status:Null<DesktopShellStatus>;
+  final outcome:DesktopVerifyOutcome;
+  final operationReceipt:Null<DesktopReceiptReference>;
+  final verificationReceipt:Null<DesktopReceiptReference>;
+  final bundleOutcome:Null<BundleVerificationOutcome>;
+  final problemCode:Null<String>;
+  final recovery:Null<DesktopRecoveryInfo>;
   final issue:Null<DesktopValidationIssue>;
 }
 
-typedef DesktopOperationEvent = {
-  final formatVersion:DesktopOperationEventSchema;
+typedef DesktopOperationEventWire = {
+  final formatVersion:DesktopOperationEventWireSchema;
   final requestId:String;
-  final operationId:String;
-  final sequence:Int;
-  final phase:DesktopOperationPhase;
+  final eventJson:String;
 }
 
 typedef DesktopCancelRequest = {
@@ -90,22 +113,20 @@ enum DesktopDecodeResult<T> {
   Rejected(issue:DesktopValidationIssue);
 }
 
-private enum DesktopPropertyRead {
+enum DesktopPropertyRead {
   Missing;
   Unsafe;
   Present(value:Unknown);
 }
 
 /**
-  Plain data-record view used only at the Electron structured-clone boundary.
+  Plain data-record view used only at Electron structured-clone boundaries.
 
-  Electron clones renderer arguments before the main process receives them.
-  The additional descriptor checks make direct and test calls fail closed too:
-  accessors, class instances, arrays, Dates, and hostile proxy traps are not
-  admitted as command records.
+  Accessors, class instances, arrays, dates, and hostile proxy traps fail
+  before application code reads a field.
 **/
 @:ts.type("Readonly<Record<string, unknown>>")
-private abstract SafeDesktopRecord(UnknownRecord) from UnknownRecord {
+abstract SafeDesktopRecord(UnknownRecord) from UnknownRecord {
   public static function fromUnknown(value:Unknown):Null<SafeDesktopRecord> {
     try {
       final record = UnknownNarrow.record(value);
@@ -135,7 +156,8 @@ private abstract SafeDesktopRecord(UnknownRecord) from UnknownRecord {
 
   public function read(name:String):DesktopPropertyRead {
     try {
-      final descriptor = Unknown.fromBoundary(js.Syntax.code("Object.getOwnPropertyDescriptor({0}, {1})", this, name));
+      final descriptor = Unknown.fromBoundary(js.Syntax.code(
+        "Object.getOwnPropertyDescriptor({0}, {1})", this, name));
       if (UnknownNarrow.isUndefined(descriptor))
         return Missing;
       final record = UnknownNarrow.record(descriptor);
@@ -152,13 +174,13 @@ private abstract SafeDesktopRecord(UnknownRecord) from UnknownRecord {
 class DesktopIpcCodec {
   static final IDENTIFIER = ~/^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
-  public static function inspectRequest(raw:Unknown):DesktopDecodeResult<DesktopInspectRequest>
-    return decode(raw, readInspectRequest);
+  public static function verifyRequest(raw:Unknown):DesktopDecodeResult<DesktopVerifyRequest>
+    return decode(raw, readVerifyRequest);
 
-  public static function inspectResponse(raw:Unknown):DesktopDecodeResult<DesktopInspectResponse>
-    return decode(raw, readInspectResponse);
+  public static function verifyResponse(raw:Unknown):DesktopDecodeResult<DesktopVerifyResponse>
+    return decode(raw, readVerifyResponse);
 
-  public static function operationEvent(raw:Unknown):DesktopDecodeResult<DesktopOperationEvent>
+  public static function operationEvent(raw:Unknown):DesktopDecodeResult<DesktopSharedOperationEvent>
     return decode(raw, readOperationEvent);
 
   public static function cancelRequest(raw:Unknown):DesktopDecodeResult<DesktopCancelRequest>
@@ -167,13 +189,13 @@ class DesktopIpcCodec {
   public static function cancelResponse(raw:Unknown):DesktopDecodeResult<DesktopCancelResponse>
     return decode(raw, readCancelResponse);
 
-  public static inline function encodeInspectRequest(value:DesktopInspectRequest):Unknown
+  public static inline function encodeVerifyRequest(value:DesktopVerifyRequest):Unknown
     return Unknown.fromBoundary(value);
 
-  public static inline function encodeInspectResponse(value:DesktopInspectResponse):Unknown
+  public static inline function encodeVerifyResponse(value:DesktopVerifyResponse):Unknown
     return Unknown.fromBoundary(value);
 
-  public static inline function encodeOperationEvent(value:DesktopOperationEvent):Unknown
+  public static inline function encodeOperationEvent(value:DesktopOperationEventWire):Unknown
     return Unknown.fromBoundary(value);
 
   public static inline function encodeCancelRequest(value:DesktopCancelRequest):Unknown
@@ -188,68 +210,94 @@ class DesktopIpcCodec {
     } catch (abort:DesktopSchemaAbort) {
       return Rejected(abort.issue);
     } catch (_:haxe.Exception) {
-      return Rejected(issue(
-        "validation.boundary",
-        "$",
-        "The value could not be inspected safely."
-      ));
+      return Rejected(issue("validation.boundary", "$",
+        "The value could not be inspected safely."));
     }
   }
 
-  static function readInspectRequest(raw:Unknown):DesktopInspectRequest {
-    final object = exactRecord(raw, "$", ["formatVersion", "requestId"]);
-    exactString(object, "formatVersion", "$", DesktopInspectRequestSchema.V1);
-    return {
-      formatVersion: DesktopInspectRequestSchema.V1,
-      requestId: identifier(object, "requestId", "$")
-    };
-  }
-
-  static function readInspectResponse(raw:Unknown):DesktopInspectResponse {
+  static function readVerifyRequest(raw:Unknown):DesktopVerifyRequest {
     final object = exactRecord(raw, "$", [
-      "formatVersion", "requestId", "operationId", "outcome", "status", "issue"
+      "formatVersion", "requestId", "sourceId"
     ]);
-    exactString(object, "formatVersion", "$", DesktopInspectResponseSchema.V1);
-    final outcome = inspectOutcome(object);
-    final requestId = nullableIdentifier(object, "requestId", "$");
-    final operationId = nullableIdentifier(object, "operationId", "$");
-    final status = nullableStatus(object, "status", "$");
-    final validationIssue = nullableIssue(object, "issue", "$");
-    if (outcome == Inspected && (requestId == null || operationId == null || status == null || validationIssue != null))
-      reject("response.shape", "$", "An inspected response requires request, operation, and status values only.");
-    if (outcome == Rejected && (status != null || validationIssue == null))
-      reject("response.shape", "$", "A rejected response requires one issue and no status.");
+    exactString(object, "formatVersion", "$", DesktopVerifyRequestSchema.V1);
     return {
-      formatVersion: DesktopInspectResponseSchema.V1,
-      requestId: requestId,
-      operationId: operationId,
-      outcome: outcome,
-      status: status,
-      issue: validationIssue
-    };
-  }
-
-  static function readOperationEvent(raw:Unknown):DesktopOperationEvent {
-    final object = exactRecord(raw, "$", [
-      "formatVersion", "requestId", "operationId", "sequence", "phase"
-    ]);
-    exactString(object, "formatVersion", "$", DesktopOperationEventSchema.V1);
-    final phase = operationPhase(object);
-    final parsedSequence = UnknownNarrow.int32(required(object, "sequence", "$"));
-    final sequence:Int = parsedSequence == null ? -1 : parsedSequence;
-    if (sequence < 1)
-      reject("field.sequence", "$.sequence", "Expected a positive event sequence number.");
-    return {
-      formatVersion: DesktopOperationEventSchema.V1,
+      formatVersion: DesktopVerifyRequestSchema.V1,
       requestId: identifier(object, "requestId", "$"),
-      operationId: identifier(object, "operationId", "$"),
-      sequence: sequence,
-      phase: phase
+      sourceId: identifier(object, "sourceId", "$")
     };
+  }
+
+  static function readVerifyResponse(raw:Unknown):DesktopVerifyResponse {
+    final object = exactRecord(raw, "$", [
+      "formatVersion", "requestId", "operationId", "outcome",
+      "operationReceipt", "verificationReceipt", "bundleOutcome",
+      "problemCode", "recovery", "issue"
+    ]);
+    exactString(object, "formatVersion", "$", DesktopVerifyResponseSchema.V1);
+    final value:DesktopVerifyResponse = {
+      formatVersion: DesktopVerifyResponseSchema.V1,
+      requestId: nullableIdentifier(object, "requestId", "$"),
+      operationId: nullableIdentifier(object, "operationId", "$"),
+      outcome: verifyOutcome(object),
+      operationReceipt: nullableReceipt(object, "operationReceipt", "$"),
+      verificationReceipt: nullableReceipt(object, "verificationReceipt", "$"),
+      bundleOutcome: nullableBundleOutcome(object),
+      problemCode: nullableDiagnosticCode(object, "problemCode", "$"),
+      recovery: nullableRecovery(object),
+      issue: nullableIssue(object, "issue", "$")
+    };
+    validateResponseShape(value);
+    return value;
+  }
+
+  static function validateResponseShape(value:DesktopVerifyResponse):Void {
+    final identities = value.requestId != null && value.operationId != null;
+    switch value.outcome {
+      case Completed:
+        if (!identities || value.operationReceipt == null
+          || value.verificationReceipt == null || value.bundleOutcome == null
+          || value.problemCode != null || value.recovery != null
+          || value.issue != null)
+          reject("response.shape", "$", "A completed response requires both receipt references.");
+      case Cancelled | Failed:
+        if (!identities || value.operationReceipt == null
+          || value.verificationReceipt != null || value.bundleOutcome != null
+          || value.problemCode == null || value.recovery != null
+          || value.issue != null)
+          reject("response.shape", "$", "A terminal problem requires one operation receipt and problem code.");
+      case Unresolved:
+        if (!identities || value.operationReceipt != null
+          || value.verificationReceipt != null || value.bundleOutcome != null
+          || value.problemCode != null || value.recovery == null
+          || value.issue != null)
+          reject("response.shape", "$", "An unresolved response requires only recovery evidence.");
+      case Rejected:
+        if (value.operationId != null || value.operationReceipt != null
+          || value.verificationReceipt != null || value.bundleOutcome != null
+          || value.problemCode != null || value.recovery != null
+          || value.issue == null)
+          reject("response.shape", "$", "A rejected response requires one issue and no operation evidence.");
+    }
+  }
+
+  static function readOperationEvent(raw:Unknown):DesktopSharedOperationEvent {
+    final object = exactRecord(raw, "$", [
+      "formatVersion", "requestId", "eventJson"
+    ]);
+    exactString(object, "formatVersion", "$", DesktopOperationEventWireSchema.V1);
+    final requestId = identifier(object, "requestId", "$");
+    final eventJson = string(object, "eventJson", "$", 65536);
+    final event = DesktopOperationAdapter.decodeCanonical(requestId, eventJson);
+    if (event == null)
+      reject("event.canonical", "$.eventJson",
+        "Expected one canonical shared operation event.");
+    return event;
   }
 
   static function readCancelRequest(raw:Unknown):DesktopCancelRequest {
-    final object = exactRecord(raw, "$", ["formatVersion", "requestId", "operationId"]);
+    final object = exactRecord(raw, "$", [
+      "formatVersion", "requestId", "operationId"
+    ]);
     exactString(object, "formatVersion", "$", DesktopCancelRequestSchema.V1);
     return {
       formatVersion: DesktopCancelRequestSchema.V1,
@@ -263,28 +311,24 @@ class DesktopIpcCodec {
       "formatVersion", "requestId", "operationId", "disposition", "issue"
     ]);
     exactString(object, "formatVersion", "$", DesktopCancelResponseSchema.V1);
-    final disposition = cancelDisposition(object);
-    final requestId = nullableIdentifier(object, "requestId", "$");
-    final operationId = nullableIdentifier(object, "operationId", "$");
-    final validationIssue = nullableIssue(object, "issue", "$");
-    if (disposition == Rejected && validationIssue == null)
-      reject("response.shape", "$", "A rejected cancellation requires one issue.");
-    if (disposition != Rejected && (requestId == null || operationId == null || validationIssue != null))
-      reject("response.shape", "$", "An admitted cancellation requires request and operation values only.");
-    return {
+    final value:DesktopCancelResponse = {
       formatVersion: DesktopCancelResponseSchema.V1,
-      requestId: requestId,
-      operationId: operationId,
-      disposition: disposition,
-      issue: validationIssue
+      requestId: nullableIdentifier(object, "requestId", "$"),
+      operationId: nullableIdentifier(object, "operationId", "$"),
+      disposition: cancelDisposition(object),
+      issue: nullableIssue(object, "issue", "$")
     };
+    if (value.disposition == Rejected) {
+      if (value.issue == null)
+        reject("response.shape", "$", "A rejected cancellation requires one issue.");
+    } else if (value.requestId == null || value.operationId == null
+      || value.issue != null)
+      reject("response.shape", "$", "A cancellation result requires both identities.");
+    return value;
   }
 
-  static function nullableStatus(
-    object:SafeDesktopRecord,
-    name:String,
-    path:String
-  ):Null<DesktopShellStatus> {
+  static function nullableStatus(object:SafeDesktopRecord, name:String,
+      path:String):Null<DesktopShellStatus> {
     final value = required(object, name, path);
     if (UnknownNarrow.isNull(value))
       return null;
@@ -293,70 +337,123 @@ class DesktopIpcCodec {
     ]);
     exactString(status, "schemaVersion", '$path.$name', DesktopShellStatusSchema.V1);
     exactString(status, "runtime", '$path.$name', DesktopRuntime.Electron);
-    exactString(status, "authority", '$path.$name', DesktopAuthority.PresentationOnly);
-    final exposed = UnknownNarrow.bool(required(status, "exposesPrivilegedCommands", '$path.$name'));
-    if (exposed == null)
-      reject("field.boolean", '$path.$name.exposesPrivilegedCommands', "Expected a boolean.");
+    exactString(status, "authority", '$path.$name', DesktopAuthority.BoundedWorker);
+    final exposed = UnknownNarrow.bool(required(status,
+      "exposesPrivilegedCommands", '$path.$name'));
+    if (exposed != true)
+      reject("field.boolean", '$path.$name.exposesPrivilegedCommands',
+        "Expected true for the bounded worker command surface.");
     return {
       schemaVersion: DesktopShellStatusSchema.V1,
       runtime: DesktopRuntime.Electron,
-      authority: DesktopAuthority.PresentationOnly,
-      exposesPrivilegedCommands: exposed
+      authority: DesktopAuthority.BoundedWorker,
+      exposesPrivilegedCommands: true
     };
   }
 
-  static function nullableIssue(
-    object:SafeDesktopRecord,
-    name:String,
-    path:String
-  ):Null<DesktopValidationIssue> {
+  static function nullableReceipt(object:SafeDesktopRecord, name:String,
+      path:String):Null<DesktopReceiptReference> {
     final value = required(object, name, path);
     if (UnknownNarrow.isNull(value))
       return null;
-    final issueRecord = exactRecord(value, '$path.$name', ["code", "path", "message"]);
+    final receipt = exactRecord(value, '$path.$name', [
+      "receiptId", "receiptDigest"
+    ]);
     return {
-      code: string(issueRecord, "code", '$path.$name', 64),
-      path: string(issueRecord, "path", '$path.$name', 128),
-      message: string(issueRecord, "message", '$path.$name', 256)
+      receiptId: identifier(receipt, "receiptId", '$path.$name'),
+      receiptDigest: digest(receipt, "receiptDigest", '$path.$name')
     };
   }
 
-  static function exactRecord(raw:Unknown, path:String, keys:Array<String>):SafeDesktopRecord {
-    return switch SafeDesktopRecord.fromUnknown(raw) {
-      case null:
-        reject("field.object", path, "Expected a plain object with the exact supported fields.");
-      case record if (!record.hasExactKeys(keys)):
-        reject("field.object", path, "Expected a plain object with the exact supported fields.");
-      case record:
-        record;
+  static function nullableBundleOutcome(object:SafeDesktopRecord):Null<BundleVerificationOutcome> {
+    final raw = required(object, "bundleOutcome", "$");
+    if (UnknownNarrow.isNull(raw))
+      return null;
+    return switch UnknownNarrow.string(raw) {
+      case "verified": BundleVerificationOutcome.Verified;
+      case "invalid": BundleVerificationOutcome.Invalid;
+      case _: reject("field.enum", "$.bundleOutcome", "Expected verified, invalid, or null.");
     };
   }
 
-  static function inspectOutcome(object:SafeDesktopRecord):DesktopInspectOutcome {
-    return switch string(object, "outcome", "$", 32) {
-      case "inspected": DesktopInspectOutcome.Inspected;
-      case "rejected": DesktopInspectOutcome.Rejected;
-      case _: reject("field.enum", "$.outcome", "Expected inspected or rejected.");
+  static function nullableRecovery(object:SafeDesktopRecord):Null<DesktopRecoveryInfo> {
+    final raw = required(object, "recovery", "$");
+    if (UnknownNarrow.isNull(raw))
+      return null;
+    final record = exactRecord(raw, "$.recovery", [
+      "kind", "lastSequence", "code"
+    ]);
+    final kind = recoveryKind(record);
+    final sequence = UnknownNarrow.int32(required(record,
+      "lastSequence", "$.recovery"));
+    if (sequence == null || sequence < 0)
+      reject("field.sequence", "$.recovery.lastSequence",
+        "Expected a non-negative sequence.");
+    return {
+      kind: kind,
+      lastSequence: sequence,
+      code: diagnosticCode(record, "code", "$.recovery")
     };
   }
 
-  static function operationPhase(object:SafeDesktopRecord):DesktopOperationPhase {
-    return switch string(object, "phase", "$", 16) {
-      case "accepted": DesktopOperationPhase.Accepted;
-      case "completed": DesktopOperationPhase.Completed;
-      case _: reject("field.enum", "$.phase", "Expected accepted or completed.");
+  static function recoveryKind(record:SafeDesktopRecord):DesktopRecoveryKind {
+    return switch string(record, "kind", "$.recovery", 32) {
+      case "worker-exited": DesktopRecoveryKind.WorkerExited;
+      case "protocol-rejected": DesktopRecoveryKind.ProtocolRejected;
+      case "worker-failed": DesktopRecoveryKind.WorkerFailed;
+      case "dispatch-failed": DesktopRecoveryKind.DispatchFailed;
+      case _: reject("field.enum", "$.recovery.kind", "Unknown recovery kind.");
+    };
+  }
+
+  static function nullableIssue(object:SafeDesktopRecord, name:String,
+      path:String):Null<DesktopValidationIssue> {
+    final value = required(object, name, path);
+    if (UnknownNarrow.isNull(value))
+      return null;
+    final record = exactRecord(value, '$path.$name', ["code", "path", "message"]);
+    return {
+      code: string(record, "code", '$path.$name', 64),
+      path: string(record, "path", '$path.$name', 128),
+      message: string(record, "message", '$path.$name', 256)
+    };
+  }
+
+  static function verifyOutcome(object:SafeDesktopRecord):DesktopVerifyOutcome {
+    return switch string(object, "outcome", "$", 16) {
+      case "completed": DesktopVerifyOutcome.Completed;
+      case "cancelled": DesktopVerifyOutcome.Cancelled;
+      case "failed": DesktopVerifyOutcome.Failed;
+      case "unresolved": DesktopVerifyOutcome.Unresolved;
+      case "rejected": DesktopVerifyOutcome.Rejected;
+      case _: reject("field.enum", "$.outcome", "Unknown verification outcome.");
     };
   }
 
   static function cancelDisposition(object:SafeDesktopRecord):DesktopCancelDisposition {
     return switch string(object, "disposition", "$", 32) {
+      case "accepted": DesktopCancelDisposition.Accepted;
       case "not-active": DesktopCancelDisposition.NotActive;
       case "rejected": DesktopCancelDisposition.Rejected;
-      case _: reject("field.enum", "$.disposition", "Expected not-active or rejected.");
+      case _: reject("field.enum", "$.disposition", "Unknown cancellation disposition.");
     };
   }
 
-  static function required(object:SafeDesktopRecord, name:String, path:String):Unknown {
+  static function exactRecord(raw:Unknown, path:String,
+      keys:Array<String>):SafeDesktopRecord {
+    return switch SafeDesktopRecord.fromUnknown(raw) {
+      case null:
+        reject("field.object", path,
+          "Expected a plain object with the exact supported fields.");
+      case record if (!record.hasExactKeys(keys)):
+        reject("field.object", path,
+          "Expected a plain object with the exact supported fields.");
+      case record: record;
+    };
+  }
+
+  static function required(object:SafeDesktopRecord, name:String,
+      path:String):Unknown {
     return switch object.read(name) {
       case Present(value): value;
       case Missing: reject("field.required", '$path.$name', "Required field is missing.");
@@ -364,56 +461,88 @@ class DesktopIpcCodec {
     };
   }
 
-  static function string(
-    object:SafeDesktopRecord,
-    name:String,
-    path:String,
-    maximumLength:Int
-  ):String {
+  static function string(object:SafeDesktopRecord, name:String, path:String,
+      maximumLength:Int):String {
     return switch UnknownNarrow.string(required(object, name, path)) {
       case null:
-        reject("field.string", '$path.$name', 'Expected a non-empty string of at most $maximumLength characters.');
-      case result if (result.length == 0 || result.length > maximumLength):
-        reject("field.string", '$path.$name', 'Expected a non-empty string of at most $maximumLength characters.');
-      case result:
-        result;
+        reject("field.string", '$path.$name', "Expected bounded non-empty text.");
+      case value if (value.length == 0 || value.length > maximumLength):
+        reject("field.string", '$path.$name', "Expected bounded non-empty text.");
+      case value: value;
     };
   }
 
-  static function identifier(object:SafeDesktopRecord, name:String, path:String):String {
-    final result = string(object, name, path, 128);
-    if (!IDENTIFIER.match(result))
-      reject("field.identifier", '$path.$name', "Expected a canonical request or operation identifier.");
-    return result;
-  }
-
-  static function nullableIdentifier(
-    object:SafeDesktopRecord,
-    name:String,
-    path:String
-  ):Null<String> {
-    final value = required(object, name, path);
-    if (UnknownNarrow.isNull(value))
+  static function nullableText(object:SafeDesktopRecord, name:String,
+      path:String, maximumLength:Int):Null<String> {
+    final raw = required(object, name, path);
+    if (UnknownNarrow.isNull(raw))
       return null;
-    final result = UnknownNarrow.string(value);
-    if (result == null || result.length == 0 || result.length > 128 || !IDENTIFIER.match(result))
-      reject("field.identifier", '$path.$name', "Expected null or a canonical identifier.");
-    return result;
+    return switch UnknownNarrow.string(raw) {
+      case null: reject("field.string", '$path.$name', "Expected bounded text or null.");
+      case value if (value.length == 0 || value.length > maximumLength):
+        reject("field.string", '$path.$name', "Expected bounded text or null.");
+      case value: value;
+    };
   }
 
-  static function exactString(
-    object:SafeDesktopRecord,
-    name:String,
-    path:String,
-    expected:String
-  ):String {
-    final result = string(object, name, path, expected.length);
-    if (result != expected)
+  static function nullableDiagnosticCode(object:SafeDesktopRecord,
+      name:String, path:String):Null<String> {
+    final value = nullableText(object, name, path,
+      DesktopDiagnosticCode.MAX_LENGTH);
+    if (value != null && !DesktopDiagnosticCode.isValid(value))
+      reject("field.diagnostic-code", '$path.$name',
+        "Expected a stable machine-readable diagnostic code or null.");
+    return value;
+  }
+
+  static function diagnosticCode(object:SafeDesktopRecord, name:String,
+      path:String):String {
+    final value = string(object, name, path,
+      DesktopDiagnosticCode.MAX_LENGTH);
+    if (!DesktopDiagnosticCode.isValid(value))
+      reject("field.diagnostic-code", '$path.$name',
+        "Expected a stable machine-readable diagnostic code.");
+    return value;
+  }
+
+  static function identifier(object:SafeDesktopRecord, name:String,
+      path:String):String {
+    final value = string(object, name, path, 128);
+    if (!IDENTIFIER.match(value))
+      reject("field.identifier", '$path.$name', "Expected a canonical identifier.");
+    return value;
+  }
+
+  static function nullableIdentifier(object:SafeDesktopRecord, name:String,
+      path:String):Null<String> {
+    final raw = required(object, name, path);
+    if (UnknownNarrow.isNull(raw))
+      return null;
+    final value = UnknownNarrow.string(raw);
+    if (value == null || value.length == 0 || value.length > 128
+      || !IDENTIFIER.match(value))
+      reject("field.identifier", '$path.$name', "Expected a canonical identifier or null.");
+    return value;
+  }
+
+  static function digest(object:SafeDesktopRecord, name:String,
+      path:String):String {
+    final value = string(object, name, path, 71);
+    if (!~/^sha256:[0-9a-f]{64}$/.match(value))
+      reject("field.digest", '$path.$name', "Expected a canonical SHA-256 digest.");
+    return value;
+  }
+
+  static function exactString(object:SafeDesktopRecord, name:String,
+      path:String, expected:String):String {
+    final value = string(object, name, path, expected.length);
+    if (value != expected)
       reject("version.major", '$path.$name', 'Expected $expected.');
-    return result;
+    return value;
   }
 
-  static function issue(code:String, path:String, message:String):DesktopValidationIssue
+  static function issue(code:String, path:String,
+      message:String):DesktopValidationIssue
     return {code: code, path: path, message: message};
 
   static function reject<T>(code:String, path:String, message:String):T
@@ -423,7 +552,6 @@ class DesktopIpcCodec {
 private class DesktopSchemaAbort {
   public final issue:DesktopValidationIssue;
 
-  public function new(issue:DesktopValidationIssue) {
+  public function new(issue:DesktopValidationIssue)
     this.issue = issue;
-  }
 }

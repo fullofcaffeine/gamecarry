@@ -2,50 +2,56 @@ package gamecarry.desktop;
 
 import electronhx.ipc.IpcMain;
 import electronhx.ipc.IpcMain.IpcMainInvokeEvent;
-import gamecarry.desktop.DesktopIpcContract.DesktopCancelRequest;
+import gamecarry.contracts.ContractCodec;
+import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelDisposition;
-import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponseSchema;
+import gamecarry.desktop.DesktopIpcContract.DesktopCancelRequest;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponse;
+import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponseSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectRequest;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectOutcome;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectResponse;
-import gamecarry.desktop.DesktopIpcContract.DesktopInspectResponseSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
-import gamecarry.desktop.DesktopIpcContract.DesktopOperationEvent;
-import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventSchema;
-import gamecarry.desktop.DesktopIpcContract.DesktopOperationPhase;
+import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventWire;
+import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventWireSchema;
+import gamecarry.desktop.DesktopIpcContract.DesktopRecoveryKind;
 import gamecarry.desktop.DesktopIpcContract.DesktopValidationIssue;
-import gamecarry.desktop.DesktopBridge.desktopShellStatus;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyOutcome;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyRequest;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponse;
+import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponseSchema;
+import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerRunResult;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerRecoveryKind;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisor;
 import genes.ts.Unknown;
 
 typedef DesktopIpcAuthorization = IpcMainInvokeEvent->Bool;
 
 /**
-  Installs the exact GameCarry desktop IPC surface.
+  Installs the exact GameCarry verification and cancellation channels.
 
-  The caller owns Electron window/origin policy. This module owns untrusted
-  request validation and typed results. It deliberately provides no generic
-  channel registration, command name, path, or byte transport.
+  Renderer requests are validated before the supervisor sees them. Events are
+  canonical shared engine events wrapped only with request identity. No native
+  path, archive byte, Electron object, or generic command crosses this API.
 **/
-@:expose("installDesktopIpc")
-@:genes.moduleFunction("installDesktopIpc")
-function installDesktopIpc(authorize:DesktopIpcAuthorization):Void {
-  IpcMain.removeHandler(DesktopIpcChannels.INSPECT);
+function installDesktopIpc(authorize:DesktopIpcAuthorization,
+    supervisor:DesktopWorkerSupervisor):Void {
+  IpcMain.removeHandler(DesktopIpcChannels.VERIFY);
   IpcMain.removeHandler(DesktopIpcChannels.CANCEL);
 
-  IpcMain.handle(DesktopIpcChannels.INSPECT, (event, raw) -> {
+  IpcMain.handle(DesktopIpcChannels.VERIFY, (event, raw) -> {
     if (!authorize(event))
-      return DesktopIpcCodec.encodeInspectResponse(rejectedInspect(
-        issue("ipc.sender", "$", "The invoking renderer is not authorized."),
-        null
-      ));
+      return js.lib.Promise.resolve(DesktopIpcCodec.encodeVerifyResponse(
+        rejectedVerify(issue("ipc.sender", "$",
+          "The invoking renderer is not authorized."), null)));
 
-    return switch DesktopIpcCodec.inspectRequest(raw) {
+    return switch DesktopIpcCodec.verifyRequest(raw) {
       case Rejected(problem):
-        DesktopIpcCodec.encodeInspectResponse(rejectedInspect(problem, null));
+        js.lib.Promise.resolve(DesktopIpcCodec.encodeVerifyResponse(
+          rejectedVerify(problem, null)));
       case Decoded(request):
-        inspect(event, request);
+        supervisor.run(request.requestId, request.sourceId,
+          projected -> publish(event, projected)).then(result ->
+          DesktopIpcCodec.encodeVerifyResponse(response(request, result)));
     };
   });
 
@@ -53,85 +59,129 @@ function installDesktopIpc(authorize:DesktopIpcAuthorization):Void {
     if (!authorize(event))
       return DesktopIpcCodec.encodeCancelResponse(rejectedCancel(
         issue("ipc.sender", "$", "The invoking renderer is not authorized."),
-        null,
-        null
-      ));
+        null, null));
 
     return switch DesktopIpcCodec.cancelRequest(raw) {
       case Rejected(problem):
         DesktopIpcCodec.encodeCancelResponse(rejectedCancel(problem, null, null));
       case Decoded(request):
-        DesktopIpcCodec.encodeCancelResponse(notActive(request));
+        DesktopIpcCodec.encodeCancelResponse(cancel(supervisor, request));
     };
   });
 }
 
-private function inspect(event:IpcMainInvokeEvent, request:DesktopInspectRequest):Unknown {
-  final operationId = 'desktop-inspect:${request.requestId}';
-  final accepted:DesktopOperationEvent = {
-    formatVersion: DesktopOperationEventSchema.V1,
-    requestId: request.requestId,
-    operationId: operationId,
-    sequence: 1,
-    phase: DesktopOperationPhase.Accepted
+private function publish(event:IpcMainInvokeEvent,
+    projected:DesktopSharedOperationEvent):Bool {
+  final wire:DesktopOperationEventWire = {
+    formatVersion: DesktopOperationEventWireSchema.V1,
+    requestId: projected.requestId,
+    eventJson: ContractCodec.encodeOperationEvent(projected.event)
   };
-  final completed:DesktopOperationEvent = {
-    formatVersion: DesktopOperationEventSchema.V1,
-    requestId: request.requestId,
-    operationId: operationId,
-    sequence: 2,
-    phase: DesktopOperationPhase.Completed
-  };
-
-  event.sender.send(
-    DesktopIpcChannels.EVENT,
-    DesktopIpcCodec.encodeOperationEvent(accepted)
-  );
-  event.sender.send(
-    DesktopIpcChannels.EVENT,
-    DesktopIpcCodec.encodeOperationEvent(completed)
-  );
-
-  final response:DesktopInspectResponse = {
-    formatVersion: DesktopInspectResponseSchema.V1,
-    requestId: request.requestId,
-    operationId: operationId,
-    outcome: DesktopInspectOutcome.Inspected,
-    status: desktopShellStatus(),
-    issue: null
-  };
-  return DesktopIpcCodec.encodeInspectResponse(response);
+  try {
+    event.sender.send(DesktopIpcChannels.EVENT,
+      DesktopIpcCodec.encodeOperationEvent(wire));
+    return true;
+  } catch (_:haxe.Exception) {
+    return false;
+  }
 }
 
-private function rejectedInspect(
-  problem:DesktopValidationIssue,
-  requestId:Null<String>
-):DesktopInspectResponse {
-  return {
-    formatVersion: DesktopInspectResponseSchema.V1,
-    requestId: requestId,
-    operationId: null,
-    outcome: DesktopInspectOutcome.Rejected,
-    status: null,
-    issue: problem
+private function response(request:DesktopVerifyRequest,
+    result:DesktopWorkerRunResult):DesktopVerifyResponse {
+  return switch result {
+    case Rejected(code): rejectedVerify(issue(code, "$",
+        "The desktop host rejected the verification request."), request.requestId);
+    case Unresolved(recovery):
+      {
+        formatVersion: DesktopVerifyResponseSchema.V1,
+        requestId: request.requestId,
+        operationId: recovery.operationId,
+        outcome: DesktopVerifyOutcome.Unresolved,
+        operationReceipt: null,
+        verificationReceipt: null,
+        bundleOutcome: null,
+        problemCode: null,
+        recovery: {
+          kind: desktopRecoveryKind(recovery.kind),
+          lastSequence: recovery.lastSequence,
+          code: recovery.code
+        },
+        issue: null
+      };
+    case Terminal(value):
+      final verification = value.verificationReceipt;
+      final problem = value.problemCode;
+      {
+        formatVersion: DesktopVerifyResponseSchema.V1,
+        requestId: value.requestId,
+        operationId: value.operationId,
+        outcome: desktopOutcome(value.operationReceipt.status),
+        operationReceipt: {
+          receiptId: value.operationReceipt.receiptId,
+          receiptDigest: value.operationReceiptDigest
+        },
+        verificationReceipt: verification == null ? null : {
+          receiptId: verification.receiptId,
+          receiptDigest: ContractCodec.bundleVerificationReceiptDigest(verification)
+        },
+        bundleOutcome: verification == null ? null : verification.outcome,
+        problemCode: problem,
+        recovery: null,
+        issue: null
+      };
   };
 }
 
-private function notActive(request:DesktopCancelRequest):DesktopCancelResponse {
+private function desktopOutcome(status:OperationTerminalStatus):DesktopVerifyOutcome {
+  return switch status {
+    case OperationTerminalStatus.Completed: DesktopVerifyOutcome.Completed;
+    case OperationTerminalStatus.Cancelled: DesktopVerifyOutcome.Cancelled;
+    case OperationTerminalStatus.Failed: DesktopVerifyOutcome.Failed;
+    case _: throw "A verified worker result contained an unsupported terminal status.";
+  };
+}
+
+private function desktopRecoveryKind(
+    kind:DesktopWorkerRecoveryKind):DesktopRecoveryKind {
+  return switch kind {
+    case DesktopWorkerRecoveryKind.WorkerExited: DesktopRecoveryKind.WorkerExited;
+    case DesktopWorkerRecoveryKind.ProtocolRejected: DesktopRecoveryKind.ProtocolRejected;
+    case DesktopWorkerRecoveryKind.WorkerFailed: DesktopRecoveryKind.WorkerFailed;
+    case DesktopWorkerRecoveryKind.DispatchFailed: DesktopRecoveryKind.DispatchFailed;
+  };
+}
+
+private function cancel(supervisor:DesktopWorkerSupervisor,
+    request:DesktopCancelRequest):DesktopCancelResponse {
   return {
     formatVersion: DesktopCancelResponseSchema.V1,
     requestId: request.requestId,
     operationId: request.operationId,
-    disposition: DesktopCancelDisposition.NotActive,
+    disposition: supervisor.cancel(request.operationId)
+      ? DesktopCancelDisposition.Accepted
+      : DesktopCancelDisposition.NotActive,
     issue: null
   };
 }
 
-private function rejectedCancel(
-  problem:DesktopValidationIssue,
-  requestId:Null<String>,
-  operationId:Null<String>
-):DesktopCancelResponse {
+private function rejectedVerify(problem:DesktopValidationIssue,
+    requestId:Null<String>):DesktopVerifyResponse {
+  return {
+    formatVersion: DesktopVerifyResponseSchema.V1,
+    requestId: requestId,
+    operationId: null,
+    outcome: DesktopVerifyOutcome.Rejected,
+    operationReceipt: null,
+    verificationReceipt: null,
+    bundleOutcome: null,
+    problemCode: null,
+    recovery: null,
+    issue: problem
+  };
+}
+
+private function rejectedCancel(problem:DesktopValidationIssue,
+    requestId:Null<String>, operationId:Null<String>):DesktopCancelResponse {
   return {
     formatVersion: DesktopCancelResponseSchema.V1,
     requestId: requestId,
@@ -141,11 +191,12 @@ private function rejectedCancel(
   };
 }
 
-private function issue(code:String, path:String, message:String):DesktopValidationIssue
+private function issue(code:String, path:String,
+    message:String):DesktopValidationIssue
   return {code: code, path: path, message: message};
 
 private class DesktopIpcChannels {
-  public static inline final INSPECT = "gamecarry.desktop.inspect@1";
+  public static inline final VERIFY = "gamecarry.desktop.verify@1";
   public static inline final CANCEL = "gamecarry.desktop.cancel@1";
   public static inline final EVENT = "gamecarry.desktop.event@1";
 }
