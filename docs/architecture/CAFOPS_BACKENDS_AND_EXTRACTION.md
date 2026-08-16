@@ -67,7 +67,7 @@ selects the same lanes in the same order. The CML resolver produces a
 deterministic dependency-first plan. Every current adapter is marked
 unsupported. Therefore, the plan cannot start a process or claim a result.
 
-The first consumer tracer uses Caf's generic version-2 test Action and lifecycle
+The first consumer tracer uses Caf's generic version-3 test Action and lifecycle
 contract with the real GameCarry checksum lane. It proves identity binding,
 canonical observation bytes, defensive ownership, clean exit, start failure,
 cancellation, and uncertain-child states. It also rejects another binding and a
@@ -162,6 +162,21 @@ Ansible `check`/`diff` is a preview, not approval. Ansible reporting `ok` or
 digests, nginx configuration, local Host-header responses, and external HTTPS
 before it can say `verified`.
 
+The current native tracer proves the preview boundary before host mutation. It
+runs three fixed Caf Actions: nginx syntax, Ansible syntax, then Ansible
+`--check --diff`. Each action needs its own valid terminal receipt before the
+next action starts. The tracer rejects a stale plan, changed binding, changed
+artifact identity, wrong native run, missing receipt, and reordered receipt.
+
+The check-mode playbook hashes the immutable release archive but does not expand
+it. Ansible predicts a destination directory during check mode but does not
+create it. An archive task would then fail for a reason that cannot occur during
+the approved apply. Expansion therefore remains a separate apply-stage effect.
+
+This design uses Ansible for ecosystem leverage. Caf gains mature modules,
+portable Linux behavior, readable diffs, and a direct manual fallback. Caf still
+owns the security boundary, evidence model, and truthful outcome.
+
 ## Pulumi: optional provider backend
 
 Pulumi is not required merely because Cafops is an operations tool. Add it only
@@ -238,7 +253,8 @@ Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
 | Immutable toolset plan bundle and candidate Caf Action             | Implemented in Caf and proved by GameCarry CML       |
 | Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission  |
 | Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates              |
-| Native nginx/Ansible validation when tools are available           | Bounded preview evidence only                        |
+| Caf Action-backed nginx/Ansible preview tracer                     | Implemented on disposable local state                |
+| Native preview receipts and immutable evidence                     | Implemented for the test-only tracer                 |
 | Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect    |
 | `cafops dev setup/inspect/plan/verify`                             | Implemented. Ambient PATH tools remain unverified    |
 | Bounded Caf Action and target-scoped effect-policy admission       | Implemented as pure product-local Haxe               |

@@ -31,7 +31,7 @@ final class BoundedAttemptPlan {
 		this.sourcePlanDigest = sourcePlanDigest;
 		this.approvalDigest = approvalDigest;
 		this.requestedBy = copyProvenance(requestedBy);
-		this.ownedEffectPolicyDecision = copyDecision(effectPolicyDecision);
+		this.ownedEffectPolicyDecision = effectPolicyDecision;
 	}
 
 	function get_action():Action {
@@ -39,7 +39,7 @@ final class BoundedAttemptPlan {
 	}
 
 	function get_effectPolicyDecision():EffectPolicyDecision {
-		return copyDecision(ownedEffectPolicyDecision);
+		return ownedEffectPolicyDecision;
 	}
 
 	static function copyAction(value:Action):Action {
@@ -54,17 +54,6 @@ final class BoundedAttemptPlan {
 			correlationId: value.correlationId,
 			causationId: value.causationId,
 			deadline: value.deadline
-		};
-	}
-
-	static function copyDecision(value:EffectPolicyDecision):EffectPolicyDecision {
-		return {
-			actionId: value.actionId,
-			status: value.status,
-			approvedEffects: copyEffects(value.approvedEffects),
-			requiredApprovalEffects: copyEffects(value.requiredApprovalEffects),
-			satisfierOnlyEffects: copyEffects(value.satisfierOnlyEffects),
-			diagnostics: value.diagnostics.copy()
 		};
 	}
 

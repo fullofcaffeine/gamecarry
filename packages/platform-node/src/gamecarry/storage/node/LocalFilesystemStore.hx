@@ -59,7 +59,10 @@ private typedef NodeFsConstants = {
   final O_NOFOLLOW:Int;
 }
 
-/** hxnodejs 10 predates these bigint overloads, so the product adapter owns them. */
+/**
+ * hxnodejs does not expose these bigint overloads, so the product adapter owns
+ * them.
+ */
 @:jsRequire("node:fs")
 private extern class ExactNodeFs {
   static final constants:NodeFsConstants;

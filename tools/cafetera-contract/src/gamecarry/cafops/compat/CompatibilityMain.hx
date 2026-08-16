@@ -9,6 +9,8 @@ import caf.system.agentspec.AgentSpecSchema.policyRef;
 import caf.system.cafops.CafopsPlanActionContract;
 import caf.system.cafops.CafopsPlanBundleBuilder;
 import caf.system.cafops.CafopsPlanBundleSchema;
+import caf.system.cafops.CafopsPreviewModule;
+import caf.system.cafops.CafopsPreviewSchema;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.effect_policy.EffectPolicyApproval;
 import caf.system.effect_policy.EffectPolicyContracts.evaluateEffectPolicy;
@@ -40,6 +42,8 @@ class CompatibilityMain {
 			schemaLine("action-host.target", ActionHostSchema.hostTargetRef()),
 			schemaLine("agentspec.policy", policyRef()),
 			schemaLine("cafops.plan-bundle", CafopsPlanBundleSchema.ref()),
+			schemaLine("cafops.preview-pipeline", CafopsPreviewSchema.ref()),
+			"cafops.preview-module=" + CafopsPreviewModule.manifest().id.toString(),
 			schemaLine("cafops.toolset-intent", CafopsToolsetIntentSchema.intentRef()),
 			schemaLine("generated-artifact-lineage", GeneratedArtifactLineageSchema.lineageRef()),
 			schemaLine("infra.profile", InfraProfileSchema.profileRef()),
@@ -55,7 +59,7 @@ class CompatibilityMain {
 			schemaLine("test.lane", testLaneRef()),
 			"test.plan=" + TestArtifactContracts.PlanSchema + "@" + TestArtifactContracts.Version,
 			"test.run-result=" + TestArtifactContracts.RunResultSchema + "@" + TestArtifactContracts.Version,
-			"test.run-action=" + TestRunActionContract.RunTestLaneAction + "@2",
+			"test.run-action=" + TestRunActionContract.RunTestLaneAction + "@3",
 			"protocol.action=typed",
 			"protocol.artifact=typed",
 			"protocol.receipt=typed",
@@ -103,6 +107,19 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.cafops.CafopsPlanComponentRef"),
 			ContractShape.describe("caf.system.cafops.CafopsPlanComponentRole"),
 			ContractShape.describe("caf.system.cafops.CafopsPlanContract"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewHeadlessProjection"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewHxxAuthoring"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewMarkup"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewModule"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewOperation"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewOperationKind"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewPipeline"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewPlan"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewPlanBinding"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewPlannedOperation"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewPlanner"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewReceiptSetValidator"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewSchema"),
 			ContractShape.describe("caf.system.cafops.CafopsToolAuthority"),
 			ContractShape.describe("caf.system.cafops.CafopsToolIdentity"),
 			ContractShape.describe("caf.system.cafops.CafopsToolIntent"),

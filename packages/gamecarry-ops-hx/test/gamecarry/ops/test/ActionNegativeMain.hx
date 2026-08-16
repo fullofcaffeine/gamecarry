@@ -62,9 +62,9 @@ class ActionNegativeMain {
 			case _: throw "bounded action input must be one closed object";
 		}
 		final copiedDecision = valid.attempt.effectPolicyDecision;
-		copiedDecision.approvedEffects.resize(0);
+		copiedDecision.approvedEffects().resize(0);
 		if (valid.attempt.action.effects.length != 2
-			|| valid.attempt.effectPolicyDecision.approvedEffects.length != 2
+			|| valid.attempt.effectPolicyDecision.approvedEffects().length != 2
 			|| canonical(valid.attempt.action.input) != actionBefore) {
 			throw "bounded attempt plan leaked mutable admitted authority";
 		}
@@ -80,7 +80,7 @@ class ActionNegativeMain {
 			target: firstEffect.target,
 			provenance: [valid.attempt.requestedBy]
 		}]);
-		if (satisfierOnly.status != EffectPolicyDecisionStatus.Rejected || satisfierOnly.satisfierOnlyEffects.length != 1) {
+		if (satisfierOnly.status != EffectPolicyDecisionStatus.Rejected || satisfierOnly.satisfierOnlyEffects().length != 1) {
 			throw "available effect satisfier must never become permission";
 		}
 		fixtures++;

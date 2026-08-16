@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "7f9812b12a1be6e8a4e187445fedaa9bae5cd8f7",
+  "cafeteraRevision": "f9806412e78bdba0dac974d0a2a85bbda1a051e2",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -188,16 +188,43 @@
       "consumerDisposition": "Reuse the canonical machine-produced plan bundle and exact candidate Action. GameCarry owns operator enrollment and approval policy; adapters, events, receipts, and later convergence proof remain separate owners."
     },
     {
-      "id": "native-operations-execution",
-      "implementationStatus": "absent",
-      "documentationStatus": "deferred",
-      "sourceRefs": [],
-      "testRefs": [],
-      "docRefs": [
-        "docs/architecture/infra-profile-v0.md",
-        "docs/architecture/tool-plan-devbox-v0.md"
+      "id": "cafops-preview-pipeline",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewModule.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewSchema.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanner.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewReceiptSetValidator.hx",
+        "modules/system/cafops/native-src/caf/system/cafops/CafopsPreviewRunner.hx"
       ],
-      "consumerDisposition": "Reuse Caf plan admission. Keep GameCarry adapters, operator policy, native observations, approvals, and outcome validation under gamecarry.ops until their generic contracts are proven."
+      "testRefs": [
+        "modules/system/cafops/tests/check.mjs",
+        "modules/system/cafops/tests/native-haxe/caf/system/cafops/tests/CafopsPreviewRunnerTestMain.hx"
+      ],
+      "docRefs": [
+        "modules/system/cafops/README.md"
+      ],
+      "consumerDisposition": "Reuse Caf's product-neutral CML schema, planner, exact Action and artifact binding, terminal-receipt validator, and ordered runner. GameCarry owns its generated nginx and Ansible artifacts, target observations, closed native adapters, approvals, receipt publication, and deployment meaning."
+    },
+    {
+      "id": "native-operations-execution",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/process_adapter_runtime/src/caf/system/process_adapter_runtime/ProcessExecutionPort.hx",
+        "modules/system/process_adapter_runtime/src/caf/system/process_adapter_runtime/ProcessAttemptResult.hx",
+        "modules/system/process_adapter_runtime/native-src/caf/system/process_adapter_runtime/ProcessAttemptOperation.hx",
+        "modules/system/process_adapter_runtime/native-src/caf/system/process_adapter_runtime/internal/ProcessRuntimeComposer.hx"
+      ],
+      "testRefs": [
+        "modules/system/process_adapter_runtime/tests/check.mjs",
+        "modules/system/process_adapter_runtime/tests/public-haxe/caf/system/process_adapter_runtime/tests/ProcessExecutionPublicSurfaceMain.hx"
+      ],
+      "docRefs": [
+        "modules/system/process_adapter_runtime/README.md"
+      ],
+      "consumerDisposition": "Reuse the bounded process port and trusted host composer for fixed nginx and Ansible preview operations. GameCarry supplies product Actions, generated artifacts, local bindings, redaction, receipts, and result meaning. Do not add a second process runner or expose command selection through CML or Action input."
     },
     {
       "id": "agentspec-cml",

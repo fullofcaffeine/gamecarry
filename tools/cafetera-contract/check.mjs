@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   parseCanonicalJson,
@@ -15,15 +16,20 @@ import './source.test.mjs';
 
 const classPaths = Object.freeze([
   'src',
+  'modules/system/actionflow/src',
   'modules/system/action_host/src',
   'modules/system/agentspec/src',
   'modules/system/cafops/src',
+  'modules/system/cafops/native-src',
   'modules/system/cml_authoring/src',
   'modules/system/effect_policy/src',
   'modules/system/generated_artifact_lineage/src',
+  'modules/system/headless/src',
   'modules/system/infra_profile/src',
   'modules/system/infra_provider_binding/src',
   'modules/system/ops_intent/src',
+  'modules/system/process_adapter_runtime/src',
+  'modules/system/process_adapter_runtime/native-src',
   'modules/system/tool_plan/src',
   'modules/system/test_strategy/src',
 ]);
@@ -43,6 +49,7 @@ const proofInputPaths = Object.freeze([
   'src/gamecarry/cafops/compat/CompatibilityMain.hx',
   'src/gamecarry/cafops/compat/ContractShape.hx',
   'src/gamecarry/cafops/compat/ContractShapeWireProbe.hx',
+  'src/gamecarry/cafops/compat/ProcessCompatibilityMain.hx',
 ]);
 
 function sha256(value) {
@@ -190,6 +197,39 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
   assert.match(first, /constant=string\("stable"\)/u);
   assert.match(changedWireValue, /constant=string\("changed"\)/u);
 
+  const processFixtureRoot = await mkdtemp(
+    path.join(tmpdir(), 'gamecarry-cafetera-process-compat-'),
+  );
+  let processOutput;
+  try {
+    const processProgram = path.join(processFixtureRoot, 'main.js');
+    const processArgs = ['-lib', 'hxnodejs', '-cp', path.join(toolRoot, 'src')];
+    for (const relative of classPaths) {
+      processArgs.push('-cp', path.join(sourceRoot, relative));
+    }
+    processArgs.push(
+      '--macro',
+      'nullSafety("caf", Strict)',
+      '--main',
+      'gamecarry.cafops.compat.ProcessCompatibilityMain',
+      '-js',
+      processProgram,
+    );
+    runChecked('haxe', processArgs, { env: environment });
+    const firstProcessOutput = runChecked('node', [processProgram], {
+      env: environment,
+    });
+    runChecked('haxe', processArgs, { env: environment });
+    processOutput = runChecked('node', [processProgram], { env: environment });
+    assert.equal(
+      processOutput,
+      firstProcessOutput,
+      'Cold Cafetera process compatibility output changed.',
+    );
+  } finally {
+    await rm(processFixtureRoot, { force: true, recursive: true });
+  }
+
   const proofManifest = {
     schema: 'gamecarry.cafetera-compatibility-proof@1',
     source: {
@@ -202,6 +242,7 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
     haxeLibraries: await haxeLibraries(),
     proofInputs: await proofInputs(),
     compilerOutput: first,
+    processCompilerOutput: processOutput,
   };
   const fixtureSha256 = sha256(`${JSON.stringify(proofManifest)}\n`);
   if (sourceLock.fixtureSha256 === 'PENDING') {

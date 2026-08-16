@@ -28,8 +28,7 @@ class OpsEvidenceValidator {
 		for (artifact in artifacts) {
 			appendDiagnostics(diagnostics, validateArtifactForPlan(plan, artifact));
 		}
-		if (plan.effectPolicyDecision.actionId.toString() != plan.action.id.toString()
-			|| !gamecarry.ops.plan.PlanningWire.sameEffects(plan.effectPolicyDecision.approvedEffects, plan.action.effects)) {
+		if (!caf.system.effect_policy.EffectPolicyContracts.allowsExactAction(plan.action, plan.effectPolicyDecision)) {
 			diagnostics.push(DiagnosticTools.errorCode(EvidenceInvalid,
 				"attempt evidence does not belong to the exact admitted effect-policy decision"));
 		}

@@ -47,6 +47,8 @@ import caf.test.TestRunTerminationRequest;
 import caf.test.TestRunTerminationStage;
 import caf.workflows.GameCarryVerification;
 import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
+import haxe.crypto.Sha256;
+import haxe.io.Bytes;
 
 /**
 	Exercises Caf's generic test-run contract with one real GameCarry CML lane.
@@ -310,9 +312,18 @@ class TestRunLifecycleTestSupport {
 		return {
 			role: role,
 			artifactId: cafId("caf:test-run:artifact:gamecarry:" + idSuffix),
+			digest: streamDigest(capturedBytes),
 			extent: TestRunCaptureExtent.Complete,
 			capturedBytes: capturedBytes,
 			limitBytes: null
+		};
+	}
+
+	/** Returns the exact digest of the fixture's bounded zero-byte stream. **/
+	static function streamDigest(capturedBytes:Int):Digest {
+		return switch Digest.create("sha256:" + Sha256.make(Bytes.alloc(capturedBytes)).toHex()) {
+			case Ok(value): value;
+			case Err(_): throw "invalid GameCarry captured-stream digest";
 		};
 	}
 
