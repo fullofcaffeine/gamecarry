@@ -59,6 +59,10 @@ class BundleInspector {
       case Failure(problem): Failure(problem);
     });
 
+  /** Validates one logical provider/object identity before any host access. */
+  public static function sourceIsValid(source:BundleInspectionSource):Bool
+    return validSource(source);
+
   /** Validates a complete native observation without performing host effects. */
   public static function inspectObservation(observation:BundleArchiveObservation):BundleInspectionResult {
     final structuralProblem = validateObservationStructure(observation);

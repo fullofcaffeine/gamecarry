@@ -57,6 +57,16 @@ cannot carry a native path, credential, or raw host error.
 engine state machine must validate all required artifacts and observations
 before it makes that larger claim.
 
+`BundleVerifier` now owns that distinction for `.gpb` archives. A native reader
+reports streamed entry digests, but Haxe compares them with the manifest.
+
+The verifier creates a canonical receipt only after every entry settles. A
+separate publisher must store and reread those exact bytes before the result can
+report `verified` or durable `invalid` evidence.
+
+See [`docs/BUNDLE_VERIFICATION.md`](../../docs/BUNDLE_VERIFICATION.md) for the
+complete flow and limitations.
+
 `close()` attempts every private session once. Its result reports uncertainty if
 any session throws while closing. A later call does not repeat the close and
 returns the same close status.

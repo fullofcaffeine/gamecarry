@@ -28,6 +28,10 @@ import gamecarry.storage.StorageTypes.StorageAck;
 import tink.core.Outcome;
 import gamecarry.bundle.node.NodeBundleArchiveReader;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
+import gamecarry.bundle.node.NodeBundleVerificationReader;
+import gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublisher;
 
 @:ts.type("bigint")
 private extern class NodeBigInt {
@@ -172,6 +176,16 @@ class LocalFilesystemStore implements StorageProvider {
   /** Opens a random-access bundle reader without exposing the granted root. */
   public function bundleArchiveReader():BundleArchiveReader
     return new NodeBundleArchiveReader(providerId, root);
+
+  /** Opens the independent payload verifier for this logical storage root. */
+  public function bundleVerificationReader():BundleVerificationReader {
+    final archiveReader = new NodeBundleArchiveReader(providerId, root);
+    return new NodeBundleVerificationReader(providerId, root, archiveReader);
+  }
+
+  /** Opens the atomic, read-back-verified local receipt sidecar publisher. */
+  public function bundleVerificationReceiptPublisher():BundleVerificationReceiptPublisher
+    return new LocalBundleVerificationReceiptPublisher(providerId, this);
 
   public function capacity():StoragePromise<StorageCapacity> {
     return new Promise((resolve, _reject) -> ExactNodeFs.statfs(root, {bigint: true}, (nativeError, stats) -> {

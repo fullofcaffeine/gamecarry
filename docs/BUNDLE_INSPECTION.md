@@ -133,9 +133,9 @@ SHA-256 values. It does not create a verification receipt.
 A successful result means that the archive structure and metadata agree. It does
 not mean that the bundle is `verified`.
 
-Task `GC-BND.5` will add an independent post-close verifier. That verifier must
-stream every declared payload and reject missing, extra, truncated, or modified
-bytes.
+Independent post-close verification is described in
+[`BUNDLE_VERIFICATION.md`](./BUNDLE_VERIFICATION.md). It streams every archive
+entry and compares exact sizes and SHA-256 digests with the manifest.
 
 The first adapter uses the local store's current root-binding contract. It pins
 the selected file, but it does not add a new directory-handle containment claim.

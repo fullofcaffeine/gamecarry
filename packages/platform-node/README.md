@@ -42,6 +42,24 @@ This is **atomic visibility**, not proof that the bytes are a valid GameCarry
 bundle. The bundle engine must verify the closed partial before asking the
 provider to publish it.
 
+## Independent bundle verification
+
+`NodeBundleVerificationReader` reopens one closed storage object. It hashes the
+complete ZIP and streams every uncompressed entry with a 1 MiB chunk ceiling.
+
+The reader reports facts only. `BundleVerifier` compares those facts with the
+canonical manifest and constructs the typed verification receipt.
+
+`LocalBundleVerificationReceiptPublisher` stores that receipt in a
+digest-addressed JSON sidecar. It uses atomic finalization and rereads the exact
+final bytes before it reports success.
+
+A payload mismatch produces a durable `invalid` receipt. An incomplete read,
+cancellation, or sidecar error produces no verified result.
+
+See [`docs/BUNDLE_VERIFICATION.md`](../../docs/BUNDLE_VERIFICATION.md) for the
+complete authority flow, examples, and local trust limits.
+
 The package runs the same provider-neutral conformance suite as the in-memory
 adapter. Its separate Node tests cover facts that the shared contract must not
 own, including reserved local filenames, portable filename limits, real file

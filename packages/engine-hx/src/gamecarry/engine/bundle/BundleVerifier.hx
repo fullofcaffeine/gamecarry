@@ -1,0 +1,362 @@
+package gamecarry.engine.bundle;
+
+import gamecarry.contracts.BundleManifest.BundleManifest;
+import gamecarry.contracts.BundleManifest.BundleProjectionValidation;
+import gamecarry.contracts.BundleManifest.BundleWarning;
+import gamecarry.contracts.BundleManifestCodec;
+import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
+import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
+import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
+import gamecarry.contracts.ContractCodec;
+import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.ContractOrdering.compareStrings;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryObservation;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservation;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublisher;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationRequest;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationResult;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummary;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummaryWire;
+import haxe.crypto.Sha256;
+import haxe.io.Bytes;
+import js.lib.Object;
+import tink.core.Future;
+import tink.core.Future.FutureTrigger;
+import tink.core.Outcome;
+
+private typedef VerificationExpectation = {
+  final archivePath:String;
+  final artifactId:Null<String>;
+  final sizeBytes:String;
+  final sha256:String;
+  final payload:Bool;
+}
+
+/**
+ * Independent post-close bundle verifier.
+ *
+ * The native reader reports streamed facts. This class owns every comparison,
+ * constructs the canonical receipt, and accepts a durable result only after a
+ * separate publisher rereads the exact committed receipt bytes.
+ */
+class BundleVerifier {
+  public static inline final OBSERVATION_VERSION = "gamecarry.bundle-verification-observation@1";
+  static final DIGEST = ~/^sha256:[0-9a-f]{64}$/;
+
+  public static function verify(reader:BundleVerificationReader, publisher:BundleVerificationReceiptPublisher,
+      source:BundleInspectionSource, request:BundleVerificationRequest,
+      cancellation:BundleVerificationCancellation):Future<BundleVerificationResult> {
+    final trigger = new FutureTrigger<BundleVerificationResult>();
+    if (!BundleInspector.sourceIsValid(source) || cancellation.isRequested()) {
+      trigger.trigger(Failure(new BundleVerificationProblem(cancellation.isRequested() ? Cancelled : RequestInvalid)));
+      return trigger.asFuture();
+    }
+    reader.observeVerification({providerId: source.providerId, objectId: source.objectId}, cancellation)
+      .handle(result -> switch result {
+        case Failure(problem): trigger.trigger(Failure(problem));
+        case Success(candidate): admitAndPublish(candidate, publisher, source, request, cancellation, trigger);
+      });
+    return trigger.asFuture();
+  }
+
+  static function admitAndPublish(candidate:BundleVerificationObservation,
+      publisher:BundleVerificationReceiptPublisher, source:BundleInspectionSource,
+      request:BundleVerificationRequest, cancellation:BundleVerificationCancellation,
+      trigger:FutureTrigger<BundleVerificationResult>):Void {
+    if (cancellation.isRequested()) {
+      trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
+      return;
+    }
+    final observation = snapshot(candidate);
+    if (observation == null || observation.formatVersion != OBSERVATION_VERSION
+      || observation.source.providerId != source.providerId || observation.source.objectId != source.objectId
+      || observation.archive.source.providerId != source.providerId || observation.archive.source.objectId != source.objectId
+      || !DIGEST.match(observation.bundleDigest)) {
+      trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+      return;
+    }
+    final inspected = BundleInspector.inspectObservation(observation.archive);
+    final summary = switch inspected {
+      case Failure(_):
+        trigger.trigger(Failure(new BundleVerificationProblem(ArchiveInvalid)));
+        return;
+      case Success(value): value;
+    };
+    final manifest = summary.manifest();
+    final creation = summary.creationReceipt();
+    final expectations = expectations(manifest, creation);
+    final issues = compareEntries(expectations, observation.entries);
+    if (issues == null) {
+      trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+      return;
+    }
+    final receipt:BundleVerificationReceipt = {
+      formatVersion: BundleManifestCodec.VERIFICATION_RECEIPT_VERSION,
+      receiptId: request.receiptId,
+      bundleId: manifest.bundleId,
+      bundleDigest: observation.bundleDigest,
+      manifestDigest: summary.manifestDigest(),
+      verifiedAt: request.verifiedAt,
+      outcome: issues.length == 0 ? BundleVerificationOutcome.Verified : BundleVerificationOutcome.Invalid,
+      observedEntryCount: observedPayloadCount(expectations, observation.entries),
+      observedPayloadBytes: observedPayloadBytes(expectations, observation.entries),
+      issues: issues
+    };
+    final ownedReceipt = switch ContractCodec.bundleLifecycle({
+      manifest: manifest,
+      creationReceipt: creation,
+      verificationReceipt: receipt,
+      publicationReceipt: null
+    }) {
+      case Rejected(_):
+        trigger.trigger(Failure(new BundleVerificationProblem(RequestInvalid)));
+        return;
+      case Decoded(value):
+        final verified = value.verificationReceipt;
+        if (verified == null) {
+          trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+          return;
+        }
+        verified;
+    };
+    final canonicalReceipt = ContractCodec.encodeBundleVerificationReceipt(ownedReceipt);
+    final receiptDigest = ContractCodec.bundleVerificationReceiptDigest(ownedReceipt);
+    publisher.publish({
+      bundleSource: {providerId: source.providerId, objectId: source.objectId},
+      canonicalReceipt: canonicalReceipt,
+      receiptDigest: receiptDigest
+    }).handle(result -> switch result {
+      case Failure(problem): trigger.trigger(Failure(problem));
+      case Success(committed):
+        if (committed.receiptSource.providerId != source.providerId
+          || !BundleInspector.sourceIsValid(committed.receiptSource)
+          || committed.canonicalReceipt != canonicalReceipt
+          || committed.receiptDigest != receiptDigest) {
+          trigger.trigger(Failure(new BundleVerificationProblem(ReceiptPublicationMismatch)));
+          return;
+        }
+        final committedReceipt = switch ContractCodec.bundleVerificationReceipt(canonicalReceipt) {
+          case Rejected(_):
+            trigger.trigger(Failure(new BundleVerificationProblem(ReceiptPublicationMismatch)));
+            return;
+          case Decoded(value): value;
+        };
+        trigger.trigger(Success(createSummary(source, committed.receiptSource, committedReceipt, receiptDigest)));
+    });
+  }
+
+  /** Copies the complete untrusted observation before any asynchronous work. */
+  static function snapshot(value:BundleVerificationObservation):Null<BundleVerificationObservation> {
+    if (value == null || value.entries == null || value.archive == null || value.source == null
+      || value.archive.source == null || value.archive.entries == null)
+      return null;
+    final archiveEntries = [];
+    for (entry in value.archive.entries) {
+      if (entry == null)
+        return null;
+      archiveEntries.push({
+        archivePath: entry.archivePath,
+        kind: entry.kind,
+        compressionMethod: entry.compressionMethod,
+        encrypted: entry.encrypted,
+        utf8Name: entry.utf8Name,
+        compressedSizeBytes: entry.compressedSizeBytes,
+        uncompressedSizeBytes: entry.uncompressedSizeBytes,
+        relativeOffsetBytes: entry.relativeOffsetBytes,
+        crc32: entry.crc32
+      });
+    }
+    final verifiedEntries = [];
+    for (entry in value.entries) {
+      if (entry == null)
+        return null;
+      verifiedEntries.push({
+        archivePath: entry.archivePath,
+        sizeBytes: entry.sizeBytes,
+        sha256: entry.sha256
+      });
+    }
+    return {
+      formatVersion: value.formatVersion,
+      source: {providerId: value.source.providerId, objectId: value.source.objectId},
+      archive: {
+        formatVersion: value.archive.formatVersion,
+        source: {providerId: value.archive.source.providerId, objectId: value.archive.source.objectId},
+        archiveSizeBytes: value.archive.archiveSizeBytes,
+        zip64Required: value.archive.zip64Required,
+        archiveComment: value.archive.archiveComment,
+        entries: archiveEntries,
+        manifestJson: value.archive.manifestJson,
+        manifestDigestText: value.archive.manifestDigestText,
+        creationReceiptJson: value.archive.creationReceiptJson
+      },
+      bundleDigest: value.bundleDigest,
+      entries: verifiedEntries
+    };
+  }
+
+  static function expectations(manifest:BundleManifest,
+      creation:BundleCreationReceipt):Array<VerificationExpectation> {
+    final result:Array<VerificationExpectation> = [];
+    for (artifact in manifest.artifacts) {
+      for (entry in artifact.rawEntries)
+        result.push({archivePath: entry.archivePath, artifactId: artifact.artifactId,
+          sizeBytes: entry.sizeBytes, sha256: entry.sha256, payload: true});
+      for (projection in artifact.portableProjections)
+        if (projection.validation == BundleProjectionValidation.Passed)
+          for (entry in projection.entries)
+            result.push({archivePath: entry.archivePath, artifactId: artifact.artifactId,
+              sizeBytes: entry.sizeBytes, sha256: entry.sha256, payload: true});
+    }
+    result.sort((left, right) -> compareStrings(left.archivePath, right.archivePath));
+    final creationJson = ContractCodec.encodeBundleCreationReceipt(creation);
+    final manifestJson = ContractCodec.encodeBundleManifest(manifest);
+    final manifestDigest = ContractCodec.bundleManifestDigest(manifest);
+    result.push(textExpectation(BundleManifestCodec.CREATION_RECEIPT_PATH, creationJson));
+    result.push(textExpectation(BundleInspector.MANIFEST_PATH, manifestJson));
+    result.push(textExpectation(BundleInspector.MANIFEST_DIGEST_PATH, manifestDigest));
+    return result;
+  }
+
+  static function textExpectation(path:String, text:String):VerificationExpectation
+    return {
+      archivePath: path,
+      artifactId: null,
+      sizeBytes: Std.string(Bytes.ofString(text).length),
+      sha256: 'sha256:${Sha256.encode(text)}',
+      payload: false
+    };
+
+  /** Returns null for malformed native facts and issues for honest mismatches. */
+  static function compareEntries(expected:Array<VerificationExpectation>,
+      observed:Array<BundleVerificationEntryObservation>):Null<Array<BundleWarning>> {
+    if (expected.length != observed.length)
+      return [issue("bundle.verification.entry-set", null)];
+    final issues:Array<BundleWarning> = [];
+    final seen = new Map<String, Bool>();
+    for (index in 0...observed.length) {
+      final candidate = observed[index];
+      if (candidate.archivePath == null || candidate.sizeBytes == null || candidate.sha256 == null
+        || seen.exists(candidate.archivePath) || !canonicalUnsigned(candidate.sizeBytes)
+        || !DIGEST.match(candidate.sha256))
+        return null;
+      seen[candidate.archivePath] = true;
+      final requirement = expected[index];
+      if (candidate.archivePath != requirement.archivePath)
+        pushFirstIssue(issues, "bundle.verification.entry-set", null);
+      else {
+        if (candidate.sizeBytes != requirement.sizeBytes)
+          pushFirstIssue(issues, "bundle.verification.size-mismatch", requirement.artifactId);
+        if (candidate.sha256 != requirement.sha256)
+          pushFirstIssue(issues, "bundle.verification.digest-mismatch", requirement.artifactId);
+      }
+    }
+    return issues;
+  }
+
+  static function issue(code:String, artifactId:Null<String>):BundleWarning
+    return {
+      code: code,
+      artifactId: artifactId,
+      message: "Observed bundle bytes do not match the canonical manifest."
+    };
+
+  static function pushFirstIssue(issues:Array<BundleWarning>, code:String,
+      artifactId:Null<String>):Void
+    if (issues.length == 0)
+      issues.push(issue(code, artifactId));
+
+  static function observedPayloadCount(expected:Array<VerificationExpectation>,
+      observed:Array<BundleVerificationEntryObservation>):String {
+    var count = 0;
+    for (index in 0...observed.length)
+      if (index < expected.length && expected[index].payload && observed[index].archivePath == expected[index].archivePath)
+        count++;
+    return Std.string(count);
+  }
+
+  static function observedPayloadBytes(expected:Array<VerificationExpectation>,
+      observed:Array<BundleVerificationEntryObservation>):String {
+    var total = "0";
+    for (index in 0...observed.length)
+      if (index < expected.length && expected[index].payload && observed[index].archivePath == expected[index].archivePath
+        && canonicalUnsigned(observed[index].sizeBytes))
+        total = addDecimal(total, observed[index].sizeBytes);
+    return total;
+  }
+
+  static function addDecimal(left:String, right:String):String {
+    var leftIndex = left.length - 1;
+    var rightIndex = right.length - 1;
+    var carry = 0;
+    var reversed = "";
+    while (leftIndex >= 0 || rightIndex >= 0 || carry > 0) {
+      final leftDigit = leftIndex >= 0 ? decimalDigit(left.charAt(leftIndex)) : 0;
+      final rightDigit = rightIndex >= 0 ? decimalDigit(right.charAt(rightIndex)) : 0;
+      final sum = leftDigit + rightDigit + carry;
+      reversed += String.fromCharCode(48 + sum % 10);
+      carry = Std.int(sum / 10);
+      leftIndex--;
+      rightIndex--;
+    }
+    final result = new StringBuf();
+    var index = reversed.length;
+    while (index > 0) {
+      index--;
+      result.add(reversed.charAt(index));
+    }
+    return result.toString();
+  }
+
+  static function canonicalUnsigned(value:String):Bool
+    return ~/^(0|[1-9][0-9]*)$/.match(value)
+      && (value.length < 20 || (value.length == 20 && compareStrings(value, "18446744073709551615") <= 0));
+
+  static function decimalDigit(value:String):Int
+    return switch value {
+      case "0": 0;
+      case "1": 1;
+      case "2": 2;
+      case "3": 3;
+      case "4": 4;
+      case "5": 5;
+      case "6": 6;
+      case "7": 7;
+      case "8": 8;
+      case "9": 9;
+      case _: throw "Internal canonical decimal invariant failed.";
+    };
+
+  /** Owns canonical receipt text and exposes only detached method results. */
+  static function createSummary(bundleSource:BundleInspectionSource, receiptSource:BundleInspectionSource,
+      receipt:BundleVerificationReceipt, receiptDigest:String):BundleVerificationSummary {
+    final ownedBundleSource = {providerId: bundleSource.providerId, objectId: bundleSource.objectId};
+    final ownedReceiptSource = {providerId: receiptSource.providerId, objectId: receiptSource.objectId};
+    final canonicalReceipt = ContractCodec.encodeBundleVerificationReceipt(receipt);
+    final receiptCopy = () -> switch ContractCodec.bundleVerificationReceipt(canonicalReceipt) {
+      case Decoded(value): value;
+      case Rejected(_): throw "Internal verification receipt invariant failed.";
+    };
+    final toWire:Void->BundleVerificationSummaryWire = () -> ({
+      outcome: receipt.outcome,
+      bundleSource: {providerId: ownedBundleSource.providerId, objectId: ownedBundleSource.objectId},
+      receiptSource: {providerId: ownedReceiptSource.providerId, objectId: ownedReceiptSource.objectId},
+      receiptDigest: receiptDigest,
+      receipt: receiptCopy()
+    });
+    final result:BundleVerificationSummary = {
+      outcome: () -> receipt.outcome,
+      bundleSource: () -> ({providerId: ownedBundleSource.providerId, objectId: ownedBundleSource.objectId}),
+      receiptSource: () -> ({providerId: ownedReceiptSource.providerId, objectId: ownedReceiptSource.objectId}),
+      receiptDigest: () -> receiptDigest,
+      receipt: receiptCopy,
+      toJSON: toWire
+    };
+    return Object.freeze(result);
+  }
+}

@@ -159,6 +159,11 @@ class NodeBundleArchiveReaderTest {
     });
   }
 
+  /** Writes a structurally valid archive whose payload bytes contradict its manifest. */
+  public static function writePayloadMismatchBundle(root:String, objectId:String):Promise<StorageAck>
+    return writeBundle(root, objectId,
+      {extraPath: null, comment: "", forceZip64Format: false, compress: false});
+
   static function inspectSuccess(store:LocalFilesystemStore, objectId:String):Promise<StorageAck>
     return new Promise((resolve, reject) -> BundleInspector.inspect(store.bundleArchiveReader(), {
       providerId: "local-conformance",
