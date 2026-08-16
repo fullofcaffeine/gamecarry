@@ -1,0 +1,6 @@
+-lib genes-ts
+-cp src
+-cp test
+--main expohx.test.DocumentRuntimeMain
+-js runtime-gen/index.js
+-dce full

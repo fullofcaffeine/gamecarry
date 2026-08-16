@@ -1,0 +1,14 @@
+{
+  "name": "@gamecarry/cloud-service-hx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "haxe build.hxml && tsc -p tsconfig.json",
+    "test": "pnpm run build && node dist/index.js"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

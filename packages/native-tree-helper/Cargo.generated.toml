@@ -1,0 +1,15 @@
+[package]
+name = "{{crate_name}}"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96.0"
+resolver = "3"
+publish = false
+
+[dependencies]
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = "symbols"

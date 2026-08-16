@@ -66,11 +66,34 @@ class ProjectLayout {
 		}
 		requireNoSymbolicComponents(authorityRoot, candidate);
 		final canonicalAuthority = NativeFs.realpathSync(authorityRoot);
-		final canonicalCandidate = Path.resolve(canonicalAuthority, Path.relative(authorityRoot, candidate));
+		final canonicalCandidate = canonicalizeCandidate(authorityRoot, candidate);
 		if (!isContained(canonicalAuthority, canonicalCandidate)) {
 			throw "CAFOPS_STATE_ROOT resolves outside its admitted directory";
 		}
+		final projectStateRoot = Path.join(projectRoot, ".caf");
+		final isProjectState = canonicalCandidate == projectStateRoot || isContained(projectStateRoot, canonicalCandidate);
+		if (!isProjectState && pathsOverlap(projectRoot, canonicalCandidate)) {
+			throw "CAFOPS_STATE_ROOT must not overlap the GameCarry source root";
+		}
 		return canonicalCandidate;
+	}
+
+	/** Canonicalizes the existing prefix and preserves a missing safe tail. **/
+	static function canonicalizeCandidate(authorityRoot:String, candidate:String):String {
+		var existing = candidate;
+		final missing = new Array<String>();
+		while (!NativeFs.existsSync(existing)) {
+			if (existing == authorityRoot)
+				throw "CAFOPS_STATE_ROOT has no canonical admitted ancestor";
+			missing.unshift(Path.basename(existing));
+			existing = Path.dirname(existing);
+		}
+		if (!Fs.lstatSync(existing).isDirectory() && missing.length > 0)
+			throw "CAFOPS_STATE_ROOT must traverse only ordinary directories";
+		var canonical = NativeFs.realpathSync(existing);
+		for (component in missing)
+			canonical = Path.join(canonical, component);
+		return Path.resolve(canonical);
 	}
 
 	static function containingRoot(candidate:String, projectRoot:String):Null<String> {
@@ -88,6 +111,10 @@ class ProjectLayout {
 
 	static function isContained(root:String, candidate:String):Bool {
 		return candidate != root && StringTools.startsWith(candidate, root + Path.sep);
+	}
+
+	static function pathsOverlap(left:String, right:String):Bool {
+		return left == right || isContained(left, right) || isContained(right, left);
 	}
 
 	/** Rejects an existing symbolic-link component below the admitted root. **/

@@ -35,6 +35,7 @@ enum abstract StorageOperation(String) from String to String {
   final Flush = "flush";
   final Close = "close";
   final DeletePartial = "deletePartial";
+  final DeleteFinal = "deleteFinal";
   final AtomicFinalize = "atomicFinalize";
 }
 

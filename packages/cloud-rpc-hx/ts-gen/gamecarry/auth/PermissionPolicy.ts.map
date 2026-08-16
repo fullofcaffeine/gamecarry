@@ -1,0 +1,1 @@
+{"sourceRoot":"","names":[],"mappings":"QAMA;aCKM;aCRN;;;;;ACAA,kCAA2B,cAAc;CACvC,kBFOI,UERqB,2BAAc,cDAzC","version":3,"file":"PermissionPolicy.ts","sources":["haxe://classpath/genes/Register.hx","haxe://classpath/gamecarry/auth/Principal.hx","haxe://classpath/gamecarry/auth/AuthorizationDecision.hx","haxe://classpath/gamecarry/auth/PermissionPolicy.hx"]}

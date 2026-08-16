@@ -1,6 +1,7 @@
 package servercase;
 
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcBuiltRouter;
+import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcDefaultErrorShape;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcContextBuilder;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcMutationProcedure;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcQueryProcedure;
@@ -23,7 +24,7 @@ typedef RouterRecord = {
   final admin:ProcedureRecord;
 }
 
-typedef AppRouter = TrpcBuiltRouter<TrpcRootTypes<Context>, RouterRecord>;
+typedef AppRouter = TrpcBuiltRouter<TrpcRootTypes<Context, TrpcDefaultErrorShape>, RouterRecord>;
 
 @:expose("createSurface")
 @:genes.moduleFunction("createSurface")

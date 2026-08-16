@@ -91,7 +91,7 @@ AgentSpec can tell an agent to use that workflow, but it does not own the test
 topology.
 
 `workflows/GameCarryVerification.hx` now describes the current `pnpm ci:verify`
-topology with Cafetera's Test Strategy CML. It defines 20 ordered leaf lanes and
+topology with Cafetera's Test Strategy CML. It defines 31 ordered leaf lanes and
 one aggregate gate. A fail-closed parity check proves that the native package
 scripts still select the same lanes in the same order.
 
@@ -120,7 +120,7 @@ VFS views. These views provide scope, navigation, and explanation. They do not
 approve effects, run commands, or prove success.
 
 The GameCarry compatibility proof now calls Cafetera's reviewed Test Strategy
-projection with the real compiled workspace, 21-lane catalog, and aggregate
+projection with the real compiled workspace, 32-lane catalog, and aggregate
 plan. Its golden pins the search-label, VFS-resource, and headless-read-model
 digests. The proof also checks that each label points to the same lane graph
 node, every VFS descriptor stays unreadable and mutation-free, and the query

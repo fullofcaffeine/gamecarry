@@ -7,6 +7,17 @@
   "lixPackage": "15.12.4",
   "typescript": "5.5.4",
   "typesNode": "22.20.1",
+  "rust": {
+    "release": "1.96.0",
+    "commit": "ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96",
+    "cargoRelease": "1.96.0",
+    "cargoCommit": "30a34c6821b57de0aaec83a901aca39f88f6778c"
+  },
+  "haxeRust": {
+    "version": "0.0.0",
+    "repository": "https://github.com/fullofcaffeine/reflaxe.rust.git",
+    "revision": "4ac693ba3d6b6794d4a8f91a69aac2b9170618b7"
+  },
   "hxnodejs": {
     "version": "12.1.0",
     "repository": "https://github.com/fullofcaffeine/hxnodejs.git",

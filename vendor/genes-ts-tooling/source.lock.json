@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "package": "@genes-ts/tooling",
+  "version": "0.1.0",
+  "repository": "https://github.com/fullofcaffeine/genes-ts.git",
+  "commit": "19c9fb7197b38b5035ef286786dec71f74fabb2c",
+  "repositoryTree": "b46f27bfb3a24580fa3b76b44bc167c97b3364db",
+  "toolingTree": "ded7c4fefa96d29c1514e338ca7bbfd4e943d48e",
+  "archive": "genes-ts-tooling-0.1.0-19c9fb7197b38b5035ef286786dec71f74fabb2c.tgz",
+  "archiveBytes": 182648,
+  "archiveSha256": "691723279c6efbefba069b808d6862afdd56559854e2ffd9039054a2332c420a"
+}

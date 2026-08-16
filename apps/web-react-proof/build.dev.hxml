@@ -1,0 +1,23 @@
+# DevelopmentSession must inventory the complete compiler invocation before
+# Haxe starts. These paths select the same pinned Lix packages as build.hxml,
+# but avoid an opaque `-lib` expansion at execution time.
+-cp %HAXE_LIBCACHE%/helder.set/0.3.1/haxelib/src
+-cp %HAXE_LIBCACHE%/genes-ts/0.0.0/github/c9a406bd4c9308fcb806c5033b40ffb3951d3624/src
+-D helder.set=0.3.1
+-D genes-ts=1.39.0
+-D js-es=6
+--macro haxe.macro.Compiler.nullSafety("genes", Loose, true)
+--macro genes.Generator.use()
+--macro genes.js.Async.enable()
+--macro genes.react.InlineMarkup.enable()
+--macro genes.react.ReactDiagnosticsMacro.install()
+--macro addMetadata('@:genes.disableNativeAccessors', 'haxe.Exception')
+
+-cp %GAMECARRY_RENDERER_SOURCE%
+--main gamecarry.reactproof.Main
+# DevelopmentSession supplies the private `-js` candidate path. Keeping the
+# public output out of this file prevents Haxe from writing around admission.
+-D genes.ts
+-D genes.ts.jsx_import_source=react
+-D genes.ts.no_extension
+-dce full

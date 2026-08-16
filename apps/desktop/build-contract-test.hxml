@@ -1,0 +1,12 @@
+-lib genes-ts
+-cp ../../packages/electron-hx/src
+-cp src-hx
+-cp test-hx
+--main gamecarry.desktop.test.Main
+
+# Run the desktop codecs without Electron so adversarial values can reach the
+# exact Haxe boundary before structured cloning removes accessors or proxies.
+-js contract-test-gen/index.ts
+-D genes.ts
+-D genes.ts.no_extension
+-dce full

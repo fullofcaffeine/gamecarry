@@ -1,8 +1,34 @@
+import {TRPCError} from "@trpc/server"
 
 export type TrpcErrorOptions = {
 	cause?: unknown,
-	code: 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PRECONDITION_FAILED' | 'INTERNAL_SERVER_ERROR',
+	code: import('@trpc/server').TRPC_ERROR_CODE_KEY,
 	message?: string | undefined
+}
+
+/**
+ * Public default error data supplied to a tRPC error formatter.
+ */
+export type TrpcDefaultErrorData = {
+	code: import('@trpc/server').TRPC_ERROR_CODE_KEY,
+	httpStatus: number,
+	path: string | undefined,
+	stack: string | undefined
+}
+
+export type TrpcErrorFormatterOptions<Context> = {
+	ctx: Context | undefined,
+	error: TRPCError,
+	input: unknown,
+	path: string | undefined,
+	shape: import('@trpc/server').TRPCDefaultErrorShape,
+	type: import('@trpc/server').TRPCProcedureType | 'unknown'
+}
+
+export type TrpcErrorFormatter<Context, ErrorShape> = ((arg0: TrpcErrorFormatterOptions<Context>) => ErrorShape)
+
+export type TrpcRootOptions<Context, ErrorShape> = {
+	errorFormatter: TrpcErrorFormatter<Context, ErrorShape>
 }
 
 export type TrpcParser<Value> = ((arg0: unknown) => Value)

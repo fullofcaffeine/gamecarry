@@ -116,6 +116,7 @@ class Main {
     );
 
     validatePluginExamples();
+    PluginAuthorityPlanTest.run();
     validateCloudContractTypes();
 
     trace('Verified ${suite.cases.length} versioned contract golden cases.');
@@ -222,6 +223,48 @@ class Main {
       "plugin.capability.required",
       "$.artifactRules[0].includes",
       "undeclared read capability"
+    );
+
+    assertRejectedAt(
+      ContractCodec.pluginManifest(StringTools.replace(validJson, '"name": "roamingAppData"', '"name": "HOME"')),
+      "plugin.catalog.unknown",
+      "$.installations[0].roots[0].locator.name",
+      "raw environment-style locator"
+    );
+
+    assertRejectedAt(
+      ContractCodec.pluginManifest(StringTools.replace(validJson, '"subject": "synthetic-game"', '"subject": "arbitrary-process"')),
+      "plugin.catalog.unknown",
+      "$.installations[0].preconditions[0].subject",
+      "raw process identity"
+    );
+
+    assertRejectedAt(
+      ContractCodec.pluginManifest(StringTools.replace(validJson, '"includes": ["saves/*"]', '"includes": ["saves/*.dat"]')),
+      "plugin.glob.syntax",
+      "$.artifactRules[0].includes[0]",
+      "partial-segment wildcard"
+    );
+
+    assertRejectedAt(
+      ContractCodec.pluginManifest(StringTools.replace(validJson, '"includes": ["saves/*"]', '"includes": ["saves/**/nested"]')),
+      "plugin.glob.recursive-position",
+      "$.artifactRules[0].includes[0]",
+      "non-final recursive wildcard"
+    );
+
+    assertRejectedAt(
+      ContractCodec.pluginManifest(StringTools.replace(validJson, '"relativePath": "saves"', '"relativePath": "saves/CON"')),
+      "plugin.path.device-name",
+      "$.artifactRules[0].restoreTargets[0].relativePath",
+      "Windows device alias"
+    );
+
+    assertRejectedAt(
+      ContractCodec.pluginManifest(StringTools.replace(validJson, '"relativePath": "saves"', '"relativePath": "saves/data:stream"')),
+      "plugin.path.alternate-stream",
+      "$.artifactRules[0].restoreTargets[0].relativePath",
+      "alternate data stream alias"
     );
 
     final executableTransform = clonePluginFixture(validJson);

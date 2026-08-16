@@ -108,6 +108,8 @@ packages/contracts-hx/src-gen
 packages/contracts-hx/dist
 packages/cloud-core-hx/src-gen
 packages/cloud-core-hx/dist
+packages/storage-dropbox-hx/src-gen
+packages/storage-dropbox-hx/dist
 packages/cloud-auth-hx/src-gen
 packages/cloud-auth-hx/dist
 packages/cloud-auth-better-auth/src-gen
@@ -156,6 +158,7 @@ pnpm test:contracts
 pnpm test:auth
 pnpm test:auth:better-auth
 pnpm test:storage
+pnpm test:native-tree-helper
 pnpm test:strict-diagnostics
 pnpm test:determinism
 pnpm test:secrets

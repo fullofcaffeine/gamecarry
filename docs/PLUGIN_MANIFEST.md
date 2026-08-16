@@ -73,23 +73,23 @@ Every host operation uses a closed string vocabulary. Examples include:
 - `package.detect`;
 - `process.detect`;
 - `filesystem.enumerate` and `filesystem.read`;
-- `filesystem.write_granted` and `filesystem.atomic_replace`;
+- `filesystem.write` and `filesystem.atomic_replace`;
 - safe archive, JSON, hash, document, external-file, and cloud operations.
 
 There is deliberately no `shell.exec`, arbitrary dynamic import, unrestricted
 network access, or “run this native function” capability.
 
-Declaring a capability does not itself perform or authorize the operation. It
-says what the later planner must request from the host. Execution-time code must
-still receive a real granted handle and enforce its containment. That second
-layer belongs to Bead `GC-PLG.2`; v1 manifest validation does not pretend a JSON
-string is a filesystem capability.
+Declaring a capability does not perform or authorize the operation. It tells the
+planner which request it can consider. A version-2 authority plan then names
+each logical requirement and exact effect. Trusted host code binds those
+requests only after approval. See
+[`PLUGIN_AUTHORITY_PLANS.md`](PLUGIN_AUTHORITY_PLANS.md).
 
 The decoder checks relationships immediately. For example:
 
 - a `knownFolder` locator requires `known_folder.resolve`;
 - artifact discovery requires `filesystem.enumerate` and `filesystem.read`;
-- a writable restore target requires `filesystem.write_granted`;
+- a writable restore target requires `filesystem.write`;
 - `replaceAtomically` requires `filesystem.atomic_replace`;
 - `processAbsent` requires `process.detect`; and
 - `jsonFieldEquals` requires `json.read` and `json.query`;
@@ -125,6 +125,11 @@ V1 supports three locator families:
 - `environment`: one named environment value that the host allowlist permits;
 - `package`: an installed package identity resolved by the platform adapter.
 
+Each `name` must exist in a trusted host-fact catalog. The initial catalog
+contains only the `roamingAppData` known-folder ID. The environment and package
+catalogs are empty. A plugin cannot supply an environment-variable name,
+package-manager expression, process pattern, path, or command as a substitute.
+
 Literal absolute paths are intentionally absent.
 
 ## Contained path and glob rules
@@ -138,14 +143,18 @@ decoder rejects:
 - backslash separators;
 - empty, `.` or `..` segments;
 - NUL bytes;
+- Windows device aliases such as `CON`;
+- alternate data-stream syntax such as `data:stream`;
+- segments with a trailing dot or space;
 - glob syntax in fields that require literal paths; and
 - include patterns that select the entire granted root (`*`, `**`, or `**/*`).
 
 An include must begin with a literal directory. `saves/*` is allowed; `*/saves`
-is rejected. This gives reviewers an obvious anchored area before a wildcard
-expands. Exclusions may use a wildcard prefix because excluding more data does
-not grant a read, but they still cannot name an absolute/traversing path or
-reduce to a root-wide pattern.
+is rejected. A wildcard must be one complete segment. `**` is valid only as the
+final segment. Thus, `saves/*.dat` and `saves/**/current` are rejected.
+Exclusions may use a wildcard prefix because excluding more data does not grant
+a read. They still use the same whole-segment grammar and cannot name an
+absolute or traversing path.
 
 The malicious example contains:
 

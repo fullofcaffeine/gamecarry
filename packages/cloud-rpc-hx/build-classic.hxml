@@ -2,7 +2,10 @@
 -lib tink_core
 -cp src
 -cp ../contracts-hx/src
+-cp ../cloud-auth-hx/src
+-cp ../cloud-service-hx/src
 --macro include('gamecarry.cloud.rpc')
+--macro include('gamecarry.auth.adapter.rpc')
 
 # The same Haxe source emits direct ESM JavaScript plus exact declarations.
 -js classic-gen/index.js

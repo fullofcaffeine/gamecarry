@@ -6,12 +6,17 @@ import gamecarry.cloud.rpc.schema.CatalogInputRpcSchema;
 import gamecarry.cloud.rpc.schema.CatalogPageRpcSchema;
 import gamecarry.cloud.rpc.schema.DeleteArchiveInputRpcSchema;
 import gamecarry.cloud.rpc.schema.DeleteArchiveReceiptRpcSchema;
+import gamecarry.cloud.rpc.schema.RpcApplicationErrorRpcSchema;
 import gamecarry.contracts.cloud.CatalogArchive;
 import gamecarry.contracts.cloud.CatalogInput;
 import gamecarry.contracts.cloud.CatalogPage;
 import gamecarry.contracts.cloud.DeleteArchiveInput;
 import gamecarry.contracts.cloud.DeleteArchiveReceipt;
 import gamecarry.contracts.cloud.DeleteArchiveReceiptVersion;
+import gamecarry.contracts.cloud.RpcApplicationError;
+import gamecarry.contracts.cloud.RpcErrorCode;
+import gamecarry.contracts.cloud.RpcErrorFormatVersion;
+import gamecarry.contracts.cloud.RpcRetry;
 import genes.Register;
 import genes.ts.Unknown;
 import tink.core.Outcome;
@@ -25,6 +30,7 @@ class Main {
     catalogPageCases();
     deleteInputCases();
     deleteReceiptCases();
+    applicationErrorCases();
     hostileObjectCases();
     trace("Verified explicit bounded cloud RPC schemas.");
   }
@@ -200,6 +206,39 @@ class Main {
       "$.observedManifestDigest",
       "malformed observed receipt digest"
     );
+  }
+
+  static function applicationErrorCases():Void {
+    final schema = RpcApplicationErrorRpcSchema.instance;
+    final valid:RpcApplicationError = {
+      formatVersion: RpcErrorFormatVersion.V1,
+      code: RpcErrorCode.ArchiveNotFound,
+      message: "The archive was not found.",
+      retry: RpcRetry.Never,
+      details: [],
+      issues: []
+    };
+    final decoded = expectSuccess(schema.decode(raw(valid)), "safe application error");
+    assert(decoded.code == RpcErrorCode.ArchiveNotFound,
+      "application error keeps its declared code");
+    expectSuccess(schema.encode(valid), "safe local application error");
+
+    expectFailureAt(schema.decode(raw({
+      formatVersion: "gamecarry.rpc-error@1",
+      code: "PROVIDER_SECRET_FAILURE",
+      message: "must not be admitted",
+      retry: "never",
+      details: [],
+      issues: []
+    })), "field.error-code", "$.code", "undeclared application code");
+    expectFailureAt(schema.decode(raw({
+      formatVersion: "gamecarry.rpc-error@2",
+      code: "ARCHIVE_NOT_FOUND",
+      message: "The archive was not found.",
+      retry: "never",
+      details: [],
+      issues: []
+    })), "version.major", "$.formatVersion", "unsupported error major");
   }
 
   static function hostileObjectCases():Void {

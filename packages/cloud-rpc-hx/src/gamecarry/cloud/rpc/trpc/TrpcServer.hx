@@ -13,14 +13,28 @@ import js.lib.Error;
  * runtime wrapper and never imports tRPC's private implementation modules.
  */
 
-@:ts.type("'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PRECONDITION_FAILED' | 'INTERNAL_SERVER_ERROR'")
+@:ts.type("import('@trpc/server').TRPC_ERROR_CODE_KEY")
 enum abstract TrpcErrorCode(String) to String {
+  final ParseError = "PARSE_ERROR";
+  final BadRequest = "BAD_REQUEST";
+  final InternalServerError = "INTERNAL_SERVER_ERROR";
+  final NotImplemented = "NOT_IMPLEMENTED";
+  final BadGateway = "BAD_GATEWAY";
+  final ServiceUnavailable = "SERVICE_UNAVAILABLE";
+  final GatewayTimeout = "GATEWAY_TIMEOUT";
   final Unauthorized = "UNAUTHORIZED";
+  final PaymentRequired = "PAYMENT_REQUIRED";
   final Forbidden = "FORBIDDEN";
   final NotFound = "NOT_FOUND";
+  final MethodNotSupported = "METHOD_NOT_SUPPORTED";
+  final Timeout = "TIMEOUT";
   final Conflict = "CONFLICT";
   final PreconditionFailed = "PRECONDITION_FAILED";
-  final InternalServerError = "INTERNAL_SERVER_ERROR";
+  final PayloadTooLarge = "PAYLOAD_TOO_LARGE";
+  final UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
+  final UnprocessableContent = "UNPROCESSABLE_CONTENT";
+  final TooManyRequests = "TOO_MANY_REQUESTS";
+  final ClientClosedRequest = "CLIENT_CLOSED_REQUEST";
 }
 
 typedef TrpcErrorOptions = {
@@ -36,7 +50,51 @@ typedef TrpcErrorOptions = {
 @:jsRequire("@trpc/server", "TRPCError")
 extern class TrpcError extends Error {
   final code:TrpcErrorCode;
+  final cause:Undefinable<Error>;
   function new(options:TrpcErrorOptions);
+}
+
+/** Public default error data supplied to a tRPC error formatter. */
+typedef TrpcDefaultErrorData = {
+  final code:TrpcErrorCode;
+  final httpStatus:Int;
+  final path:Undefinable<String>;
+  final stack:Undefinable<String>;
+}
+
+/** Public default error shape supplied to a tRPC error formatter. */
+@:ts.type("import('@trpc/server').TRPCDefaultErrorShape")
+extern class TrpcDefaultErrorShape {
+  final message:String;
+  final code:TrpcErrorCodeNumber;
+  final data:TrpcDefaultErrorData;
+}
+
+@:ts.type("import('@trpc/server').TRPC_ERROR_CODE_NUMBER")
+extern class TrpcErrorCodeNumber {}
+
+typedef TrpcErrorFormatterOptions<Context> = {
+  final error:TrpcError;
+  final type:TrpcProcedureType;
+  final path:Undefinable<String>;
+  final input:Unknown;
+  final ctx:Undefinable<Context>;
+  final shape:TrpcDefaultErrorShape;
+}
+
+@:ts.type("import('@trpc/server').TRPCProcedureType | 'unknown'")
+enum abstract TrpcProcedureType(String) to String {
+  final Query = "query";
+  final Mutation = "mutation";
+  final Subscription = "subscription";
+  final Unknown = "unknown";
+}
+
+typedef TrpcErrorFormatter<Context, ErrorShape> =
+  TrpcErrorFormatterOptions<Context>->ErrorShape;
+
+typedef TrpcRootOptions<Context, ErrorShape> = {
+  final errorFormatter:TrpcErrorFormatter<Context, ErrorShape>;
 }
 
 typedef TrpcParser<Value> = Unknown->Value;
@@ -92,8 +150,8 @@ abstract TrpcMiddlewareFunction<Context, ContextOverride>(
 @:ts.type("import('@trpc/server').TRPCMiddlewareBuilder<$0, object, $1, unknown>")
 extern class TrpcMiddlewareBuilder<Context, ContextOverride> {}
 
-@:ts.type("{ readonly ctx: $0; readonly meta: object; readonly errorShape: import('@trpc/server').TRPCDefaultErrorShape; readonly transformer: false }")
-extern class TrpcRootTypes<Context> {}
+@:ts.type("{ readonly ctx: $0; readonly meta: object; readonly errorShape: $1; readonly transformer: false }")
+extern class TrpcRootTypes<Context, ErrorShape> {}
 
 @:ts.type("import('@trpc/server').TRPCQueryProcedure<{ meta: object; input: $0; output: $1 }>")
 extern class TrpcQueryProcedure<Input, Output> {}
@@ -106,11 +164,13 @@ extern class TrpcBuiltRouter<Root, Record> {}
 
 @:ts.type("ReturnType<typeof import('@trpc/server').initTRPC.context<$0>>")
 extern class TrpcContextBuilder<Context> {
-  function create():TrpcRoot<Context>;
+  @:overload(function<ErrorShape>(options:TrpcRootOptions<Context, ErrorShape>):
+    TrpcRoot<Context, ErrorShape> {})
+  function create():TrpcRoot<Context, TrpcDefaultErrorShape>;
 }
 
-@:ts.type("ReturnType<ReturnType<typeof import('@trpc/server').initTRPC.context<$0>>['create']>")
-extern class TrpcRoot<Context> {
+@:ts.type("import('@trpc/server').TRPCRootObject<$0, object, { errorFormatter: import('@trpc/server').TRPCErrorFormatter<$0, $1> }, { ctx: $0; meta: object; errorShape: $1; transformer: false }>")
+extern class TrpcRoot<Context, ErrorShape> {
   final procedure:TrpcProcedureBuilder<Context>;
 
   @:ts.explicitTypeArguments
@@ -119,7 +179,7 @@ extern class TrpcRoot<Context> {
   ):TrpcMiddlewareBuilder<Context, ContextOverride>;
 
   function router<Input, Record>(input:Input):
-    TrpcBuiltRouter<TrpcRootTypes<Context>, Record>;
+    TrpcBuiltRouter<TrpcRootTypes<Context, ErrorShape>, Record>;
 }
 
 extern class TrpcProcedureBuilder<Context> {

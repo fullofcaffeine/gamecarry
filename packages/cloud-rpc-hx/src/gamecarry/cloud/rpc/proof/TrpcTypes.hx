@@ -3,6 +3,7 @@ package gamecarry.cloud.rpc.proof;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcBuiltRouter;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcMutationProcedure;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcQueryProcedure;
+import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcDefaultErrorShape;
 import gamecarry.cloud.rpc.trpc.TrpcServer.TrpcRootTypes;
 
 typedef RpcContext = {
@@ -15,7 +16,7 @@ typedef ProtectedRpcContext = {
   final principal:String;
 }
 
-typedef ProofRootTypes = TrpcRootTypes<RpcContext>;
+typedef ProofRootTypes = TrpcRootTypes<RpcContext, TrpcDefaultErrorShape>;
 
 typedef ArchiveProcedureRecord = {
   final catalog:TrpcQueryProcedure<String, String>;

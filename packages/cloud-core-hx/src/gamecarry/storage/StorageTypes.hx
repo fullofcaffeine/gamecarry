@@ -57,6 +57,7 @@ typedef StorageProviderCapabilities = {
   final canList:Bool;
   final canStat:Bool;
   final canDeletePartial:Bool;
+  final canDeleteFinal:Bool;
   final streamsBytes:Bool;
   final partialsDiscoverable:Bool;
   final finalizeAtomicity:FinalizeAtomicity;

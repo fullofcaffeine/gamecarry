@@ -4,6 +4,23 @@ import gamecarry.auth.AuthenticationResult;
 import gamecarry.auth.AuthenticationRejection;
 import gamecarry.auth.trusted.VerifiedPrincipalFactory;
 
+typedef AuthenticationSnapshotSession = {
+  final sessionId:String;
+  final authenticatedAtMs:Float;
+  final expiresAtMs:Float;
+  final methods:Array<String>;
+}
+
+typedef AuthenticationSnapshotPrincipal = {
+  final id:String;
+  final session:AuthenticationSnapshotSession;
+}
+
+typedef AuthenticationSnapshot = {
+  final kind:String;
+  final principal:Null<AuthenticationSnapshotPrincipal>;
+}
+
 /** Precise ES number check; unlike global `isFinite`, this never coerces. */
 @:native("Number")
 private extern class NativeNumber {
@@ -57,6 +74,32 @@ function principalId(result:AuthenticationResult<String>):Null<String> {
   return switch result {
     case Authenticated(context): context.principal.id;
     case Anonymous | Rejected(_): null;
+  };
+}
+
+/** Returns inert verified facts for admission by another generated package. */
+@:expose("authenticationSnapshot")
+@:genes.moduleFunction("authenticationSnapshot")
+function authenticationSnapshot(
+  result:AuthenticationResult<String>
+):Null<AuthenticationSnapshot> {
+  return switch result {
+    case Anonymous: {kind: "anonymous", principal: null};
+    case Authenticated(context):
+      final principal = context.principal;
+      {
+        kind: "authenticated",
+        principal: {
+          id: principal.id,
+          session: {
+            sessionId: principal.session.sessionId,
+            authenticatedAtMs: principal.session.authenticatedAtMs,
+            expiresAtMs: principal.session.expiresAtMs,
+            methods: []
+          }
+        }
+      };
+    case Rejected(_): null;
   };
 }
 

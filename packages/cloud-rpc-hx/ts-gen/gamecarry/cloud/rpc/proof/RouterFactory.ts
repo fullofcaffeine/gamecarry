@@ -9,7 +9,7 @@ export function createProofRouter(): import('@trpc/server').TRPCBuiltRouter<{ re
 		principal: string | null,
 		requestId: string
 	}>();
-	const t: ReturnType<ReturnType<typeof import('@trpc/server').initTRPC.context<RpcContext>>['create']> = contextBuilder.create();
+	const t: import('@trpc/server').TRPCRootObject<RpcContext, object, { errorFormatter: import('@trpc/server').TRPCErrorFormatter<RpcContext, import('@trpc/server').TRPCDefaultErrorShape> }, { ctx: RpcContext; meta: object; errorShape: import('@trpc/server').TRPCDefaultErrorShape; transformer: false }> = contextBuilder.create();
 	const parseString: ((raw: unknown) => string) = function (raw: unknown) {
 		const value: string | null = UnknownNarrow.string(raw);
 		if (value == null) {

@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "GameCarry",
+    "slug": "gamecarry-mobile",
+    "scheme": "gamecarry",
+    "version": "0.0.0",
+    "runtimeVersion": "1",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "co.f12.gamecarry",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "co.f12.gamecarry",
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "minSdkVersion": 24,
+            "targetSdkVersion": 36
+          },
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_chunk
+-lib tink_core
+-cp ../cloud-core-hx/src
+-cp ../cloud-core-hx/test-support
+-cp src
+-cp test
+--main gamecarry.storage.dropbox.test.Main
+
+# The Dropbox package owns provider semantics but not OAuth or raw SDK data.
+# Its deterministic test transport gives the compiler no network authority.
+-js src-gen/index.ts
+-D genes.ts
+-debug

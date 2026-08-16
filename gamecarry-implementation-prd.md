@@ -683,7 +683,7 @@ Initial host operations should include:
 - `process.detect`
 - `filesystem.enumerate`
 - `filesystem.read`
-- `filesystem.write_granted`
+- `filesystem.write`
 - `filesystem.atomic_replace`
 - `archive.zip`
 - `archive.unzip_safe`
@@ -770,7 +770,7 @@ This is illustrative; the authoritative schema must be created as an executable 
     "process.detect",
     "filesystem.enumerate",
     "filesystem.read",
-    "filesystem.write_granted",
+    "filesystem.write",
     "archive.zip",
     "archive.unzip_safe",
     "hash.compute",

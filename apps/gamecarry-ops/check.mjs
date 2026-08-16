@@ -88,6 +88,86 @@ await assert.rejects(
   'a rejected source-directory state root created managed state',
 );
 
+const temporaryProjectParent = await mkdtemp(
+  process.platform === 'darwin'
+    ? '/private/tmp/gamecarry-cafops-project-overlap-'
+    : path.join(os.tmpdir(), 'gamecarry-cafops-project-overlap-'),
+);
+try {
+  const temporaryProject = path.join(temporaryProjectParent, 'project');
+  await mkdir(path.join(temporaryProject, 'caf'), { recursive: true });
+  await mkdir(path.join(temporaryProject, 'bootstrap'));
+  await mkdir(path.join(temporaryProject, 'apps'));
+  await writeFile(path.join(temporaryProject, 'package.json'), '{}\n');
+  await writeFile(
+    path.join(temporaryProject, 'caf', 'Workspace.hx'),
+    'class Workspace {}\n',
+  );
+  await writeFile(
+    path.join(temporaryProject, 'bootstrap', 'bootstrap.lock'),
+    '{}\n',
+  );
+
+  for (const state of [
+    path.join(temporaryProject, 'apps'),
+    path.join(temporaryProject, 'apps', 'missing', 'state'),
+    temporaryProjectParent,
+  ]) {
+    const overlap = run(['dev', 'setup'], {
+      ...process.env,
+      CAFOPS_STATE_ROOT: state,
+      GAMECARRY_PROJECT_ROOT: temporaryProject,
+    });
+    assert.equal(
+      overlap.status,
+      1,
+      `${state}\n${overlap.stdout}\n${overlap.stderr}`,
+    );
+    assert.match(overlap.stderr, /local setup state may need inspection/u);
+  }
+
+  assert.deepEqual(await stateEntries(path.join(temporaryProject, 'apps')), []);
+  assert.equal(
+    (await readdir(temporaryProjectParent)).includes('bindings'),
+    false,
+  );
+
+  const admittedProjectState = path.join(
+    temporaryProject,
+    '.caf',
+    'test-state',
+  );
+  const projectStateSetup = run(['dev', 'setup'], {
+    ...process.env,
+    CAFOPS_STATE_ROOT: admittedProjectState,
+    GAMECARRY_PROJECT_ROOT: temporaryProject,
+  });
+  assert.equal(projectStateSetup.status, 0, projectStateSetup.stderr);
+  assert.equal(
+    (await lstat(path.join(admittedProjectState, 'bindings'))).isDirectory(),
+    true,
+  );
+
+  if (
+    process.platform === 'darwin' &&
+    temporaryProject.startsWith('/private/tmp/')
+  ) {
+    const aliasedState = temporaryProject.replace(
+      /^\/private\/tmp\//u,
+      '/tmp/',
+    );
+    const aliasOverlap = run(['dev', 'setup'], {
+      ...process.env,
+      CAFOPS_STATE_ROOT: path.join(aliasedState, 'apps'),
+      GAMECARRY_PROJECT_ROOT: temporaryProject,
+    });
+    assert.equal(aliasOverlap.status, 1, aliasOverlap.stderr);
+    assert.match(aliasOverlap.stderr, /local setup state may need inspection/u);
+  }
+} finally {
+  await rm(temporaryProjectParent, { force: true, recursive: true });
+}
+
 const linkedAncestorParent = await mkdtemp(
   path.join(os.tmpdir(), 'gamecarry-cafops-linked-ancestor-'),
 );

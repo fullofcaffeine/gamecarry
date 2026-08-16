@@ -21,6 +21,46 @@ through a real Chromium interaction. It deliberately proves typed properties,
 events, hooks, null versus omitted values, and a direct Radix npm component
 without introducing Electron privileges yet.
 
+Run that renderer in development with:
+
+```sh
+pnpm dev:renderer
+```
+
+The command starts Vite only after Genes produces a complete candidate and
+strict TypeScript accepts it. A bad edit leaves the previous accepted screen
+running until the Haxe source is fixed.
+
+The first desktop composition root lives in
+[`apps/desktop`](apps/desktop/README.md). It loads the same Haxe renderer in a
+sandboxed Electron window. Haxe owns the renderer-visible status contract and
+the exact `contextBridge` call. Handwritten TypeScript owns Electron lifecycle
+and the private application protocol. This containment slice exposes no command
+or filesystem authority.
+
+Run the desktop shell with:
+
+```sh
+pnpm dev:desktop
+```
+
+The Expo development-build shell lives in
+[`apps/mobile`](apps/mobile/README.md). It uses generated Android and iOS
+projects rather than committed native folders. Its first product screen is
+authored in Haxe and compiled through Genes before Expo bundles it. The screen
+explains the mobile backup handoff without claiming desktop filesystem access.
+
+The focused [`react-native-hx`](packages/react-native-hx/README.md) and
+[`expo-hx`](packages/expo-hx/README.md) packages contain only the neutral host
+surface used by this screen. They remain private proving grounds for later
+extraction and contain no GameCarry copy, routes, identifiers, or policy.
+
+Start its Metro server for an installed GameCarry development build with:
+
+```sh
+pnpm dev:mobile
+```
+
 The separate public landing proof lives in
 [`apps/web-landing`](apps/web-landing/README.md). Haxe-authored React is
 rendered to useful static HTML during the build, while the browser hydrates only
@@ -40,6 +80,14 @@ It mounts Better Auth's official Fetch handler in Hono and converts only an
 already-verified session into the portable Haxe contract. Better Auth retains
 password, cookie, token, OAuth, revocation, origin, and CSRF authority; the
 adapter does not duplicate those security systems.
+
+The optional cloud application policy lives in
+[`packages/cloud-service-hx`](packages/cloud-service-hx/README.md). It scopes
+catalogue reads to the authenticated account and owns expected-digest,
+idempotent deletion before any concrete database or object-store adapter is
+selected. [`packages/cloud-rpc-hx`](packages/cloud-rpc-hx/README.md) adapts that
+service to the official tRPC runtime and secure Hono host. Archive bytes remain
+outside RPC and use a separate scoped transfer flow.
 
 The operations proving ground is split between the pure
 [`packages/gamecarry-ops-hx`](packages/gamecarry-ops-hx/README.md) package and
@@ -82,9 +130,10 @@ Generated Beads IDs are recorded in
 
 ## Bootstrap
 
-Use Node 22.22.0 and pnpm 10.13.1, then install the pinned workspace. The
-project-local Lix package downloads the exact Haxe version and every descriptor
-under `haxe_libraries/`:
+Use Node 22.22.0, pnpm 10.13.1, and Rust 1.96.0, then install the pinned
+workspace. Rust is needed only for the disabled native tree-helper proving
+ground. The project-local Lix package downloads the exact Haxe version and every
+descriptor under `haxe_libraries/`:
 
 ```sh
 corepack enable
@@ -108,6 +157,9 @@ pnpm test:strict-diagnostics
 pnpm test:contracts
 pnpm test:auth
 pnpm test:auth:better-auth
+pnpm test:cloud-service
+pnpm test:rpc
+pnpm test:native-tree-helper
 ```
 
 Before proposing a change, run the same clean-build contract used by hosted CI:
@@ -152,7 +204,7 @@ The dependency flow is:
 1. fix and test the issue on a focused fork branch;
 2. open a newcomer-friendly pull request against the maintained fork;
 3. merge only after checking the exact dependency release GameCarry uses;
-4. pin the merge commit through Lix;
+4. pin the merge commit through the package's native lock mechanism;
 5. regenerate strict TypeScript and run the relevant runtime checks.
 
 The current forks retain the published package versions while adding one focused
@@ -161,14 +213,16 @@ compatibility change to each exact release line:
 | Package            | Maintained PR                                                                                                                                                             | Pinned merge                               | Purpose                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
 | `hxnodejs 12.1.0`  | [#2](https://github.com/fullofcaffeine/hxnodejs/pull/2), [#3](https://github.com/fullofcaffeine/hxnodejs/pull/3), [#4](https://github.com/fullofcaffeine/hxnodejs/pull/4) | `fa1521f6268d37667beb54f7b1e2299c87af142a` | Preserve EOF and model exact Node method/callback forms.      |
+| `image-size 1.2.1` | [compatible security backport #3](https://github.com/fullofcaffeine/image-size/pull/3)                                                                                    | `ec7466da94622bcc4b11235a21b8c6d7e32ce7ae` | Keep Metro's file-path API and stop parser loops.             |
 | `tink_chunk 0.4.0` | [#2](https://github.com/fullofcaffeine/tink_chunk/pull/2), [#3](https://github.com/fullofcaffeine/tink_chunk/pull/3)                                                      | `cf756d57df1fd92734edfda7989324b3d6cf5bd1` | Provide typed zero-copy Node buffers and byte storage.        |
 | `tink_core 2.1.1`  | [#1](https://github.com/fullofcaffeine/tink_core/pull/1), [#2](https://github.com/fullofcaffeine/tink_core/pull/2)                                                        | `b22c10614d0450b16b30bdc2727f268cfbd527af` | Give the dead Signal singleton one compatible API owner.      |
 | `tink_io 0.9.0`    | [#2](https://github.com/fullofcaffeine/tink_io/pull/2), [#3](https://github.com/fullofcaffeine/tink_io/pull/3)                                                            | `6004cfe12d0f66d28487c1264732af5b52a1f981` | Use typed buffers and validate browser `ArrayBuffer` results. |
 | `tink_cli 0.5.1`   | [fullofcaffeine/tink_cli#2](https://github.com/fullofcaffeine/tink_cli/pull/2)                                                                                            | `fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc` | Use the typed Node standard-input stream.                     |
 
-`config/toolchain.json` and `pnpm toolchain:check` verify these repositories,
+`config/toolchain.json` and `pnpm toolchain:check` verify the Haxe repositories,
 versions, and merge commits. The Lix descriptors under `haxe_libraries/` are the
-actual compiler inputs.
+actual compiler inputs. The root pnpm override and frozen `pnpm-lock.yaml` pin
+the exact `image-size` fork commit for Metro.
 
 Do not re-run `bd init` in an existing clone. The `.beads/issues.jsonl` file is
 an optional export, not the operational database or a sufficient backup.

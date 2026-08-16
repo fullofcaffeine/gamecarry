@@ -3,6 +3,7 @@ import { parseCookies } from 'better-auth/cookies';
 import { AuthenticationRejection } from '../src-gen/gamecarry/auth/AuthenticationRejection.js';
 import {
   anonymous,
+  authenticationSnapshot,
   fromVerified,
   isAnonymous,
   isAuthenticated,
@@ -10,9 +11,18 @@ import {
   rejected,
   rejectionCode,
 } from '../src-gen/gamecarry/auth/adapter/betterauth/BetterAuthSessionBridge.js';
+import type { AuthenticationSnapshot } from '../src-gen/gamecarry/auth/adapter/betterauth/BetterAuthSessionBridge.js';
 import type { CredentialMode } from './credential-mode.js';
 
 type HaxeAuthenticationResult = Awaited<ReturnType<typeof fromVerified>>;
+
+export type GameCarryAuthenticationRejectionCode =
+  | 'InvalidCredential'
+  | 'UntrustedOrigin'
+  | 'ExpiredSession'
+  | 'StaleSession'
+  | 'UnsupportedCredentialMode'
+  | 'ProviderUnavailable';
 
 /**
  * Nominal safe view of one authentication attempt.
@@ -36,12 +46,17 @@ class GameCarryAuthenticationResultValue {
     return isAuthenticated(this.#value);
   }
 
-  rejectionCode(): string | null {
-    return rejectionCode(this.#value);
+  rejectionCode(): GameCarryAuthenticationRejectionCode | null {
+    return decodeRejectionCode(rejectionCode(this.#value));
   }
 
   principalId(): string | null {
     return principalId(this.#value);
+  }
+
+  /** Returns inert verified facts for admission by another generated package. */
+  authenticationSnapshot(): AuthenticationSnapshot | null {
+    return authenticationSnapshot(this.#value);
   }
 }
 
@@ -105,6 +120,14 @@ export class GameCarryBetterAuthHost<TAuth extends BetterAuthHostRuntime> {
 
   handler(request: Request): Promise<Response> {
     return this.#auth.handler(request);
+  }
+
+  async isTrustedOrigin(origin: string): Promise<boolean> {
+    try {
+      return (await this.#auth.$context).isTrustedOrigin(origin);
+    } catch {
+      return false;
+    }
   }
 
   async authenticate(request: Request): Promise<GameCarryAuthenticationResult> {
@@ -287,4 +310,20 @@ function hasBearerCredential(request: Request): boolean {
     authorization.slice(0, 7).toLowerCase() === 'bearer ' &&
     authorization.slice(7).trim().length > 0
   );
+}
+
+function decodeRejectionCode(
+  value: string | null,
+): GameCarryAuthenticationRejectionCode | null {
+  switch (value) {
+    case 'InvalidCredential':
+    case 'UntrustedOrigin':
+    case 'ExpiredSession':
+    case 'StaleSession':
+    case 'UnsupportedCredentialMode':
+    case 'ProviderUnavailable':
+      return value;
+    default:
+      return null;
+  }
 }

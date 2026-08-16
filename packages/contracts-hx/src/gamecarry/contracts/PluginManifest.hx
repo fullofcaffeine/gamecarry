@@ -43,7 +43,7 @@ typedef PluginGame = {
   final editions:Array<String>;
 }
 
-@:ts.type('"known_folder.resolve" | "environment.read_named" | "package.detect" | "registry.read" | "process.detect" | "filesystem.enumerate" | "filesystem.read" | "filesystem.write_granted" | "filesystem.atomic_replace" | "archive.zip" | "archive.unzip_safe" | "json.read" | "json.query" | "hash.compute" | "document.open" | "document.save" | "external.open_file" | "cloud.read" | "cloud.write"')
+@:ts.type('"known_folder.resolve" | "environment.read_named" | "package.detect" | "registry.read" | "process.detect" | "filesystem.enumerate" | "filesystem.read" | "filesystem.write" | "filesystem.atomic_replace" | "archive.zip" | "archive.unzip_safe" | "json.read" | "json.query" | "hash.compute" | "document.open" | "document.save" | "external.open_file" | "cloud.read" | "cloud.write"')
 enum abstract HostCapability(String) from String to String {
   final KnownFolderResolve = "known_folder.resolve";
   final EnvironmentReadNamed = "environment.read_named";
@@ -52,7 +52,7 @@ enum abstract HostCapability(String) from String to String {
   final ProcessDetect = "process.detect";
   final FilesystemEnumerate = "filesystem.enumerate";
   final FilesystemRead = "filesystem.read";
-  final FilesystemWriteGranted = "filesystem.write_granted";
+  final FilesystemWrite = "filesystem.write";
   final FilesystemAtomicReplace = "filesystem.atomic_replace";
   final ArchiveZip = "archive.zip";
   final ArchiveUnzipSafe = "archive.unzip_safe";

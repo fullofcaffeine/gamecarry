@@ -121,6 +121,11 @@ class RepositoryLocks {
 		requireJsonString(root, "haxe", GameCarryDevboxSelections.HaxeVersion, "config/toolchain.json");
 		requireJsonString(root, "lix", GameCarryDevboxSelections.LixCliVersion, "config/toolchain.json");
 		requireJsonString(root, "lixPackage", GameCarryDevboxSelections.LixPackageVersion, "config/toolchain.json");
+		final rust = object(requireField(root, "rust", "config/toolchain.json"), "config/toolchain.json.rust");
+		requireJsonString(rust, "release", GameCarryDevboxSelections.RustVersion, "config/toolchain.json.rust");
+		requireJsonString(rust, "commit", GameCarryDevboxSelections.RustCompilerCommit, "config/toolchain.json.rust");
+		requireJsonString(rust, "cargoRelease", GameCarryDevboxSelections.CargoVersion, "config/toolchain.json.rust");
+		requireJsonString(rust, "cargoCommit", GameCarryDevboxSelections.CargoCommit, "config/toolchain.json.rust");
 	}
 
 	static function validatePackage(value:String):Void {

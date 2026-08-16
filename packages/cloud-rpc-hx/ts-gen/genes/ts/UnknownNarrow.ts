@@ -27,6 +27,13 @@ export class UnknownNarrow {
 	}
 
 	/**
+	 * Converts finite JavaScript numbers only.
+	 */
+	static finiteNumber(value: unknown): number | null {
+		return typeof (value) === "number" && Number.isFinite(value) ? (value) : null;
+	}
+
+	/**
 	 * Converts signed 32-bit integer values, the range Haxe `Int` code can rely
 	 * on portably.
 	 */

@@ -1,0 +1,11 @@
+-lib genes-ts
+-cp ../../packages/electron-hx/src
+-cp src-hx
+--main gamecarry.desktop.BuildIpcMain
+
+# Haxe owns the privileged-side request validation, dispatch, and responses.
+# The TypeScript shell supplies only the Electron window lifecycle and policy.
+-js src-gen/main/desktop-ipc-main.ts
+-D genes.ts
+-D genes.ts.no_extension
+-dce full
