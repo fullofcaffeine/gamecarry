@@ -101,9 +101,9 @@ The verification receipt is separate from the bundle. It binds these values:
 - the observed file count and byte count; and
 - a `verified` or `invalid` result.
 
-These are observed values. For an `invalid` result, the observed manifest
-digest and payload totals can differ from the manifest. Issues explain that
-failure. A `verified` result requires exact equality.
+These are observed values. For an `invalid` result, the observed manifest digest
+and payload totals can differ from the manifest. Issues explain that failure. A
+`verified` result requires exact equality.
 
 The publication receipt is also separate. It states whether a verified bundle
 reached one named storage object. A failed or uncertain result must include an
@@ -115,7 +115,7 @@ creation, manifest, and verification receipt digests from canonical bytes.
 It also checks the following facts:
 
 - the manifest and creation receipt name the same bundle and plan;
-- creation and verification counts match the manifest;
+- creation counts and verified verification counts match the manifest;
 - verification did not finish before creation;
 - publication refers to the exact verified receipt and digests; and
 - publication did not finish before verification.
@@ -186,8 +186,8 @@ extracts contract fields.
 It validates real UTC calendar dates and SemVer 2.0 identifiers. It does not
 accept impossible dates or leading-zero numeric prerelease identifiers.
 
-A fractional UTC timestamp uses its shortest exact form. It cannot end in
-zero. Therefore, `.1Z` is canonical and the equivalent `.100Z` is rejected.
+A fractional UTC timestamp uses its shortest exact form. It cannot end in zero.
+Therefore, `.1Z` is canonical and the equivalent `.100Z` is rejected.
 
 The codec does not prove that payload bytes match their digests. It also does
 not prove that the archive closed, passed verification, or reached storage.
