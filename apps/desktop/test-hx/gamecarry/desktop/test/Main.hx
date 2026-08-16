@@ -45,6 +45,7 @@ class Main {
     testSupervisorRejectsUnissuedReceiptIdentities();
     testSupervisorReservesEachOperationIdentity();
     testSupervisorAllowsOnlyOneActiveWorker();
+    testSupervisorRetainsCapacityUntilChildExit();
     testSupervisorStopsAtTheConfiguredEventLimit();
     testSupervisorRetainsForkFailure();
   }
@@ -353,6 +354,51 @@ class Main {
       "the admitted worker must retain its independent recovery");
   }
 
+  static function testSupervisorRetainsCapacityUntilChildExit():Void {
+    assertCapacitySurvivesKill(FakeKillBehavior.Succeeds, "kill-requested");
+    assertCapacitySurvivesKill(FakeKillBehavior.ReturnsFalse, "kill-false");
+    assertCapacitySurvivesKill(FakeKillBehavior.Throws, "kill-throws");
+  }
+
+  static function assertCapacitySurvivesKill(behavior:FakeKillBehavior,
+      requestPrefix:String):Void {
+    final factory = new FakeProcessFactory(behavior);
+    final supervisor = createSupervisor(factory);
+    final terminal = supervisor.run('$requestPrefix-first',
+      "selected-bundle", _ -> true);
+    final process = factory.last();
+    process.spawn();
+    final start = process.start();
+    process.send(eventMessage(start, started(start.operationId)));
+    sendCompletedResult(process, start);
+    terminal.then(result -> {
+      switch result {
+        case Terminal(_):
+        case _: fail("the capacity fixture did not settle with terminal evidence");
+      }
+      return true;
+    });
+    assert(process.killCalls() == 1,
+      "terminal settlement must request child termination exactly once");
+
+    final beforeExit = supervisor.run('$requestPrefix-before-exit',
+      "selected-bundle", _ -> true);
+    expectRejection(beforeExit, "desktop.worker.capacity",
+      "a settled operation must retain capacity until child exit");
+    assert(factory.count() == 1,
+      "main must not fork while the settled child can still be alive");
+
+    process.exit(0);
+    final afterExit = supervisor.run('$requestPrefix-after-exit',
+      "selected-bundle", _ -> true);
+    assert(factory.count() == 2,
+      "confirmed child exit must release utility-process capacity");
+    factory.last().exit(7);
+    expectRecovery(afterExit, DesktopWorkerRecoveryKind.WorkerExited,
+      "desktop.worker.exited-nonzero", 0,
+      "the replacement worker must retain its independent recovery");
+  }
+
   static function testSupervisorRetainsForkFailure():Void {
     final supervisor = createSupervisor(new ThrowingProcessFactory());
     final result = supervisor.run("fork-failure", "selected-bundle", _ -> true);
@@ -624,11 +670,16 @@ private class CommandLike {
 
 private class FakeProcessFactory implements DesktopUtilityProcessFactory {
   final processes:Array<FakeProcess> = [];
+  final killBehavior:FakeKillBehavior;
 
-  public function new() {}
+  public function new(?killBehavior:FakeKillBehavior) {
+    this.killBehavior = killBehavior == null
+      ? FakeKillBehavior.Succeeds
+      : killBehavior;
+  }
 
   public function fork(_modulePath:String):DesktopUtilityProcessPort {
-    final process = new FakeProcess();
+    final process = new FakeProcess(killBehavior);
     processes.push(process);
     return process;
   }
@@ -647,13 +698,23 @@ private class ThrowingProcessFactory implements DesktopUtilityProcessFactory {
     throw "the fixture rejected worker creation";
 }
 
+private enum FakeKillBehavior {
+  Succeeds;
+  ReturnsFalse;
+  Throws;
+}
+
 private class FakeProcess implements DesktopUtilityProcessPort {
   var spawnListener:Null<Void->Void> = null;
   var messageListener:Null<Unknown->Void> = null;
   var exitListener:Null<Int->Void> = null;
   final posted:Array<Unknown> = [];
+  final killBehavior:FakeKillBehavior;
+  var killCallCount = 0;
 
-  public function new() {}
+  public function new(killBehavior:FakeKillBehavior) {
+    this.killBehavior = killBehavior;
+  }
 
   public function onSpawn(listener:Void->Void):Void
     spawnListener = listener;
@@ -667,8 +728,17 @@ private class FakeProcess implements DesktopUtilityProcessPort {
   public function postMessage(message:Unknown):Void
     posted.push(message);
 
-  public function kill():Bool
-    return true;
+  public function kill():Bool {
+    killCallCount++;
+    return switch killBehavior {
+      case Succeeds: true;
+      case ReturnsFalse: false;
+      case Throws: throw "the fixture rejected child termination";
+    };
+  }
+
+  public function killCalls():Int
+    return killCallCount;
 
   public function spawn():Void {
     final listener = spawnListener;

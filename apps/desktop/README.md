@@ -142,7 +142,11 @@ or dispatch error cannot produce a terminal receipt.
 One request and source identity can start only one worker attempt. A repeated
 identity is rejected and cannot repeat privileged work. A retry must use a new
 request identifier, which creates a distinct operation and receipt identity. The
-supervisor also admits only one active privileged worker at a time.
+supervisor also admits only one live privileged worker at a time. A terminal
+result settles the operation, but it does not release process capacity. Capacity
+is released only after Electron reports that the child exited. If the
+termination request fails or throws, main stops new workers until an exit event
+proves that the old child is gone.
 
 In those cases, the supervisor records this recovery information:
 

@@ -93,6 +93,7 @@ class DesktopWorkerSupervisor {
   final sources:Map<String, DesktopWorkerSourceBinding>;
   final factory:DesktopUtilityProcessFactory;
   final active:Map<String, ActiveDesktopWorker> = [];
+  final liveChildren:Map<String, ActiveDesktopWorker> = [];
   final reserved:Map<String, Bool> = [];
   final recoveries:Map<String, DesktopWorkerRecovery> = [];
 
@@ -147,7 +148,7 @@ class DesktopWorkerSupervisor {
       return Promise.resolve(Rejected("desktop.worker.operation-active"));
     if (reserved.exists(operationId))
       return Promise.resolve(Rejected("desktop.worker.operation-reused"));
-    if (active.iterator().hasNext())
+    if (liveChildren.iterator().hasNext())
       return Promise.resolve(Rejected("desktop.worker.capacity"));
     reserved.set(operationId, true);
 
@@ -178,11 +179,14 @@ class DesktopWorkerSupervisor {
         publish: publish,
         resolve: resolve,
         settled: false,
+        exited: false,
         cancellationRequested: false,
         spawned: false
       };
       // This in-memory record exists before the worker receives effect authority.
       active.set(operationId, attempt);
+      // Process capacity remains reserved until Electron confirms child exit.
+      liveChildren.set(operationId, attempt);
       process.onMessage(raw -> receive(attempt, raw));
       process.onExit(code -> exited(attempt, code));
       process.onSpawn(() -> dispatch(attempt));
@@ -371,6 +375,10 @@ class DesktopWorkerSupervisor {
   }
 
   function exited(attempt:ActiveDesktopWorker, code:Int):Void {
+    if (attempt.exited)
+      return;
+    attempt.exited = true;
+    liveChildren.remove(attempt.start.operationId);
     if (!attempt.settled)
       settleUnresolved(attempt, DesktopWorkerRecoveryKind.WorkerExited,
         code == 0 ? "desktop.worker.exited-early"
@@ -392,7 +400,8 @@ class DesktopWorkerSupervisor {
     attempt.settled = true;
     active.remove(attempt.start.operationId);
     attempt.resolve(result);
-    try attempt.process.kill() catch (_:haxe.Exception) {}
+    if (!attempt.exited)
+      try attempt.process.kill() catch (_:haxe.Exception) {}
   }
 
   static function matches(attempt:ActiveDesktopWorker, requestId:String,
@@ -450,6 +459,7 @@ private typedef ActiveDesktopWorker = {
   final publish:DesktopSharedOperationEvent->Bool;
   final resolve:DesktopWorkerRunResult->Void;
   var settled:Bool;
+  var exited:Bool;
   var cancellationRequested:Bool;
   var spawned:Bool;
 }
