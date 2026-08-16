@@ -24,7 +24,7 @@ native byte facts
   -> linked bundle-verification receipt
 ```
 
-The terminal operation receipt proves that one operation reached a terminal
+The terminal operation receipt records that one operation reached a terminal
 state. The linked bundle-verification receipt owns the separate bundle result.
 
 For example, a completed operation can link an `invalid` verification receipt.
@@ -49,8 +49,9 @@ must not change the meaning of an existing field. Such a change requires a new
 major version.
 
 Byte counts use decimal text because JavaScript cannot exactly represent every
-unsigned 64-bit integer. The codec rejects leading zeroes, overflow, regression,
-and totals that change during one operation.
+unsigned 64-bit integer. The codec rejects leading zeroes and overflow. The
+timeline validator rejects regression and totals that change during an
+operation.
 
 The native reader never sends an archive path to an application. Haxe keeps
 `bundle-archive` or creates a stable identifier such as `entry-3a…` from the
