@@ -94,6 +94,18 @@ class NodeBundleArchiveReaderTest {
         return inspectFailure(store, unicodeOverrideName, EntryNameEncoding);
       });
     }).then(_ -> {
+      final benignLocalExtraName = "bundle-inspection-benign-local-extra.gpb";
+      return writeBundle(root, benignLocalExtraName,
+        {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
+        final archivePath = path(root, benignLocalExtraName);
+        final benignField = Buffer.alloc(5);
+        benignField.writeUInt16LE(0x1234, 0);
+        benignField.writeUInt16LE(1, 2);
+        benignField.writeUInt8(0x42, 4);
+        Fs.writeFileSync(archivePath, insertFinalLocalExtraField(Fs.readFileSync(archivePath), benignField));
+        return inspectSuccess(store, benignLocalExtraName);
+      });
+    }).then(_ -> {
       final localUnicodeOverrideName = "bundle-inspection-local-unicode-override.gpb";
       return writeBundle(root, localUnicodeOverrideName,
         {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
@@ -106,7 +118,7 @@ class NodeBundleArchiveReaderTest {
       return writeBundle(root, malformedLocalExtraName,
         {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
         final archivePath = path(root, malformedLocalExtraName);
-        Fs.writeFileSync(archivePath, insertLocalExtraField(Fs.readFileSync(archivePath), Buffer.alloc(1)));
+        Fs.writeFileSync(archivePath, insertFinalLocalExtraField(Fs.readFileSync(archivePath), Buffer.alloc(1)));
         return inspectFailure(store, malformedLocalExtraName, ArchiveMalformed);
       });
     }).then(_ -> {
@@ -272,22 +284,36 @@ class NodeBundleArchiveReaderTest {
     unicodeField.writeUInt16LE(0x7075, 0);
     unicodeField.writeUInt16LE(1, 2);
     unicodeField.writeUInt8(1, 4);
-    return insertLocalExtraField(bytes, unicodeField);
+    return insertFinalLocalExtraField(bytes, unicodeField);
   }
 
-  static function insertLocalExtraField(bytes:Buffer, field:Buffer):Buffer {
-    final nameLength = bytes.readUInt16LE(26);
-    final extraLength = bytes.readUInt16LE(28);
-    final insertionOffset = 30 + nameLength + extraLength;
+  /** Inserts bytes into the final local entry without shifting another entry. */
+  static function insertFinalLocalExtraField(bytes:Buffer, field:Buffer):Buffer {
+    final central = requireFinalCentralHeader(bytes);
+    final local = bytes.readUInt32LE(central + 42);
+    final nameLength = bytes.readUInt16LE(local + 26);
+    final extraLength = bytes.readUInt16LE(local + 28);
+    final insertionOffset = local + 30 + nameLength + extraLength;
     final changed = Buffer.concat([
       bytes.subarray(0, insertionOffset),
       field,
       bytes.subarray(insertionOffset)
     ]);
-    changed.writeUInt16LE(extraLength + field.length, 28);
+    changed.writeUInt16LE(extraLength + field.length, local + 28);
     final endDirectory = requireEndDirectory(changed);
     changed.writeUInt32LE(changed.readUInt32LE(endDirectory + 16) + field.length, endDirectory + 16);
     return changed;
+  }
+
+  static function requireFinalCentralHeader(bytes:Buffer):Int {
+    var current = requireCentralHeader(bytes);
+    var last = current;
+    while (current + 46 <= bytes.length && bytes.readUInt32LE(current) == 0x02014b50) {
+      last = current;
+      current += 46 + bytes.readUInt16LE(current + 28) + bytes.readUInt16LE(current + 30)
+        + bytes.readUInt16LE(current + 32);
+    }
+    return last;
   }
 
   static function requireEndDirectory(bytes:Buffer):Int {
