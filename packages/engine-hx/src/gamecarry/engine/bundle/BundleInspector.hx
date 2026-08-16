@@ -13,7 +13,9 @@ import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblemKind
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionResult;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSummary;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSummaryWire;
 import haxe.io.Bytes;
+import js.lib.Object;
 import tink.core.Future;
 import tink.core.Outcome;
 
@@ -37,6 +39,8 @@ class BundleInspector {
   public static inline final MAX_CREATION_RECEIPT_BYTES = 1024 * 1024;
   public static inline final MAX_DIGEST_BYTES = 71;
   static inline final MAX_UNSIGNED_64 = "18446744073709551615";
+  static inline final CLASSIC_ZIP_UINT16_MAX = "65535";
+  static inline final CLASSIC_ZIP_UINT32_MAX = "4294967295";
   static final IDENTIFIER = ~/^[A-Za-z0-9][A-Za-z0-9._-]*$/;
   static final CONTROL_UNIT = ~/[\x00-\x1f\x7f]/;
   static final DIGEST = ~/^sha256:[0-9a-f]{64}$/;
@@ -120,7 +124,7 @@ class BundleInspector {
         return Failure(new BundleInspectionProblem(DeclaredEntryMismatch, index));
     }
 
-    return Success(new BundleInspectionSummary(
+    return Success(createSummary(
       {providerId: observation.source.providerId, objectId: observation.source.objectId},
       observation.archiveSizeBytes,
       observation.zip64Required,
@@ -128,7 +132,7 @@ class BundleInspector {
       manifest,
       creation,
       observation.entries.length,
-      orderedPaths.copy()
+      orderedPaths
     ));
   }
 
@@ -142,17 +146,24 @@ class BundleInspector {
 
     final exact = new Map<String, Int>();
     final aliases = new Map<String, Int>();
+    var zip64Required = decimalGreaterThan(Std.string(observation.entries.length), CLASSIC_ZIP_UINT16_MAX);
     for (index in 0...observation.entries.length) {
       final entry = observation.entries[index];
-      final validation = validateEntry(entry, index, exact, aliases);
+      final validation = validateEntry(entry, index, observation.archiveSizeBytes, exact, aliases);
       if (validation != null)
         return validation;
+      if (decimalGreaterThan(entry.compressedSizeBytes, CLASSIC_ZIP_UINT32_MAX)
+        || decimalGreaterThan(entry.uncompressedSizeBytes, CLASSIC_ZIP_UINT32_MAX)
+        || decimalGreaterThan(entry.relativeOffsetBytes, CLASSIC_ZIP_UINT32_MAX))
+        zip64Required = true;
     }
+    if (observation.zip64Required != zip64Required)
+      return new BundleInspectionProblem(ArchiveMalformed);
     return null;
   }
 
-  static function validateEntry(entry:BundleArchiveEntryObservation, index:Int, exact:Map<String, Int>,
-      aliases:Map<String, Int>):Null<BundleInspectionProblem> {
+  static function validateEntry(entry:BundleArchiveEntryObservation, index:Int, archiveSizeBytes:String,
+      exact:Map<String, Int>, aliases:Map<String, Int>):Null<BundleInspectionProblem> {
     final alias = switch ContractCodec.bundleArchivePathAlias(entry.archivePath) {
       case Decoded(value): value;
       case Rejected(_): return new BundleInspectionProblem(EntryPathInvalid, index);
@@ -174,9 +185,58 @@ class BundleInspector {
       return new BundleInspectionProblem(EntryCompressionUnsupported, index);
     if (!canonicalUnsigned64(entry.compressedSizeBytes)
       || !canonicalUnsigned64(entry.uncompressedSizeBytes)
+      || !canonicalUnsigned64(entry.relativeOffsetBytes)
+      || decimalGreaterThan(entry.relativeOffsetBytes, archiveSizeBytes)
       || !CRC32.match(entry.crc32))
       return new BundleInspectionProblem(ArchiveMalformed, index);
     return null;
+  }
+
+  /**
+   * Owns canonical text in lexical closures and freezes the public method table.
+   * No canonical text or mutable array becomes a public backing property.
+   */
+  static function createSummary(source:BundleInspectionSource, archiveSizeBytes:String, zip64Required:Bool,
+      manifestDigest:String, manifest:BundleManifest, creationReceipt:BundleCreationReceipt,
+      archiveEntryCount:Int, entryPaths:Array<String>):BundleInspectionSummary {
+    final ownedSource = {providerId: source.providerId, objectId: source.objectId};
+    final canonicalManifest = ContractCodec.encodeBundleManifest(manifest);
+    final canonicalCreationReceipt = ContractCodec.encodeBundleCreationReceipt(creationReceipt);
+    final ownedEntryPaths = entryPaths.copy();
+    final decodeManifest = () -> switch ContractCodec.bundleManifest(canonicalManifest) {
+      case Decoded(value): value;
+      case Rejected(_): throw "Internal bundle inspection manifest invariant failed.";
+    };
+    final decodeCreationReceipt = () -> switch ContractCodec.bundleCreationReceipt(canonicalCreationReceipt) {
+      case Decoded(value): value;
+      case Rejected(_): throw "Internal bundle inspection receipt invariant failed.";
+    };
+    final toWire:Void->BundleInspectionSummaryWire = () -> ({
+      outcome: Inspected,
+      source: {providerId: ownedSource.providerId, objectId: ownedSource.objectId},
+      archiveSizeBytes: archiveSizeBytes,
+      zip64Required: zip64Required,
+      encrypted: false,
+      manifestDigest: manifestDigest,
+      manifest: decodeManifest(),
+      creationReceipt: decodeCreationReceipt(),
+      archiveEntryCount: archiveEntryCount,
+      entryPaths: ownedEntryPaths.copy()
+    });
+    final summary:BundleInspectionSummary = {
+      outcome: () -> Inspected,
+      source: () -> ({providerId: ownedSource.providerId, objectId: ownedSource.objectId}),
+      archiveSizeBytes: () -> archiveSizeBytes,
+      zip64Required: () -> zip64Required,
+      encrypted: () -> false,
+      manifestDigest: () -> manifestDigest,
+      manifest: decodeManifest,
+      creationReceipt: decodeCreationReceipt,
+      archiveEntryCount: () -> archiveEntryCount,
+      entryPaths: () -> ownedEntryPaths.copy(),
+      toJSON: toWire
+    };
+    return Object.freeze(summary);
   }
 
   static function declaredPayloads(manifest:BundleManifest):Array<DeclaredPayload> {
@@ -207,6 +267,9 @@ class BundleInspector {
     return value.length < MAX_UNSIGNED_64.length
       || (value.length == MAX_UNSIGNED_64.length && compareText(value, MAX_UNSIGNED_64) <= 0);
   }
+
+  static inline function decimalGreaterThan(left:String, right:String):Bool
+    return left.length > right.length || (left.length == right.length && compareText(left, right) > 0);
 
   static inline function utf8Length(value:String):Int
     return Bytes.ofString(value).length;

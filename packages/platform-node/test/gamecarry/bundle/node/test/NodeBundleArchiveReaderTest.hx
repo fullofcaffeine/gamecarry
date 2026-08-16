@@ -39,7 +39,7 @@ private extern class YazlZipFile {
   final outputStream:YazlReadable;
   function new():Void;
   function addBuffer(buffer:Buffer, metadataPath:String, options:YazlOptions):Void;
-  function end(?options:YazlEndOptions):Void;
+  function end(options:YazlEndOptions):Void;
 }
 
 private enum abstract YazlDataEvent(String) to String { final Data = "data"; }
@@ -70,6 +70,30 @@ class NodeBundleArchiveReaderTest {
         {extraPath: null, comment: "not canonical", forceZip64Format: false, compress: false})
         .then(_ -> inspectFailure(store, commentName, LimitExceeded));
     }).then(_ -> {
+      final invalidUtf8Name = "bundle-inspection-invalid-utf8-name.gpb";
+      return writeBundle(root, invalidUtf8Name,
+        {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
+        final archivePath = path(root, invalidUtf8Name);
+        final bytes = Fs.readFileSync(archivePath);
+        final central = requireCentralHeader(bytes);
+        bytes.writeUInt16LE(bytes.readUInt16LE(central + 8) | 0x800, central + 8);
+        bytes.writeUInt8(0xff, central + 46);
+        Fs.writeFileSync(archivePath, bytes);
+        return inspectFailure(store, invalidUtf8Name, EntryNameEncoding);
+      });
+    }).then(_ -> {
+      final metadataLimitName = "bundle-inspection-central-limit.gpb";
+      return writeCentralMetadataLimitArchive(root, metadataLimitName)
+        .then(_ -> inspectFailure(store, metadataLimitName, LimitExceeded));
+    }).then(_ -> {
+      final unicodeOverrideName = "bundle-inspection-unicode-override.gpb";
+      return writeBundle(root, unicodeOverrideName,
+        {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
+        final archivePath = path(root, unicodeOverrideName);
+        Fs.writeFileSync(archivePath, addUnicodePathOverride(Fs.readFileSync(archivePath)));
+        return inspectFailure(store, unicodeOverrideName, EntryNameEncoding);
+      });
+    }).then(_ -> {
       final localHeaderName = "bundle-inspection-local-header.gpb";
       return writeBundle(root, localHeaderName,
         {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
@@ -78,6 +102,27 @@ class NodeBundleArchiveReaderTest {
         bytes.writeUInt32LE(0, 0);
         Fs.writeFileSync(archivePath, bytes);
         return inspectFailure(store, localHeaderName, ArchiveMalformed);
+      });
+    }).then(_ -> {
+      final localNameMismatch = "bundle-inspection-local-name-mismatch.gpb";
+      return writeBundle(root, localNameMismatch,
+        {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
+        final archivePath = path(root, localNameMismatch);
+        final bytes = Fs.readFileSync(archivePath);
+        bytes.writeUInt8(bytes.readUInt8(30) == 0x61 ? 0x62 : 0x61, 30);
+        Fs.writeFileSync(archivePath, bytes);
+        return inspectFailure(store, localNameMismatch, ArchiveMalformed);
+      });
+    }).then(_ -> {
+      final truncatedName = "bundle-inspection-truncated-entry.gpb";
+      return writeBundle(root, truncatedName,
+        {extraPath: null, comment: "", forceZip64Format: false, compress: false}).then(_ -> {
+        final archivePath = path(root, truncatedName);
+        final bytes = Fs.readFileSync(archivePath);
+        final central = requireCentralHeader(bytes);
+        bytes.writeUInt32LE(bytes.length, central + 20);
+        Fs.writeFileSync(archivePath, bytes);
+        return inspectFailure(store, truncatedName, ArchiveMalformed);
       });
     }).then(_ -> {
       final malformedName = "bundle-inspection-malformed.gpb";
@@ -93,9 +138,9 @@ class NodeBundleArchiveReaderTest {
     }).handle(result -> switch result {
       case Failure(problem): reject('valid native inspection failed with ${problem.code}');
       case Success(summary):
-        if (summary.manifest.bundleId != "bundle-1" || summary.archiveEntryCount != 5
-          || summary.zip64Required)
-          reject('native inspection returned bundle=${summary.manifest.bundleId}, entries=${summary.archiveEntryCount}, zip64Required=${summary.zip64Required}');
+        if (summary.manifest().bundleId != "bundle-1" || summary.archiveEntryCount() != 5
+          || summary.zip64Required())
+          reject('native inspection returned bundle=${summary.manifest().bundleId}, entries=${summary.archiveEntryCount()}, zip64Required=${summary.zip64Required()}');
         else
           resolve(Done);
     }));
@@ -138,6 +183,30 @@ class NodeBundleArchiveReaderTest {
     zip.addBuffer(Buffer.from(manifestJson), BundleInspector.MANIFEST_PATH, options);
     zip.addBuffer(Buffer.from(ContractCodec.bundleManifestDigest(manifest)), BundleInspector.MANIFEST_DIGEST_PATH, options);
 
+    return writeZip(root, objectId, zip, {
+      forceZip64Format: fixtureOptions.forceZip64Format,
+      comment: fixtureOptions.comment
+    });
+  }
+
+  /** Creates a valid ZIP container whose retained central metadata exceeds 16 MiB. */
+  static function writeCentralMetadataLimitArchive(root:String, objectId:String):Promise<StorageAck> {
+    final zip = new YazlZipFile();
+    final options:YazlOptions = {
+      mtime: new js.lib.Date(0),
+      mode: 420,
+      compress: false,
+      forceZip64Format: false
+    };
+    for (index in 0...280) {
+      final name = StringTools.rpad('entry-$index-', "a", 60000);
+      zip.addBuffer(Buffer.alloc(0), name, options);
+    }
+    return writeZip(root, objectId, zip, {forceZip64Format: false, comment: ""});
+  }
+
+  static function writeZip(root:String, objectId:String, zip:YazlZipFile,
+      endOptions:YazlEndOptions):Promise<StorageAck>
     return new Promise((resolve, reject) -> {
       final chunks:Array<Buffer> = [];
       var total = 0;
@@ -150,8 +219,45 @@ class NodeBundleArchiveReaderTest {
         Fs.writeFileSync(path(root, objectId), Buffer.concat(chunks, total));
         resolve(Done);
       });
-      zip.end({forceZip64Format: fixtureOptions.forceZip64Format, comment: fixtureOptions.comment});
+      zip.end(endOptions);
     });
+
+  static function requireCentralHeader(bytes:Buffer):Int {
+    for (index in 0...bytes.length - 3)
+      if (bytes.readUInt32LE(index) == 0x02014b50)
+        return index;
+    throw "The ZIP fixture has no central-directory entry.";
+  }
+
+  /** Inserts an Info-ZIP Unicode Path field into one central-directory entry. */
+  static function addUnicodePathOverride(bytes:Buffer):Buffer {
+    final central = requireCentralHeader(bytes);
+    final nameLength = bytes.readUInt16LE(central + 28);
+    final extraLength = bytes.readUInt16LE(central + 30);
+    final insertionOffset = central + 46 + nameLength + extraLength;
+    final unicodeField = Buffer.alloc(5);
+    unicodeField.writeUInt16LE(0x7075, 0);
+    unicodeField.writeUInt16LE(1, 2);
+    unicodeField.writeUInt8(1, 4);
+    final changed = Buffer.concat([
+      bytes.subarray(0, insertionOffset),
+      unicodeField,
+      bytes.subarray(insertionOffset)
+    ]);
+    changed.writeUInt16LE(extraLength + unicodeField.length, central + 30);
+    final endDirectory = requireEndDirectory(changed);
+    changed.writeUInt32LE(changed.readUInt32LE(endDirectory + 12) + unicodeField.length, endDirectory + 12);
+    return changed;
+  }
+
+  static function requireEndDirectory(bytes:Buffer):Int {
+    var index = bytes.length - 22;
+    while (index >= 0) {
+      if (bytes.readUInt32LE(index) == 0x06054b50)
+        return index;
+      index--;
+    }
+    throw "The ZIP fixture has no end-of-central-directory record.";
   }
 
   static function payloads(manifest:BundleManifest):Array<PayloadFixture> {

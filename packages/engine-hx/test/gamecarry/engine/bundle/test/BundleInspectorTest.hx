@@ -13,6 +13,7 @@ import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblemKind
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspector;
 import haxe.io.Bytes;
+import js.lib.Object;
 import tink.core.Future;
 import tink.core.Outcome;
 
@@ -21,22 +22,23 @@ class BundleInspectorTest {
   public static function run():Void {
     final valid = candidate();
     final summary = success(BundleInspector.inspectObservation(valid), "valid candidate");
-    assert(summary.manifestDigest == valid.manifestDigestText, "inspection must expose the canonical manifest digest");
-    assert(summary.archiveEntryCount == valid.entries.length, "inspection must report every central-directory entry");
-    assert(summary.manifest.formatVersion == "gamecarry.bundle-manifest@2"
-      && summary.manifest.source.gameId == "minecraft-bedrock"
-      && summary.manifest.plugin.id == "minecraft-bedrock",
+    assert(summary.manifestDigest() == valid.manifestDigestText, "inspection must expose the canonical manifest digest");
+    assert(summary.archiveEntryCount() == valid.entries.length, "inspection must report every central-directory entry");
+    assert(summary.manifest().formatVersion == "gamecarry.bundle-manifest@2"
+      && summary.manifest().source.gameId == "minecraft-bedrock"
+      && summary.manifest().plugin.id == "minecraft-bedrock",
       "inspection must report the manifest schema, game, source, and plugin");
-    assert(summary.manifest.artifacts[0].rawEntries[0].sha256.indexOf("sha256:") == 0
-      && summary.manifest.artifacts[0].portableProjections.length == 1
-      && summary.manifest.artifacts[0].compatibility.length == 2,
+    assert(summary.manifest().artifacts[0].rawEntries[0].sha256.indexOf("sha256:") == 0
+      && summary.manifest().artifacts[0].portableProjections.length == 1
+      && summary.manifest().artifacts[0].compatibility.length == 2,
       "inspection must report artifact hashes, projections, and target compatibility");
     assert(summary.entryPaths()[summary.entryPaths().length - 1] == BundleInspector.MANIFEST_DIGEST_PATH,
       "the manifest digest must be the final semantic entry");
-    assert(summary.outcome == Inspected && haxe.Json.stringify(summary).indexOf("verified") < 0,
+    assert(summary.outcome() == Inspected && haxe.Json.stringify(summary.toJSON()).indexOf("verified") < 0,
       "read-only inspection must serialize only an inspected claim");
-    assert(!summary.encrypted && !summary.toJSON().encrypted,
+    assert(!summary.encrypted() && !summary.toJSON().encrypted,
       "a successful inspection must report that no archive entry is encrypted");
+    assert(Object.isFrozen(summary), "the public method table must be frozen at runtime");
 
     final fake = new FakeReader(valid);
     var asynchronous = false;
@@ -57,19 +59,19 @@ class BundleInspectorTest {
 
     final returnedPaths = summary.entryPaths();
     returnedPaths.splice(0, returnedPaths.length);
-    final returnedManifest = summary.manifest;
+    final returnedManifest = summary.manifest();
     returnedManifest.artifacts.splice(0, returnedManifest.artifacts.length);
-    final returnedReceipt = summary.creationReceipt;
+    final returnedReceipt = summary.creationReceipt();
     returnedReceipt.warnings.push({code: "mutated", artifactId: null, message: "caller mutation"});
     final returnedWire = summary.toJSON();
     returnedWire.entryPaths.splice(0, returnedWire.entryPaths.length);
     returnedWire.manifest.artifacts.splice(0, returnedWire.manifest.artifacts.length);
     valid.entries.splice(0, valid.entries.length);
-    assert(summary.entryPaths().length == summary.archiveEntryCount,
+    assert(summary.entryPaths().length == summary.archiveEntryCount(),
       "the summary must own its entry-path projection");
-    assert(summary.manifest.artifacts.length > 0 && summary.creationReceipt.warnings.length == 0,
+    assert(summary.manifest().artifacts.length > 0 && summary.creationReceipt().warnings.length == 0,
       "the summary must own its manifest and creation receipt");
-    assert(summary.toJSON().entryPaths.length == summary.archiveEntryCount,
+    assert(summary.toJSON().entryPaths.length == summary.archiveEntryCount(),
       "the JSON and UI projection must be detached from caller mutation");
 
     assertFailure(changed(entry -> entry.entries.push(copyEntry(entry.entries[0]))), EntryDuplicate, "duplicate path");
@@ -95,6 +97,21 @@ class BundleInspectorTest {
     assertFailure(changed(entry -> entry.formatVersion = "gamecarry.bundle-archive-observation@2"), SourceInvalid,
       "unknown observation major");
     assertFailure(changed(entry -> entry.archiveComment = "comment"), LimitExceeded, "archive comment");
+    assertFailure(changed(entry -> entry.zip64Required = true), ArchiveMalformed, "invented ZIP64 requirement");
+    assertFailure(changed(entry -> entry.entries[0].relativeOffsetBytes = "01"), ArchiveMalformed,
+      "noncanonical local-header offset");
+    assertFailure(changed(entry -> entry.entries[0].relativeOffsetBytes = "9001"), ArchiveMalformed,
+      "local-header offset outside the archive");
+    assertFailure(changed(entry -> {
+      entry.entries[0].relativeOffsetBytes = "4294967296";
+      entry.archiveSizeBytes = "4294967297";
+    }), ArchiveMalformed, "missing ZIP64 requirement");
+    final validZip64 = changed(entry -> {
+      entry.entries[0].relativeOffsetBytes = "4294967296";
+      entry.archiveSizeBytes = "4294967297";
+      entry.zip64Required = true;
+    });
+    success(BundleInspector.inspectObservation(validZip64), "valid required ZIP64 observation");
   }
 
   static function candidate():MutableObservation {
@@ -143,6 +160,7 @@ class BundleInspectorTest {
       utf8Name: true,
       compressedSizeBytes: size,
       uncompressedSizeBytes: size,
+      relativeOffsetBytes: "0",
       crc32: "00000000"
     };
 
@@ -155,6 +173,7 @@ class BundleInspectorTest {
       utf8Name: entry.utf8Name,
       compressedSizeBytes: entry.compressedSizeBytes,
       uncompressedSizeBytes: entry.uncompressedSizeBytes,
+      relativeOffsetBytes: entry.relativeOffsetBytes,
       crc32: entry.crc32
     };
 
@@ -221,5 +240,6 @@ private typedef MutableEntry = {
   var utf8Name:Bool;
   var compressedSizeBytes:String;
   var uncompressedSizeBytes:String;
+  var relativeOffsetBytes:String;
   var crc32:String;
 }

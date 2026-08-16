@@ -2,8 +2,6 @@ package gamecarry.engine.bundle;
 
 import gamecarry.contracts.BundleManifest.BundleManifest;
 import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
-import gamecarry.contracts.ContractCodec;
-import gamecarry.contracts.ContractDecodeResult;
 import tink.core.Future;
 import tink.core.Outcome;
 
@@ -32,6 +30,7 @@ typedef BundleArchiveEntryObservation = {
   var utf8Name:Bool;
   var compressedSizeBytes:String;
   var uncompressedSizeBytes:String;
+  var relativeOffsetBytes:String;
   var crc32:String;
 }
 
@@ -133,73 +132,25 @@ typedef BundleInspectionSummaryWire = {
 }
 
 /**
- * Successful read-only projection. It is not a verification receipt.
+ * Frozen read-only projection returned by the inspector.
  *
- * The class owns canonical manifest and receipt text. Every structured getter
- * returns a new decoded value, so caller mutation cannot change this result.
+ * Methods return detached values. The public TypeScript surface has no class
+ * constructor or writable backing fields. This value remains a projection,
+ * not a verification receipt or durable evidence authority.
  */
-class BundleInspectionSummary {
-  public final outcome:BundleInspectionOutcome = Inspected;
-  public var source(get, never):BundleInspectionSource;
-  public final archiveSizeBytes:String;
-  public final zip64Required:Bool;
-  /** Always false because inspection rejects every encrypted archive entry. */
-  public final encrypted:Bool = false;
-  public final manifestDigest:String;
-  public var manifest(get, never):BundleManifest;
-  public var creationReceipt(get, never):BundleCreationReceipt;
-  public final archiveEntryCount:Int;
-  final ownedSource:BundleInspectionSource;
-  final canonicalManifest:String;
-  final canonicalCreationReceipt:String;
-  final inspectedEntryPaths:Array<String>;
-
-  @:allow(gamecarry.engine.bundle.BundleInspector)
-  private function new(source:BundleInspectionSource, archiveSizeBytes:String, zip64Required:Bool,
-      manifestDigest:String, manifest:BundleManifest, creationReceipt:BundleCreationReceipt,
-      archiveEntryCount:Int, inspectedEntryPaths:Array<String>) {
-    this.ownedSource = {providerId: source.providerId, objectId: source.objectId};
-    this.archiveSizeBytes = archiveSizeBytes;
-    this.zip64Required = zip64Required;
-    this.manifestDigest = manifestDigest;
-    this.canonicalManifest = ContractCodec.encodeBundleManifest(manifest);
-    this.canonicalCreationReceipt = ContractCodec.encodeBundleCreationReceipt(creationReceipt);
-    this.archiveEntryCount = archiveEntryCount;
-    this.inspectedEntryPaths = inspectedEntryPaths.copy();
-  }
-
-  function get_source():BundleInspectionSource
-    return {providerId: ownedSource.providerId, objectId: ownedSource.objectId};
-
-  function get_manifest():BundleManifest
-    return switch ContractCodec.bundleManifest(canonicalManifest) {
-      case Decoded(value): value;
-      case Rejected(_): throw "Internal bundle inspection manifest invariant failed.";
-    };
-
-  function get_creationReceipt():BundleCreationReceipt
-    return switch ContractCodec.bundleCreationReceipt(canonicalCreationReceipt) {
-      case Decoded(value): value;
-      case Rejected(_): throw "Internal bundle inspection receipt invariant failed.";
-    };
-
-  public function entryPaths():Array<String>
-    return inspectedEntryPaths.copy();
-
-  /** Returns one detached projection for JSON, CLI, and UI consumers. */
-  public function toJSON():BundleInspectionSummaryWire
-    return {
-      outcome: outcome,
-      source: source,
-      archiveSizeBytes: archiveSizeBytes,
-      zip64Required: zip64Required,
-      encrypted: encrypted,
-      manifestDigest: manifestDigest,
-      manifest: manifest,
-      creationReceipt: creationReceipt,
-      archiveEntryCount: archiveEntryCount,
-      entryPaths: entryPaths()
-    };
+@:ts.type("Readonly<{ outcome: () => 'inspected'; source: () => BundleInspectionSource; archiveSizeBytes: () => string; zip64Required: () => boolean; encrypted: () => false; manifestDigest: () => string; manifest: () => BundleManifest; creationReceipt: () => BundleCreationReceipt; archiveEntryCount: () => number; entryPaths: () => string[]; toJSON: () => BundleInspectionSummaryWire }>")
+typedef BundleInspectionSummary = {
+  final outcome:Void->BundleInspectionOutcome;
+  final source:Void->BundleInspectionSource;
+  final archiveSizeBytes:Void->String;
+  final zip64Required:Void->Bool;
+  final encrypted:Void->Bool;
+  final manifestDigest:Void->String;
+  final manifest:Void->BundleManifest;
+  final creationReceipt:Void->BundleCreationReceipt;
+  final archiveEntryCount:Void->Int;
+  final entryPaths:Void->Array<String>;
+  final toJSON:Void->BundleInspectionSummaryWire;
 }
 
 typedef BundleInspectionResult = Outcome<BundleInspectionSummary, BundleInspectionProblem>;

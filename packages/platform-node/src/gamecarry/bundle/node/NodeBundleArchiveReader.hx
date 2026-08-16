@@ -58,8 +58,17 @@ private typedef YauzlOptions = {
   final strictFileNames:Bool;
 }
 
-private typedef YauzlMinimalLocalHeader = {
+private typedef YauzlLocalHeader = {
   final fileDataStart:Float;
+  final fileName:Buffer;
+  final extraField:Buffer;
+  final generalPurposeBitFlag:Int;
+  final compressionMethod:Int;
+}
+
+private typedef YauzlExtraField = {
+  final id:Int;
+  final data:Buffer;
 }
 
 @:ts.type("import('yauzl').Entry")
@@ -68,7 +77,10 @@ private extern class YauzlEntry {
   final compressionMethod:Int;
   final crc32:Int;
   final externalFileAttributes:Int;
-  final fileName:String;
+  final extraFieldRaw:Buffer;
+  final extraFields:Array<YauzlExtraField>;
+  final fileCommentRaw:Buffer;
+  final fileNameRaw:Buffer;
   final generalPurposeBitFlag:Int;
   final relativeOffsetOfLocalHeader:Float;
   final uncompressedSize:Float;
@@ -86,7 +98,7 @@ private extern class BoundedReadable {
 
 @:ts.type("import('yauzl').ZipFile")
 private extern class YauzlZipFile {
-  final comment:String;
+  final comment:Buffer;
   final entryCount:Int;
   @:native("on") function onEntry(event:ZipEntryEvent, listener:YauzlEntry->Void):YauzlZipFile;
   @:native("once") function onceEnd(event:ZipEndEvent, listener:Void->Void):YauzlZipFile;
@@ -95,7 +107,7 @@ private extern class YauzlZipFile {
   function readEntry():Void;
   function close():Void;
   function readLocalFileHeader(entry:YauzlEntry, options:{minimal:Bool},
-    callback:Null<Error>->YauzlMinimalLocalHeader->Void):Void;
+    callback:Null<Error>->YauzlLocalHeader->Void):Void;
   function openReadStream(entry:YauzlEntry, callback:Null<Error>->BoundedReadable->Void):Void;
 }
 
@@ -128,6 +140,11 @@ private typedef NativeEntry = {
 class NodeBundleArchiveReader implements BundleArchiveReader {
   static inline final MAX_SAFE_INTEGER_TEXT = "9007199254740991";
   static inline final CLASSIC_ZIP_UINT32_MAX = 4294967295.0;
+  public static inline final MAX_CENTRAL_METADATA_BYTES = 16 * 1024 * 1024;
+  public static inline final MAX_CENTRAL_EXTRA_BYTES = 4096;
+  static inline final MAX_ZIP_NAME_BYTES = 0xffff;
+  static inline final CENTRAL_ENTRY_FIXED_BYTES = 46;
+  static inline final INFO_ZIP_UNICODE_PATH_ID = 0x7075;
   static final OBJECT_ID = ~/^[^\/\\\x00-\x1f\x7f]+$/;
 
   final providerId:String;
@@ -178,7 +195,8 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
     final options:YauzlOptions = {
       autoClose: false,
       lazyEntries: true,
-      decodeStrings: true,
+      // GameCarry validates the exact raw bytes before it decodes a name.
+      decodeStrings: false,
       validateEntrySizes: true,
       strictFileNames: true
     };
@@ -190,6 +208,7 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
         return;
       }
       final entries:Array<NativeEntry> = [];
+      var centralMetadataBytes = 0;
       var settled = false;
       var published = false;
       var closingResult:Null<BundleArchiveObservationResult> = null;
@@ -223,6 +242,12 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
           finish(Failure(new BundleInspectionProblem(LimitExceeded)));
           return;
         }
+        final entryProblem = validateCentralEntry(entry, entries.length, centralMetadataBytes);
+        if (entryProblem != null) {
+          finish(Failure(entryProblem));
+          return;
+        }
+        centralMetadataBytes += centralMetadataSize(entry);
         final observation = observeEntry(entry);
         if (observation == null) {
           finish(Failure(new BundleInspectionProblem(ArchiveMalformed, entries.length)));
@@ -238,7 +263,7 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
             source: {providerId: requestedSource.providerId, objectId: requestedSource.objectId},
             archiveSizeBytes: archiveSize,
             zip64Required: zip64Required(entries, zip.entryCount),
-            archiveComment: zip.comment,
+            archiveComment: "",
             entries: [for (entry in entries) entry.observation],
             creationReceiptJson: null,
             manifestJson: null,
@@ -265,7 +290,7 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
                   source: {providerId: requestedSource.providerId, objectId: requestedSource.objectId},
                   archiveSizeBytes: archiveSize,
                   zip64Required: zip64Required(entries, zip.entryCount),
-                  archiveComment: zip.comment,
+                  archiveComment: "",
                   entries: [for (entry in entries) entry.observation],
                   creationReceiptJson: texts[0],
                   manifestJson: texts[1],
@@ -275,7 +300,10 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
           });
         }
       });
-      zip.readEntry();
+      if (zip.comment.length > 0)
+        finish(Failure(new BundleInspectionProblem(LimitExceeded)));
+      else
+        zip.readEntry();
     });
   }
 
@@ -285,8 +313,13 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
       done(null);
       return;
     }
-    zip.readLocalFileHeader(entries[index].native, {minimal: true}, (error, header) -> {
-      if (error != null || !safeNumber(header.fileDataStart)) {
+    final entry = entries[index];
+    zip.readLocalFileHeader(entry.native, {minimal: false}, (error, header) -> {
+      if (error != null || !safeNumber(header.fileDataStart)
+        || !header.fileName.equals(entry.native.fileNameRaw)
+        || header.extraField.length > MAX_CENTRAL_EXTRA_BYTES
+        || header.generalPurposeBitFlag != entry.native.generalPurposeBitFlag
+        || header.compressionMethod != entry.native.compressionMethod) {
         done(new BundleInspectionProblem(ArchiveMalformed, index));
         return;
       }
@@ -364,20 +397,22 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
     if (!safeNumber(entry.compressedSize) || !safeNumber(entry.uncompressedSize)
       || !safeNumber(entry.relativeOffsetOfLocalHeader))
       return null;
+    final archivePath = entry.fileNameRaw.toString("utf8");
     return {
-      archivePath: entry.fileName,
-      kind: entryKind(entry),
+      archivePath: archivePath,
+      kind: entryKind(entry, archivePath),
       compressionMethod: entry.compressionMethod,
       encrypted: entry.isEncrypted(),
       utf8Name: entry.generalPurposeBitFlag & 0x800 != 0,
       compressedSizeBytes: numberText(entry.compressedSize),
       uncompressedSizeBytes: numberText(entry.uncompressedSize),
+      relativeOffsetBytes: numberText(entry.relativeOffsetOfLocalHeader),
       crc32: StringTools.hex(entry.crc32, 8).toLowerCase()
     };
   }
 
-  static function entryKind(entry:YauzlEntry):BundleArchiveEntryKind {
-    if (StringTools.endsWith(entry.fileName, "/") || entry.externalFileAttributes & 0x10 != 0)
+  static function entryKind(entry:YauzlEntry, archivePath:String):BundleArchiveEntryKind {
+    if (StringTools.endsWith(archivePath, "/") || entry.externalFileAttributes & 0x10 != 0)
       return Directory;
     final creator = entry.versionMadeBy >>> 8;
     if (creator != 3)
@@ -390,6 +425,25 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
       case _: Special;
     };
   }
+
+  /** Rejects ambiguous or excessive central metadata before retaining an entry. */
+  static function validateCentralEntry(entry:YauzlEntry, index:Int,
+      currentMetadataBytes:Int):Null<BundleInspectionProblem> {
+    if (entry.fileNameRaw.length > MAX_ZIP_NAME_BYTES
+      || entry.extraFieldRaw.length > MAX_CENTRAL_EXTRA_BYTES
+      || entry.fileCommentRaw.length > 0
+      || centralMetadataSize(entry) > MAX_CENTRAL_METADATA_BYTES - currentMetadataBytes)
+      return new BundleInspectionProblem(LimitExceeded, index);
+    if (entry.generalPurposeBitFlag & 0x800 == 0 || !ExactNodeBuffer.isUtf8(entry.fileNameRaw))
+      return new BundleInspectionProblem(EntryNameEncoding, index);
+    for (extraField in entry.extraFields)
+      if (extraField.id == INFO_ZIP_UNICODE_PATH_ID)
+        return new BundleInspectionProblem(EntryNameEncoding, index);
+    return null;
+  }
+
+  static inline function centralMetadataSize(entry:YauzlEntry):Int
+    return CENTRAL_ENTRY_FIXED_BYTES + entry.fileNameRaw.length + entry.extraFieldRaw.length + entry.fileCommentRaw.length;
 
   static function zip64Required(entries:Array<NativeEntry>, count:Int):Bool {
     if (count > 0xffff)
