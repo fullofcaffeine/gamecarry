@@ -1,0 +1,11 @@
+-lib genes-ts
+-cp src
+-cp test
+--main electronhx.test.BuildMain
+
+# This proof checks one neutral Electron preload binding. It does not import
+# GameCarry contracts or application policy.
+-js src-gen/index.ts
+-D genes.ts
+-D genes.ts.no_extension
+-dce full

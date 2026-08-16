@@ -66,6 +66,11 @@ if [ "${1:-}" = check ]; then
   exit 0
 fi
 
+if [ "${1:-}" = preflight ]; then
+  shift
+  exec node "$WORKTREE_ROOT/scripts/beads/preflight.mjs" "$@"
+fi
+
 if [ "$#" -eq 0 ]; then
   echo "usage: scripts/beads/bd.sh check | <bd arguments...>" >&2
   exit 2

@@ -119,14 +119,14 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 32 authored declarations:
+`caf/Workspace.hx` composes 43 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera infrastructure profile;
 - Cafetera build, deploy, health-check, and rollback intents;
 - one Cafetera devbox profile; and
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
-- 20 ordered Test Strategy leaf lanes; and
+- 31 ordered Test Strategy leaf lanes; and
 - one aggregate `ci:verify` gate; and
 - one AgentSpec policy that refers to the aggregate gate by identity.
 

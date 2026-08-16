@@ -1,6 +1,7 @@
 package gamecarry.reactproof;
 
 import genes.react.JSX.*;
+import gamecarry.reactproof.StorageDestinations.defaultStorageDestinations;
 import gamecarry.reactproof.WorldArchive.WorldArchive;
 import js.Browser;
 
@@ -10,8 +11,9 @@ class Main {
     if (container == null)
       throw "GameCarry browser proof requires #root";
 
+    final destinations = defaultStorageDestinations();
     ReactDomClient.createRoot(container).render(
-      <WorldArchive bundleName="Minecraft Bedrock" worldCount={3} syncNote={null} />
+      <WorldArchive bundleName="Minecraft Bedrock" worldCount={3} syncNote={null} destinations={destinations} />
     );
   }
 }

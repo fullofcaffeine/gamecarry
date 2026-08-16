@@ -1,0 +1,22 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/reflaxe.rust#4ac693ba3d6b6794d4a8f91a69aac2b9170618b7" into reflaxe.rust/0.0.0/github/4ac693ba3d6b6794d4a8f91a69aac2b9170618b7
+-cp ${HAXE_LIBCACHE}/reflaxe.rust/0.0.0/github/4ac693ba3d6b6794d4a8f91a69aac2b9170618b7/src
+-cp ${HAXE_LIBCACHE}/reflaxe.rust/0.0.0/github/4ac693ba3d6b6794d4a8f91a69aac2b9170618b7/std
+-cp ${HAXE_LIBCACHE}/reflaxe.rust/0.0.0/github/4ac693ba3d6b6794d4a8f91a69aac2b9170618b7/std/rust/_std
+-cp ${HAXE_LIBCACHE}/reflaxe.rust/0.0.0/github/4ac693ba3d6b6794d4a8f91a69aac2b9170618b7/vendor/reflaxe/src
+-D reflaxe.rust=0.0.0
+# reflaxe.rust (haxelib extra params)
+#
+# This file is consumed automatically when a project uses:
+#   -lib reflaxe.rust
+#
+# IMPORTANT: Keep this file *cwd-agnostic*.
+# Do not add relative classpaths like `-cp src` here: those would be resolved
+# relative to the *consumer project*, not this library.
+#
+# Bootstraps the target after Haxe has resolved the library classpath.
+# Source-checkout std override paths must be supplied before typing via
+# haxe_libraries/reflaxe.rust.hxml or Reflaxe's own test/build flow; macros in
+# this file run too late to rescue upstream-colliding modules such as haxe.Exception.
+--macro nullSafety("reflaxe.rust")
+--macro reflaxe.rust.CompilerBootstrap.Start()
+--macro reflaxe.rust.CompilerInit.Start()

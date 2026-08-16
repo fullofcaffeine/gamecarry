@@ -42,6 +42,62 @@ This is **atomic visibility**, not proof that the bytes are a valid GameCarry
 bundle. The bundle engine must verify the closed partial before asking the
 provider to publish it.
 
+The package runs the same provider-neutral conformance suite as the in-memory
+adapter. Its separate Node tests cover facts that the shared contract must not
+own, including reserved local filenames, portable filename limits, real file
+contents, and rejection of symbolic links.
+
+## Plugin containment is not implemented
+
+`LocalFilesystemStore` manages complete bundle objects below one user-selected
+storage directory. It does not recursively enumerate game data, resolve plugin
+locators, or implement the plugin engine's read and write sessions.
+
+`CurrentPlatformContainmentReports.nodeStorage()` records
+`recursiveContainmentNotProven` for filesystem effects and
+`processObservationNotProven` for process effects. Plugin binding therefore
+returns `HostUnsupported` before it opens a session or calls the filesystem. A
+later Node adapter must prove handle-relative traversal, link and alias
+handling, limits, mutation races, process identity, and publication guarantees
+before this report can change.
+
+## Disabled contained-tree transport
+
+`ContainedTreeHelperTransport` starts only the executable exported by
+`@gamecarry/native-tree-helper`. Its public constructor has no executable,
+argument, environment, working-directory, root, or path parameter. The small
+JavaScript host resolves its own packaged binary and starts it with an empty
+environment, private pipes, and no shell.
+
+The host returns only `write`, `closeInput`, and `terminate`. It does not return
+the child process, PID, executable path, stderr text, or another native handle.
+Haxe validates complete protocol frames before a write and incrementally decodes
+standard output. A malformed or partial frame permanently closes the transport.
+
+Current tests prove three states:
+
+1. The fixed helper sends one exact `Hello(0)` frame and exits after input
+   closes.
+2. A malformed local frame never reaches the helper.
+3. Protocol input and client termination produce closed failure states, not
+   evidence.
+
+`ContainedTreeReadSession` now supplies the Haxe session semantics above this
+transport. It owns the root handshake, one active effect, evidence validation,
+closed outcome mapping, cancellation, and terminal settlement. Its focused tests
+use a powerless fake transport, so they can exercise every legal helper result
+without opening a native path.
+
+No product factory constructs this session yet. The packaged helper still has no
+root and rejects every operation. Therefore, this work does not change a
+platform support report or give a plugin access to the filesystem.
+
+Haxe `private` controls Haxe source access, but it is not a JavaScript security
+boundary after generation. Downloaded plugins cannot execute JavaScript. The
+trusted Node host is part of the trusted computing base. Before a real root is
+added, the product factory must require a runtime-enforced one-shot grant that
+ordinary JavaScript cannot create or reuse.
+
 ## Why there is one raw bigint expression
 
 The pinned hxnodejs facade does not expose Node's bigint `statfs` overload. This

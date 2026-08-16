@@ -99,13 +99,15 @@ typedef TrpcProcedureDef<I, O> = {
   final input:RpcSchema<I>;
   final output:RpcSchema<O>;
   final access:RpcAccess;
-  final businessErrors:Array<RpcErrorCode>;
+  final businessErrorSet:RpcBusinessErrorSet;
 }
 ```
 
 The descriptor contains only facts shared by the generated server adapter and
-the Haxe client. Handlers are supplied separately, so client code never carries
-server authority.
+the Haxe client. A closed error-set value names the admitted codes. It avoids a
+mutable JavaScript allowlist array.
+
+Handlers are supplied separately. Client code never carries server authority.
 
 The first proof constructs the two descriptors and the nested tRPC router
 explicitly. It does not introduce reflection or a macro that crawls an interface
@@ -172,11 +174,23 @@ stringify and parse an already-decoded request a second time.
 
 ### Server handlers
 
-Handlers receive typed input and an authenticated context and return
-`Promise<Outcome<Output, RpcApplicationError>>`. Expected application failures
-are versioned, bounded, and safe to expose. Unexpected exceptions, native
-stacks, provider responses, paths, credentials, and arbitrary error messages
-never become public application errors.
+Handlers receive typed input and a context that matches the procedure's access
+declaration. The three access forms are public, authenticated, and one exact
+required `GameCarryPermission`. The current archive procedures require
+`ReadArchiveCatalog` and `DeleteArchive`. Middleware checks the pure
+`PermissionPolicy` before handler entry and gives a permission-authorized
+handler the verified principal plus the exact admitted permission.
+
+Operation permission does not prove resource ownership. The handler must still
+check the decoded account or archive relationship before a provider effect.
+Public handlers receive no synthetic principal, and authenticated handlers
+cannot receive anonymous context.
+
+Handlers return `Promise<Outcome<Output, RpcApplicationError>>`. Expected
+application failures are versioned, bounded, and safe to expose. Unexpected
+exceptions, permission-policy failures, native stacks, provider responses,
+paths, credentials, and arbitrary error messages never become public application
+errors.
 
 The adapter verifies that a handler's application error code is declared by the
 procedure. Undeclared codes and unexpected failures become a generic internal
@@ -230,6 +244,17 @@ Hono passes `c.req.raw` to tRPC's official Fetch adapter. Hono owns:
 Hono does not duplicate procedure schemas, archive policy, tRPC request parsing,
 or object-level authorization. Haxe handlers decide whether an authenticated
 account may act on a particular archive.
+
+The implemented host also treats separately generated Haxe packages as a real
+type boundary. Better Auth returns an inert snapshot of verified session facts.
+The RPC package validates the exact snapshot shape and creates its own local
+nominal principal. It does not join two generated class identities with an
+unchecked TypeScript cast.
+
+The host rejects batching, multipart and octet-stream bodies, ambiguous or
+dishonest lengths, and bodies over the configured limit before a procedure runs.
+Reports contain only closed safe facts. Authenticated responses are private and
+not cacheable.
 
 ## Compatibility claim
 

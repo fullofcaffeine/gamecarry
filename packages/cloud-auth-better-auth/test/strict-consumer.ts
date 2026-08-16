@@ -35,6 +35,7 @@ const forgedResult: GameCarryAuthenticationResult = structuralForgery;
 
 void runtime;
 void result;
+void result.authenticationSnapshot();
 void mode;
 void options;
 void invalidMode;

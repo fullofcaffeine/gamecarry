@@ -1,0 +1,37 @@
+{
+  "name": "@gamecarry/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src-gen/index.tsx",
+  "scripts": {
+    "android": "pnpm build:haxe && expo run:android",
+    "build": "pnpm build:haxe && pnpm build:ios && pnpm build:android",
+    "build:android": "expo export --platform android --output-dir dist/android --clear --no-bytecode",
+    "build:haxe": "haxe build.hxml",
+    "build:ios": "expo export --platform ios --output-dir dist/ios --clear --no-bytecode",
+    "ios": "pnpm build:haxe && expo run:ios",
+    "native:generate": "expo prebuild --clean --no-install",
+    "start": "pnpm build:haxe && expo start --dev-client",
+    "test": "haxe test/runtime.hxml && node runtime-gen/mobile-handoff-workflow.js && node test/mobile-bootstrap.test.mjs",
+    "typecheck": "pnpm build:haxe && tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "catalog:expo-runtime",
+    "expo-build-properties": "catalog:expo-runtime",
+    "expo-dev-client": "catalog:expo-runtime",
+    "expo-document-picker": "catalog:expo-runtime",
+    "expo-file-system": "catalog:expo-runtime",
+    "expo-sharing": "catalog:expo-runtime",
+    "expo-system-ui": "catalog:expo-runtime",
+    "react": "catalog:expo-runtime",
+    "react-dom": "catalog:expo-runtime",
+    "react-native": "catalog:expo-runtime"
+  },
+  "devDependencies": {
+    "@babel/plugin-transform-typescript": "catalog:expo-runtime",
+    "@gamecarry/expo-hx": "workspace:*",
+    "@gamecarry/react-native-hx": "workspace:*",
+    "@types/react": "catalog:expo-runtime",
+    "typescript": "catalog:expo-runtime"
+  }
+}

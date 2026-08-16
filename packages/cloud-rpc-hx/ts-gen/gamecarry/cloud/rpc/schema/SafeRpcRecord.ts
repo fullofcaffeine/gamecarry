@@ -48,6 +48,29 @@ export class SafeRpcRecord {
 	}
 
 	/**
+	 * Returns true only when the record has this complete set of own keys.
+	 */
+	static hasExactKeys(this1: Readonly<Record<string, unknown>>, expected: string[]): boolean {
+		try {
+			const actual: string[] = Object.keys(this1);
+			if (actual.length != expected.length) {
+				return false;
+			};
+			let _g_1: number = 0;
+			while (_g_1 < expected.length) {
+				const name: string = expected[_g_1]!;
+				++_g_1;
+				if (actual.indexOf(name) == -1) {
+					return false;
+				};
+			};
+			return true;
+		}catch (_g_2) {
+			return false;
+		};
+	}
+
+	/**
 	 * Reads one own data property from an already admitted container.
 	 *
 	 * Arrays use this same descriptor boundary so their length and elements are
@@ -65,7 +88,7 @@ export class SafeRpcRecord {
 				return RpcPropertyRead.Unsafe;
 			};
 			return RpcPropertyRead.Present(Object.prototype.hasOwnProperty.call(record, "value") ? record["value"] : undefined);
-		}catch (_g_1) {
+		}catch (_g_3) {
 			return RpcPropertyRead.Unsafe;
 		};
 	}

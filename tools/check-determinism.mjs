@@ -1,20 +1,40 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  runCheckedCommand,
+  withDirectoryLock,
+} from './determinism-support.mjs';
+
 const root = fileURLToPath(new URL('../', import.meta.url));
+const lockDirectory = path.join(root, '.gamecarry', 'determinism.lock');
+const privateBuildCaches = [
+  'packages/native-tree-helper/.cargo-home',
+  'packages/native-tree-helper/.cargo-target',
+];
 const outputs = [
   'packages/contracts-hx/src-gen',
   'packages/contracts-hx/dist',
+  'packages/engine-hx/src-gen',
+  'packages/engine-hx/classic-gen',
+  'packages/engine-hx/dist',
+  'packages/native-tree-helper/dist',
   'packages/cloud-core-hx/src-gen',
   'packages/cloud-core-hx/dist',
+  'packages/storage-dropbox-hx/src-gen',
+  'packages/storage-dropbox-hx/dist',
+  'packages/electron-hx/src-gen',
+  'packages/react-native-hx/src-gen',
+  'packages/expo-hx/src-gen',
   'packages/cloud-auth-hx/src-gen',
   'packages/cloud-auth-hx/dist',
   'packages/cloud-auth-better-auth/src-gen',
   'packages/cloud-auth-better-auth/dist',
+  'packages/cloud-service-hx/src-gen',
+  'packages/cloud-service-hx/dist',
   'packages/cloud-rpc-hx/ts-gen',
   'packages/cloud-rpc-hx/classic-gen',
   'packages/cloud-rpc-hx/schema-test-gen',
@@ -28,6 +48,10 @@ const outputs = [
   'apps/gamecarry-ops/dist',
   'apps/web-react-proof/src-gen',
   'apps/web-react-proof/dist',
+  'apps/desktop/src-gen',
+  'apps/desktop/dist-electron',
+  'apps/mobile/src-gen',
+  'apps/mobile/dist',
   'apps/web-landing/src-gen',
   'apps/web-landing/dist-server',
   'apps/web-landing/.site',
@@ -37,22 +61,16 @@ const outputs = [
 
 function runPnpm(script) {
   const cli = process.env.npm_execpath;
-  const result = cli
-    ? spawnSync(process.execPath, [cli, script], {
-        cwd: root,
-        encoding: 'utf8',
-      })
-    : spawnSync('pnpm', [script], { cwd: root, encoding: 'utf8' });
-
-  if (result.status !== 0) {
-    process.stderr.write(result.stdout ?? '');
-    process.stderr.write(result.stderr ?? '');
-    process.exit(result.status ?? 1);
-  }
+  runCheckedCommand({
+    command: cli === undefined ? 'pnpm' : process.execPath,
+    args: cli === undefined ? [script] : [cli, script],
+    cwd: root,
+    label: `pnpm ${script}`,
+  });
 }
 
 async function cleanOutputs() {
-  for (const relative of outputs) {
+  for (const relative of [...privateBuildCaches, ...outputs]) {
     await rm(path.join(root, relative), { force: true, recursive: true });
   }
 }
@@ -97,18 +115,28 @@ async function generate() {
   return manifest();
 }
 
-const first = await generate();
-const second = await generate();
+try {
+  await withDirectoryLock(lockDirectory, async () => {
+    const first = await generate();
+    const second = await generate();
 
-assert(first.length > 0, 'Clean generation produced no files.');
-assert.deepEqual(
-  second,
-  first,
-  'Generated output changed between clean builds.',
-);
+    assert(first.length > 0, 'Clean generation produced no files.');
+    assert.deepEqual(
+      second,
+      first,
+      'Generated output changed between clean builds.',
+    );
 
-const digest = createHash('sha256').update(JSON.stringify(first)).digest('hex');
+    const digest = createHash('sha256')
+      .update(JSON.stringify(first))
+      .digest('hex');
 
-process.stdout.write(
-  `Verified ${first.length} deterministic generated files (${digest}).\n`,
-);
+    process.stdout.write(
+      `Verified ${first.length} deterministic generated files (${digest}).\n`,
+    );
+  });
+} catch (problem) {
+  const message = problem instanceof Error ? problem.message : String(problem);
+  process.stderr.write(`${message}\n`);
+  process.exitCode = 1;
+}

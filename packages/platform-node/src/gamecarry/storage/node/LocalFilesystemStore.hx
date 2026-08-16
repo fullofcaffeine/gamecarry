@@ -161,6 +161,7 @@ class LocalFilesystemStore implements StorageProvider {
       canList: true,
       canStat: true,
       canDeletePartial: true,
+      canDeleteFinal: true,
       streamsBytes: true,
       partialsDiscoverable: true,
       finalizeAtomicity: AtomicCreateIfAbsent
@@ -284,6 +285,26 @@ class LocalFilesystemStore implements StorageProvider {
     }));
   }
 
+  public function deleteFinal(object:StorageObjectRef):StoragePromise<StorageAck> {
+    final validation = validateReference(object, DeleteFinal);
+    if (validation != null)
+      return StorageResults.failure(validation);
+    if (object.state != Final)
+      return StorageResults.failure(error(InvalidReference, DeleteFinal, Never,
+        "Only final objects can be deleted.", object.objectId));
+    return new Promise((resolve, _reject) -> ExactNodeFs.lstat(pathForName(object.objectId), {bigint: true}, (statError, stats) -> {
+      if (statError != null)
+        resolve(Failure(NodeStorageErrors.fromNode(statError, DeleteFinal, providerId, object.objectId)));
+      else if (!stats.isFile())
+        resolve(Failure(error(InvalidReference, DeleteFinal, Never,
+          "Only regular final objects can be deleted.", object.objectId)));
+      else
+        ExactNodeFs.unlink(pathForName(object.objectId), unlinkError -> resolve(unlinkError == null
+          ? Success(Done)
+          : Failure(NodeStorageErrors.fromNode(unlinkError, DeleteFinal, providerId, object.objectId))));
+    }));
+  }
+
   public function atomicFinalize(partial:StorageObjectRef):StoragePromise<StorageFinalizeResult> {
     final validation = validatePartial(partial, AtomicFinalize);
     if (validation != null)
@@ -342,7 +363,7 @@ class LocalFilesystemStore implements StorageProvider {
     resolve:StorageResult<Array<StorageObjectStat>>->Void
   ):Void {
     if (index >= names.length) {
-      result.sort((left, right) -> Reflect.compare(left.object.objectId, right.object.objectId));
+      result.sort((left, right) -> left.object.objectId < right.object.objectId ? -1 : left.object.objectId > right.object.objectId ? 1 : 0);
       resolve(Success(result));
       return;
     }

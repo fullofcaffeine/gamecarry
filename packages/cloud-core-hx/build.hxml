@@ -4,6 +4,7 @@
 -lib tink_core
 -cp src
 -cp test
+-cp test-support
 --main gamecarry.storage.test.Main
 
 # The provider-neutral port is authored in Haxe and checked again as strict

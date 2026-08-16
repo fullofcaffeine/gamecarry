@@ -178,6 +178,20 @@ behavior.
 - Downloaded bytes are untrusted until GameCarry verification succeeds.
 - Encryption is not improvised. Any encrypted-bundle design requires a separate
   cryptographic ADR, reviewed construction, test vectors and recovery story.
+- GameCarry Cloud is optional. Account, billing, or first-party-cloud status
+  cannot authorize or disable local, removable, or third-party storage work.
+- Cloud metadata procedures never carry archive bytes. Upload and download use
+  short-lived capabilities scoped to one account, object, method, size, and
+  expiry.
+- Authentication, operation permission, and archive ownership are separate
+  checks. An archive ID, object key, provider URL, or role name is not
+  authority.
+- An uploaded object is not published until the service independently observes
+  the expected size and digest and records the metadata publication state.
+- Deletion binds the account, archive, expected digest, idempotency key, and
+  durable observed outcome. Unknown provider state never becomes `deleted`.
+- A browser download is not a restore. Only a trusted app can verify the bundle
+  and produce a local restore plan and receipt.
 
 ## Truthful operation states
 

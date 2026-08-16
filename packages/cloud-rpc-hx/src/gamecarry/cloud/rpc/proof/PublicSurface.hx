@@ -4,6 +4,7 @@ import gamecarry.cloud.rpc.proof.TrpcTypes.ProofAppRouter;
 import gamecarry.cloud.rpc.proof.TrpcTypes.RpcContext;
 import gamecarry.cloud.rpc.trpc.TrpcClient.TrpcClientBindings;
 import gamecarry.cloud.rpc.trpc.TrpcClient.TrpcClientError;
+import gamecarry.cloud.rpc.trpc.TrpcClient.TrpcClientPromise;
 import gamecarry.cloud.rpc.trpc.TrpcClient.TrpcLink;
 import gamecarry.cloud.rpc.trpc.TrpcClient.TrpcUntypedClient;
 import gamecarry.cloud.rpc.trpc.TrpcFetch.TrpcFetchBindings;
@@ -24,14 +25,14 @@ function createProofClient(url:String):TrpcUntypedClient<ProofAppRouter> {
 @:expose("queryProofClient")
 @:genes.moduleFunction("queryProofClient")
 function queryProofClient(client:TrpcUntypedClient<ProofAppRouter>,
-    input:Unknown, signal:TrpcAbortSignal):Promise<Unknown> {
+    input:Unknown, signal:TrpcAbortSignal):TrpcClientPromise<Unknown> {
   return client.query("archive.catalog", input, {signal: signal});
 }
 
 @:expose("mutateProofClient")
 @:genes.moduleFunction("mutateProofClient")
 function mutateProofClient(client:TrpcUntypedClient<ProofAppRouter>,
-    input:Unknown, signal:TrpcAbortSignal):Promise<Unknown> {
+    input:Unknown, signal:TrpcAbortSignal):TrpcClientPromise<Unknown> {
   return client.mutation("archive.delete", input, {signal: signal});
 }
 

@@ -22,6 +22,11 @@ export declare class UnknownNarrow {
 	static bool(value: unknown): boolean | null
 
 	/**
+	 * Converts finite JavaScript numbers only.
+	 */
+	static finiteNumber(value: unknown): number | null
+
+	/**
 	 * Converts signed 32-bit integer values, the range Haxe `Int` code can rely
 	 * on portably.
 	 */

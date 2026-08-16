@@ -26,6 +26,29 @@ class SafeRpcRecord {
 	}
 
 	/**
+	 * Returns true only when the record has this complete set of own keys.
+	 */
+	static hasExactKeys(this1, expected) {
+		try {
+			const actual = Object.keys(this1);
+			if (actual.length != expected.length) {
+				return false;
+			};
+			let _g = 0;
+			while (_g < expected.length) {
+				const name = expected[_g];
+				++_g;
+				if (actual.indexOf(name) == -1) {
+					return false;
+				};
+			};
+			return true;
+		}catch (_g) {
+			return false;
+		};
+	}
+
+	/**
 	 * Reads one own data property from an already admitted container.
 	 *
 	 * Arrays use this same descriptor boundary so their length and elements are

@@ -28,7 +28,10 @@ setup preserves the exact same binding. In-project state is limited to
 temporary roots. Every existing path component must resolve to an ordinary
 directory, and the binding file must be an ordinary singly linked file. This
 prevents a symbolic-link ancestor from redirecting setup outside the admitted
-state boundary.
+state boundary. Cafops compares physical paths before it accepts the state root.
+Therefore, two names for one directory, such as macOS `/tmp` and `/private/tmp`,
+cannot hide an overlap with the GameCarry source tree. The state root also
+cannot contain the source tree.
 
 `dev inspect`, `dev plan`, and `dev verify` do not mutate local state after that
 binding exists:
@@ -144,11 +147,11 @@ pnpm --filter @gamecarry/gamecarry-ops test
 
 The command test uses a disposable state directory. It proves missing-binding
 failure is effect-free, successful setup is idempotent, setup cannot escape
-through a linked ancestor, read-only commands do not execute malicious
-`PATH`-selected tools or mutate state, generated TypeScript contains no `any`,
-reports do not leak native paths, and the unimplemented apply boundary stays
-closed. A setup failure is reported as possibly partial rather than falsely
-claiming no effect.
+through a linked ancestor or path alias, source and state roots cannot contain
+each other, read-only commands do not execute malicious `PATH`-selected tools or
+mutate state, generated TypeScript contains no `any`, reports do not leak native
+paths, and the unimplemented apply boundary stays closed. A setup failure is
+reported as possibly partial rather than falsely claiming no effect.
 
 The same test compiles the action store from Haxe to strict TypeScript. It
 proves exclusive claims, exact retries, interruption handling, event order,

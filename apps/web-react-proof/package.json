@@ -6,7 +6,9 @@
   "scripts": {
     "build:haxe": "haxe build.hxml",
     "build": "pnpm build:haxe && tsc -p tsconfig.json --noEmit && vite build",
-    "test": "pnpm build && pnpm test:output && playwright test",
+    "dev": "node tools/dev.mjs",
+    "test": "pnpm build && pnpm test:tooling && pnpm test:output && playwright test",
+    "test:tooling": "node --test test/development-contract.test.mjs test/typescript-admission.test.mjs test/vite-generation.test.mjs && node --test test/development-session.test.mjs",
     "test:output": "node test/check-generated-output.mjs"
   },
   "dependencies": {
@@ -16,9 +18,11 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@genes-ts/tooling": "file:../../vendor/genes-ts-tooling/genes-ts-tooling-0.1.0-19c9fb7197b38b5035ef286786dec71f74fabb2c.tgz",
     "@playwright/test": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

@@ -1,0 +1,1 @@
+{"sourceRoot":"","names":[],"mappings":"QAMA;aCDA;;;;;;;;;ACMM,uBAAgB;CAIwC,gBAJxC,uBDNtB;;;CCOE,YADoB;CAEpB,iBDRF;CCU8D;CAAA,mBAJxC,uBDNtB,oBCU8D,CAC1D;EAAA,UAAU,GACV;EAAA,eAAe","version":3,"file":"Principal.ts","sources":["haxe://classpath/genes/Register.hx","haxe://classpath/gamecarry/auth/SessionFacts.hx","haxe://classpath/gamecarry/auth/Principal.hx"]}

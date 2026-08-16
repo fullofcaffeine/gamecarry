@@ -1,0 +1,11 @@
+-lib genes-ts
+-cp src
+-cp test
+--main reactnativehx.test.BuildMain
+
+# This package proves a narrow React Native surface without GameCarry policy.
+-js src-gen/index.tsx
+-D genes.ts
+-D genes.ts.jsx_import_source=react
+-D genes.ts.no_extension
+-dce full

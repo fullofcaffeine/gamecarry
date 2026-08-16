@@ -19,6 +19,16 @@ test('renders the desktop archive workspace and records a verification pass', as
   await expect(page.getByText('Sent to Pixel 9').first()).toBeVisible();
   await expect(page.getByText('Awaiting confirmation').first()).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
+  const destinations = page.getByRole('list', {
+    name: 'Archive storage destinations',
+  });
+  await expect(destinations).toBeVisible();
+  await expect(destinations.getByText('Local or external drive')).toBeVisible();
+  await expect(
+    destinations.getByText('No GameCarry account required'),
+  ).toBeVisible();
+  await expect(destinations.getByText('Not connected')).toHaveCount(2);
+  await expect(destinations.getByText('Optional paid service')).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Pass 1 recorded locally');
 
   await page.keyboard.press('Tab');
@@ -78,6 +88,12 @@ test('uses the explicit mobile composition without horizontal overflow', async (
     'aria-current',
     'page',
   );
+  const storageLink = page.getByRole('link', { name: 'Storage' });
+  await expect(storageLink).toHaveAttribute('href', '#destinations');
+  await storageLink.click();
+  await expect(
+    page.getByRole('heading', { name: 'Choose where archives live' }),
+  ).toBeVisible();
 
   const layout = await page.evaluate(() => ({
     scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,

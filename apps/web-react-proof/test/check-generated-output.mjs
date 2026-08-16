@@ -27,6 +27,10 @@ const componentPath = path.join(
   'WorldArchive.tsx',
 );
 const generated = await readFile(componentPath, 'utf8');
+const generatedDestinations = await readFile(
+  path.join(root, 'gamecarry', 'reactproof', 'StorageDestinations.tsx'),
+  'utf8',
+);
 const entry = await readFile(
   path.join(root, 'gamecarry', 'reactproof', 'Main.tsx'),
   'utf8',
@@ -156,6 +160,31 @@ assert.match(
 );
 assert.match(
   generated,
+  /<section className="destinations-section" id="destinations" aria-labelledby="destinations-title">/,
+  'Expected the typed archive-destination section in generated TSX.',
+);
+assert.match(
+  generated,
+  /<ul className="destination-ledger" aria-label="Archive storage destinations">/,
+  'Expected one named destination list for assistive technology.',
+);
+assert.match(
+  generatedDestinations,
+  /state: "is-disconnected" \| "is-planned" \| "is-supported"/,
+  'Expected the destination state to remain a closed TypeScript union.',
+);
+assert.match(
+  generatedDestinations,
+  /export function defaultStorageDestinations\(\): StorageDestinationsView/,
+  'Expected the Haxe factory to become a direct module function.',
+);
+assert.doesNotMatch(
+  generatedDestinations,
+  /StorageDestinations_Fields_|Register\.setHxClass/,
+  'The display-fact factory must not require a synthetic holder class.',
+);
+assert.match(
+  generated,
   /<strong id="verification-status" role="status">/,
   'Expected one authoritative live verification status in generated TSX.',
 );
@@ -171,7 +200,7 @@ assert.match(
 );
 assert.match(
   entry,
-  /<WorldArchive bundleName="Minecraft Bedrock" worldCount=\{3\} syncNote=\{null\} \/>/,
+  /<WorldArchive bundleName="Minecraft Bedrock" worldCount=\{3\} syncNote=\{null\} destinations=\{destinations\} \/>/,
   'Expected the caller to render the exact named component while omitting the optional eyebrow prop.',
 );
 assert.doesNotMatch(
@@ -180,7 +209,7 @@ assert.doesNotMatch(
   'The call site must not recreate the old component alias or static-field API.',
 );
 assert.doesNotMatch(
-  generated,
+  generated + generatedDestinations,
   /\bany\b|React\.createElement/,
   'The proof must not weaken types or fall back to createElement wrappers.',
 );

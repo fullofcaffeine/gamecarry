@@ -38,6 +38,7 @@ class DevboxNativeInspector {
 			fact("pnpm", null, null),
 			fact("lix", null, null),
 			fact("haxe", null, null),
+			fact("rust", null, null),
 			fact("git", null, null),
 			fact("beads", null, null)
 		];

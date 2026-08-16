@@ -22,5 +22,7 @@ interface StorageProvider {
   function list(options:StorageListOptions):StoragePromise<Array<StorageObjectStat>>;
   function stat(object:StorageObjectRef):StoragePromise<StorageObjectStat>;
   function deletePartial(partial:StorageObjectRef):StoragePromise<StorageAck>;
+  /** Deletes one exact final object. It never accepts a partial reference. */
+  function deleteFinal(object:StorageObjectRef):StoragePromise<StorageAck>;
   function atomicFinalize(partial:StorageObjectRef):StoragePromise<StorageFinalizeResult>;
 }

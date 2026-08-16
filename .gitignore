@@ -15,12 +15,18 @@ node_modules/
 
 dist/
 dist-server/
+dist-electron/
+.cargo-target/
+.cargo-home/
+/packages/native-tree-helper/target/
+/packages/native-tree-helper/generated/
 .site/
 coverage/
 playwright-report/
 src-gen/
 schema-test-gen/
 schema-test-classic-gen/
+contract-test-gen/
 test-results/
 *.tsbuildinfo
 
@@ -31,3 +37,10 @@ test-results/
 .idea/
 .vscode/
 .audit/
+.gamecarry/
+.genes/
+
+# Expo Continuous Native Generation output. The app config owns these trees.
+/apps/mobile/.expo/
+/apps/mobile/android/
+/apps/mobile/ios/

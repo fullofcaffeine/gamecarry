@@ -22,6 +22,10 @@ async function compile(main, name) {
       '-cp',
       sourceRoot,
       '-cp',
+      path.join(packageRoot, '../contracts-hx/src'),
+      '-cp',
+      path.join(packageRoot, '../cloud-auth-hx/src'),
+      '-cp',
       negativeRoot,
       '--main',
       main,
@@ -44,10 +48,19 @@ try {
   await compile('negative.WrongOutput', 'wrong-output');
   await compile('negative.WrongMiddlewareContext', 'wrong-middleware-context');
   await compile('negative.UncheckedClientResult', 'unchecked-client-result');
+  await compile('negative.WrongGameCarryHandler', 'wrong-gamecarry-handler');
+  await compile('negative.WrongAccessContext', 'wrong-access-context');
+  await compile('negative.PublicContextPrincipal', 'public-context-principal');
+  await compile('negative.WrongAccessPermission', 'wrong-access-permission');
+  await compile('negative.WrongTypedClientInput', 'wrong-typed-client-input');
+  await compile(
+    'negative.UncheckedTypedClientOutcome',
+    'unchecked-typed-client-outcome',
+  );
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
 }
 
 console.log(
-  'Haxe rejects wrong output, auth context, and unchecked client data',
+  'Haxe rejects wrong product output, access, permissions, client input, and unchecked outcomes',
 );

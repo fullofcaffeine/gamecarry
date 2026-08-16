@@ -18,6 +18,11 @@ export declare class SafeRpcRecord {
 	static read($this: Readonly<Record<string, unknown>>, name: string): RpcPropertyRead
 
 	/**
+	 * Returns true only when the record has this complete set of own keys.
+	 */
+	static hasExactKeys($this: Readonly<Record<string, unknown>>, expected: string[]): boolean
+
+	/**
 	 * Reads one own data property from an already admitted container.
 	 *
 	 * Arrays use this same descriptor boundary so their length and elements are

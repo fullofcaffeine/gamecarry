@@ -22,21 +22,32 @@ const client = createTRPCClient<AppRouter>({
 });
 
 async function compileOnly(): Promise<void> {
-  const catalog = await client.archive.catalog.query('verified');
-  const deletion = await client.archive.delete.mutate(7);
+  const catalog = await client.archive.catalog.query({
+    cursor: null,
+    limit: 25,
+  });
+  const deletion = await client.archive.delete.mutate({
+    archiveId: 'archive-1',
+    expectedManifestDigest: `sha256:${'a'.repeat(64)}`,
+    idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+  });
 
-  const catalogValue: string = catalog;
-  const deletionAccepted: boolean = deletion;
+  const catalogValue: CatalogInput['cursor'] = catalog.nextCursor;
+  const deletionAccepted: boolean = deletion.deleted;
   void catalogValue;
   void deletionAccepted;
 
   // @ts-expect-error catalog is a query, not a mutation.
-  await client.archive.catalog.mutate('verified');
+  await client.archive.catalog.mutate({ cursor: null, limit: 25 });
 
   // @ts-expect-error delete is a mutation, not a query.
-  await client.archive.delete.query(7);
+  await client.archive.delete.query({
+    archiveId: 'archive-1',
+    expectedManifestDigest: `sha256:${'a'.repeat(64)}`,
+    idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+  });
 
-  // @ts-expect-error catalog accepts a string input.
+  // @ts-expect-error catalog accepts the exact CatalogInput record.
   await client.archive.catalog.query({ value: 'verified' });
 
   // @ts-expect-error the router has no archive.rename procedure.

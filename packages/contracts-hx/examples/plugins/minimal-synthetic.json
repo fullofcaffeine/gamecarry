@@ -17,7 +17,7 @@
     "process.detect",
     "filesystem.enumerate",
     "filesystem.read",
-    "filesystem.write_granted"
+    "filesystem.write"
   ],
   "installations": [
     {

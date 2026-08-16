@@ -1,0 +1,40 @@
+{
+  "name": "@gamecarry/storage-dropbox-hx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dropbox-types": {
+      "types": "./dist/gamecarry/storage/dropbox/DropboxTypes.d.ts",
+      "default": "./dist/gamecarry/storage/dropbox/DropboxTypes.js"
+    },
+    "./chunk": {
+      "types": "./dist/tink/Chunk.d.ts",
+      "default": "./dist/tink/Chunk.js"
+    },
+    "./host-bridge": {
+      "types": "./dist/gamecarry/storage/dropbox/DropboxHostBridge.d.ts",
+      "default": "./dist/gamecarry/storage/dropbox/DropboxHostBridge.js"
+    },
+    "./host": {
+      "types": "./dist/host/src-ts/dropbox-sdk-host.d.ts",
+      "default": "./dist/host/src-ts/dropbox-sdk-host.js"
+    },
+    "./transport": {
+      "types": "./dist/gamecarry/storage/dropbox/DropboxTransport.d.ts",
+      "default": "./dist/gamecarry/storage/dropbox/DropboxTransport.js"
+    },
+    "./test-bridge": {
+      "types": "./dist/gamecarry/storage/dropbox/test/DropboxSdkHostConformance.d.ts",
+      "default": "./dist/gamecarry/storage/dropbox/test/DropboxSdkHostConformance.js"
+    }
+  },
+  "scripts": {
+    "build": "haxe build.hxml && tsc -p tsconfig.json && tsc -p tsconfig.host.json",
+    "test": "pnpm run build && node test/check-generated-output.mjs && node dist/index.js && node --test dist/host/test/dropbox-sdk-host.test.js",
+    "test:sandbox": "pnpm run build && node dist/host/sandbox/dropbox-sandbox.js"
+  },
+  "dependencies": {
+    "dropbox": "10.44.0"
+  }
+}

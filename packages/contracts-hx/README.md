@@ -7,7 +7,7 @@ types. Those details belong in adapters around these contracts.
 
 ## What is versioned
 
-The package defines eight top-level JSON contracts:
+The package defines eight historical version-1 JSON contracts:
 
 - `Artifact`
 - `Installation`
@@ -42,6 +42,12 @@ host operations. Its operational objects reject unknown keys, while
 non-operational forward data has one explicit home: the namespaced `extensions`
 object. This prevents a misspelling such as `incldue` from silently disabling an
 include rule. See [the plugin manifest guide](../../docs/PLUGIN_MANIFEST.md).
+
+Operational backup and restore use separate exact version-2 authority plans.
+These plans name logical requirements and exact effects. They do not contain a
+native path or a live permission. Their decoder rejects later minor versions and
+all unknown fields. See
+[the authority-plan guide](../../docs/PLUGIN_AUTHORITY_PLANS.md).
 
 ## Cloud metadata contracts
 
@@ -111,7 +117,7 @@ Values such as `9007199254740993`, `-1`, `01`, or `1.5` supplied as JSON numbers
 or non-canonical strings are rejected. Domain code may convert validated text to
 `Int64` or another exact internal representation later.
 
-## Plugin manifests are an executable security contract
+## Plugin manifests are a declarative security contract
 
 `ContractCodec.pluginManifest` delegates to the dedicated `PluginManifestCodec`.
 In addition to version and shape, it validates the closed capability vocabulary,
@@ -127,14 +133,18 @@ The public generated TypeScript uses literal unions and exposes extension data
 as `Readonly<Record<string, unknown>>`, not `any`. A consumer must validate an
 extension payload before using it.
 
-## What the other codecs do not claim
+## What the codecs do not claim
 
-The other codecs validate version and structural shape. They do not yet claim
-that a digest is cryptographically correct, an operation is authorized, or a
-timestamp is chronologically sensible. The plugin codec now validates manifest
-path syntax and declared capability relationships, but execution-time
-containment still belongs to the planner and capability adapters that possess
-real host-granted handles.
+The version-1 storage codecs validate version and structural shape. They do not
+authorize an operation. The plugin manifest codec validates path syntax, trusted
+catalog IDs, and declared capability relationships. The version-2 authority-plan
+codec also validates exact effect-to-requirement relationships and calculates a
+deterministic plan digest.
+
+None of these facts proves that an effect ran or that a native path stayed
+contained. Execution-time containment belongs to the trusted binder and host
+adapter. The current platform adapters must report `Unsupported` until they can
+provide the containment guarantee requested by the plan.
 
 ## Validation
 
@@ -150,6 +160,9 @@ The plugin suite also executes the accepted and malicious examples under
 `examples/plugins/` and checks exact diagnostic codes and JSON paths for
 traversal, absolute paths, root-wide globs, dangling roots, unknown fields,
 unknown capabilities, executable transforms, and invalid extension namespaces.
+The authority-plan suite checks strict TypeScript output, deterministic plan
+encoding, exact digests, scope relationships, trusted catalog IDs, and
+adversarial path aliases.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 

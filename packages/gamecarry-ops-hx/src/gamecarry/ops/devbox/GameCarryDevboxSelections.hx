@@ -23,6 +23,11 @@ class GameCarryDevboxSelections {
 	public static inline final LixCliVersion = "15.12.2";
 	public static inline final LixPackageVersion = "15.12.4";
 	public static inline final HaxeVersion = "4.3.7";
+	public static inline final RustVersion = "1.96.0";
+	public static inline final RustCompilerCommit = "ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96";
+	public static inline final CargoVersion = "1.96.0";
+	public static inline final CargoCommit = "30a34c6821b57de0aaec83a901aca39f88f6778c";
+	public static inline final RustIdentity = "rustc " + RustVersion + " (" + RustCompilerCommit + ") / cargo " + CargoVersion + " (" + CargoCommit + ")";
 	public static inline final BeadsIdentity = "bd version 1.1.0 (c3e600c94)";
 
 	public static function profileRef():CafId {
@@ -39,6 +44,7 @@ class GameCarryDevboxSelections {
 			id("caf:gamecarry:tool-family:pnpm-10-13-1"),
 			id("caf:gamecarry:tool-family:lix-package-15-12-4-cli-15-12-2"),
 			id("caf:gamecarry:tool-family:haxe-4-3-7"),
+			id("caf:gamecarry:tool-family:rust-1-96-0-ac68faa20"),
 			id("caf:gamecarry:tool-family:git"),
 			id("caf:gamecarry:tool-family:beads-1-1-0-c3e600c94")
 		];
@@ -73,8 +79,9 @@ class GameCarryDevboxSelections {
 				requirement("pnpm", families[1], Workspace, ExactVersion, PnpmVersion, input.pnpmLockDigest),
 				requirement("lix", families[2], Workspace, ExactIdentity, LixCliVersion, input.pnpmLockDigest),
 				requirement("haxe", families[3], Workspace, ExactVersion, HaxeVersion, input.toolchainDigest),
-				requirement("git", families[4], System, Present, null, null),
-				requirement("beads", families[5], Workspace, ExactIdentity, BeadsIdentity, input.beadsToolchainDigest)
+				requirement("rust", families[4], Workspace, ExactIdentity, RustIdentity, input.toolchainDigest),
+				requirement("git", families[5], System, Present, null, null),
+				requirement("beads", families[6], Workspace, ExactIdentity, BeadsIdentity, input.beadsToolchainDigest)
 			],
 			provenance: [sourceLockProvenance(provenanceDigest)]
 		});

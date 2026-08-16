@@ -2,7 +2,10 @@
 -lib tink_core
 -cp src
 -cp ../contracts-hx/src
+-cp ../cloud-auth-hx/src
+-cp ../cloud-service-hx/src
 --macro include('gamecarry.cloud.rpc')
+--macro include('gamecarry.auth.adapter.rpc')
 
 # PR0 emits a strict TypeScript library surface.
 -js ts-gen/index.ts
