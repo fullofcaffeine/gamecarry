@@ -22,6 +22,9 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
     contractModule,
     ipcMainModule,
     ipcEntryModule,
+    utilityProcessModule,
+    supervisorModule,
+    workerModule,
     preloadModule,
     bundledPreload,
   ] = await Promise.all([
@@ -45,6 +48,27 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
       'utf8',
     ),
     readFile(
+      path.join(
+        packageRoot,
+        'src-gen/main/gamecarry/desktop/ElectronDesktopUtilityProcess.ts',
+      ),
+      'utf8',
+    ),
+    readFile(
+      path.join(
+        packageRoot,
+        'src-gen/main/gamecarry/desktop/DesktopWorkerSupervisor.ts',
+      ),
+      'utf8',
+    ),
+    readFile(
+      path.join(
+        packageRoot,
+        'src-gen/worker/gamecarry/desktop/DesktopUtilityWorker.ts',
+      ),
+      'utf8',
+    ),
+    readFile(
       path.join(packageRoot, 'src-gen/gamecarry/desktop/BuildMain.ts'),
       'utf8',
     ),
@@ -56,10 +80,11 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
     /schemaVersion: "gamecarry\.desktop-shell-status@1"/,
   );
   assert.match(bridgeModule, /exposesPrivilegedCommands: boolean/);
-  assert.match(bridgeModule, /"exposesPrivilegedCommands": false/);
+  assert.match(bridgeModule, /"exposesPrivilegedCommands": true/);
+  assert.match(bridgeModule, /"authority": "bounded-worker-operations"/);
   assert.match(
     bridgeModule,
-    /inspectShell: \(arg0: DesktopInspectRequest\) => globalThis\.Promise<DesktopInspectResponse>/,
+    /verifyBundle: \(arg0: DesktopVerifyRequest\) => globalThis\.Promise<DesktopVerifyResponse>/,
   );
   assert.match(
     bridgeModule,
@@ -67,7 +92,7 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
   );
   assert.match(
     bridgeModule,
-    /onOperationEvent: \(arg0: \(\(arg0: DesktopOperationEvent\) => void\)\) => \(\(\) => void\)/,
+    /onOperationEvent: \(arg0: \(\(arg0: DesktopSharedOperationEvent\) => void\)\) => \(\(\) => void\)/,
   );
   assert.match(preloadModule, /import \{contextBridge\} from "electron"/);
   assert.match(
@@ -77,9 +102,13 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
 
   assert.match(
     ipcMainModule,
-    /ipcMain\.handle\("gamecarry\.desktop\.inspect@1"/,
+    /ipcMain\.handle\("gamecarry\.desktop\.verify@1"/,
   );
-  assert.match(ipcMainModule, /DesktopIpcCodec\.inspectRequest\(raw\)/);
+  assert.match(ipcMainModule, /DesktopIpcCodec\.verifyRequest\(raw\)/);
+  assert.match(utilityProcessModule, /utilityProcess\.fork\(modulePath\)/);
+  assert.match(supervisorModule, /DesktopWorkerCodec\.outbound\(raw\)/);
+  assert.match(workerModule, /BundleVerificationOperation\.run/);
+  assert.match(workerModule, /LocalFilesystemStore\.open/);
   assert.match(
     ipcEntryModule,
     /frame\.url == "gamecarry-app:\/\/shell\/index\.html"/,
@@ -91,9 +120,50 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
     contractModule,
     ipcMainModule,
     ipcEntryModule,
+    utilityProcessModule,
+    workerModule,
     preloadModule,
   ])
-    assert.doesNotMatch(output, /\b(?:Dynamic|Any|any|unsafeCast)\b/);
+    assert.doesNotMatch(output, /\b(?:Dynamic|Any|any)\b/);
+
+  // Haxe's standard Promise extern gives the unused rejection callback an
+  // `any` reason. The supervisor never reads it; all expected failures become
+  // typed DesktopWorkerRunResult values.
+  assert.equal(
+    supervisorModule.match(/_reject: \(\(reason: any\) => void\)/g)?.length,
+    1,
+  );
+  assert.doesNotMatch(
+    supervisorModule.replace(/_reject: \(\(reason: any\) => void\)/u, ''),
+    /\b(?:Dynamic|Any|any)\b/,
+  );
+
+  const reviewedNullableProjection =
+    contractModule.match(
+      /Register\.unsafeCast<DesktopSharedOperationEvent>/g,
+    ) ?? [];
+  assert.equal(reviewedNullableProjection.length, 1);
+  const reviewedNullableReceipt =
+    supervisorModule.match(
+      /Register\.unsafeCast<BundleVerificationReceipt \| null>/g,
+    ) ?? [];
+  assert.equal(reviewedNullableReceipt.length, 1);
+  assert.doesNotMatch(
+    supervisorModule.replace(
+      /Register\.unsafeCast<BundleVerificationReceipt \| null>/u,
+      '',
+    ),
+    /\bunsafeCast\b/,
+  );
+  for (const output of [
+    bridgeModule,
+    ipcMainModule,
+    ipcEntryModule,
+    utilityProcessModule,
+    workerModule,
+    preloadModule,
+  ])
+    assert.doesNotMatch(output, /\bunsafeCast\b/);
 
   assert.match(bundledPreload, /exposeInMainWorld\("gamecarryDesktop"/);
   assert.match(bundledPreload, /ipcRenderer\.invoke/);
@@ -104,6 +174,10 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
   assert.doesNotMatch(
     bridgeModule,
     /(?:send|invoke|channel|ipcRenderer|ipcMain):/,
+  );
+  assert.doesNotMatch(
+    bridgeModule,
+    /(?:sourceRoot|sourceObjectId|archiveBytes|utilityProcess|parentPort)/,
   );
 });
 

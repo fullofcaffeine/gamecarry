@@ -1,0 +1,18 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_chunk
+-lib tink_core
+-cp ../../packages/cloud-core-hx/src
+-cp ../../packages/cloud-core-hx/test-support
+-cp ../../packages/contracts-hx/src
+-cp ../../packages/engine-hx/src
+-cp ../../packages/platform-node/src
+-cp ../../packages/platform-node/test
+-cp test-hx
+--main gamecarry.desktop.test.PrepareDesktopWorkerFixture
+
+# Test support creates real writer-owned archives before Electron starts.
+-js worker-fixture-gen/index.ts
+-D genes.ts
+-D genes.ts.no_extension
+-dce full

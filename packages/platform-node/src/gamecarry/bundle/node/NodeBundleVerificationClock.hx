@@ -13,8 +13,7 @@ class NodeBundleVerificationClock implements BundleVerificationClock {
     return Success(canonicalTimestamp(new Date().toISOString()));
 
   /** Removes redundant millisecond zeroes from Node's UTC timestamp. */
-  @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
-  private static function canonicalTimestamp(iso:String):String {
+  public static function canonicalTimestamp(iso:String):String {
     final dot = iso.indexOf(".");
     if (dot < 0)
       return iso;

@@ -9,135 +9,178 @@ import { fileURLToPath } from 'node:url';
 import electronPath from 'electron';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
-const marker = 'GAMECARRY_ELECTRON_SMOKE ';
+const smokeMarker = 'GAMECARRY_ELECTRON_SMOKE ';
+const fixtureMarker = 'GAMECARRY_DESKTOP_FIXTURE ';
+const digestPattern = /^sha256:[0-9a-f]{64}$/u;
+
+function run(command, args, options) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, options);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    const timer = setTimeout(() => child.kill('SIGKILL'), 45_000);
+    child.once('error', reject);
+    child.once('exit', (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal, stdout, stderr });
+    });
+  });
+}
+
+async function prepareFixture(root) {
+  const result = await run(
+    process.execPath,
+    [path.join(packageRoot, 'dist-electron/prepare-worker-fixture.cjs'), root],
+    {
+      cwd: path.resolve(packageRoot, '../../packages/platform-node'),
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  assert.deepEqual(
+    { code: result.code, signal: result.signal },
+    { code: 0, signal: null },
+    result.stderr,
+  );
+  const line = result.stdout
+    .split(/\r?\n/u)
+    .find((candidate) => candidate.startsWith(fixtureMarker));
+  assert.notEqual(line, undefined, result.stderr);
+  return JSON.parse(line.slice(fixtureMarker.length));
+}
+
+async function runScenario(root, objectId, scenario) {
+  const userData = await mkdtemp(
+    path.join(os.tmpdir(), `gamecarry-electron-${scenario}-`),
+  );
+  try {
+    const result = await run(
+      electronPath,
+      [`--user-data-dir=${userData}`, packageRoot],
+      {
+        cwd: packageRoot,
+        env: {
+          ...process.env,
+          GAMECARRY_ELECTRON_SMOKE: '1',
+          GAMECARRY_ELECTRON_SMOKE_SCENARIO: scenario,
+          GAMECARRY_DESKTOP_SOURCE_ROOT: root,
+          GAMECARRY_DESKTOP_SOURCE_ID: 'smoke-source',
+          GAMECARRY_DESKTOP_SOURCE_OBJECT_ID: objectId,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    assert.deepEqual(
+      { code: result.code, signal: result.signal },
+      { code: 0, signal: null },
+      result.stderr,
+    );
+    const line = result.stdout
+      .split(/\r?\n/u)
+      .find((candidate) => candidate.startsWith(smokeMarker));
+    assert.notEqual(
+      line,
+      undefined,
+      `Missing smoke observation.\n${result.stderr}`,
+    );
+    return JSON.parse(line.slice(smokeMarker.length));
+  } finally {
+    await rm(userData, { force: true, recursive: true });
+  }
+}
+
+function assertCommon(observation, root, objectId) {
+  assert.equal(observation.renderer.heading, 'Minecraft Bedrock');
+  assert.equal(observation.renderer.processType, 'undefined');
+  assert.equal(observation.renderer.requireType, 'undefined');
+  assert.deepEqual(observation.renderer.bridgeKeys, [
+    'status',
+    'verifyBundle',
+    'cancelOperation',
+    'onOperationEvent',
+  ]);
+  assert.equal(observation.renderer.bridgeFrozen, true);
+  assert.deepEqual(observation.renderer.status, {
+    schemaVersion: 'gamecarry.desktop-shell-status@1',
+    runtime: 'electron',
+    authority: 'bounded-worker-operations',
+    exposesPrivilegedCommands: true,
+  });
+  assert.equal(observation.renderer.newWindowDenied, true);
+  assert.equal(observation.currentUrl, 'gamecarry-app://shell/index.html');
+  assert.equal(observation.windowCount, 1);
+  assert.equal(
+    observation.renderer.wrongVersionVerification.issue.code,
+    'version.major',
+  );
+  assert.equal(
+    observation.renderer.malformedVerification.issue.code,
+    'field.object',
+  );
+  assert.ok(observation.renderer.events.length >= 2);
+  for (const [index, envelope] of observation.renderer.events.entries()) {
+    assert.equal(envelope.requestId, `smoke-${observation.scenario}`);
+    assert.equal(envelope.event.sequence, index + 1);
+  }
+  assert.equal(observation.renderer.events[0].event.phase, 'started');
+  assert.equal(observation.renderer.events.at(-1).event.phase, 'terminal');
+  const publicText = JSON.stringify(observation);
+  assert.equal(publicText.includes(root), false);
+  assert.equal(publicText.includes(objectId), false);
+  assert.equal(publicText.includes('archiveBytes'), false);
+}
 
 test(
-  'launches the real hardened Electron shell',
-  { timeout: 30_000 },
+  'runs and cancels the real verifier in an Electron utility process',
+  { timeout: 100_000 },
   async () => {
-    const userData = await mkdtemp(
-      path.join(os.tmpdir(), 'gamecarry-electron-smoke-'),
+    const root = await mkdtemp(
+      path.join(os.tmpdir(), 'gamecarry-desktop-worker-'),
     );
     try {
-      const child = spawn(
-        electronPath,
-        [`--user-data-dir=${userData}`, packageRoot],
-        {
-          cwd: packageRoot,
-          env: { ...process.env, GAMECARRY_ELECTRON_SMOKE: '1' },
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
+      const fixture = await prepareFixture(root);
+      const valid = await runScenario(root, fixture.validObjectId, 'valid');
+      assertCommon(valid, root, fixture.validObjectId);
+      assert.equal(valid.renderer.verification.outcome, 'completed');
+      assert.equal(valid.renderer.verification.bundleOutcome, 'verified');
+      assert.match(
+        valid.renderer.verification.operationReceipt.receiptDigest,
+        digestPattern,
       );
-      let stdout = '';
-      let stderr = '';
-      child.stdout.setEncoding('utf8');
-      child.stderr.setEncoding('utf8');
-      child.stdout.on('data', (chunk) => {
-        stdout += chunk;
-      });
-      child.stderr.on('data', (chunk) => {
-        stderr += chunk;
-      });
+      assert.match(
+        valid.renderer.verification.verificationReceipt.receiptDigest,
+        digestPattern,
+      );
+      assert.equal(valid.renderer.verification.problemCode, null);
+      assert.equal(valid.renderer.cancellation, null);
 
-      const killTimer = setTimeout(() => child.kill('SIGKILL'), 20_000);
-      const exit = await new Promise((resolve, reject) => {
-        child.once('error', reject);
-        child.once('exit', (code, signal) => resolve({ code, signal }));
-      }).finally(() => clearTimeout(killTimer));
-
-      assert.deepEqual(exit, { code: 0, signal: null }, stderr);
-      const line = stdout
-        .split(/\r?\n/u)
-        .find((candidate) => candidate.startsWith(marker));
-      assert.notEqual(line, undefined, `Missing smoke observation.\n${stderr}`);
-      const observation = JSON.parse(line.slice(marker.length));
-
-      assert.deepEqual(observation, {
-        renderer: {
-          heading: 'Minecraft Bedrock',
-          processType: 'undefined',
-          requireType: 'undefined',
-          bridgeKeys: [
-            'status',
-            'inspectShell',
-            'cancelOperation',
-            'onOperationEvent',
-          ],
-          bridgeFrozen: true,
-          status: {
-            schemaVersion: 'gamecarry.desktop-shell-status@1',
-            runtime: 'electron',
-            authority: 'presentation-only',
-            exposesPrivilegedCommands: false,
-          },
-          inspection: {
-            formatVersion: 'gamecarry.desktop.inspect-response@1',
-            requestId: 'smoke-inspect',
-            operationId: 'desktop-inspect:smoke-inspect',
-            outcome: 'inspected',
-            status: {
-              schemaVersion: 'gamecarry.desktop-shell-status@1',
-              runtime: 'electron',
-              authority: 'presentation-only',
-              exposesPrivilegedCommands: false,
-            },
-            issue: null,
-          },
-          wrongVersionInspection: {
-            formatVersion: 'gamecarry.desktop.inspect-response@1',
-            requestId: null,
-            operationId: null,
-            outcome: 'rejected',
-            status: null,
-            issue: {
-              code: 'version.major',
-              path: '$.formatVersion',
-              message: 'Expected gamecarry.desktop.inspect-request@1.',
-            },
-          },
-          malformedInspection: {
-            formatVersion: 'gamecarry.desktop.inspect-response@1',
-            requestId: null,
-            operationId: null,
-            outcome: 'rejected',
-            status: null,
-            issue: {
-              code: 'field.object',
-              path: '$',
-              message:
-                'Expected a plain object with the exact supported fields.',
-            },
-          },
-          cancellation: {
-            formatVersion: 'gamecarry.desktop.cancel-response@1',
-            requestId: 'smoke-cancel',
-            operationId: 'desktop-inspect:smoke-inspect',
-            disposition: 'not-active',
-            issue: null,
-          },
-          events: [
-            {
-              formatVersion: 'gamecarry.desktop.operation-event@1',
-              requestId: 'smoke-inspect',
-              operationId: 'desktop-inspect:smoke-inspect',
-              sequence: 1,
-              phase: 'accepted',
-            },
-            {
-              formatVersion: 'gamecarry.desktop.operation-event@1',
-              requestId: 'smoke-inspect',
-              operationId: 'desktop-inspect:smoke-inspect',
-              sequence: 2,
-              phase: 'completed',
-            },
-          ],
-          newWindowDenied: true,
-        },
-        currentUrl: 'gamecarry-app://shell/index.html',
-        windowCount: 1,
-      });
+      const cancelled = await runScenario(
+        root,
+        fixture.largeObjectId,
+        'cancel',
+      );
+      assertCommon(cancelled, root, fixture.largeObjectId);
+      assert.equal(cancelled.renderer.verification.outcome, 'cancelled');
+      assert.equal(
+        cancelled.renderer.verification.problemCode,
+        'bundle.verification.cancelled',
+      );
+      assert.equal(cancelled.renderer.verification.verificationReceipt, null);
+      assert.equal(cancelled.renderer.cancellation.disposition, 'accepted');
+      assert.equal(
+        cancelled.renderer.cancellation.operationId,
+        cancelled.renderer.verification.operationId,
+      );
     } finally {
-      await rm(userData, { force: true, recursive: true });
+      await rm(root, { force: true, recursive: true });
     }
   },
 );

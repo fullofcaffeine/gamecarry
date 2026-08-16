@@ -1,106 +1,201 @@
 # GameCarry desktop shell
 
-This package is the first Electron composition root for GameCarry. It loads the
-existing Haxe-authored React renderer without giving that renderer Node.js,
-filesystem, process, credential, or arbitrary Electron access.
+This package runs the first real GameCarry engine operation inside Electron. The
+operation verifies one portable bundle in a separate utility process.
 
-## Why this boundary exists
+The React renderer stays sandboxed. It cannot read files, open Node modules,
+choose a native path, or send an arbitrary Electron message.
 
-Electron combines a web renderer with privileged desktop processes. A renderer
-bug must not become permission to read personal files or run host commands.
-GameCarry therefore proves containment before it adds backup operations.
+## Why the worker exists
 
-The renderer uses these explicit settings:
+Bundle verification reads an archive, hashes its bytes, and writes a receipt.
+Those actions need filesystem access. The renderer must not receive that access,
+because renderer code handles display content and user interaction.
 
-- Node integration is off.
-- context isolation is on. The preload code and page code do not share one
-  JavaScript global environment.
-- Chromium process sandboxing is on.
-- web security is on.
-- permissions, downloads, navigation, redirects, web views, and new windows are
-  denied by default.
-- a restrictive Content Security Policy permits only bundled application
-  resources.
+Electron supplies a utility process for bounded native work. A utility process
+is a separate child process with Node APIs and a direct parent message port.
+GameCarry starts a fresh process for each verification request.
 
-Haxe owns the desktop bridge, its validation, and both private Electron IPC
-handlers. Genes emits strict TypeScript. Esbuild only creates the module formats
-that Electron requires.
+This separation gives the application a clear failure boundary. If the worker
+crashes, the renderer stays alive. The main process records an unresolved
+operation instead of reporting success.
 
-The page receives this closed API:
+## Small mental model
+
+```text
+renderer sourceId
+  -> main process resolves one private source binding
+  -> fresh utility process runs the Haxe verifier
+  -> main process validates events and receipts
+  -> renderer receives progress and receipt references
+```
+
+A source binding connects an opaque renderer name to a native source. For the
+current local proof, it contains these private values:
+
+```text
+sourceId       = smoke-source
+sourceRoot     = /private/native/storage/root
+sourceObjectId = .gamecarry-object.gpb.partial
+```
+
+The renderer sends only `sourceId`. The main process sends the other values to
+the utility process. The main process never sends them back to the renderer.
+
+## Renderer API
+
+Haxe owns the complete API that the preload exposes:
 
 ```ts
 {
   status: {
     schemaVersion: 'gamecarry.desktop-shell-status@1',
     runtime: 'electron',
-    authority: 'presentation-only',
-    exposesPrivilegedCommands: false
+    authority: 'bounded-worker-operations',
+    exposesPrivilegedCommands: true
   },
-  inspectShell(request),
+  verifyBundle(request),
   cancelOperation(request),
   onOperationEvent(listener)
 }
 ```
 
-`inspectShell` is the first read-only command. It reports the same inert status
-record shown above. It does not scan the computer or read files.
+`exposesPrivilegedCommands` is `true` because `verifyBundle` can start native
+work. It does not mean that the renderer has general host access. The bridge
+contains no channel name, path, file bytes, Electron object, or command runner.
 
-Each request has a fixed schema and an identifier. The main process receives the
-request as an untrusted `unknown` value. Haxe then checks the complete object
-before trusted code uses it.
-
-For example, this request is accepted:
+The renderer can submit this exact request:
 
 ```ts
 {
-  formatVersion: 'gamecarry.desktop.inspect-request@1',
-  requestId: 'desktop-view-1'
+  formatVersion: 'gamecarry.desktop.verify-request@1',
+  requestId: 'verify-selected-bundle-1',
+  sourceId: 'selected-bundle'
 }
 ```
 
-An unknown version, extra field, accessor, class instance, invalid identifier,
-or unauthorized renderer is rejected. The response contains a stable issue. It
-does not echo the rejected value.
+The main process treats the request as an untrusted `unknown` value. The Haxe
+codec rejects an unknown version, extra field, accessor, class instance, invalid
+identifier, or unauthorized renderer.
 
-An accepted inspection emits two events. Sequence `1` means accepted. Sequence
-`2` means completed. The preload validates each event before the page receives
-it.
+## What the utility process does
 
-The cancellation request can name only an operation identifier. The current
-read-only inspection finishes immediately, so cancellation reports `not-active`.
-Active cancellation starts with the later utility-process engine slice.
+The worker entry is `DesktopUtilityWorker.hx`. Genes compiles it to strict
+TypeScript. Esbuild packages the result as CommonJS for Electron and the pinned
+ZIP libraries.
 
-`DesktopOperationAdapter` defines the next event boundary. It copies one shared
-operation event and adds the renderer request ID. It cannot change the event
-sequence, phase, byte count, terminal status, or receipt reference.
+The worker does these actions in order:
 
-The current inspection stub still emits its existing shell events. This slice
-does not connect the Electron shell to real bundle verification yet. See
-[`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for the shared
-model.
+1. It receives one closed start message from the main process.
+2. It opens the private root through `LocalFilesystemStore`.
+3. It runs the shared `BundleVerificationOperation`.
+4. It publishes canonical operation events through `process.parentPort`.
+5. It returns canonical operation and verification receipt text.
 
-There is no generic IPC sender. The page never receives `ipcRenderer`, a channel
-name, a host path, or file bytes. Later operations will add one named method for
-each reviewed command. Privileged effects will run outside the renderer.
+The worker uses the same Haxe engine and Node storage adapter as the CLI. It
+does not contain a second verifier or an Electron-specific success rule.
 
-The exact product-neutral `contextBridge`, `ipcMain`, and `ipcRenderer` bindings
-live in `packages/electron-hx`. That private incubator contains no GameCarry
-policy or command types. It is shaped for later mechanical extraction.
+Electron structured clone carries the messages between processes. The private
+protocol permits bounded strings and canonical JSON text. It does not permit
+archive bytes, filesystem handles, Electron objects, or native error objects.
+Problem and recovery codes use a closed machine-readable grammar such as
+`bundle.verification.cancelled`. A path, native error message, or other
+free-form text fails validation before main can forward it to the renderer.
 
-GameCarry keeps the bridge name, channel names, command schemas, origin policy,
-and lifecycle in this application. Electron and Expo will remain separate host
-packages.
+## What the main process proves
+
+The main process does not trust a worker message because it came from a child
+process. `DesktopWorkerSupervisor` validates each message again.
+
+For every event, the supervisor proves these facts:
+
+- The request and operation identifiers match the active attempt.
+- The event JSON is canonical shared-contract output.
+- The event sequence has no gap or duplicate.
+- The event belongs to the expected operation.
+- The renderer event publisher accepted the event.
+
+For the final result, the supervisor also proves these facts:
+
+- The operation receipt is canonical.
+- Its digest matches its exact canonical bytes.
+- Its timeline matches every admitted event.
+- Its terminal event names the same receipt.
+- A successful operation links the exact verification receipt.
+- A cancelled or failed operation has the matching problem code.
+
+Only this complete chain can produce `completed`, `cancelled`, or `failed`. The
+renderer receives receipt identifiers and digests, not full native evidence.
+
+## Cancellation and recovery
+
+The renderer cancels one exact active operation identifier. The main process
+sends a closed cancellation message to the worker for that operation. The Haxe
+cancellation token stops the active bounded read at its supported checkpoints.
+
+A normal cancellation produces a terminal operation receipt with status
+`cancelled`. A worker crash, malformed message, skipped event, receipt mismatch,
+or dispatch error cannot produce a terminal receipt.
+
+In those cases, the supervisor records this recovery information:
+
+```ts
+{
+  kind: 'worker-exited' | 'protocol-rejected' | 'worker-failed' | 'dispatch-failed',
+  lastSequence: 0,
+  code: 'desktop.worker.exited-nonzero'
+}
+```
+
+The response outcome is `unresolved`. A later request starts a fresh utility
+process. It cannot reuse the failed process state.
+
+## Electron containment
+
+The renderer uses these Electron settings:
+
+- Node integration is off.
+- Context isolation is on.
+- Chromium process sandboxing is on.
+- Web security is on.
+- Permissions, downloads, redirects, web views, and new windows are denied.
+- The Content Security Policy permits only bundled application resources.
+
+The application allows one exact top-level URL:
+`gamecarry-app://shell/index.html`.
+
+The product-neutral Electron externs live in `packages/electron-hx`. That
+package owns only the exact APIs for `contextBridge`, IPC, `utilityProcess`, and
+`process.parentPort`. GameCarry owns all command names, schemas, paths, source
+bindings, authorization, recovery policy, and success rules.
+
+## Local source binding
+
+The current composition accepts one source binding from three environment
+variables. This path exists for the local Electron proof and smoke test.
+
+```text
+GAMECARRY_DESKTOP_SOURCE_ROOT
+GAMECARRY_DESKTOP_SOURCE_ID
+GAMECARRY_DESKTOP_SOURCE_OBJECT_ID
+```
+
+Set all three variables or none of them. A partial binding stops application
+startup. If no binding exists, the shell starts but verification returns a typed
+`source-unavailable` rejection.
+
+The product UI does not select or register native sources yet.
 
 ## Run it
 
-Use the repository-pinned Node and pnpm versions, then run:
+Use the repository-pinned Node and pnpm versions.
 
 ```bash
 pnpm dev:desktop
 ```
 
-The command builds the existing Haxe renderer, compiles the Electron main and
-preload entries with strict TypeScript, and launches the local application.
+This command builds the Haxe renderer, main process, preload, and utility
+worker. Then it starts the Electron application.
 
 ## Test it
 
@@ -108,37 +203,33 @@ preload entries with strict TypeScript, and launches the local application.
 pnpm --filter @gamecarry/desktop test
 ```
 
-The focused test checks the static policy and launches the real Electron binary
-as an isolated child process. The smoke path uses the production shell.
+The focused checks cover these cases:
 
-It proves these results:
+- strict Haxe-to-TypeScript generation for every Electron entry.
+- exact request and worker-message validation.
+- accessors, class instances, proxies, extra fields, and archive-byte fields.
+- worker crash, restart, cancellation, malformed messages, event gaps, duplicate
+  events, and receipt mismatches.
+- one real verified bundle in an Electron utility process.
+- one real 16 MiB bundle cancelled during hashing.
+- path, object-identifier, and archive-byte absence from renderer output.
+- sandbox settings, navigation policy, and the Content Security Policy.
 
-- The Haxe UI renders without Node globals.
-- Only the closed named bridge reaches the page.
-- A valid inspection produces exact ordered events and a typed result.
-- Wrong versions and extra byte fields fail closed.
-- Event cleanup prevents later delivery.
-- New windows and external navigation remain denied.
+The smoke test uses the production shell and real Electron binary. It does not
+enable Chromium remote debugging.
 
-The test does not enable Chromium's remote-debugging bypass.
+## Current limits
 
-This slice does not create an installer, sign an application, expose backup
-commands, cancel active engine work, or start a utility process. Those are later
-desktop tasks.
+This slice does not add a verification screen to the product renderer. It also
+does not create an installer, sign the application, or publish operation
+receipts to a durable journal.
 
-## Plugin containment is not renderer authority
+The bundle-verification receipt already uses its reviewed durable sidecar. The
+operation receipt remains canonical in-memory evidence in this slice.
 
-`CurrentPlatformContainmentReports.electronRenderer()` records
-`presentationOnly`. The renderer bridge does not expose plugin sessions, native
-paths, provider URIs, credentials, or a generic IPC sender. A renderer request
-therefore cannot become a plugin filesystem or process effect.
+The worker proves bundle verification only. It does not grant plugin effects,
+backup creation, restore, arbitrary filesystem access, or process execution.
+Those commands need separate typed contracts and containment evidence.
 
-Future desktop plugin effects belong in a separately reviewed main or utility
-process adapter. That adapter must satisfy the engine's native-containment
-conformance suite before the renderer receives any named backup command.
-
-The boundary follows Electron's official
-[security checklist](https://www.electronjs.org/docs/latest/tutorial/security),
-[context isolation guidance](https://www.electronjs.org/docs/latest/tutorial/context-isolation),
-and
-[sandbox guidance](https://www.electronjs.org/docs/latest/tutorial/sandbox/).
+See [`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for the shared
+event and receipt model.

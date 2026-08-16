@@ -27,6 +27,7 @@ src-gen/
 schema-test-gen/
 schema-test-classic-gen/
 contract-test-gen/
+worker-fixture-gen/
 test-results/
 *.tsbuildinfo
 

@@ -1,0 +1,19 @@
+-lib genes-ts
+-lib hxnodejs
+-lib tink_chunk
+-lib tink_core
+-cp ../../packages/electron-hx/src
+-cp ../../packages/cloud-core-hx/src
+-cp ../../packages/cloud-core-hx/test-support
+-cp ../../packages/contracts-hx/src
+-cp ../../packages/engine-hx/src
+-cp ../../packages/platform-node/src
+-cp src-hx
+--main gamecarry.desktop.DesktopUtilityWorker
+
+# Haxe owns the utility-process protocol and real engine/Node composition.
+# esbuild only packages this generated ESM graph for Electron.
+-js src-gen/worker/desktop-utility-worker.ts
+-D genes.ts
+-D genes.ts.no_extension
+-dce full

@@ -11,5 +11,5 @@
     "skipLibCheck": false,
     "noEmit": true
   },
-  "include": ["src-gen/**/*.ts"]
+  "include": ["src-gen/desktop-preload.ts"]
 }

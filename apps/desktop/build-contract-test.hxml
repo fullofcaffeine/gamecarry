@@ -1,6 +1,8 @@
 -lib genes-ts
+-lib tink_core
 -cp ../../packages/electron-hx/src
 -cp ../../packages/contracts-hx/src
+-cp ../../packages/engine-hx/src
 -cp src-hx
 -cp test-hx
 --main gamecarry.desktop.test.Main

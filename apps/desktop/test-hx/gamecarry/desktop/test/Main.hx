@@ -1,107 +1,428 @@
 package gamecarry.desktop.test;
 
-import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
-import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
-import genes.ts.Unknown;
+import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
+import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.OperationEvent;
 import gamecarry.contracts.OperationEvent.OperationPhase;
+import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
+import gamecarry.contracts.OperationTerminalReceipt;
+import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
+import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
 import gamecarry.desktop.DesktopOperationAdapter;
+import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerCodec;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerDecodeResult;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerEvent;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerInbound;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerMessageKind;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerMessageSchema;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerResult;
+import gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerStart;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopUtilityProcessFactory;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopUtilityProcessPort;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerRecoveryKind;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerRunResult;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisor;
+import gamecarry.engine.operation.OperationTimeline;
+import genes.ts.Unknown;
+import js.lib.Promise;
+import tink.core.Outcome;
 
-/** Adversarial checks for the untrusted Electron message boundary. */
+/** Adversarial checks for renderer and worker message ownership. */
 class Main {
   static function main():Void {
-    acceptsTheExactInspectionRequest();
+    acceptsTheExactVerificationRequest();
     rejectsUnknownVersionsAndFields();
     rejectsObjectsWithRuntimeBehavior();
-    rejectsInvalidIdentifiersAndEventSequences();
     projectsSharedOperationEventsWithoutChangingMeaning();
+    validatesThePrivateWorkerProtocol();
+    testSupervisorCrashCancellationAndRestart();
+    testSupervisorRejectsMalformedMessage();
+    testSupervisorRejectsPrivateDiagnosticText();
+    testSupervisorRejectsSkippedAndDuplicateSequence();
+    testSupervisorRejectsReceiptDigestMismatch();
   }
 
-  static function projectsSharedOperationEventsWithoutChangingMeaning():Void {
-    final event:OperationEvent = {
-      formatVersion: ContractCodec.OPERATION_EVENT_VERSION,
-      operationId: "verify-operation-1",
-      sequence: 2,
-      phase: OperationPhase.Hashing,
-      itemId: "entry-abc123",
-      completedBytes: "4096",
-      totalBytes: null,
-      terminal: null
-    };
-    final projected = DesktopOperationAdapter.project("renderer-request-1", event);
-    assert(projected != null && projected.event.sequence == 2
-      && projected.event.completedBytes == "4096",
-      "the desktop adapter must preserve the shared event semantics");
-    TestObject.assignEvent(event, {completedBytes: "9999"});
-    assert(projected.event.completedBytes == "4096",
-      "the desktop adapter must not retain caller-owned event fields");
-    assert(DesktopOperationAdapter.project("../../private", event) == null,
-      "the desktop adapter must reject an invalid request identity");
-  }
-
-  static function acceptsTheExactInspectionRequest():Void {
-    switch DesktopIpcCodec.inspectRequest(raw({
-      formatVersion: "gamecarry.desktop.inspect-request@1",
-      requestId: "desktop-test-1"
+  static function acceptsTheExactVerificationRequest():Void {
+    switch DesktopIpcCodec.verifyRequest(raw({
+      formatVersion: "gamecarry.desktop.verify-request@1",
+      requestId: "desktop-test-1",
+      sourceId: "selected-bundle"
     })) {
       case Decoded(request):
-        assert(request.requestId == "desktop-test-1", "The request ID must survive validation.");
-      case Rejected(problem):
-        fail('The valid request was rejected as ${problem.code}.');
+        assert(request.requestId == "desktop-test-1"
+          && request.sourceId == "selected-bundle",
+          "the request identities must survive validation");
+      case Rejected(problem): fail('the valid request was rejected as ${problem.code}');
     }
   }
 
   static function rejectsUnknownVersionsAndFields():Void {
-    expectInspectRejection(raw({
-      formatVersion: "gamecarry.desktop.inspect-request@2",
-      requestId: "desktop-test-2"
+    expectVerifyRejection(raw({
+      formatVersion: "gamecarry.desktop.verify-request@2",
+      requestId: "desktop-test-2",
+      sourceId: "selected-bundle"
     }), "version.major");
-
-    expectInspectRejection(raw({
-      formatVersion: "gamecarry.desktop.inspect-request@1",
+    expectVerifyRejection(raw({
+      formatVersion: "gamecarry.desktop.verify-request@1",
       requestId: "desktop-test-3",
+      sourceId: "selected-bundle",
       archiveBytes: "AAAA"
     }), "field.object");
   }
 
   static function rejectsObjectsWithRuntimeBehavior():Void {
-    final accessor = Unknown.fromBoundary(js.Syntax.code("Object.defineProperties({}, { formatVersion: { value: 'gamecarry.desktop.inspect-request@1', enumerable: true }, requestId: { enumerable: true, get() { throw new Error('must not run'); } } })"));
-    expectInspectRejection(accessor, "field.unsafe-property");
-
-    final instance = Unknown.fromBoundary(new CommandLike());
-    expectInspectRejection(instance, "field.object");
-
-    final hostileProxy = Unknown.fromBoundary(js.Syntax.code("new Proxy({}, { getPrototypeOf() { throw new Error('must stay private'); } })"));
-    expectInspectRejection(hostileProxy, "field.object");
+    final accessor = Unknown.fromBoundary(js.Syntax.code("Object.defineProperties({}, { formatVersion: { value: 'gamecarry.desktop.verify-request@1', enumerable: true }, requestId: { value: 'request', enumerable: true }, sourceId: { enumerable: true, get() { throw new Error('must not run'); } } })"));
+    expectVerifyRejection(accessor, "field.unsafe-property");
+    expectVerifyRejection(Unknown.fromBoundary(new CommandLike()), "field.object");
+    final hostileProxy = Unknown.fromBoundary(js.Syntax.code(
+      "new Proxy({}, { getPrototypeOf() { throw new Error('must stay private'); } })"));
+    expectVerifyRejection(hostileProxy, "field.object");
   }
 
-  static function rejectsInvalidIdentifiersAndEventSequences():Void {
-    expectInspectRejection(raw({
-      formatVersion: "gamecarry.desktop.inspect-request@1",
-      requestId: "../../private"
-    }), "field.identifier");
+  static function projectsSharedOperationEventsWithoutChangingMeaning():Void {
+    final event:OperationEvent = started("verify-operation-1");
+    final projected = DesktopOperationAdapter.project("renderer-request-1", event);
+    assert(projected != null && projected.event.sequence == 1,
+      "the desktop adapter must preserve shared event semantics");
+    TestObject.assignEvent(event, {completedBytes: "9999"});
+    assert(projected.event.completedBytes == "0",
+      "the desktop adapter must not retain caller-owned event fields");
+    assert(DesktopOperationAdapter.project("../../private", event) == null,
+      "the desktop adapter must reject an invalid request identity");
+    final canonical = ContractCodec.encodeOperationEvent(
+      started("verify-canonical-operation"));
+    final decoded = DesktopOperationAdapter.decodeCanonical(
+      "renderer-request-1", canonical);
+    assert(decoded != null && decoded.event.operationId == "verify-canonical-operation",
+      "the desktop adapter must admit exact canonical worker event bytes");
+  }
 
-    final result = DesktopIpcCodec.operationEvent(raw({
-      formatVersion: "gamecarry.desktop.operation-event@1",
-      requestId: "desktop-test-4",
-      operationId: "desktop-inspect:desktop-test-4",
-      sequence: 0,
-      phase: "accepted"
+  static function validatesThePrivateWorkerProtocol():Void {
+    switch DesktopWorkerCodec.inbound(raw(startRecord())) {
+      case DesktopWorkerDecodeResult.Decoded(
+          DesktopWorkerInbound.StartOperation(start)):
+        assert(start.sourceRoot == "/private/root"
+          && start.sourceObjectId == ".gamecarry-private-object.gpb.partial",
+          "the private worker binding must survive exact validation");
+      case _: fail("the exact private worker request was rejected");
+    }
+    final withBytes = TestObject.copy(startRecord());
+    TestObject.assignUnknown(withBytes, {archiveBytes: "must-not-cross"});
+    switch DesktopWorkerCodec.inbound(raw(withBytes)) {
+      case DesktopWorkerDecodeResult.Decoded(_):
+        fail("the worker accepted an archive-byte field");
+      case DesktopWorkerDecodeResult.Rejected(problem):
+        assert(problem.code == "worker.object",
+          "the worker rejected the extra field with the wrong diagnostic");
+    }
+  }
+
+  static function testSupervisorCrashCancellationAndRestart():Void {
+    final factory = new FakeProcessFactory();
+    final supervisor = createSupervisor(factory);
+    final firstEvents:Array<DesktopSharedOperationEvent> = [];
+    final first = supervisor.run("crash-request", "selected-bundle", event -> {
+      firstEvents.push(event);
+      return true;
+    });
+    final crashed = factory.last();
+    crashed.spawn();
+    final crashStart = crashed.start();
+    crashed.exit(7);
+    first.then(result -> {
+      switch result {
+        case Unresolved(recovery):
+          assert(recovery.kind == DesktopWorkerRecoveryKind.WorkerExited
+            && recovery.lastSequence == 0,
+            "an early worker exit must remain unresolved");
+          final retained = supervisor.recoveryFor(crashStart.operationId);
+          assert(retained != null && retained.code == "desktop.worker.exited-nonzero",
+            "main must retain detached recovery evidence");
+        case _: fail("an early worker exit was not unresolved");
+      }
+
+      final events:Array<DesktopSharedOperationEvent> = [];
+      final restarted = supervisor.run("restart-request", "selected-bundle",
+        event -> {
+          events.push(event);
+          return true;
+        });
+      final process = factory.last();
+      process.spawn();
+      final start = process.start();
+      final rawStarted = eventMessage(start, started(start.operationId));
+      switch DesktopWorkerCodec.outbound(rawStarted) {
+        case DesktopWorkerDecodeResult.Decoded(
+            gamecarry.desktop.DesktopWorkerProtocol.DesktopWorkerOutbound.OperationEvent(message)):
+          assert(DesktopOperationAdapter.decodeCanonical(message.requestId,
+            message.eventJson) != null,
+            'the supervisor fixture did not create canonical bytes for ${start.operationId}');
+        case _: fail("the supervisor fixture did not create a valid worker event");
+      }
+      process.send(rawStarted);
+      final earlyRecovery = supervisor.recoveryFor(start.operationId);
+      assert(events.length == 1,
+        earlyRecovery == null
+          ? "the restarted worker event was not forwarded"
+          : 'the restarted worker event failed as ${earlyRecovery.code}');
+      assert(supervisor.cancel(start.operationId),
+        "active cancellation must target the exact restarted worker");
+      assert(process.lastCancelOperationId() == start.operationId,
+        "the worker did not receive the exact cancellation identity");
+      sendCompletedResult(process, start);
+      return restarted;
+    }).then(result -> {
+      switch result {
+        case Terminal(value):
+          assert(value.verificationReceipt != null
+            && value.operationReceipt.status == OperationTerminalStatus.Completed,
+            "a fresh worker must complete after the prior process crashed");
+        case _: fail("the restarted worker did not return validated terminal evidence");
+      }
+      return true;
+    });
+  }
+
+  static function testSupervisorRejectsMalformedMessage():Void {
+    final attempt = beginAttempt("malformed-message");
+    attempt.process.send(raw({
+      formatVersion: "gamecarry.desktop.worker-message@1",
+      kind: "event",
+      requestId: attempt.start.requestId
     }));
-    assert(rejectionCode(result) == "field.sequence", "Sequence zero must fail closed.");
+    expectRecovery(attempt.result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.message-invalid", 0,
+      "a malformed worker message must stop before evidence admission");
   }
 
-  static function expectInspectRejection(value:Unknown, expected:String):Void {
-    final actual = rejectionCode(DesktopIpcCodec.inspectRequest(value));
-    assert(actual == expected, 'Expected $expected but received $actual.');
+  static function testSupervisorRejectsPrivateDiagnosticText():Void {
+    final attempt = beginAttempt("private-diagnostic");
+    attempt.process.send(raw({
+      formatVersion: "gamecarry.desktop.worker-message@1",
+      kind: "failure",
+      requestId: attempt.start.requestId,
+      operationId: attempt.start.operationId,
+      code: "/Users/private/save.gpb"
+    }));
+    expectRecovery(attempt.result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.message-invalid", 0,
+      "private worker text must not cross into renderer recovery evidence");
+
+    expectVerifyResponseRejection(raw({
+      formatVersion: "gamecarry.desktop.verify-response@1",
+      requestId: attempt.start.requestId,
+      operationId: attempt.start.operationId,
+      outcome: "unresolved",
+      operationReceipt: null,
+      verificationReceipt: null,
+      bundleOutcome: null,
+      problemCode: null,
+      recovery: {
+        kind: "worker-failed",
+        lastSequence: 0,
+        code: "private native error"
+      },
+      issue: null
+    }), "field.diagnostic-code");
   }
 
-  static function rejectionCode<T>(result:DesktopDecodeResult<T>):String {
-    return switch result {
-      case Decoded(_): fail("The value was unexpectedly accepted.");
+  static function testSupervisorRejectsSkippedAndDuplicateSequence():Void {
+    final skipped = beginAttempt("skipped-sequence");
+    skipped.process.send(eventMessage(skipped.start,
+      startedAtSequence(skipped.start.operationId, 2)));
+    expectRecovery(skipped.result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.event-sequence", 0,
+      "a skipped event sequence must remain unresolved");
+
+    final duplicate = beginAttempt("duplicate-sequence");
+    final first = eventMessage(duplicate.start,
+      started(duplicate.start.operationId));
+    duplicate.process.send(first);
+    duplicate.process.send(first);
+    expectRecovery(duplicate.result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.event-sequence", 1,
+      "a duplicate event sequence must retain only the admitted prefix");
+  }
+
+  static function testSupervisorRejectsReceiptDigestMismatch():Void {
+    final attempt = beginAttempt("receipt-mismatch");
+    attempt.process.send(eventMessage(attempt.start,
+      started(attempt.start.operationId)));
+    sendCompletedResult(attempt.process, attempt.start, digest("f"));
+    expectRecovery(attempt.result, DesktopWorkerRecoveryKind.ProtocolRejected,
+      "desktop.worker.receipt-digest", 2,
+      "a mismatched terminal receipt digest must not become success");
+  }
+
+  static function beginAttempt(requestId:String):SupervisorAttempt {
+    final factory = new FakeProcessFactory();
+    final supervisor = createSupervisor(factory);
+    final result = supervisor.run(requestId, "selected-bundle", _ -> true);
+    final process = factory.last();
+    process.spawn();
+    return {
+      supervisor: supervisor,
+      process: process,
+      start: process.start(),
+      result: result
+    };
+  }
+
+  static function createSupervisor(factory:FakeProcessFactory):DesktopWorkerSupervisor {
+    final supervisor = DesktopWorkerSupervisor.create({
+      workerModulePath: "/private/utility-worker.mjs",
+      sources: [{
+        sourceId: "selected-bundle",
+        providerId: "desktop-local",
+        sourceRoot: "/private/root",
+        sourceObjectId: ".gamecarry-private-object.gpb.partial"
+      }]
+    }, factory);
+    return supervisor == null
+      ? fail("the exact supervisor binding was rejected")
+      : supervisor;
+  }
+
+  static function expectRecovery(result:Promise<DesktopWorkerRunResult>,
+      kind:DesktopWorkerRecoveryKind, code:String, lastSequence:Int,
+      message:String):Void {
+    result.then(value -> {
+      switch value {
+        case Unresolved(recovery):
+          assert(recovery.kind == kind && recovery.code == code
+            && recovery.lastSequence == lastSequence, message);
+        case _: fail(message);
+      }
+      return true;
+    });
+  }
+
+  static function sendCompletedResult(process:FakeProcess,
+      start:DesktopWorkerStart, ?reportedDigest:String):Void {
+    final verification = verificationReceipt(start.verificationReceiptId);
+    final verificationDigest = ContractCodec.bundleVerificationReceiptDigest(verification);
+    final receipt:OperationTerminalReceipt = {
+      formatVersion: ContractCodec.OPERATION_TERMINAL_RECEIPT_VERSION,
+      receiptId: start.operationReceiptId,
+      operationId: start.operationId,
+      startedAt: "2026-08-16T00:00:00Z",
+      finishedAt: "2026-08-16T00:00:02Z",
+      finalSequence: 2,
+      status: OperationTerminalStatus.Completed,
+      completedBytes: "0",
+      totalBytes: null,
+      resultReceipt: {
+        receiptId: verification.receiptId,
+        receiptDigest: verificationDigest
+      },
+      issueCodes: []
+    };
+    final digest = switch OperationTimeline.receiptDigest(receipt) {
+      case Failure(problem): fail('fixture receipt failed as ${problem.code}');
+      case Success(value): value;
+    };
+    final terminal:OperationEvent = {
+      formatVersion: ContractCodec.OPERATION_EVENT_VERSION,
+      operationId: start.operationId,
+      sequence: 2,
+      phase: OperationPhase.Terminal,
+      itemId: null,
+      completedBytes: "0",
+      totalBytes: null,
+      terminal: {
+        status: OperationTerminalStatus.Completed,
+        receipt: {receiptId: receipt.receiptId, receiptDigest: digest}
+      }
+    };
+    process.send(eventMessage(start, terminal));
+    final result:DesktopWorkerResult = {
+      formatVersion: DesktopWorkerMessageSchema.V1,
+      kind: DesktopWorkerMessageKind.Result,
+      requestId: start.requestId,
+      operationId: start.operationId,
+      receiptJson: ContractCodec.encodeOperationTerminalReceipt(receipt),
+      receiptDigest: reportedDigest == null ? digest : reportedDigest,
+      verificationReceiptJson: ContractCodec.encodeBundleVerificationReceipt(verification),
+      problemCode: null
+    };
+    process.send(DesktopWorkerCodec.encodeResult(result));
+  }
+
+  static function eventMessage(start:DesktopWorkerStart,
+      event:OperationEvent):Unknown {
+    final message:DesktopWorkerEvent = {
+      formatVersion: DesktopWorkerMessageSchema.V1,
+      kind: DesktopWorkerMessageKind.Event,
+      requestId: start.requestId,
+      operationId: start.operationId,
+      eventJson: ContractCodec.encodeOperationEvent(event)
+    };
+    return DesktopWorkerCodec.encodeEvent(message);
+  }
+
+  static function started(operationId:String):OperationEvent
+    return startedAtSequence(operationId, 1);
+
+  static function startedAtSequence(operationId:String,
+      sequence:Int):OperationEvent
+    return {
+      formatVersion: ContractCodec.OPERATION_EVENT_VERSION,
+      operationId: operationId,
+      sequence: sequence,
+      phase: OperationPhase.Started,
+      itemId: null,
+      completedBytes: "0",
+      totalBytes: null,
+      terminal: null
+    };
+
+  static function verificationReceipt(receiptId:String):BundleVerificationReceipt
+    return {
+      formatVersion: ContractCodec.BUNDLE_VERIFICATION_RECEIPT_VERSION,
+      receiptId: receiptId,
+      bundleId: "bundle-1",
+      bundleDigest: digest("a"),
+      manifestDigest: digest("b"),
+      verifiedAt: "2026-08-16T00:00:01Z",
+      outcome: BundleVerificationOutcome.Verified,
+      observedEntryCount: "2",
+      observedPayloadBytes: "10",
+      issues: []
+    };
+
+  static function digest(character:String):String
+    return 'sha256:${StringTools.rpad("", character, 64)}';
+
+  static function startRecord():StartRecord
+    return {
+      formatVersion: "gamecarry.desktop.worker-message@1",
+      kind: "start",
+      requestId: "renderer-request-1",
+      operationId: "verify-operation-1",
+      operationReceiptId: "operation-receipt-1",
+      verificationReceiptId: "verification-receipt-1",
+      providerId: "desktop-source",
+      sourceRoot: "/private/root",
+      sourceObjectId: ".gamecarry-private-object.gpb.partial"
+    };
+
+  static function expectVerifyRejection(value:Unknown, expected:String):Void {
+    final actual = switch DesktopIpcCodec.verifyRequest(value) {
+      case Decoded(_): fail("the value was unexpectedly accepted");
       case Rejected(problem): problem.code;
     };
+    assert(actual == expected, 'expected $expected but received $actual');
+  }
+
+  static function expectVerifyResponseRejection(value:Unknown,
+      expected:String):Void {
+    final actual = switch DesktopIpcCodec.verifyResponse(value) {
+      case Decoded(_): fail("the response was unexpectedly accepted");
+      case Rejected(problem): problem.code;
+    };
+    assert(actual == expected, 'expected $expected but received $actual');
   }
 
   static inline function raw<T>(value:T):Unknown
@@ -116,17 +437,124 @@ class Main {
     throw message;
 }
 
+private typedef StartRecord = {
+  final formatVersion:String;
+  final kind:String;
+  final requestId:String;
+  final operationId:String;
+  final operationReceiptId:String;
+  final verificationReceiptId:String;
+  final providerId:String;
+  final sourceRoot:String;
+  final sourceObjectId:String;
+}
+
 private typedef OperationEventMutation = {var completedBytes:String;}
+private typedef ExtraArchiveBytes = {final archiveBytes:String;}
+
+private typedef SupervisorAttempt = {
+  final supervisor:DesktopWorkerSupervisor;
+  final process:FakeProcess;
+  final start:DesktopWorkerStart;
+  final result:Promise<DesktopWorkerRunResult>;
+}
 
 @:native("Object")
 private extern class TestObject {
   @:native("assign") static function assignEvent(target:OperationEvent,
     source:OperationEventMutation):OperationEvent;
+  @:native("assign") static function assignUnknown(target:StartRecord,
+    source:ExtraArchiveBytes):StartRecord;
+  @:native("assign") static function copy(target:StartRecord):StartRecord;
 }
 
 private class CommandLike {
-  public final formatVersion = "gamecarry.desktop.inspect-request@1";
+  public final formatVersion = "gamecarry.desktop.verify-request@1";
   public final requestId = "desktop-test-class";
+  public final sourceId = "selected-bundle";
 
   public function new() {}
+}
+
+private class FakeProcessFactory implements DesktopUtilityProcessFactory {
+  final processes:Array<FakeProcess> = [];
+
+  public function new() {}
+
+  public function fork(_modulePath:String):DesktopUtilityProcessPort {
+    final process = new FakeProcess();
+    processes.push(process);
+    return process;
+  }
+
+  public function last():FakeProcess
+    return processes[processes.length - 1];
+}
+
+private class FakeProcess implements DesktopUtilityProcessPort {
+  var spawnListener:Null<Void->Void> = null;
+  var messageListener:Null<Unknown->Void> = null;
+  var exitListener:Null<Int->Void> = null;
+  final posted:Array<Unknown> = [];
+
+  public function new() {}
+
+  public function onSpawn(listener:Void->Void):Void
+    spawnListener = listener;
+
+  public function onMessage(listener:Unknown->Void):Void
+    messageListener = listener;
+
+  public function onExit(listener:Int->Void):Void
+    exitListener = listener;
+
+  public function postMessage(message:Unknown):Void
+    posted.push(message);
+
+  public function kill():Bool
+    return true;
+
+  public function spawn():Void {
+    final listener = spawnListener;
+    if (listener == null)
+      fail("the supervisor did not register a spawn listener");
+    listener();
+  }
+
+  public function send(message:Unknown):Void {
+    final listener = messageListener;
+    if (listener == null)
+      fail("the supervisor did not register a message listener");
+    listener(message);
+  }
+
+  public function exit(code:Int):Void {
+    final listener = exitListener;
+    if (listener == null)
+      fail("the supervisor did not register an exit listener");
+    listener(code);
+  }
+
+  public function start():DesktopWorkerStart {
+    if (posted.length == 0)
+      return fail("the supervisor did not dispatch a start message");
+    return switch DesktopWorkerCodec.inbound(posted[0]) {
+      case DesktopWorkerDecodeResult.Decoded(
+          DesktopWorkerInbound.StartOperation(value)): value;
+      case _: fail("the supervisor dispatched an invalid start message");
+    };
+  }
+
+  public function lastCancelOperationId():Null<String> {
+    if (posted.length < 2)
+      return null;
+    return switch DesktopWorkerCodec.inbound(posted[posted.length - 1]) {
+      case DesktopWorkerDecodeResult.Decoded(
+          DesktopWorkerInbound.CancelOperation(value)): value.operationId;
+      case _: null;
+    };
+  }
+
+  static function fail<T>(message:String):T
+    throw message;
 }

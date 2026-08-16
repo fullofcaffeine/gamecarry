@@ -12,7 +12,8 @@ GameCarry-local.
 
 ## Ownership
 
-- This package owns exact `contextBridge`, `ipcMain`, and `ipcRenderer` externs.
+- This package owns exact `contextBridge`, `ipcMain`, `ipcRenderer`,
+  `utilityProcess`, and utility-worker `parentPort` externs.
 - The IPC externs use `genes.ts.Unknown` at each native message boundary.
 - `apps/desktop` owns the bridge name, GameCarry status record, window policy,
   channels, codecs, commands, authorization, and lifecycle.
@@ -22,6 +23,14 @@ GameCarry-local.
 The package does not provide a router or command registry. An application must
 choose fixed private channels, validate all input, and expose named functions.
 The compile fixture checks that generated TypeScript uses `unknown`, not `any`.
+
+The direct utility-process port in Electron is sufficient for the first real
+worker tracer. The main process uses `utilityProcess.fork()` and the worker uses
+`process.parentPort`. Electron queues messages until the worker registers its
+listener.
+
+The package does not add `MessageChannelMain`. That API adds a second port
+transfer and routing layer without a current need.
 
 This is not a universal desktop abstraction. Add an Electron API only when a
 real GameCarry slice uses and tests it. Keep future Expo APIs in a separate
