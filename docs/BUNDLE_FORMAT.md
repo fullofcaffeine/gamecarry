@@ -101,9 +101,39 @@ The verification receipt is separate from the bundle. It binds these values:
 - the observed file count and byte count; and
 - a `verified` or `invalid` result.
 
+These are observed values. For an `invalid` result, the observed manifest
+digest and payload totals can differ from the manifest. Issues explain that
+failure. A `verified` result requires exact equality.
+
 The publication receipt is also separate. It states whether a verified bundle
 reached one named storage object. A failed or uncertain result must include an
 issue.
+
+`validateLifecycle` checks that these records form one chain. It recomputes the
+creation, manifest, and verification receipt digests from canonical bytes.
+
+It also checks the following facts:
+
+- the manifest and creation receipt name the same bundle and plan;
+- creation and verification counts match the manifest;
+- verification did not finish before creation;
+- publication refers to the exact verified receipt and digests; and
+- publication did not finish before verification.
+
+The dependency order is acyclic:
+
+```text
+creation receipt digest
+  -> manifest digest
+  -> verification receipt digest
+  -> publication receipt
+```
+
+An isolated receipt decoder checks one record's shape. `validateLifecycle`
+checks relationships between the supplied records.
+
+Neither API observes an archive or provider. Neither API proves that a trusted
+adapter issued the supplied evidence.
 
 This separation prevents an upload result from becoming a false restore or
 verification claim.
@@ -123,15 +153,18 @@ Every payload path is relative and uses `/`. A path cannot contain these forms:
 - an empty segment;
 - a backslash or NUL value;
 - a Windows device name or alternate-data-stream alias;
+- a Windows-reserved character or C0 control;
 - a non-NFC Unicode segment; or
 - a segment that exceeds the UTF-8 or UTF-16 limit.
 
 Raw paths start with `raw/<artifact-id>/`. Portable paths start with
 `portable/<artifact-id>/`.
 
-The codec rejects exact duplicate paths. It also rejects case-folded and
-Unicode-normalized collisions. These checks protect extraction on filesystems
-that compare names differently.
+The codec rejects exact duplicate paths. On JavaScript, it also checks one
+portable alias: Unicode NFC followed by ECMAScript `toLowerCase`.
+
+This rule is not full Unicode case folding. A destination adapter must also
+check the alias and normalization rules of its actual filesystem.
 
 ## Canonical bytes
 
@@ -150,6 +183,12 @@ The codec proves the JSON shape, field vocabulary, paths, references, totals,
 and canonical byte representation. It rejects an unknown major version before it
 extracts contract fields.
 
+It validates real UTC calendar dates and SemVer 2.0 identifiers. It does not
+accept impossible dates or leading-zero numeric prerelease identifiers.
+
+A fractional UTC timestamp uses its shortest exact form. It cannot end in
+zero. Therefore, `.1Z` is canonical and the equivalent `.100Z` is rejected.
+
 The codec does not prove that payload bytes match their digests. It also does
 not prove that the archive closed, passed verification, or reached storage.
 
@@ -159,6 +198,9 @@ and observed results.
 
 The current executable codec runs through Genes on JavaScript. Its NFC path
 check uses `String.prototype.normalize` through one narrow Haxe extern.
+
+One audited `Dynamic` catch contains target-native JSON parser failures. No
+`Dynamic` value enters trusted contract logic.
 
 The Haxe record types contain no JavaScript or native-host values. Task
 `gc-d5s.7.2` tracks a portable normalization boundary for future native Haxe

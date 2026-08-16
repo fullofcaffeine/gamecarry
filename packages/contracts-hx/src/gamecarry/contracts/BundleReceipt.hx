@@ -1,6 +1,7 @@
 package gamecarry.contracts;
 
 import gamecarry.contracts.BundleManifest.BundleWarning;
+import gamecarry.contracts.BundleManifest.BundleManifest;
 
 /** A writer can report emitted bytes, but it cannot verify the open archive. */
 @:ts.type('"emitted"')
@@ -76,4 +77,18 @@ typedef BundlePublicationReceipt = {
   final finishedAt:String;
   final outcome:BundlePublicationOutcome;
   final issues:Array<BundleWarning>;
+}
+
+/**
+ * One candidate bundle lifecycle whose canonical links must agree.
+ *
+ * Creation evidence is required because the manifest refers to it. A bundle
+ * can exist before verification or publication, so those later stages remain
+ * optional. Publication is valid only when verified evidence is also present.
+ */
+typedef BundleLifecycleEvidence = {
+  final manifest:BundleManifest;
+  final creationReceipt:BundleCreationReceipt;
+  final verificationReceipt:Null<BundleVerificationReceipt>;
+  final publicationReceipt:Null<BundlePublicationReceipt>;
 }

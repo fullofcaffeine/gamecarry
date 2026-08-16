@@ -121,7 +121,7 @@
   "creationReceipt": {
     "receiptId": "creation-1",
     "archivePath": "gamecarry/receipts/backup.json",
-    "digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+    "digest": "sha256:9b102f2aad0c425a8ebd99e2841965785a92f034247f7c8e9c2ecdd0183930d5"
   },
   "integrity": {
     "algorithm": "sha256",

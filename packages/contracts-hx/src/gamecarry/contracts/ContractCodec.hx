@@ -1,6 +1,7 @@
 package gamecarry.contracts;
 
 import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
+import gamecarry.contracts.BundleReceipt.BundleLifecycleEvidence;
 import gamecarry.contracts.BundleReceipt.BundlePublicationReceipt;
 import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
 import gamecarry.contracts.Common.ArtifactSource;
@@ -68,6 +69,9 @@ class ContractCodec {
   public static function bundlePublicationReceipt(json:String):ContractDecodeResult<BundlePublicationReceipt>
     return BundleManifestCodec.decodePublicationReceipt(json);
 
+  public static function bundleLifecycle(value:BundleLifecycleEvidence):ContractDecodeResult<BundleLifecycleEvidence>
+    return BundleManifestCodec.validateLifecycle(value);
+
   public static function pluginManifest(json:String):ContractDecodeResult<PluginManifest>
     return PluginManifestCodec.decode(json);
 
@@ -100,6 +104,18 @@ class ContractCodec {
 
   public static function encodeBundlePublicationReceipt(value:BundlePublicationReceipt):String
     return BundleManifestCodec.encodePublicationReceipt(value);
+
+  public static function bundleManifestDigest(value:BundleManifest):String
+    return BundleManifestCodec.manifestDigest(value);
+
+  public static function bundleCreationReceiptDigest(value:BundleCreationReceipt):String
+    return BundleManifestCodec.creationReceiptDigest(value);
+
+  public static function bundleVerificationReceiptDigest(value:BundleVerificationReceipt):String
+    return BundleManifestCodec.verificationReceiptDigest(value);
+
+  public static function bundlePublicationReceiptDigest(value:BundlePublicationReceipt):String
+    return BundleManifestCodec.publicationReceiptDigest(value);
 
   public static function encodePluginManifest(value:PluginManifest):String
     return haxe.Json.stringify(value);

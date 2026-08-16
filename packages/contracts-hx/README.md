@@ -170,7 +170,9 @@ adversarial path aliases.
 
 The bundle suite has separate fixtures for the version-2 manifest and all three
 receipt stages. It checks deterministic bytes, digest separation, path aliases,
-cross-references, byte totals, version handling, and caller mutation.
+cross-references, byte totals, version handling, and caller mutation. Its
+lifecycle validator also binds the four records into one digest and timestamp
+chain before a consumer treats them as related evidence.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 

@@ -25,6 +25,7 @@ import gamecarry.contracts.BundleManifest.BundleSourceInstallation;
 import gamecarry.contracts.BundleManifest.BundleWarning;
 import gamecarry.contracts.BundleReceipt.BundleCreationOutcome;
 import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
+import gamecarry.contracts.BundleReceipt.BundleLifecycleEvidence;
 import gamecarry.contracts.BundleReceipt.BundlePublicationDestination;
 import gamecarry.contracts.BundleReceipt.BundlePublicationOutcome;
 import gamecarry.contracts.BundleReceipt.BundlePublicationReceipt;
@@ -286,6 +287,60 @@ class BundleManifestCodec {
   public static function manifestDigest(value:BundleManifest):String
     return 'sha256:${Sha256Digest.encode(encodeManifest(value))}';
 
+  /** Canonical identity referenced by the manifest before the archive closes. */
+  public static function creationReceiptDigest(value:BundleCreationReceipt):String
+    return digestText(encodeCreationReceipt(value));
+
+  /** Canonical identity referenced by a later publication receipt. */
+  public static function verificationReceiptDigest(value:BundleVerificationReceipt):String
+    return digestText(encodeVerificationReceipt(value));
+
+  /** Canonical identity for storage or audit systems that retain publication evidence. */
+  public static function publicationReceiptDigest(value:BundlePublicationReceipt):String
+    return digestText(encodePublicationReceipt(value));
+
+  /**
+   * Validates one complete or partial bundle lifecycle as a connected chain.
+   *
+   * Each input is first copied through its strict codec. Cross-record checks
+   * then use only those owned snapshots and their canonical digests.
+   */
+  public static function validateLifecycle(value:BundleLifecycleEvidence):ContractDecodeResult<BundleLifecycleEvidence> {
+    try {
+      final manifest = readManifest(genes.ts.Unknown.fromBoundary(manifestWire(normalizeManifest(value.manifest))), "$.manifest");
+      final creation = readCreationReceipt(
+        genes.ts.Unknown.fromBoundary(creationReceiptWire(normalizeCreationReceipt(value.creationReceipt))),
+        "$.creationReceipt"
+      );
+      final verification = switch value.verificationReceipt {
+        case null: null;
+        case receipt: readVerificationReceipt(
+            genes.ts.Unknown.fromBoundary(verificationReceiptWire(normalizeVerificationReceipt(receipt))),
+            "$.verificationReceipt"
+          );
+      };
+      final publication = switch value.publicationReceipt {
+        case null: null;
+        case receipt: readPublicationReceipt(
+            genes.ts.Unknown.fromBoundary(publicationReceiptWire(normalizePublicationReceipt(receipt))),
+            "$.publicationReceipt"
+          );
+      };
+      validateLifecycleLinks(manifest, creation, verification, publication);
+      return Decoded({
+        manifest: manifest,
+        creationReceipt: creation,
+        verificationReceipt: verification,
+        publicationReceipt: publication
+      });
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
+  }
+
+  static inline function digestText(value:String):String
+    return 'sha256:${Sha256Digest.encode(value)}';
+
   static function decode<T>(json:String, reader:Unknown->String->T):ContractDecodeResult<T> {
     var parsed:Unknown;
     try {
@@ -304,11 +359,10 @@ class BundleManifestCodec {
   }
 
   static function readManifest(value:Unknown, path:String):BundleManifest {
-    final object = closedObject(value, path, [
+    final object = versionedObject(value, path, "gamecarry.bundle-manifest", "2", [
       "formatVersion", "bundleId", "createdAt", "engineVersion", "source", "plugin", "backupMode",
       "artifacts", "exclusions", "warnings", "provenance", "creationReceipt", "integrity"
     ]);
-    readVersion(object, path, "gamecarry.bundle-manifest", "2");
     final manifest:BundleManifest = {
       formatVersion: MANIFEST_VERSION,
       bundleId: identifierField(object, "bundleId", path),
@@ -504,11 +558,10 @@ class BundleManifestCodec {
   }
 
   static function readCreationReceipt(value:Unknown, path:String):BundleCreationReceipt {
-    final object = closedObject(value, path, [
+    final object = versionedObject(value, path, "gamecarry.bundle-creation-receipt", "1", [
       "formatVersion", "receiptId", "operationId", "bundleId", "planDigest", "startedAt", "finishedAt", "outcome",
       "emittedEntryCount", "emittedPayloadBytes", "warnings"
     ]);
-    readVersion(object, path, "gamecarry.bundle-creation-receipt", "1");
     final receipt:BundleCreationReceipt = {
       formatVersion: CREATION_RECEIPT_VERSION,
       receiptId: identifierField(object, "receiptId", path),
@@ -528,11 +581,10 @@ class BundleManifestCodec {
   }
 
   static function readVerificationReceipt(value:Unknown, path:String):BundleVerificationReceipt {
-    final object = closedObject(value, path, [
+    final object = versionedObject(value, path, "gamecarry.bundle-verification-receipt", "1", [
       "formatVersion", "receiptId", "bundleId", "bundleDigest", "manifestDigest", "verifiedAt", "outcome",
       "observedEntryCount", "observedPayloadBytes", "issues"
     ]);
-    readVersion(object, path, "gamecarry.bundle-verification-receipt", "1");
     final receipt:BundleVerificationReceipt = {
       formatVersion: VERIFICATION_RECEIPT_VERSION,
       receiptId: identifierField(object, "receiptId", path),
@@ -551,11 +603,10 @@ class BundleManifestCodec {
   }
 
   static function readPublicationReceipt(value:Unknown, path:String):BundlePublicationReceipt {
-    final object = closedObject(value, path, [
+    final object = versionedObject(value, path, "gamecarry.bundle-publication-receipt", "1", [
       "formatVersion", "receiptId", "bundleId", "bundleDigest", "manifestDigest", "verificationReceiptId",
       "verificationReceiptDigest", "destination", "finishedAt", "outcome", "issues"
     ]);
-    readVersion(object, path, "gamecarry.bundle-publication-receipt", "1");
     final receipt:BundlePublicationReceipt = {
       formatVersion: PUBLICATION_RECEIPT_VERSION,
       receiptId: identifierField(object, "receiptId", path),
@@ -582,17 +633,99 @@ class BundleManifestCodec {
     };
   }
 
+  /** Binds every receipt to the exact canonical evidence that precedes it. */
+  static function validateLifecycleLinks(
+    manifest:BundleManifest,
+    creation:BundleCreationReceipt,
+    verification:Null<BundleVerificationReceipt>,
+    publication:Null<BundlePublicationReceipt>
+  ):Void {
+    if (creation.bundleId != manifest.bundleId)
+      reject("bundle.lifecycle.creation-bundle", "$.creationReceipt.bundleId",
+        "The creation receipt must name the manifest bundle.");
+    if (creation.planDigest != manifest.provenance.planDigest)
+      reject("bundle.lifecycle.creation-plan", "$.creationReceipt.planDigest",
+        "The creation receipt must name the manifest plan digest.");
+    if (creation.receiptId != manifest.creationReceipt.receiptId)
+      reject("bundle.lifecycle.creation-id", "$.manifest.creationReceipt.receiptId",
+        "The manifest must name the supplied creation receipt.");
+    if (creationReceiptDigest(creation) != manifest.creationReceipt.digest)
+      reject("bundle.lifecycle.creation-digest", "$.manifest.creationReceipt.digest",
+        "The manifest creation-receipt digest does not match the canonical receipt bytes.");
+    if (creation.emittedEntryCount != manifest.integrity.payloadEntryCount)
+      reject("bundle.lifecycle.creation-entry-count", "$.creationReceipt.emittedEntryCount",
+        "The creation receipt payload count must match the manifest.");
+    if (creation.emittedPayloadBytes != manifest.integrity.totalPayloadBytes)
+      reject("bundle.lifecycle.creation-payload-bytes", "$.creationReceipt.emittedPayloadBytes",
+        "The creation receipt payload bytes must match the manifest.");
+
+    switch verification {
+      case null:
+        if (publication != null)
+          reject("bundle.lifecycle.publication-verification", "$.publicationReceipt",
+            "Publication evidence requires the verification receipt that it cites.");
+      case receipt:
+        if (receipt.bundleId != manifest.bundleId)
+          reject("bundle.lifecycle.verification-bundle", "$.verificationReceipt.bundleId",
+            "The verification receipt must name the manifest bundle.");
+        if (compareTimestamp(receipt.verifiedAt, creation.finishedAt) < 0)
+          reject("bundle.lifecycle.verification-time-order", "$.verificationReceipt.verifiedAt",
+            "Bundle verification cannot finish before bundle creation.");
+        switch receipt.outcome {
+          case BundleVerificationOutcome.Verified:
+            if (receipt.manifestDigest != manifestDigest(manifest))
+              reject("bundle.lifecycle.manifest-digest", "$.verificationReceipt.manifestDigest",
+                "The verified manifest digest does not match the canonical manifest bytes.");
+            if (receipt.observedEntryCount != manifest.integrity.payloadEntryCount)
+              reject("bundle.lifecycle.verification-entry-count", "$.verificationReceipt.observedEntryCount",
+                "The verified payload count must match the manifest.");
+            if (receipt.observedPayloadBytes != manifest.integrity.totalPayloadBytes)
+              reject("bundle.lifecycle.verification-payload-bytes", "$.verificationReceipt.observedPayloadBytes",
+                "The verified payload bytes must match the manifest.");
+          case BundleVerificationOutcome.Invalid:
+            // Observed digests and totals are evidence of the failed archive.
+            // They must remain truthful even when they differ from the manifest.
+        }
+
+        switch publication {
+          case null:
+          case published:
+            if (receipt.outcome != BundleVerificationOutcome.Verified)
+              reject("bundle.lifecycle.publication-verification", "$.verificationReceipt.outcome",
+                "Publication evidence requires a verified bundle.");
+            if (published.bundleId != manifest.bundleId)
+              reject("bundle.lifecycle.publication-bundle", "$.publicationReceipt.bundleId",
+                "The publication receipt must name the manifest bundle.");
+            if (published.bundleDigest != receipt.bundleDigest)
+              reject("bundle.lifecycle.publication-bundle-digest", "$.publicationReceipt.bundleDigest",
+                "The publication receipt must name the verified bundle digest.");
+            if (published.manifestDigest != receipt.manifestDigest)
+              reject("bundle.lifecycle.publication-manifest-digest", "$.publicationReceipt.manifestDigest",
+                "The publication receipt must name the verified manifest digest.");
+            if (published.verificationReceiptId != receipt.receiptId)
+              reject("bundle.lifecycle.verification-id", "$.publicationReceipt.verificationReceiptId",
+                "The publication receipt must name the supplied verification receipt.");
+            if (published.verificationReceiptDigest != verificationReceiptDigest(receipt))
+              reject("bundle.lifecycle.verification-digest", "$.publicationReceipt.verificationReceiptDigest",
+                "The publication receipt verification digest does not match the canonical receipt bytes.");
+            if (compareTimestamp(published.finishedAt, receipt.verifiedAt) < 0)
+              reject("bundle.lifecycle.publication-time-order", "$.publicationReceipt.finishedAt",
+                "Publication cannot finish before bundle verification.");
+        }
+    }
+  }
+
   static function validateManifest(manifest:BundleManifest, path:String):Void {
     final artifactIds = new Map<String, Bool>();
     final projectionIds = new Map<String, Bool>();
     final archivePaths = new Map<String, String>();
-    final foldedPaths = new Map<String, String>();
+    final lowercaseAliasPaths = new Map<String, String>();
     var entryCount = 0;
     var totalBytes = "0";
 
-    reserveArchivePath(CREATION_RECEIPT_PATH, '$path.creationReceipt.archivePath', archivePaths, foldedPaths);
-    reserveArchivePath("gamecarry/manifest.json", '$path.formatVersion', archivePaths, foldedPaths);
-    reserveArchivePath("gamecarry/manifest.sha256", '$path.formatVersion', archivePaths, foldedPaths);
+    reserveArchivePath(CREATION_RECEIPT_PATH, '$path.creationReceipt.archivePath', archivePaths, lowercaseAliasPaths);
+    reserveArchivePath("gamecarry/manifest.json", '$path.formatVersion', archivePaths, lowercaseAliasPaths);
+    reserveArchivePath("gamecarry/manifest.sha256", '$path.formatVersion', archivePaths, lowercaseAliasPaths);
 
     for (artifactIndex in 0...manifest.artifacts.length) {
       final artifact = manifest.artifacts[artifactIndex];
@@ -605,7 +738,7 @@ class BundleManifestCodec {
         final entry = artifact.rawEntries[entryIndex];
         final entryPath = '$artifactPath.rawEntries[$entryIndex]';
         requireArchivePrefix(entry.archivePath, 'raw/${artifact.artifactId}/', '$entryPath.archivePath');
-        reserveArchivePath(entry.archivePath, '$entryPath.archivePath', archivePaths, foldedPaths);
+        reserveArchivePath(entry.archivePath, '$entryPath.archivePath', archivePaths, lowercaseAliasPaths);
         entryCount++;
         totalBytes = addDecimal(totalBytes, entry.sizeBytes);
       }
@@ -640,7 +773,7 @@ class BundleManifestCodec {
           final entry = projection.entries[entryIndex];
           final entryPath = '$projectionPath.entries[$entryIndex]';
           requireArchivePrefix(entry.archivePath, 'portable/${artifact.artifactId}/', '$entryPath.archivePath');
-          reserveArchivePath(entry.archivePath, '$entryPath.archivePath', archivePaths, foldedPaths);
+          reserveArchivePath(entry.archivePath, '$entryPath.archivePath', archivePaths, lowercaseAliasPaths);
           entryCount++;
           totalBytes = addDecimal(totalBytes, entry.sizeBytes);
         }
@@ -746,21 +879,27 @@ class BundleManifestCodec {
       reject("bundle.path.role", path, 'Expected an archive path below "$prefix".');
   }
 
-  static function reserveArchivePath(value:String, path:String, exact:Map<String, String>, folded:Map<String, String>):Void {
+  static function reserveArchivePath(
+    value:String,
+    path:String,
+    exact:Map<String, String>,
+    lowercaseAliases:Map<String, String>
+  ):Void {
     if (exact.exists(value))
       reject("bundle.path.duplicate", path, 'Archive path "$value" is already declared at ${exact[value]}.');
     exact[value] = path;
-    final foldedKey = BundleUnicodeNormalization.call(value, "NFC").toLowerCase();
-    if (folded.exists(foldedKey))
-      reject("bundle.path.case-collision", path, 'Archive path "$value" collides with the path at ${folded[foldedKey]}.');
-    folded[foldedKey] = path;
+    final lowercaseKey = BundleUnicodeNormalization.call(value, "NFC").toLowerCase();
+    if (lowercaseAliases.exists(lowercaseKey))
+      reject("bundle.path.lowercase-alias", path,
+        'Archive path "$value" has the same NFC-plus-lowercase alias as ${lowercaseAliases[lowercaseKey]}.');
+    lowercaseAliases[lowercaseKey] = path;
   }
 
   static function normalizeManifest(value:BundleManifest):BundleManifest {
     final artifacts = value.artifacts.map(normalizeArtifact);
-    artifacts.sort((left, right) -> Reflect.compare(left.artifactId, right.artifactId));
+    artifacts.sort((left, right) -> compareCanonicalString(left.artifactId, right.artifactId));
     final exclusions = value.exclusions.copy();
-    exclusions.sort((left, right) -> Reflect.compare(left.exclusionId, right.exclusionId));
+    exclusions.sort((left, right) -> compareCanonicalString(left.exclusionId, right.exclusionId));
     return {
       formatVersion: MANIFEST_VERSION,
       bundleId: value.bundleId,
@@ -780,11 +919,11 @@ class BundleManifestCodec {
 
   static function normalizeArtifact(value:BundleArtifactRecord):BundleArtifactRecord {
     final rawEntries = value.rawEntries.copy();
-    rawEntries.sort((left, right) -> Reflect.compare(left.archivePath, right.archivePath));
+    rawEntries.sort((left, right) -> compareCanonicalString(left.archivePath, right.archivePath));
     final projections = value.portableProjections.map(normalizeProjection);
-    projections.sort((left, right) -> Reflect.compare(left.projectionId, right.projectionId));
+    projections.sort((left, right) -> compareCanonicalString(left.projectionId, right.projectionId));
     final compatibility = value.compatibility.copy();
-    compatibility.sort((left, right) -> Reflect.compare(left.compatibilityId, right.compatibilityId));
+    compatibility.sort((left, right) -> compareCanonicalString(left.compatibilityId, right.compatibilityId));
     return {
       artifactId: value.artifactId,
       kind: value.kind,
@@ -800,9 +939,12 @@ class BundleManifestCodec {
 
   static function normalizeProjection(value:BundlePortableProjection):BundlePortableProjection {
     final entries = value.entries.copy();
-    entries.sort((left, right) -> Reflect.compare(left.archivePath, right.archivePath));
+    entries.sort((left, right) -> compareCanonicalString(left.archivePath, right.archivePath));
     final limitations = value.limitations.copy();
-    limitations.sort((left, right) -> Reflect.compare('${left.code}\u0000${left.message}', '${right.code}\u0000${right.message}'));
+    limitations.sort((left, right) -> compareCanonicalString(
+      '${left.code}\u0000${left.message}',
+      '${right.code}\u0000${right.message}'
+    ));
     return {
       projectionId: value.projectionId,
       sourceArtifactId: value.sourceArtifactId,
@@ -817,7 +959,7 @@ class BundleManifestCodec {
 
   static function normalizeWarnings(values:Array<BundleWarning>):Array<BundleWarning> {
     final result = values.copy();
-    result.sort((left, right) -> Reflect.compare(
+    result.sort((left, right) -> compareCanonicalString(
       '${left.code}\u0000${left.artifactId == null ? "" : left.artifactId}\u0000${left.message}',
       '${right.code}\u0000${right.artifactId == null ? "" : right.artifactId}\u0000${right.message}'
     ));
@@ -1129,6 +1271,22 @@ class BundleManifestCodec {
     return object;
   }
 
+  /** Checks a wire version before interpreting the version's field vocabulary. */
+  static function versionedObject(
+    value:Unknown,
+    path:String,
+    schema:String,
+    major:String,
+    allowed:Array<String>
+  ):UnknownRecord {
+    final object = expectObject(value, path);
+    readVersion(object, path, schema, major);
+    for (name in object.keys())
+      if (allowed.indexOf(name) < 0)
+        reject("bundle.field.unknown", '$path.$name', 'Unknown bundle field "$name".');
+    return object;
+  }
+
   static function expectObject(value:Unknown, path:String):UnknownRecord {
     final object = UnknownNarrow.record(value);
     if (object == null)
@@ -1171,9 +1329,49 @@ class BundleManifestCodec {
 
   static function semanticVersionField(object:UnknownRecord, name:String, path:String):String {
     final value = nonEmptyField(object, name, path);
-    if (!~/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.match(value))
+    if (!isSemanticVersion(value))
       reject("field.semantic-version", '$path.$name', "Expected a semantic version.");
     return value;
+  }
+
+  /** Implements the closed SemVer 2.0 identifier grammar without numeric coercion. */
+  static function isSemanticVersion(value:String):Bool {
+    final buildParts = value.split("+");
+    if (buildParts.length > 2 || (buildParts.length == 2 && !validSemVerIdentifiers(buildParts[1], false)))
+      return false;
+    final releaseAndPre = buildParts[0];
+    final dash = releaseAndPre.indexOf("-");
+    final core = dash < 0 ? releaseAndPre : releaseAndPre.substr(0, dash);
+    final prerelease = dash < 0 ? null : releaseAndPre.substr(dash + 1);
+    final coreParts = core.split(".");
+    if (coreParts.length != 3)
+      return false;
+    for (part in coreParts)
+      if (!canonicalDigits(part))
+        return false;
+    return prerelease == null || validSemVerIdentifiers(prerelease, true);
+  }
+
+  static function validSemVerIdentifiers(value:String, rejectLeadingZeroNumeric:Bool):Bool {
+    if (value.length == 0)
+      return false;
+    for (identifier in value.split(".")) {
+      if (identifier.length == 0)
+        return false;
+      var numeric = true;
+      for (index in 0...identifier.length) {
+        final unit = codeUnit(identifier, index, "$.semanticVersion");
+        final digit = unit >= "0".code && unit <= "9".code;
+        final letter = (unit >= "A".code && unit <= "Z".code) || (unit >= "a".code && unit <= "z".code);
+        if (!digit && !letter && unit != "-".code)
+          return false;
+        if (!digit)
+          numeric = false;
+      }
+      if (rejectLeadingZeroNumeric && numeric && identifier.length > 1 && identifier.charAt(0) == "0")
+        return false;
+    }
+    return true;
   }
 
   static function allowedField(object:UnknownRecord, name:String, path:String, allowed:Array<String>):String {
@@ -1314,7 +1512,7 @@ class BundleManifestCodec {
 
   static function timestampField(object:UnknownRecord, name:String, path:String):String {
     final value = nonEmptyField(object, name, path);
-    if (!UTC_TIMESTAMP.match(value))
+    if (!validTimestamp(value))
       reject("field.timestamp", '$path.$name', "Expected a canonical UTC timestamp.");
     return value;
   }
@@ -1324,7 +1522,7 @@ class BundleManifestCodec {
     if (UnknownNarrow.isNull(value))
       return null;
     final text = nonEmptyString(value, '$path.$name');
-    if (!UTC_TIMESTAMP.match(text))
+    if (!validTimestamp(text))
       reject("field.timestamp", '$path.$name', "Expected a canonical UTC timestamp or null.");
     return text;
   }
@@ -1374,11 +1572,24 @@ class BundleManifestCodec {
         reject("bundle.path.normalization", path, "A path segment must use Unicode NFC.");
       if (segment.indexOf(":") >= 0)
         reject("bundle.path.alternate-stream", path, "A path segment must not contain a colon.");
+      if (hasWindowsForbiddenCharacter(segment, path))
+        reject("bundle.path.windows-character", path,
+          "A portable path segment must not contain Windows-reserved characters or C0 controls.");
       if (StringTools.endsWith(segment, ".") || StringTools.endsWith(segment, " "))
         reject("bundle.path.trailing-alias", path, "A path segment must not end with a dot or space.");
       if (WINDOWS_DEVICE.match(segment))
         reject("bundle.path.device-name", path, "A path segment must not use a Windows device name.");
     }
+  }
+
+  static function hasWindowsForbiddenCharacter(value:String, path:String):Bool {
+    for (index in 0...value.length) {
+      final unit = codeUnit(value, index, path);
+      if ((unit > 0 && unit < 0x20) || unit == "<".code || unit == ">".code || unit == '"'.code
+        || unit == "|".code || unit == "?".code || unit == "*".code)
+        return true;
+    }
+    return false;
   }
 
   static function validUnicodeUtf8Bytes(value:String, path:String):Int {
@@ -1439,11 +1650,57 @@ class BundleManifestCodec {
   }
 
   static function compareDecimal(left:String, right:String):Int
-    return left.length == right.length ? Reflect.compare(left, right) : Reflect.compare(left.length, right.length);
+    return left.length == right.length ? compareCanonicalString(left, right) : compareInt(left.length, right.length);
 
   /** Compares canonical UTC text after padding its optional fractional part. */
   static function compareTimestamp(left:String, right:String):Int
-    return Reflect.compare(timestampOrderKey(left), timestampOrderKey(right));
+    return compareCanonicalString(timestampOrderKey(left), timestampOrderKey(right));
+
+  /**
+   * Provides typed ordinal comparison for canonical text.
+   *
+   * Haxe 4.3 has no non-deprecated typed String comparator. Keeping this tiny
+   * helper avoids the generic `Reflect.compare` runtime boundary.
+   */
+  static inline function compareCanonicalString(left:String, right:String):Int
+    return left < right ? -1 : left > right ? 1 : 0;
+
+  static inline function compareInt(left:Int, right:Int):Int
+    return left < right ? -1 : left > right ? 1 : 0;
+
+  static function validTimestamp(value:String):Bool {
+    if (!UTC_TIMESTAMP.match(value))
+      return false;
+    final dot = value.indexOf(".");
+    if (dot >= 0 && value.charAt(value.length - 2) == "0")
+      return false;
+    final year = decimalSlice(value, 0, 4);
+    final month = decimalSlice(value, 5, 2);
+    final day = decimalSlice(value, 8, 2);
+    final hour = decimalSlice(value, 11, 2);
+    final minute = decimalSlice(value, 14, 2);
+    final second = decimalSlice(value, 17, 2);
+    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59)
+      return false;
+    return day >= 1 && day <= daysInMonth(year, month);
+  }
+
+  static function decimalSlice(value:String, start:Int, length:Int):Int {
+    var result = 0;
+    for (index in start...start + length)
+      result = result * 10 + codeUnit(value, index, "$.timestamp") - "0".code;
+    return result;
+  }
+
+  static function daysInMonth(year:Int, month:Int):Int
+    return switch month {
+      case 2: isLeapYear(year) ? 29 : 28;
+      case 4 | 6 | 9 | 11: 30;
+      case _: 31;
+    };
+
+  static inline function isLeapYear(year:Int):Bool
+    return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
 
   static function timestampOrderKey(value:String):String {
     final withoutZone = value.substr(0, value.length - 1);
