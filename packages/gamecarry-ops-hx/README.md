@@ -207,6 +207,24 @@ deterministic no-effect planning, not evidence that software is installed, a
 server was changed, a route is live, an operator is authenticated, or a receipt
 exists.
 
+## Mounting the normal Caf command
+
+Cafetera now owns `caf ops preview plan`. GameCarry consumes that command
+through `GameCarryPreviewPlanInputPort`. The port mounts the existing
+CML-authored pipeline and accepts one reviewed, native-free binding from the
+application composition root.
+
+The port does not read a host, scan a directory, load a binding file, select a
+latest artifact, or run Ansible. A future GameCarry `caf` executable must first
+produce or select the exact generated artifacts and target observation through
+their proper owners. It can then construct this port and call Caf's command.
+
+This split prevents a convenient CLI wrapper from inventing a target fingerprint
+or presenting fixture artifacts as production evidence. The current focused test
+proves the real Caf command with a disposable test binding and proves that an
+unmounted pipeline ID fails closed. A user-facing executable remains deferred
+until its reviewed binding has a truthful build and observation path.
+
 ## Extraction boundary
 
 Keep GameCarry application IDs, hostname, routes, selected tool versions,

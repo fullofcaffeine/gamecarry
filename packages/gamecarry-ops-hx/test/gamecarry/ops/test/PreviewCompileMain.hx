@@ -4,6 +4,8 @@ import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaWireTools.field;
 import caf.system.cafops.CafopsPreviewReceiptSetValidator;
+import caf.system.cafops.CafopsPreviewPlanCommand;
+import gamecarry.ops.cli.GameCarryPreviewPlanInputPort;
 
 /** Deterministic GameCarry binding over Caf's generic preview planner. **/
 class PreviewCompileMain {
@@ -32,6 +34,19 @@ class PreviewCompileMain {
 		final receipts = [for (index in 0...plan.operationCount()) PreviewTestSupport.receipt(plan, index)];
 		if (CafopsPreviewReceiptSetValidator.validate(plan, receipts).length != 0)
 			throw "complete GameCarry preview receipts did not validate";
+
+		final command = new CafopsPreviewPlanCommand(new GameCarryPreviewPlanInputPort(PreviewTestSupport.binding(PreviewTestSupport.generatedSet())));
+		final commandResponse = command.run([
+			"--pipeline",
+			"caf:gamecarry:cafops-preview:pipeline:local-infrastructure",
+			"--format",
+			"json"
+		]);
+		if (commandResponse.exitCode != 0 || !commandResponse.artifact.result.ok || commandResponse.artifact.result.executed)
+			throw "mounted caf ops preview plan did not return a pure planned result";
+		final missingResponse = command.run(["--pipeline", "caf:gamecarry:cafops-preview:pipeline:missing"]);
+		if (missingResponse.exitCode == 0 || missingResponse.artifact.result.ok || missingResponse.artifact.result.executed)
+			throw "an unmounted GameCarry preview pipeline did not fail closed";
 
 		final summary:WireValue = ObjectValue([
 			field("actionIds", ArrayValue([for (value in actionIds) StringValue(value)])),
