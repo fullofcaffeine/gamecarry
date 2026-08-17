@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "f9806412e78bdba0dac974d0a2a85bbda1a051e2",
+  "cafeteraRevision": "10ceb9f211ccc1be690f94d4b6daa8ddd4be5f31",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -192,7 +192,12 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
+        "modules/system/cafops/src/caf/system/cafops/CafopsCliCommandSurfaces.hx",
         "modules/system/cafops/src/caf/system/cafops/CafopsPreviewModule.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanCommand.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanCommandRenderer.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanCommandResultSchema.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanInputPort.hx",
         "modules/system/cafops/src/caf/system/cafops/CafopsPreviewSchema.hx",
         "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanner.hx",
         "modules/system/cafops/src/caf/system/cafops/CafopsPreviewReceiptSetValidator.hx",
@@ -205,7 +210,7 @@
       "docRefs": [
         "modules/system/cafops/README.md"
       ],
-      "consumerDisposition": "Reuse Caf's product-neutral CML schema, planner, exact Action and artifact binding, terminal-receipt validator, and ordered runner. GameCarry owns its generated nginx and Ansible artifacts, target observations, closed native adapters, approvals, receipt publication, and deployment meaning."
+      "consumerDisposition": "Reuse Caf's product-neutral CML command surface, typed input port, canonical preview result, planner, exact Action and artifact binding, terminal-receipt validator, and ordered runner. GameCarry owns its CLI composition, generated nginx and Ansible artifacts, target observations, closed native adapters, approvals, receipt publication, and deployment meaning."
     },
     {
       "id": "native-operations-execution",

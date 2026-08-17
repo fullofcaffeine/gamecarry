@@ -21,6 +21,7 @@ const classPaths = Object.freeze([
   'modules/system/agentspec/src',
   'modules/system/cafops/src',
   'modules/system/cafops/native-src',
+  'modules/system/cli_surface/src',
   'modules/system/cml_authoring/src',
   'modules/system/effect_policy/src',
   'modules/system/generated_artifact_lineage/src',
