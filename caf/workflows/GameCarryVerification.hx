@@ -35,6 +35,7 @@ class GameCarryVerification {
 	public static inline final CafeteraContractLane = "caf:test-lane:gamecarry:test-cafetera-contract";
 	public static inline final ContractsLane = "caf:test-lane:gamecarry:test-contracts-hx";
 	public static inline final EngineLane = "caf:test-lane:gamecarry:test-engine-hx";
+	public static inline final MinecraftBedrockLane = "caf:test-lane:gamecarry:test-minecraft-bedrock-hx";
 	public static inline final NativeTreeHelperLane = "caf:test-lane:gamecarry:test-native-tree-helper";
 	public static inline final CloudCoreLane = "caf:test-lane:gamecarry:test-cloud-core-hx";
 	public static inline final StorageDropboxLane = "caf:test-lane:gamecarry:test-storage-dropbox-hx";
@@ -75,6 +76,7 @@ class GameCarryVerification {
 			lower(cafeteraContractMarkup()),
 			lower(contractsMarkup()),
 			lower(engineMarkup()),
+			lower(minecraftBedrockMarkup()),
 			lower(nativeTreeHelperMarkup()),
 			lower(cloudCoreMarkup()),
 			lower(storageDropboxMarkup()),
@@ -151,8 +153,11 @@ class GameCarryVerification {
 	public static function engineMarkup():TestLaneMarkup
 		return writeLane(EngineLane, ContractsLane, "@gamecarry/engine-hx test", "pnpm:@gamecarry/engine-hx:test");
 
+	public static function minecraftBedrockMarkup():TestLaneMarkup
+		return writeLane(MinecraftBedrockLane, EngineLane, "@gamecarry/minecraft-bedrock-hx test", "pnpm:@gamecarry/minecraft-bedrock-hx:test");
+
 	public static function nativeTreeHelperMarkup():TestLaneMarkup
-		return writeLane(NativeTreeHelperLane, EngineLane, "@gamecarry/native-tree-helper test", "pnpm:@gamecarry/native-tree-helper:test");
+		return writeLane(NativeTreeHelperLane, MinecraftBedrockLane, "@gamecarry/native-tree-helper test", "pnpm:@gamecarry/native-tree-helper:test");
 
 	public static function cloudCoreMarkup():TestLaneMarkup
 		return writeLane(CloudCoreLane, NativeTreeHelperLane, "@gamecarry/cloud-core-hx test", "pnpm:@gamecarry/cloud-core-hx:test");

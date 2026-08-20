@@ -1,8 +1,8 @@
 {
-  "catalogDigest": "sha256:c89e7e649d61cf6a84e47282bcd49fe2d9685738c6e1590225839e4988d01a89",
+  "catalogDigest": "sha256:e1a416a0c672714c1625cac2799433ebbb541852f1d21c2a811ae830c45fddb8",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
-  "laneCount": 32,
+  "laneCount": 33,
   "laneOrder": [
     "caf:test-lane:gamecarry:verify-checksums",
     "caf:test-lane:gamecarry:verify-genes-tooling",
@@ -14,6 +14,7 @@
     "caf:test-lane:gamecarry:test-cafetera-contract",
     "caf:test-lane:gamecarry:test-contracts-hx",
     "caf:test-lane:gamecarry:test-engine-hx",
+    "caf:test-lane:gamecarry:test-minecraft-bedrock-hx",
     "caf:test-lane:gamecarry:test-native-tree-helper",
     "caf:test-lane:gamecarry:test-cloud-core-hx",
     "caf:test-lane:gamecarry:test-storage-dropbox-hx",
@@ -48,6 +49,7 @@
     "pnpm:root:test:cafetera-contract",
     "pnpm:@gamecarry/contracts-hx:test",
     "pnpm:@gamecarry/engine-hx:test",
+    "pnpm:@gamecarry/minecraft-bedrock-hx:test",
     "pnpm:@gamecarry/native-tree-helper:test",
     "pnpm:@gamecarry/cloud-core-hx:test",
     "pnpm:@gamecarry/storage-dropbox-hx:test",
@@ -70,8 +72,8 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:4cf4533db6ecc82d242f464ed894898e23d7a7e31695a975355345bdfb9fddfe",
-  "projectionHeadlessDigest": "sha256:bfbf216909b86a145063018d7a1b242cf9429a6a5de409dcff8e001020c1c2d8",
-  "projectionResourceManifestDigest": "sha256:17fc67ed1305fcd1d6b30b46393ab6641916d834cc142786d243694f33bd098e",
-  "projectionSearchDigest": "sha256:3b2fb68dc97af7c526785f4db690f19fa88957b1326d089c74e7ab6a90114abf"
+  "planDigest": "sha256:bcee352a59cad3cbac146bcffd065160fc4e83833d31f580b426c813fde319a6",
+  "projectionHeadlessDigest": "sha256:798033dad3cfb84ee91c90353caae38da062031ce32fc761382adf1feacc8aaa",
+  "projectionResourceManifestDigest": "sha256:3b90c293790e4eb9a86d0270ae14abdea860609bfb7f5b28cda404d748034a16",
+  "projectionSearchDigest": "sha256:ceb2abe5c2fe43836321cd4e0ab2f8373ee6de18c2449ba9339386913b81ce3c"
 }

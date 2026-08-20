@@ -431,6 +431,8 @@ importers:
 
   packages/gamecarry-ops-hx: {}
 
+  packages/minecraft-bedrock-hx: {}
+
   packages/native-tree-helper: {}
 
   packages/platform-node:
