@@ -143,6 +143,11 @@ rule and path, never the matched value. Hosted CI additionally runs Gitleaks
 against complete Git history. The workflow uses read-only repository permissions
 and pins every third-party action to a reviewed commit SHA.
 
+The scanner skips `.genes/`. That directory is a disposable, generated cache of
+the exact compiler dependencies selected by the reviewed lock files. Some
+upstream test fixtures contain example certificates and private keys. GameCarry
+source files remain in the scan, including tracked fixtures and configuration.
+
 `pnpm audit:dependencies` uses the package registry and therefore requires
 network access. A registry outage is an external CI failure, not permission to
 silence or skip a reported high-severity production advisory.

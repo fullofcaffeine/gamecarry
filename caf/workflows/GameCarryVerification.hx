@@ -197,7 +197,7 @@ class GameCarryVerification {
 		return writeLane(WebRendererLane, CliLane, "@gamecarry/web-react-proof test", "pnpm:@gamecarry/web-react-proof:test");
 
 	public static function desktopMarkup():TestLaneMarkup
-		return writeLane(DesktopLane, WebRendererLane, "@gamecarry/desktop test:shell", "pnpm:@gamecarry/desktop:test:shell");
+		return writeLane(DesktopLane, WebRendererLane, "@gamecarry/desktop test", "pnpm:@gamecarry/desktop:test");
 
 	public static function mobileMarkup():TestLaneMarkup
 		return writeLane(MobileLane, DesktopLane, "@gamecarry/mobile test", "pnpm:@gamecarry/mobile:test");

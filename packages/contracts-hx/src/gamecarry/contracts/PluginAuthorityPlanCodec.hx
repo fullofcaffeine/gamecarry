@@ -33,6 +33,8 @@ import gamecarry.contracts.PluginAuthorityPlan.RestoreEffect;
 import gamecarry.contracts.PluginAuthorityPlan.RestorePlanV2;
 import gamecarry.contracts.PluginAuthorityPlan.RootLocatorRequest;
 import gamecarry.contracts.PluginManifest.ConflictPolicy;
+import gamecarry.contracts.PluginMatcherGrammar.PluginMatcherParseResult;
+import gamecarry.contracts.PluginMatcherGrammar.PluginMatcherSegment;
 import genes.ts.Unknown;
 import genes.ts.UnknownArray;
 import genes.ts.UnknownNarrow;
@@ -343,10 +345,10 @@ class PluginAuthorityPlanCodec {
       "effectId", "kind", "requirementId", "rootId", "includes", "excludes", "limits"
     ]);
     exactStringField(exact, "kind", path, "enumerateTree");
-    final includes = limitedArrayField(exact, "includes", path, MAX_GLOB_PATTERNS, readGlob);
+    final includes = limitedArrayField(exact, "includes", path, MAX_GLOB_PATTERNS, readLiteralRootedGlob);
     if (includes.length == 0)
       reject("plan.includes.empty", '$path.includes', "At least one contained include is required.");
-    final excludes = limitedArrayField(exact, "excludes", path, MAX_GLOB_PATTERNS, readGlob);
+    final excludes = limitedArrayField(exact, "excludes", path, MAX_GLOB_PATTERNS, readExclusionGlob);
     var patternSegments = 0;
     for (glob in includes)
       patternSegments += glob.segments.length;
@@ -446,29 +448,35 @@ class PluginAuthorityPlanCodec {
     return {segments: parseSegments(text, path, false)};
   }
 
-  static function readGlob(value:Unknown, path:String):ContainedGlob {
+  static function readLiteralRootedGlob(value:Unknown, path:String):ContainedGlob
+    return readGlob(value, path, true);
+
+  static function readExclusionGlob(value:Unknown, path:String):ContainedGlob
+    return readGlob(value, path, false);
+
+  /**
+   * Reads the one glob grammar shared with plugin manifests.
+   *
+   * Includes must start with a literal directory so a plugin cannot select a
+   * complete granted root. Exclusions can start with a wildcard because they
+   * only remove entries from that already-contained selection.
+   */
+  static function readGlob(value:Unknown, path:String, requireLiteralRoot:Bool):ContainedGlob {
     final text = nonEmptyString(value, path);
-    final raw = splitAdmittedPath(text, path);
+    final parsed = switch PluginMatcherGrammar.parse(text, requireLiteralRoot) {
+      case MatcherAccepted(segments): segments;
+      case MatcherRejected(problem): reject('plan.${problem.codeSuffix}', path, problem.message);
+    };
+    if (parsed.length > MAX_PATH_SEGMENTS)
+      reject("plan.path.segment-count", path,
+        'A path or glob must contain at most $MAX_PATH_SEGMENTS segments.');
     final segments:Array<GlobSegment> = [];
-    for (index in 0...raw.length) {
-      final segment = raw[index];
-      if (segment == "*")
-        segments.push(AnyOneSegment);
-      else if (segment == "**") {
-        if (index != raw.length - 1)
-          reject("plan.glob.recursive-position", path, "The recursive segment must be the final segment.");
-        segments.push(RecursiveSegments);
-      } else {
-        if (containsGlobSyntax(segment))
-          reject("plan.glob.syntax", path, "Only whole-segment * and final ** wildcards are supported.");
-        segments.push(Literal(admitLiteralSegment(segment, path)));
+    for (segment in parsed)
+      switch segment {
+        case LiteralSegment(value): segments.push(Literal(admitLiteralSegment(value, path)));
+        case AnyOneSegment: segments.push(GlobSegment.AnyOneSegment);
+        case RecursiveSegments: segments.push(GlobSegment.RecursiveSegments);
       }
-    }
-    if (segments.length == 0 || switch segments[0] {
-      case Literal(_): false;
-      case _: true;
-    })
-      reject("plan.path.over-broad", path, "A glob must start with a literal directory name.");
     return {segments: segments};
   }
 
