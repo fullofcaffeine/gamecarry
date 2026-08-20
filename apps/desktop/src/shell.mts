@@ -22,10 +22,7 @@ import {
 } from './security-policy.mjs';
 
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
-const rendererRoot = path.resolve(
-  moduleDirectory,
-  '../../web-react-proof/dist',
-);
+const rendererRoot = path.resolve(moduleDirectory, '../dist-renderer');
 const preloadPath = path.join(moduleDirectory, 'preload.cjs');
 
 protocol.registerSchemesAsPrivileged([

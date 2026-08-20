@@ -98,7 +98,10 @@ async function runScenario(root, objectId, scenario) {
 }
 
 function assertCommon(observation, root, objectId) {
-  assert.equal(observation.renderer.heading, 'Minecraft Bedrock');
+  assert.equal(
+    observation.renderer.heading,
+    'Verify a backup before you trust it.',
+  );
   assert.equal(observation.renderer.processType, 'undefined');
   assert.equal(observation.renderer.requireType, 'undefined');
   assert.deepEqual(observation.renderer.bridgeKeys, [
@@ -113,6 +116,7 @@ function assertCommon(observation, root, objectId) {
     runtime: 'electron',
     authority: 'bounded-worker-operations',
     exposesPrivilegedCommands: true,
+    sourceId: 'smoke-source',
   });
   assert.equal(observation.renderer.newWindowDenied, true);
   assert.equal(observation.currentUrl, 'gamecarry-app://shell/index.html');
