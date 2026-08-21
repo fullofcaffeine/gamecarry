@@ -2,7 +2,9 @@ package gamecarry.ops.test;
 
 import caf.Workspace;
 import caf.apps.GameCarryApps;
+import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryPreviewPipeline;
+import caf.infra.GameCarryProduction;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
 import caf.protocol.CafId;
@@ -167,6 +169,19 @@ class SchemaCompileMain {
 		if (canonicalPreview(compiled) != markup || compiled.operations.length != 3 || !compiled.stopOnFailure) {
 			throw "compiled GameCarry preview pipeline changed its required sequence";
 		}
+		if (compiled.infraProfileRef.toString() != GameCarryProduction.profileRef().toString()
+			|| compiled.providerBindingCandidateRefs.length != 0
+			|| compiled.opsIntentRefs.length != 1
+			|| compiled.opsIntentRefs[0].toString() != GameCarryOperations.deployIntentRef().toString()) {
+			throw "compiled GameCarry preview pipeline changed its environment intent references";
+		}
+		for (operation in compiled.operations) {
+			if (operation.phase != caf.system.cafops.CafopsPreviewPhase.Configure
+				|| operation.toolPlanRef.toString() != "caf:gamecarry:tool-plan:ansible-static-release"
+				|| operation.adapterAttemptPlanRef.toString() != "caf:gamecarry:adapter-attempt-plan:web-landing-deploy") {
+				throw "compiled GameCarry preview operation changed its configure backend references";
+			}
+		}
 	}
 
 	static function canonicalPreview(value:caf.system.cafops.CafopsPreviewPipeline):String {
@@ -189,7 +204,7 @@ class SchemaCompileMain {
 		throw "missing compiled declaration for " + schemaId;
 	}
 
-	static function moduleBuild(manifest:caf.module.ModuleManifest):caf.graph.ModuleBuildRef {
+	static function moduleBuild(manifest:caf.module.ModuleManifest):caf.module.ModuleBuildRef {
 		return {id: manifest.id, version: manifest.version};
 	}
 

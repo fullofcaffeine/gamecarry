@@ -115,6 +115,7 @@ class CompatibilityMain {
 			ContractShape.describe("caf.system.cafops.CafopsPreviewModule"),
 			ContractShape.describe("caf.system.cafops.CafopsPreviewOperation"),
 			ContractShape.describe("caf.system.cafops.CafopsPreviewOperationKind"),
+			ContractShape.describe("caf.system.cafops.CafopsPreviewPhase"),
 			ContractShape.describe("caf.system.cafops.CafopsPreviewPipeline"),
 			ContractShape.describe("caf.system.cafops.CafopsPreviewPlan"),
 			ContractShape.describe("caf.system.cafops.CafopsPreviewPlanBinding"),

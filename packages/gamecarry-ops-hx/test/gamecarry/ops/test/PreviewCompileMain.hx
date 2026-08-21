@@ -23,6 +23,15 @@ class PreviewCompileMain {
 			final input = requireCanonical(action.input);
 			for (forbidden in ["argv", "command", "executable", "workingDirectory", "credential", "secret"])
 				if (input.indexOf('"$forbidden"') >= 0) throw "preview Action input leaked a native field: " + forbidden;
+			for (required in [
+				'"adapterAttemptPlanRef":"caf:gamecarry:adapter-attempt-plan:web-landing-deploy"',
+				'"infraProfileRef":"caf:gamecarry:infra-profile:production"',
+				'"opsIntentRefs":["caf:gamecarry:deploy-intent:web-landing"]',
+				'"phase":"configure"',
+				'"providerBindingCandidateRefs":[]',
+				'"toolPlanRef":"caf:gamecarry:tool-plan:ansible-static-release"'
+			])
+				if (input.indexOf(required) < 0) throw "preview Action input lost its CML environment binding: " + required;
 		}
 		final secondCause = actions[1].causationId;
 		final thirdCause = actions[2].causationId;

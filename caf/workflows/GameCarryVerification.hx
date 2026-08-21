@@ -113,7 +113,7 @@ class GameCarryVerification {
 		return
 			<testLane suite={SuiteId} lane={ChecksumsLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="verify:checksums">
 				<selection>pnpm:root:verify:checksums</selection>
-				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
+				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.process.lifecycle.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
 				<provenance label="GameCarry verification CML" uri={SourceUri} role="caf.provenance.authored-by" />
 			</testLane>;
@@ -126,7 +126,7 @@ class GameCarryVerification {
 		return
 			<testLane suite={SuiteId} lane={LockLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="verify:lock">
 				<dependencyLaneRef>{GenesToolingLane}</dependencyLaneRef><selection>pnpm:root:verify:lock</selection>
-				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
+				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.process.lifecycle.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
 				<provenance label="GameCarry verification CML" uri={SourceUri} role="caf.provenance.authored-by" />
 			</testLane>;
@@ -220,7 +220,7 @@ class GameCarryVerification {
 		return
 			<testLane suite={SuiteId} lane={AuditLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="audit:dependencies">
 				<dependencyLaneRef>{FormatLane}</dependencyLaneRef><selection>pnpm:root:audit:dependencies</selection>
-				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
+				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.process.lifecycle.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
 				<provenance label="GameCarry verification CML" uri={SourceUri} role="caf.provenance.authored-by" />
 			</testLane>;
@@ -230,7 +230,7 @@ class GameCarryVerification {
 		return
 			<testLane suite={SuiteId} lane={CheckGateLane} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="ci:verify">
 				<dependencyLaneRef>{AuditLane}</dependencyLaneRef><selection>pnpm:root:ci:verify</selection>
-				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
+				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.network.egress</expectedEffect><expectedEffect>caf.effect.process.lifecycle.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
 				<provenance label="GameCarry verification CML" uri={SourceUri} role="caf.provenance.authored-by" />
 			</testLane>;
@@ -240,7 +240,7 @@ class GameCarryVerification {
 		return
 			<testLane suite={SuiteId} lane={laneId} laneKind="caf.test-lane.check" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml={binding}>
 				<dependencyLaneRef>{dependency}</dependencyLaneRef><selection>{selectionToken}</selection>
-				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
+				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.process.lifecycle.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
 				<provenance label="GameCarry verification CML" uri={SourceUri} role="caf.provenance.authored-by" />
 			</testLane>;
@@ -250,7 +250,7 @@ class GameCarryVerification {
 		return
 			<testLane suite={SuiteId} lane={laneId} laneKind="caf.test-lane.integration" owner={Owner} executionPosture="exclusive" runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml={binding}>
 				<dependencyLaneRef>{dependency}</dependencyLaneRef><selection>{selectionToken}</selection>
-				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
+				<expectedEffect>caf.effect.process.spawn</expectedEffect><expectedEffect>caf.effect.fs.read</expectedEffect><expectedEffect>caf.effect.fs.write</expectedEffect><expectedEffect>caf.effect.process.lifecycle.write</expectedEffect><expectedEffect>caf.effect.artifact.write</expectedEffect>
 				<adapter kind="caf.test-runner.node-script-compat" supported={false} reason={AdapterReason} />
 				<provenance label="GameCarry verification CML" uri={SourceUri} role="caf.provenance.authored-by" />
 			</testLane>;

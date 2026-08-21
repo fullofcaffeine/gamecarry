@@ -224,6 +224,14 @@ class TestRunLifecycleTestSupport {
 					artifactIds: [],
 					diagnostics: [DiagnosticTools.warningCode(TestRunLifecycleInvalid, "filesystem observation skipped after start failure")],
 					provenance: [provenance()]
+				},
+				{
+					effect: effects.lifecycle,
+					observer: TestRunEffectObserver.ProcessAdapter,
+					status: EffectReceiptStatus.Succeeded,
+					artifactIds: [],
+					diagnostics: [],
+					provenance: [provenance()]
 				}
 			]);
 	}
@@ -271,7 +279,8 @@ class TestRunLifecycleTestSupport {
 	static function successfulEffects(request:RunTestLaneActionRequest):Array<TestRunEffectObservation> {
 		final effects = nativeEffects(request);
 		return [successfulEffect(effects.process, TestRunEffectObserver.ProcessAdapter),
-			successfulEffect(effects.filesystem, TestRunEffectObserver.FilesystemAdapter)];
+			successfulEffect(effects.filesystem, TestRunEffectObserver.FilesystemAdapter),
+			successfulEffect(effects.lifecycle, TestRunEffectObserver.ProcessAdapter)];
 	}
 
 	static function successfulEffect(effect:EffectRef, observer:TestRunEffectObserver):TestRunEffectObservation {
@@ -285,19 +294,22 @@ class TestRunLifecycleTestSupport {
 		};
 	}
 
-	static function nativeEffects(request:RunTestLaneActionRequest):{process:EffectRef, filesystem:EffectRef} {
+	static function nativeEffects(request:RunTestLaneActionRequest):{process:EffectRef, filesystem:EffectRef, lifecycle:EffectRef} {
 		var process:Null<EffectRef> = null;
 		var filesystem:Null<EffectRef> = null;
+		var lifecycle:Null<EffectRef> = null;
 		for (effect in request.action.effects) {
 			if (effect.id.toString() == TestRunEffectIds.processSpawnEffectId().toString())
 				process = effect;
 			if (effect.id.toString() == TestRunEffectIds.filesystemReadEffectId().toString())
 				filesystem = effect;
+			if (effect.id.toString() == TestRunEffectIds.processLifecycleWriteEffectId().toString())
+				lifecycle = effect;
 		}
-		if (process == null || filesystem == null) {
+		if (process == null || filesystem == null || lifecycle == null) {
 			throw "GameCarry checksum Action is missing a native-owned effect";
 		}
-		return {process: process, filesystem: filesystem};
+		return {process: process, filesystem: filesystem, lifecycle: lifecycle};
 	}
 
 	static function streams(label:String):Array<TestRunCapturedStream> {

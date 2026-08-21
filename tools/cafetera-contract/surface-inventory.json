@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "10ceb9f211ccc1be690f94d4b6daa8ddd4be5f31",
+  "cafeteraRevision": "d7c08cdbab6f73a595d0edf8c6bd5da931c08874",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -208,9 +208,10 @@
         "modules/system/cafops/tests/native-haxe/caf/system/cafops/tests/CafopsPreviewRunnerTestMain.hx"
       ],
       "docRefs": [
+        "docs/architecture/cafops-environment-planning.md",
         "modules/system/cafops/README.md"
       ],
-      "consumerDisposition": "Reuse Caf's product-neutral CML command surface, typed input port, canonical preview result, planner, exact Action and artifact binding, terminal-receipt validator, and ordered runner. GameCarry owns its CLI composition, generated nginx and Ansible artifacts, target observations, closed native adapters, approvals, receipt publication, and deployment meaning."
+      "consumerDisposition": "Reuse Caf's product-neutral CML command surface, typed environment phases and references, canonical preview result, planner, exact Action and artifact binding, terminal-receipt validator, and ordered runner. GameCarry owns its CLI composition, generated nginx and Ansible artifacts, target observations, closed native adapters, approvals, receipt publication, and deployment meaning."
     },
     {
       "id": "native-operations-execution",

@@ -119,14 +119,15 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 43 authored declarations:
+`caf/Workspace.hx` composes 44 authored declarations:
 
-- the GameCarry system and thin operations selection;
-- one Cafetera infrastructure profile;
-- Cafetera build, deploy, health-check, and rollback intents;
-- one Cafetera devbox profile; and
-- one Cafetera Cafops toolset-intent declaration with GameCarry values;
-- 31 ordered Test Strategy leaf lanes; and
+- the GameCarry system and the thin operations selection;
+- one Caf infrastructure profile;
+- Caf build, deploy, health-check, and rollback intents;
+- one Caf devbox profile;
+- one Cafops toolset declaration with GameCarry values;
+- one Cafops preview pipeline;
+- 31 ordered Test Strategy leaf lanes;
 - one aggregate `ci:verify` gate; and
 - one AgentSpec policy that refers to the aggregate gate by identity.
 
@@ -209,10 +210,23 @@ exists.
 
 ## Mounting the normal Caf command
 
-Cafetera now owns `caf ops preview plan`. GameCarry consumes that command
-through `GameCarryPreviewPlanInputPort`. The port mounts the existing
-CML-authored pipeline and accepts one reviewed, native-free binding from the
-application composition root.
+Caf now owns `caf ops preview plan`. GameCarry consumes that command through
+`GameCarryPreviewPlanInputPort`. The port mounts the CML pipeline and accepts
+one reviewed, native-free binding from the application composition root.
+
+The pipeline uses `caf.cafops.preview-pipeline@2`. It cites the existing
+production infrastructure profile and the web-landing deploy intent. Each
+current operation belongs to the `configure` phase. Each operation also cites
+the existing Ansible tool plan and adapter-attempt plan.
+
+The infrastructure profile supplies the desired production shape. The pipeline
+target remains `caf:gamecarry:target:local-preview`. Thus, this declaration does
+not select or authorize a production host.
+
+The local preview has no `provision` operation. Therefore, it has no provider
+binding and no Pulumi plan. GameCarry will add those references only after it
+defines a real local provisioning path. This rule prevents CML from claiming a
+provider integration that does not exist.
 
 The port does not read a host, scan a directory, load a binding file, select a
 latest artifact, or run Ansible. A future GameCarry `caf` executable must first
