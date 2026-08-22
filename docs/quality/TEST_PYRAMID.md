@@ -237,15 +237,15 @@ Maestro, the Android SDK, and a running emulator or device. It ignores offline
 ADB transports. It also waits for Android to finish booting and for its package
 manager to become ready. ADB can report an online device before Android can
 install an application. The APK uses ADB's non-streaming install path so
-transfer and installation failures remain separate. Set
-Disconnect extra devices when more than one is online. This keeps Maestro's
-automatic device choice unambiguous. Gradle resolves the pinned native
-dependencies and builds only the online device's validated CPU architecture.
-It reuses its local cache on later runs. Kotlin compiles
-inside a disposable Gradle process instead of starting a second persistent
-daemon. The runner permits at most two Gradle workers and gives that process a
-3 GiB heap plus 1 GiB of class metadata space. These bounds prevent the Expo
-release graph from exhausting the smaller generated Gradle defaults.
+transfer and installation failures remain separate. Disconnect extra devices
+when more than one is online. This keeps Maestro's automatic device choice
+unambiguous. Gradle resolves the pinned native dependencies and builds only the
+online device's validated CPU architecture. It reuses its local cache on later
+runs. Kotlin compiles inside a disposable Gradle process instead of starting a
+second persistent daemon. The runner permits at most two Gradle workers and
+gives that process a 3 GiB heap plus 1 GiB of class metadata space. These bounds
+prevent the Expo release graph from exhausting the smaller generated Gradle
+defaults.
 
 The Caf Test Strategy lane declares network access for this cold Gradle
 resolution. The web and desktop smoke lanes do not declare network access.

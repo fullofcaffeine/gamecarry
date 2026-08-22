@@ -121,14 +121,10 @@ const architecture = selectReactNativeArchitecture(
 );
 
 await run('expo', ['prebuild', '--platform', 'android', '--no-install']);
-await run(
-  './gradlew',
-  androidReleaseBuildArguments(architecture),
-  {
-    cwd: androidRoot,
-    env: { ...process.env, NODE_ENV: 'production' },
-  },
-);
+await run('./gradlew', androidReleaseBuildArguments(architecture), {
+  cwd: androidRoot,
+  env: { ...process.env, NODE_ENV: 'production' },
+});
 await run(
   'adb',
   ['-s', deviceId, 'install', '--no-streaming', '-r', releaseApk],
