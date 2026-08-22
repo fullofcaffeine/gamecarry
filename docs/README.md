@@ -21,7 +21,7 @@
   streams every closed archive entry and publishes an exact receipt sidecar.
 - [Operation progress and terminal evidence](OPERATION_EVENTS.md) — how one Haxe
   contract carries truthful progress across CLI, Electron, and mobile.
-- [Test pyramid and platform conformance](quality/TEST_PYRAMID.md) — proof
+- [Test trophy and platform conformance](quality/TEST_PYRAMID.md) — proof
   layers, synthetic fixtures, platform lanes, and required Bead gates.
 - [Minecraft Bedrock capability matrix](minecraft/BEDROCK_CAPABILITY_MATRIX.md)
   — source-backed discovery, backup, restore, import-handoff, version, and

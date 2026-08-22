@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Select and cancel a backup handoff on Android
+tags:
+  - smoke
+  - android
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: mobile-handoff-screen
+- assertVisible: ".*Carry a verified backup with you\\..*"
+- assertVisible:
+    id: choose-backup
+- tapOn:
+    id: choose-backup
+- back
+- assertVisible: ".*Selection cancelled\\. No backup was opened\\..*"
