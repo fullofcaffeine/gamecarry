@@ -4,13 +4,15 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import electronPath from 'electron';
 
-const packageRoot = fileURLToPath(new URL('../', import.meta.url));
+import {
+  desktopPackageRoot as packageRoot,
+  prepareDesktopWorkerFixture,
+} from './desktop-test-fixture.mjs';
+
 const smokeMarker = 'GAMECARRY_ELECTRON_SMOKE ';
-const fixtureMarker = 'GAMECARRY_DESKTOP_FIXTURE ';
 const digestPattern = /^sha256:[0-9a-f]{64}$/u;
 
 function run(command, args, options) {
@@ -33,28 +35,6 @@ function run(command, args, options) {
       resolve({ code, signal, stdout, stderr });
     });
   });
-}
-
-async function prepareFixture(root) {
-  const result = await run(
-    process.execPath,
-    [path.join(packageRoot, 'dist-electron/prepare-worker-fixture.cjs'), root],
-    {
-      cwd: path.resolve(packageRoot, '../../packages/platform-node'),
-      env: process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
-  assert.deepEqual(
-    { code: result.code, signal: result.signal },
-    { code: 0, signal: null },
-    result.stderr,
-  );
-  const line = result.stdout
-    .split(/\r?\n/u)
-    .find((candidate) => candidate.startsWith(fixtureMarker));
-  assert.notEqual(line, undefined, result.stderr);
-  return JSON.parse(line.slice(fixtureMarker.length));
 }
 
 async function runScenario(root, objectId, scenario) {
@@ -150,7 +130,7 @@ test(
       path.join(os.tmpdir(), 'gamecarry-desktop-worker-'),
     );
     try {
-      const fixture = await prepareFixture(root);
+      const fixture = await prepareDesktopWorkerFixture(root);
       const valid = await runScenario(root, fixture.validObjectId, 'valid');
       assertCommon(valid, root, fixture.validObjectId);
       assert.equal(valid.renderer.verification.outcome, 'completed');
