@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   androidReleaseBuildArguments,
   isAndroidReady,
+  requireSelectedDeviceStillSole,
   selectOnlineDeviceId,
   selectReactNativeArchitecture,
 } from './android-device-selection.mjs';
@@ -130,4 +131,5 @@ await run(
   ['-s', deviceId, 'install', '--no-streaming', '-r', releaseApk],
   { timeout: 600_000 },
 );
+requireSelectedDeviceStillSole(deviceId, await capture('adb', ['devices']));
 await run('maestro', ['test', '-e', 'APP_ID=co.f12.gamecarry', flow]);

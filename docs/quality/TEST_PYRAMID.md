@@ -221,7 +221,7 @@ pnpm test:contracts          # contract goldens and manifest fixtures
 pnpm test:storage            # provider-neutral and Node filesystem suites
 pnpm --filter @gamecarry/cli test
 pnpm test:strict-diagnostics # package-neutral Genes pressure fixture
-pnpm test:smoke:web          # built static landing-page journeys
+pnpm test:smoke:web          # built browser archive-workspace journey
 pnpm test:smoke:desktop      # built Electron window and visible interaction
 pnpm test:smoke:mobile:android # release app on an Android emulator/device
 pnpm test:determinism        # two clean generations and one tree digest
@@ -238,21 +238,23 @@ ADB transports. It also waits for Android to finish booting and for its package
 manager to become ready. ADB can report an online device before Android can
 install an application. The APK uses ADB's non-streaming install path so
 transfer and installation failures remain separate. Disconnect extra devices
-when more than one is online. This keeps Maestro's automatic device choice
-unambiguous. Gradle resolves the pinned native dependencies and builds only the
-online device's validated CPU architecture. It reuses its local cache on later
-runs. Kotlin compiles inside a disposable Gradle process instead of starting a
-second persistent daemon. The runner permits at most two Gradle workers and
-gives that process a 3 GiB heap plus 1 GiB of class metadata space. These bounds
-prevent the Expo release graph from exhausting the smaller generated Gradle
-defaults.
+when more than one is online. The runner checks the same sole device again
+immediately before Maestro starts. This keeps Maestro's automatic device choice
+unambiguous after a long build. Gradle resolves the pinned native dependencies
+and builds only the online device's validated CPU architecture. It reuses its
+local cache on later runs. Kotlin compiles inside a disposable Gradle process
+instead of starting a second persistent daemon. The runner permits at most two
+Gradle workers and gives that process a 3 GiB heap plus 1 GiB of class metadata
+space. These bounds prevent the Expo release graph from exhausting the smaller
+generated Gradle defaults.
 
 The Caf Test Strategy lane declares network access for this cold Gradle
 resolution. The web and desktop smoke lanes do not declare network access.
 
-The web and desktop smoke commands are part of their normal application tests.
-The mobile command stays separate because it requires a native Android runtime.
-Add the iOS lane when a local iOS runtime can provide direct picker evidence.
+The web and desktop smoke journeys also run in their normal application tests.
+The named smoke commands select only those journeys. The mobile command stays
+separate because it requires a native Android runtime. Add the iOS lane when a
+local iOS runtime can provide direct picker evidence.
 
 Future commands belong to the Bead that introduces their platform or risk.
 Update this matrix in the same change. Each lane needs an owner, fixture policy,

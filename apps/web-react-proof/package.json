@@ -8,6 +8,7 @@
     "build": "pnpm build:haxe && tsc -p tsconfig.json --noEmit && vite build",
     "dev": "node tools/dev.mjs",
     "test": "pnpm build && pnpm test:tooling && pnpm test:output && playwright test",
+    "test:smoke": "pnpm build && playwright test test/archive-workspace.smoke.spec.mjs",
     "test:tooling": "node --test test/development-contract.test.mjs test/typescript-admission.test.mjs test/vite-generation.test.mjs && node --test test/development-session.test.mjs",
     "test:output": "node test/check-generated-output.mjs"
   },

@@ -18,6 +18,17 @@ export function selectOnlineDeviceId(output) {
   return devices[0];
 }
 
+/** Proves that the one online device is still the device selected for this run. */
+export function requireSelectedDeviceStillSole(selectedDeviceId, output) {
+  const currentDeviceId = selectOnlineDeviceId(output);
+  if (currentDeviceId !== selectedDeviceId) {
+    throw new Error(
+      `Android smoke testing selected ${selectedDeviceId}, but the only online device is now ${currentDeviceId}. Reconnect the original device and retry.`,
+    );
+  }
+  return currentDeviceId;
+}
+
 /** Reports whether Android's package manager is ready to install the app. */
 export function isPackageServiceReady(output) {
   return /^Service package: found\s*$/mu.test(output);

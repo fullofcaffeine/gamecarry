@@ -41,7 +41,7 @@
     "test:rpc": "pnpm --filter @gamecarry/cloud-rpc-hx test",
     "test:smoke:desktop": "pnpm --filter @gamecarry/desktop test:smoke",
     "test:smoke:mobile:android": "pnpm --filter @gamecarry/mobile test:smoke:android",
-    "test:smoke:web": "pnpm --filter @gamecarry/web-landing test:smoke",
+    "test:smoke:web": "pnpm --filter @gamecarry/web-react-proof test:smoke",
     "test:native-tree-helper": "pnpm --filter @gamecarry/native-tree-helper test",
     "test:secrets": "node tools/check-secrets.mjs",
     "test:strict-diagnostics": "node tools/check-strict-diagnostics.mjs",

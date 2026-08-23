@@ -5,6 +5,7 @@ import {
   androidReleaseBuildArguments,
   isAndroidReady,
   isPackageServiceReady,
+  requireSelectedDeviceStillSole,
   selectOnlineDeviceId,
   selectReactNativeArchitecture,
 } from './smoke/android-device-selection.mjs';
@@ -27,6 +28,28 @@ test('ignores stale ADB transports and selects the only online device', () => {
 test('rejects ambiguous online device sets', () => {
   assert.throws(
     () => selectOnlineDeviceId(mixedDevices),
+    /needs exactly one online device/u,
+  );
+});
+
+test('rechecks the same sole device before Maestro starts', () => {
+  assert.equal(
+    requireSelectedDeviceStillSole(
+      'emulator-5554',
+      'List of devices attached\nemulator-5554\tdevice\n',
+    ),
+    'emulator-5554',
+  );
+  assert.throws(
+    () =>
+      requireSelectedDeviceStillSole(
+        'emulator-5554',
+        'List of devices attached\nphysical-device\tdevice\n',
+      ),
+    /only online device is now physical-device/u,
+  );
+  assert.throws(
+    () => requireSelectedDeviceStillSole('emulator-5554', mixedDevices),
     /needs exactly one online device/u,
   );
 });
