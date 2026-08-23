@@ -1,5 +1,5 @@
 {
-  "catalogDigest": "sha256:5ea0c67bb755faecc1c3e349a1857c3db62674db305cd29e26d559ee234e3a3a",
+  "catalogDigest": "sha256:a46ca7a827238980457c7c9cec2cef1aa5968757fa8357396b1d58a0eb9b65fb",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "laneCount": 32,
@@ -70,8 +70,18 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:4e532acdd4df7259e0247266fdfead8fa7155139743dd678d8c99640b265cbfa",
-  "projectionHeadlessDigest": "sha256:c22efd3bac01bcd7934fdb16deb78ba9329a1d5f5c45e9097abb4842dbf31db0",
-  "projectionResourceManifestDigest": "sha256:1c1b845e7abd9b11190467aa8a53d0d789a1f921632c451607e8f0f78670e965",
-  "projectionSearchDigest": "sha256:394b036352798858d8308c6d7e9e47b5c6d7485e02e84101aa1ef3054d5ddf04"
+  "planDigest": "sha256:2528b6f9d548a9815ee46c1f4977024904ce4f7fc08f0dfaa1b5c8c917693e16",
+  "projectionHeadlessDigest": "sha256:def1f1335c85aeaba4885179ddd3c26fa8b9f72db0aefa370447f5b62c97c7d3",
+  "projectionResourceManifestDigest": "sha256:fdb99da8b6f2fa6c62700ad0c6c5c1f22afd356e21a7d423ed1be0b7b6ddd232",
+  "projectionSearchDigest": "sha256:b3512518bbb455ba927464bca8104ad4e00163a9be5531f0413de225c4679253",
+  "smokeLaneOrder": [
+    "caf:test-lane:gamecarry:smoke:web",
+    "caf:test-lane:gamecarry:smoke:desktop",
+    "caf:test-lane:gamecarry:smoke:android"
+  ],
+  "smokeNativeSelections": [
+    "pnpm:root:test:smoke:web",
+    "pnpm:root:test:smoke:desktop",
+    "pnpm:root:test:smoke:mobile:android"
+  ]
 }

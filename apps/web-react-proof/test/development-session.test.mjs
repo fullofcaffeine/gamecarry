@@ -12,6 +12,7 @@ const appRoot = path.resolve(
   '..',
 );
 const projectRoot = path.resolve(appRoot, '../..');
+const DEVELOPMENT_SESSION_TIMEOUT_MS = 120_000;
 
 function generatedPrefix(scope) {
   return `apps/web-react-proof/.genes/renderer/${scope}/generated`;
@@ -54,7 +55,9 @@ function eventStream(child) {
 
 test(
   'keeps the accepted browser generation through an invalid Haxe edit',
-  { timeout: 60_000 },
+  // This one test performs three real Haxe compiler passes plus browser startup.
+  // Keep enough headroom for the repository's background-priority full gate.
+  { timeout: DEVELOPMENT_SESSION_TIMEOUT_MS },
   async () => {
     const scope = `test-${process.pid}`;
     const scopeRoot = path.join(appRoot, `.genes/renderer/${scope}`);

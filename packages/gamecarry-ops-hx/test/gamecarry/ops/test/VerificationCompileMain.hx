@@ -18,12 +18,14 @@ import caf.schema.SchemaWireTools.field;
 import caf.system.headless.HeadlessReadModelCachePolicy;
 import caf.system.agentspec.AgentSpecSchema.policyFromWire;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
+import caf.system.test_strategy.TestLaneKind;
 import caf.system.test_strategy.TestStrategyProjection.build;
 import caf.test.TestArtifactContracts;
 import caf.test.TestLaneCatalog;
 import caf.test.TestLaneCatalogContracts;
 import caf.test.TestPlan;
 import caf.test.TestResolveService;
+import caf.test.ResolvedTestLane;
 import caf.vfs.VfsMutationRoute;
 import caf.workflows.GameCarryVerification;
 import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
@@ -50,11 +52,12 @@ class VerificationCompileMain {
 			throw "GameCarry verification catalog failed: " + diagnosticSummary(resolved.diagnostics);
 		}
 		final catalog:TestLaneCatalog = resolved.catalog;
-		final expected = GameCarryVerification.lanes();
-		if (catalog.executed || catalog.lanes.length != expected.length) {
+		final expectedWorkspace = GameCarryVerification.workspaceLanes();
+		if (catalog.executed || catalog.lanes.length != expectedWorkspace.length) {
 			throw "verification catalog must contain every CML lane without claiming execution";
 		}
 
+		final expected = GameCarryVerification.lanes();
 		final plan = buildPlan(catalog);
 		if (plan.selectedLanes.length != expected.length) {
 			throw "aggregate verification plan must select every dependency lane";
@@ -74,6 +77,7 @@ class VerificationCompileMain {
 				throw "verification package-script selection changed at lane " + Std.string(index);
 			}
 		}
+		assertSmokeLanes(catalog);
 
 		final catalogArtifact = require(TestLaneCatalogContracts.artifact(catalog), "GameCarry verification catalog artifact");
 		final planArtifact = require(TestArtifactContracts.planArtifact(plan), "GameCarry verification plan artifact");
@@ -98,12 +102,40 @@ class VerificationCompileMain {
 			field("planDigest", StringValue(planArtifact.digest.toString())),
 			field("projectionHeadlessDigest", StringValue(projection.headlessReadModel.readModelDigest.toString())),
 			field("projectionResourceManifestDigest", StringValue(projection.resourceManifest.digest.toString())),
-			field("projectionSearchDigest", StringValue(projection.searchArtifact.digest.toString()))
+			field("projectionSearchDigest", StringValue(projection.searchArtifact.digest.toString())),
+			field("smokeLaneOrder", ArrayValue([for (lane in GameCarryVerification.smokeLanes()) StringValue(lane.lane.toString())])),
+			field("smokeNativeSelections",
+				ArrayValue([for (selection in GameCarryVerification.smokeNativeSelections()) StringValue(selection)]))
 		]);
 		Sys.print(switch CanonicalJsonCodec.stringifyDocument(summary) {
 			case Ok(value): value;
 			case Err(diagnostics): throw "verification summary encoding failed: " + diagnosticSummary(diagnostics);
 		});
+	}
+
+	static function assertSmokeLanes(catalog:TestLaneCatalog):Void {
+		final expected = GameCarryVerification.smokeLanes();
+		for (smoke in expected) {
+			final matched = findLane(catalog, smoke.lane.toString());
+			if (matched.laneKind != TestLaneKind.Smoke || matched.adapter.supported || matched.dependencyLaneRefs.length != 0
+				|| matched.selection.length != 1 || matched.selection[0] != smoke.selection[0]) {
+				throw "smoke lane changed its typed kind, native selection, or unsupported authority boundary: "
+					+ smoke.lane.toString();
+			}
+			final hasNetwork = matched.expectedEffects.indexOf("caf.effect.network.egress") >= 0;
+			final needsNetwork = matched.lane == GameCarryVerification.AndroidSmokeLane.toString();
+			if (hasNetwork != needsNetwork) {
+				throw "only the Android smoke lane can request network access for cold Gradle dependency resolution: " + matched.lane;
+			}
+		}
+	}
+
+	static function findLane(catalog:TestLaneCatalog, expected:String):ResolvedTestLane {
+		for (lane in catalog.lanes) {
+			if (lane.lane == expected)
+				return lane;
+		}
+		throw "verification catalog is missing smoke lane " + expected;
 	}
 
 	static function assertProjectionMatchesPlan(projection:caf.system.test_strategy.TestStrategyProjectionResult, plan:TestPlan):Void {

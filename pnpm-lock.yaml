@@ -74,6 +74,9 @@ catalogs:
     '@types/react':
       specifier: 19.2.4
       version: 19.2.4
+    babel-preset-expo:
+      specifier: 57.0.6
+      version: 57.0.6
     expo:
       specifier: 57.0.12
       version: 57.0.12
@@ -155,6 +158,9 @@ importers:
         specifier: 3.3.1
         version: 3.3.1
     devDependencies:
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.62.1
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1
@@ -221,6 +227,9 @@ importers:
       '@types/react':
         specifier: catalog:expo-runtime
         version: 19.2.4
+      babel-preset-expo:
+        specifier: catalog:expo-runtime
+        version: 57.0.6(@babel/core@7.29.7)(@babel/runtime@7.29.7)(expo@57.0.12)(react-refresh@0.14.2)
       typescript:
         specifier: catalog:expo-runtime
         version: 6.0.3

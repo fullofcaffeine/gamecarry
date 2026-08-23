@@ -174,7 +174,7 @@ explicitly. A new local checkout should do the same once after `pnpm install`:
 pnpm --filter @gamecarry/web-react-proof exec playwright install chromium
 ```
 
-The [test pyramid and platform conformance matrix](quality/TEST_PYRAMID.md)
+The [test trophy and platform conformance matrix](quality/TEST_PYRAMID.md)
 explains which proof layer owns each product risk, which platform lanes are
 current versus planned, the synthetic-fixture policy, and the minimum clean
 gates required for each Bead/change type.

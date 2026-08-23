@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "f9806412e78bdba0dac974d0a2a85bbda1a051e2",
+  "cafeteraRevision": "9b69352331eb77fe49ff4c777f9f38e70eee07bc",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",

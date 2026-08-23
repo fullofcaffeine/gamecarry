@@ -2,7 +2,9 @@ package gamecarry.ops.test;
 
 import caf.Workspace;
 import caf.apps.GameCarryApps;
+import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryPreviewPipeline;
+import caf.infra.GameCarryProduction;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
 import caf.protocol.CafId;
@@ -42,8 +44,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 43) {
-			throw "expected eleven product declarations and thirty-two verification lanes";
+		if (artifact.document.declarations.length != 46) {
+			throw "expected eleven product declarations and thirty-five verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -113,7 +115,7 @@ class SchemaCompileMain {
 			case Ok(value): value;
 			case Err(diagnostics): throw "graph projection failed: " + diagnostics.map(item -> item.code.toString()).join(",");
 		};
-		for (lane in GameCarryVerification.lanes()) {
+		for (lane in GameCarryVerification.workspaceLanes()) {
 			final expectedNode = laneNodeId(lane.lane).toString();
 			if (!hasNode(graph.snapshot.nodes, expectedNode)) {
 				throw "verification lane is missing from the derived graph: " + lane.lane.toString();
@@ -167,6 +169,28 @@ class SchemaCompileMain {
 		if (canonicalPreview(compiled) != markup || compiled.operations.length != 3 || !compiled.stopOnFailure) {
 			throw "compiled GameCarry preview pipeline changed its required sequence";
 		}
+		if (compiled.infraProfileRef.toString() != GameCarryProduction.profileRef().toString()
+			|| compiled.providerBindingCandidateRefs.length != 1
+			|| compiled.providerBindingCandidateRefs[0].toString() != GameCarryProduction.providerBindingCandidateRef().toString()
+			|| compiled.opsIntentRefs.length != 1
+			|| compiled.opsIntentRefs[0].toString() != GameCarryOperations.deployIntentRef().toString()) {
+			throw "compiled GameCarry preview pipeline changed its infrastructure or operations references";
+		}
+		final deploy = GameCarryOperations.deployIntent();
+		for (operation in compiled.operations) {
+			if (!containsId(deploy.toolPlanRefs, operation.toolPlanRef)
+				|| !containsId(deploy.adapterAttemptPlanRefs, operation.adapterAttemptPlanRef)) {
+				throw "preview operation is not bound to a plan declared by the GameCarry deploy intent: " + operation.id.toString();
+			}
+		}
+	}
+
+	static function containsId(values:Array<CafId>, expected:CafId):Bool {
+		for (value in values) {
+			if (value.toString() == expected.toString())
+				return true;
+		}
+		return false;
 	}
 
 	static function canonicalPreview(value:caf.system.cafops.CafopsPreviewPipeline):String {
@@ -189,7 +213,7 @@ class SchemaCompileMain {
 		throw "missing compiled declaration for " + schemaId;
 	}
 
-	static function moduleBuild(manifest:caf.module.ModuleManifest):caf.graph.ModuleBuildRef {
+	static function moduleBuild(manifest:caf.module.ModuleManifest):caf.module.ModuleBuildRef {
 		return {id: manifest.id, version: manifest.version};
 	}
 

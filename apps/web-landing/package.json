@@ -11,6 +11,7 @@
     "build:client": "vite build && node tools/write-release-manifest.mjs",
     "build": "pnpm build:haxe && pnpm typecheck && pnpm build:server && pnpm prerender && pnpm build:client",
     "test:output": "node test/check-output.mjs",
+    "test:smoke": "pnpm build && playwright test",
     "test": "pnpm build && pnpm test:output && playwright test"
   },
   "dependencies": {

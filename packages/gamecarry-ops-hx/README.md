@@ -119,15 +119,16 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 43 authored declarations:
+`caf/Workspace.hx` composes 46 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera infrastructure profile;
 - Cafetera build, deploy, health-check, and rollback intents;
-- one Cafetera devbox profile; and
+- one Cafetera devbox profile;
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
-- 31 ordered Test Strategy leaf lanes; and
-- one aggregate `ci:verify` gate; and
+- 31 ordered Test Strategy leaf lanes;
+- one aggregate `ci:verify` gate;
+- three platform smoke lanes that are not part of `ci:verify`;
 - one AgentSpec policy that refers to the aggregate gate by identity.
 
 The check compiles that workspace twice from a clean archive of the exact
@@ -137,10 +138,14 @@ and runs fail-closed fixtures for dangerous or misplaced authored data.
 
 The Test Strategy fixture resolves the aggregate gate into the exact
 dependency-first lane order. It compares that plan with a canonical golden and
-with the current root package-script chain. It also proves that an unsupported
-native command fails closed. The plan is descriptive: every current adapter is
-marked unsupported, and the output cannot claim execution, process output, an
-exit code, or a receipt.
+with the current root package-script chain. It separately checks the typed smoke
+kind and exact web, desktop, and Android script selections. The smoke lanes stay
+outside the aggregate gate because Android needs a native runtime. The fixture
+also proves that only Android declares network access. A cold Android build can
+download the pinned Gradle dependencies. The web and desktop smoke lanes do not
+need that authority. The fixture also proves that an unsupported native command
+fails closed. Every adapter remains unsupported, and the output cannot claim
+execution, process output, an exit code, or a receipt.
 
 The test-run consumer fixture then selects the real GameCarry checksum lane. It
 builds Caf's version-3 Action from the exact plan and native-binding digests. It

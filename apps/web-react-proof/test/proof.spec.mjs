@@ -1,48 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('renders the desktop archive workspace and records a verification pass', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
-
-  await expect(
-    page.getByRole('heading', { name: 'Minecraft Bedrock', level: 1 }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('complementary', { name: 'Application navigation' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Mobile primary navigation' }),
-  ).toBeHidden();
-  await expect(page.getByText('Verified locally').first()).toBeVisible();
-  await expect(page.getByText('Sent to Pixel 9').first()).toBeVisible();
-  await expect(page.getByText('Awaiting confirmation').first()).toBeVisible();
-  await expect(page.getByRole('table')).toBeVisible();
-  const destinations = page.getByRole('list', {
-    name: 'Archive storage destinations',
-  });
-  await expect(destinations).toBeVisible();
-  await expect(destinations.getByText('Local or external drive')).toBeVisible();
-  await expect(
-    destinations.getByText('No GameCarry account required'),
-  ).toBeVisible();
-  await expect(destinations.getByText('Not connected')).toHaveCount(2);
-  await expect(destinations.getByText('Optional paid service')).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Pass 1 recorded locally');
-
-  await page.keyboard.press('Tab');
-  await expect(
-    page.getByRole('link', { name: 'Skip to archive workspace' }),
-  ).toBeFocused();
-
-  const verify = page.getByRole('button', { name: /Verify now/ });
-  await verify.focus();
-  await expect(verify).toBeFocused();
-  await verify.click();
-
-  await expect(page.getByRole('status')).toHaveText('Pass 2 recorded locally');
-});
+import { archiveWorkspaceStory } from '../../../test-support/user-stories/archive-workspace.mjs';
 
 test('keeps the tablet workspace contained while retaining desktop navigation', async ({
   page,
@@ -103,6 +61,10 @@ test('uses the explicit mobile composition without horizontal overflow', async (
   expect(layout.scrollBehavior).toBe('auto');
   expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewportWidth);
 
-  await page.getByRole('button', { name: /Verify now/ }).click();
-  await expect(page.getByRole('status')).toHaveText('Pass 2 recorded locally');
+  await page
+    .getByRole('button', { name: archiveWorkspaceStory.verifyActionName })
+    .click();
+  await expect(page.getByRole('status')).toHaveText(
+    archiveWorkspaceStory.verifiedStatus,
+  );
 });
