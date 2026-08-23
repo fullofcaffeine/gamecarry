@@ -35,6 +35,14 @@ const operationTypeDeclarations = readFileSync(
   'utf8',
 );
 
+const pluginFixtureDeclarations = readFileSync(
+  new URL(
+    '../dist/gamecarry/engine/plugin/PluginFixtureHarness.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+
 assert.match(
   declarations,
   /export type BundleInspectionSummary = Readonly</,
@@ -241,4 +249,67 @@ assert.match(
 
 console.log(
   'Generated TypeScript exposes a read-only operation summary with no class constructor',
+);
+
+assert.match(
+  pluginFixtureDeclarations,
+  /export type PluginFixtureRequest = Readonly/,
+  'the generated plugin fixture request must be read-only',
+);
+assert.match(
+  pluginFixtureDeclarations,
+  /export type PluginFixtureDryRunReport = Readonly<[\s\S]*formatVersion: 'gamecarry\.plugin-fixture-report@1';[\s\S]*executed: false;/,
+  'the generated report must keep its exact schema and non-executing literals',
+);
+assert.match(
+  pluginFixtureDeclarations,
+  /receiptRequirements: readonly PluginFixtureReceiptRequirement\[\];/,
+  'the generated receipt checklist must be read-only',
+);
+assert.match(
+  pluginFixtureDeclarations,
+  /export type PluginFixtureArtifact = Readonly/,
+  'the generated plugin fixture artifact must be read-only',
+);
+
+const pluginFixtureResult = spawnSync(
+  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  [
+    '--strict',
+    '--noEmit',
+    '--target',
+    'ES2022',
+    '--module',
+    'NodeNext',
+    '--moduleResolution',
+    'NodeNext',
+    '--types',
+    'node',
+    'test-negative-ts/PluginFixtureDryRunReport.ts',
+  ],
+  { cwd: new URL('../', import.meta.url), encoding: 'utf8' },
+);
+
+assert.ifError(pluginFixtureResult.error);
+assert.notEqual(
+  pluginFixtureResult.status,
+  0,
+  'the writable plugin fixture report compiled',
+);
+const pluginFixtureDiagnostic = `${pluginFixtureResult.stdout}${pluginFixtureResult.stderr}`;
+assert.match(
+  pluginFixtureDiagnostic,
+  /Cannot assign to 'executed' because it is a read-only property/,
+);
+assert.match(
+  pluginFixtureDiagnostic,
+  /Property 'push' does not exist on type 'readonly .+\[\]'/,
+);
+assert.match(
+  pluginFixtureDiagnostic,
+  /Cannot assign to 'canonicalReport' because it is a read-only property/,
+);
+
+console.log(
+  'Generated TypeScript exposes a read-only, explicitly non-executing plugin fixture report',
 );

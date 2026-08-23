@@ -15,3 +15,4 @@ CHECKSUMS.sha256
 gamecarry-*.md
 gamecarry-beads-seed.json
 tools/cafetera-contract/surface-inventory.json
+packages/engine-hx/test/fixtures/plugin-fixture-report.json

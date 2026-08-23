@@ -133,6 +133,40 @@ Includes must start with a literal directory. Exclusions can start with a
 whole-segment wildcard, but no matcher can select the complete granted root.
 
 This planner still produces requests, not host evidence.
+
+## Synthetic plugin fixtures
+
+`PluginFixtureHarness.runPluginFixture` tests one plugin without reading a
+machine. A fixture supplies portable relative path segments, file sizes, and
+closed process states. The harness creates canonical synthetic observations,
+then calls the same strict planner and candidate projector used by the engine.
+
+The completed artifact contains the canonical manifest, authority plan,
+discovery definition, candidate inventory, and one stable summary. The summary
+counts portability classes and lists the evidence and terminal receipts that a
+future real execution must produce.
+
+Every summary has `executed: false`. The listed receipt requirements are a
+checklist. They are not receipts, host evidence, approval, or permission to read
+a file. A present required process returns a typed blocked result. Invalid
+manifests, paths, sizes, effects, or observation relationships fail closed.
+
+The TypeScript request, report, and artifact properties are read-only. The
+nested candidate inventory keeps its existing contract type. JavaScript can
+still forge or mutate structural objects. Consumers must compare the canonical
+bytes and digest when identity matters. They must not treat any result shape as
+proof that a host operation ran.
+
+This harness is product-neutral. Game-specific fixture data and expected
+inventory remain in each game package.
+
+From the repository root, one command checks the schema, paths, fixture golden,
+generated TypeScript, classic JavaScript, and cold/warm compiler output:
+
+```bash
+pnpm --filter @gamecarry/engine-hx test
+```
+
 `HostGrantBinder.bindDiscovery` freezes the definition and authority plan as one
 execution input. A generic backup execution cannot add a discovery definition
 later.
