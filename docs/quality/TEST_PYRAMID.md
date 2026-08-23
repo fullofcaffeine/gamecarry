@@ -1,4 +1,4 @@
-# Test pyramid and platform conformance
+# Test trophy and platform conformance
 
 This document assigns each important GameCarry risk to a proof layer. It is a
 map of **what must be demonstrated**, not a claim that every future platform
@@ -8,6 +8,69 @@ The short rule is:
 
 > Use the cheapest deterministic test that can prove the behavior, then add the
 > narrowest real-platform test needed to cover what simulation cannot prove.
+
+## The GameCarry test trophy
+
+GameCarry uses a test trophy, not a large end-to-end test pyramid. Typed
+integration tests provide most of the useful confidence. Small unit tests
+protect shared rules. A few smoke tests protect complete user journeys in each
+built application.
+
+```text
+                 manual and release acceptance
+                  native user-story smoke tests
+              integration and adapter conformance
+                  shared Haxe unit contracts
+                 types, formatting, static checks
+```
+
+Each layer has one clear job:
+
+- Static checks reject invalid Haxe, generated TypeScript, configuration, and
+  dependency state before runtime.
+- Unit tests prove shared state changes, codecs, policies, and calculations
+  without a platform process.
+- Integration tests prove real boundaries. Examples include filesystems, storage
+  providers, Electron IPC, Expo adapters, and Caf projections.
+- Smoke tests operate one primary story through the built application. They do
+  not contain every edge case.
+- Manual and release checks cover stores, signing, commercial games, physical
+  devices, and facts that automation cannot authenticate yet.
+
+## What tests can share
+
+Share a test only when the platforms share the same semantic contract.
+
+- Shared Haxe logic has one package-owned unit or integration suite. Web,
+  desktop, and mobile consume its result. They do not copy its cases.
+- Cross-platform stories can share stable names, synthetic fixtures, expected
+  semantic results, and accessibility identifiers.
+- `test-support/user-stories/` holds this small shared vocabulary. It does not
+  contain browser, Electron, Android, or iOS driver commands.
+- Web and Electron use separate Playwright drivers. One runs in a browser, and
+  one runs in a privileged desktop shell.
+- Android uses Maestro against the native accessibility tree. A later iOS lane
+  can reuse steps when both applications expose the same semantics.
+- Platform setup, native dialogs, permissions, packaging, and recovery stay in
+  platform-owned tests.
+
+Do not build one universal browser, Electron, and mobile driver. Such a driver
+would hide the platform boundaries that these tests must prove.
+
+## Caf ownership
+
+GameCarry declares test intent through Caf Modeling Language (CML). CML owns
+lane identity, scope, dependencies, effect ceilings, and required evidence. It
+does not operate Playwright, Electron, Maestro, a simulator, or a device.
+
+The selected native adapter owns the command and host effects. Native
+observations report what happened. A terminal receipt can later bind the result
+to the declared lane and its committed evidence.
+
+Reusable lane kinds, schemas, projections, evidence contracts, and runner
+semantics belong in Caf. GameCarry owns product stories, routes, selectors,
+fixtures, application policy, and platform composition. Add a missing generic
+contract to Caf through its reviewed dependency workflow before using it here.
 
 ## Status vocabulary
 
@@ -158,6 +221,9 @@ pnpm test:contracts          # contract goldens and manifest fixtures
 pnpm test:storage            # provider-neutral and Node filesystem suites
 pnpm --filter @gamecarry/cli test
 pnpm test:strict-diagnostics # package-neutral Genes pressure fixture
+pnpm test:smoke:web          # built browser archive-workspace journey
+pnpm test:smoke:desktop      # built Electron window and visible interaction
+pnpm test:smoke:mobile:android # release app on an Android emulator/device
 pnpm test:determinism        # two clean generations and one tree digest
 pnpm test:secrets
 pnpm format:check
@@ -165,6 +231,31 @@ pnpm audit:dependencies
 pnpm ci:verify               # complete current pull-request gate
 ```
 
-Future commands belong to the Bead that introduces their platform or risk. This
-matrix should be updated in that same PR so each new lane has an owner, fixture
-policy, and release consequence.
+The Android smoke command compiles and installs the native Expo application.
+Maestro then operates the application. The command requires Java 17 or newer,
+Maestro, the Android SDK, and a running emulator or device. It ignores offline
+ADB transports. It also waits for Android to finish booting and for its package
+manager to become ready. ADB can report an online device before Android can
+install an application. The APK uses ADB's non-streaming install path so
+transfer and installation failures remain separate. Disconnect extra devices
+when more than one is online. The runner checks the same sole device again
+immediately before Maestro starts. This keeps Maestro's automatic device choice
+unambiguous after a long build. Gradle resolves the pinned native dependencies
+and builds only the online device's validated CPU architecture. It reuses its
+local cache on later runs. Kotlin compiles inside a disposable Gradle process
+instead of starting a second persistent daemon. The runner permits at most two
+Gradle workers and gives that process a 3 GiB heap plus 1 GiB of class metadata
+space. These bounds prevent the Expo release graph from exhausting the smaller
+generated Gradle defaults.
+
+The Caf Test Strategy lane declares network access for this cold Gradle
+resolution. The web and desktop smoke lanes do not declare network access.
+
+The web and desktop smoke journeys also run in their normal application tests.
+The named smoke commands select only those journeys. The mobile command stays
+separate because it requires a native Android runtime. Add the iOS lane when a
+local iOS runtime can provide direct picker evidence.
+
+Future commands belong to the Bead that introduces their platform or risk.
+Update this matrix in the same change. Each lane needs an owner, fixture policy,
+and release consequence.

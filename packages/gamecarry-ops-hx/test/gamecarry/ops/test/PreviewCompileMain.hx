@@ -5,6 +5,7 @@ import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaWireTools.field;
 import caf.system.cafops.CafopsPreviewReceiptSetValidator;
 import caf.system.cafops.CafopsPreviewPlanCommand;
+import caf.infra.GameCarryPreviewPipeline;
 import gamecarry.ops.cli.GameCarryPreviewPlanInputPort;
 
 /** Deterministic GameCarry binding over Caf's generic preview planner. **/
@@ -14,22 +15,25 @@ class PreviewCompileMain {
 		if (plan.operationCount() != 3)
 			throw "GameCarry preview must contain exactly three ordered Actions";
 		final actions = plan.actions();
+		final pipeline = GameCarryPreviewPipeline.pipeline();
 		final actionIds = [for (action in actions) action.id.toString()];
 		if (actionIds[0] == actionIds[1] || actionIds[1] == actionIds[2] || actionIds[0] == actionIds[2])
 			throw "each GameCarry preview operation needs a distinct Action identity";
-		for (action in actions) {
+		for (index in 0...actions.length) {
+			final action = actions[index];
+			final operation = pipeline.operations[index];
 			if (action.effects.length != 4)
 				throw "each preview Action must declare one product effect and three Caf runtime effects";
 			final input = requireCanonical(action.input);
 			for (forbidden in ["argv", "command", "executable", "workingDirectory", "credential", "secret"])
 				if (input.indexOf('"$forbidden"') >= 0) throw "preview Action input leaked a native field: " + forbidden;
 			for (required in [
-				'"adapterAttemptPlanRef":"caf:gamecarry:adapter-attempt-plan:web-landing-deploy"',
-				'"infraProfileRef":"caf:gamecarry:infra-profile:production"',
-				'"opsIntentRefs":["caf:gamecarry:deploy-intent:web-landing"]',
-				'"phase":"configure"',
-				'"providerBindingCandidateRefs":[]',
-				'"toolPlanRef":"caf:gamecarry:tool-plan:ansible-static-release"'
+				'"adapterAttemptPlanRef":"${operation.adapterAttemptPlanRef.toString()}"',
+				'"infraProfileRef":"${pipeline.infraProfileRef.toString()}"',
+				'"opsIntentRefs":["${pipeline.opsIntentRefs[0].toString()}"]',
+				'"phase":"${operation.phase}"',
+				'"providerBindingCandidateRefs":["${pipeline.providerBindingCandidateRefs[0].toString()}"]',
+				'"toolPlanRef":"${operation.toolPlanRef.toString()}"'
 			])
 				if (input.indexOf(required) < 0) throw "preview Action input lost its CML environment binding: " + required;
 		}

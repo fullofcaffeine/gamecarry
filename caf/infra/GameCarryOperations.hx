@@ -16,6 +16,9 @@ import caf.system.ops_intent.OpsIntentTargetKind;
 import caf.system.ops_intent.OpsOperationKind;
 import caf.system.ops_intent.OpsRollbackIntent;
 import caf.workspace.GameCarryDevbox;
+import caf.infra.GameCarryPreviewRefs.ansibleChangePreviewRefs;
+import caf.infra.GameCarryPreviewRefs.ansibleSyntaxPreviewRefs;
+import caf.infra.GameCarryPreviewRefs.nginxSyntaxPreviewRefs;
 import gamecarry.ops.cml.GameCarryOpsProfile;
 
 /** Cafetera-owned no-effect operation intents selected for GameCarry. **/
@@ -111,8 +114,18 @@ class GameCarryOperations {
 			materializationPolicyRefs: materializationPolicies(),
 			generatedArtifactLineageRefs: [id("caf:gamecarry:generated-lineage:web-landing-deploy")],
 			actionHostTargetRefs: actionHostTargets(),
-			adapterAttemptPlanRefs: [id("caf:gamecarry:adapter-attempt-plan:web-landing-deploy")],
-			toolPlanRefs: [id("caf:gamecarry:tool-plan:ansible-static-release")],
+			adapterAttemptPlanRefs: [
+				deployAdapterAttemptPlanRef(),
+				nginxSyntaxPreviewRefs().adapterAttemptPlan,
+				ansibleSyntaxPreviewRefs().adapterAttemptPlan,
+				ansibleChangePreviewRefs().adapterAttemptPlan
+			],
+			toolPlanRefs: [
+				deployToolPlanRef(),
+				nginxSyntaxPreviewRefs().toolPlan,
+				ansibleSyntaxPreviewRefs().toolPlan,
+				ansibleChangePreviewRefs().toolPlan
+			],
 			effectPolicyRefs: [GameCarryEffectPolicy.productionRef()],
 			requiredEffectRefs: [id("caf:gamecarry:effect:static-release-apply")],
 			policyRefs: commonPolicies(),
@@ -265,6 +278,14 @@ class GameCarryOperations {
 
 	public static function deployIntentRef():CafId {
 		return id("caf:gamecarry:deploy-intent:web-landing");
+	}
+
+	public static function deployAdapterAttemptPlanRef():CafId {
+		return id("caf:gamecarry:adapter-attempt-plan:web-landing-deploy");
+	}
+
+	public static function deployToolPlanRef():CafId {
+		return id("caf:gamecarry:tool-plan:ansible-static-release");
 	}
 
 	public static function healthIntentRef():CafId {

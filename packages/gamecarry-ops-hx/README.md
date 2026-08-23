@@ -119,16 +119,16 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 44 authored declarations:
+`caf/Workspace.hx` composes 47 authored declarations:
 
-- the GameCarry system and the thin operations selection;
-- one Caf infrastructure profile;
-- Caf build, deploy, health-check, and rollback intents;
-- one Caf devbox profile;
-- one Cafops toolset declaration with GameCarry values;
-- one Cafops preview pipeline;
-- 31 ordered Test Strategy leaf lanes;
-- one aggregate `ci:verify` gate; and
+- the GameCarry system and thin operations selection;
+- one Cafetera infrastructure profile;
+- Cafetera build, deploy, health-check, and rollback intents;
+- one Cafetera devbox profile;
+- one Cafetera Cafops toolset-intent declaration with GameCarry values;
+- 32 ordered Test Strategy leaf lanes;
+- one aggregate `ci:verify` gate;
+- three platform smoke lanes that are not part of `ci:verify`;
 - one AgentSpec policy that refers to the aggregate gate by identity.
 
 The check compiles that workspace twice from a clean archive of the exact
@@ -138,10 +138,14 @@ and runs fail-closed fixtures for dangerous or misplaced authored data.
 
 The Test Strategy fixture resolves the aggregate gate into the exact
 dependency-first lane order. It compares that plan with a canonical golden and
-with the current root package-script chain. It also proves that an unsupported
-native command fails closed. The plan is descriptive: every current adapter is
-marked unsupported, and the output cannot claim execution, process output, an
-exit code, or a receipt.
+with the current root package-script chain. It separately checks the typed smoke
+kind and exact web, desktop, and Android script selections. The smoke lanes stay
+outside the aggregate gate because Android needs a native runtime. The fixture
+also proves that only Android declares network access. A cold Android build can
+download the pinned Gradle dependencies. The web and desktop smoke lanes do not
+need that authority. The fixture also proves that an unsupported native command
+fails closed. Every adapter remains unsupported, and the output cannot claim
+execution, process output, an exit code, or a receipt.
 
 The test-run consumer fixture then selects the real GameCarry checksum lane. It
 builds Caf's version-3 Action from the exact plan and native-binding digests. It
@@ -207,37 +211,6 @@ The output reports content digests and projection sizes. They are evidence of
 deterministic no-effect planning, not evidence that software is installed, a
 server was changed, a route is live, an operator is authenticated, or a receipt
 exists.
-
-## Mounting the normal Caf command
-
-Caf now owns `caf ops preview plan`. GameCarry consumes that command through
-`GameCarryPreviewPlanInputPort`. The port mounts the CML pipeline and accepts
-one reviewed, native-free binding from the application composition root.
-
-The pipeline uses `caf.cafops.preview-pipeline@2`. It cites the existing
-production infrastructure profile and the web-landing deploy intent. Each
-current operation belongs to the `configure` phase. Each operation also cites
-the existing Ansible tool plan and adapter-attempt plan.
-
-The infrastructure profile supplies the desired production shape. The pipeline
-target remains `caf:gamecarry:target:local-preview`. Thus, this declaration does
-not select or authorize a production host.
-
-The local preview has no `provision` operation. Therefore, it has no provider
-binding and no Pulumi plan. GameCarry will add those references only after it
-defines a real local provisioning path. This rule prevents CML from claiming a
-provider integration that does not exist.
-
-The port does not read a host, scan a directory, load a binding file, select a
-latest artifact, or run Ansible. A future GameCarry `caf` executable must first
-produce or select the exact generated artifacts and target observation through
-their proper owners. It can then construct this port and call Caf's command.
-
-This split prevents a convenient CLI wrapper from inventing a target fingerprint
-or presenting fixture artifacts as production evidence. The current focused test
-proves the real Caf command with a disposable test binding and proves that an
-unmounted pipeline ID fails closed. A user-facing executable remains deferred
-until its reviewed binding has a truthful build and observation path.
 
 ## Extraction boundary
 

@@ -51,10 +51,9 @@ Live tree access stays disabled until `gc-d5s.2.3` proves native
 descriptor-relative containment. We do not add a temporary path-based scanner.
 Tests use virtual directory facts and need neither Windows nor Minecraft.
 
-The generic host adapter will eventually run this plan. The product package
-will continue to own only the Minecraft path shape and the meaning of the
-result. It will not receive native paths, file descriptors, or ambient
-filesystem access.
+The generic host adapter will eventually run this plan. The product package will
+continue to own only the Minecraft path shape and the meaning of the result. It
+will not receive native paths, file descriptors, or ambient filesystem access.
 
 This split lets us test the Minecraft rule now without weakening the host
 security boundary. A later trusted adapter can execute the same plan after it

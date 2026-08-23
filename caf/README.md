@@ -120,12 +120,21 @@ VFS views. These views provide scope, navigation, and explanation. They do not
 approve effects, run commands, or prove success.
 
 The GameCarry compatibility proof now calls Cafetera's reviewed Test Strategy
-projection with the real compiled workspace, 33-lane catalog, and aggregate
-plan. Its golden pins the search-label, VFS-resource, and headless-read-model
-digests. The proof also checks that each label points to the same lane graph
-node, every VFS descriptor stays unreadable and mutation-free, and the query
-does not advertise an unproved `SearchLabels` backend. This is a real consumer
-proof of the generic Caf contract. It is not a search service or test result.
+projection with the real compiled workspace, 36-lane catalog, and 33-lane
+aggregate plan. The three extra lanes describe web, desktop, and Android smoke
+tests. They do not join `ci:verify`.
+
+`GameCarryVerification.hx` imports Caf's public Test Strategy CML-HX tags. Caf's
+typed IDs, lane kinds, execution postures, effects, and evidence profiles check
+the markup during Haxe compilation. GameCarry does not keep a second
+string-based copy of those tags.
+
+The projection golden pins the search-label, VFS-resource, and
+headless-read-model digests. The proof also checks that each label points to the
+same lane graph node, every VFS descriptor stays unreadable and mutation-free,
+and the query does not advertise an unproved `SearchLabels` backend. This is a
+real consumer proof of the generic Caf contract. It is not a search service or
+test result.
 
 ## Cafops extraction boundary
 
