@@ -39,7 +39,7 @@ class Workspace {
 		final devbox = GameCarryDevbox.profile();
 		final cafopsToolset = GameCarryCafopsToolset.intent();
 		final previewPipeline = GameCarryPreviewPipeline.pipeline();
-		final verificationLanes = GameCarryVerification.lanes();
+		final verificationLanes = GameCarryVerification.workspaceLanes();
 		final verificationPolicy = GameCarryVerificationPolicy.policy();
 
 		final declarations = [
