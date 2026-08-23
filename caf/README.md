@@ -129,12 +129,12 @@ typed IDs, lane kinds, execution postures, effects, and evidence profiles check
 the markup during Haxe compilation. GameCarry does not keep a second
 string-based copy of those tags.
 
-The projection golden pins the search-label,
-VFS-resource, and headless-read-model digests. The proof also checks that each
-label points to the same lane graph node, every VFS descriptor stays unreadable
-and mutation-free, and the query does not advertise an unproved `SearchLabels`
-backend. This is a real consumer proof of the generic Caf contract. It is not a
-search service or test result.
+The projection golden pins the search-label, VFS-resource, and
+headless-read-model digests. The proof also checks that each label points to the
+same lane graph node, every VFS descriptor stays unreadable and mutation-free,
+and the query does not advertise an unproved `SearchLabels` backend. This is a
+real consumer proof of the generic Caf contract. It is not a search service or
+test result.
 
 ## Cafops extraction boundary
 
