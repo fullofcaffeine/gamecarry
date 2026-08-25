@@ -6,6 +6,7 @@ import caf.GameCarryCmlSupport.projectScope;
 import caf.GameCarryCmlSupport.source;
 import caf.agents.GameCarryVerificationPolicy;
 import caf.apps.GameCarryApps;
+import caf.craft.GameCarryDesktopCraft;
 import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryPreviewPipeline;
 import caf.infra.GameCarryProduction;
@@ -41,6 +42,7 @@ class Workspace {
 		final previewPipeline = GameCarryPreviewPipeline.pipeline();
 		final verificationLanes = GameCarryVerification.workspaceLanes();
 		final verificationPolicy = GameCarryVerificationPolicy.policy();
+		final desktopCraft = GameCarryDesktopCraft.declarations();
 
 		final declarations = [
 			declaration(system.id, GameCarrySystemSchema.ref(), system.owner, system.scope, system.provenance,
@@ -70,6 +72,8 @@ class Workspace {
 		for (lane in verificationLanes) {
 			declarations.push(declaration(lane.lane, testLaneRef(), verificationSource, projectScope(), lane.provenance, testLane().encode(lane)));
 		}
+		for (craftDeclaration in desktopCraft)
+			declarations.push(craftDeclaration);
 
 		return {
 			schema: schemaRef("caf.cml", 1),
