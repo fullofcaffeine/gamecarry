@@ -115,6 +115,9 @@ async function runSmoke(): Promise<void> {
     const rawRenderer: unknown = await window.webContents.executeJavaScript(
       `(async () => {
       const bridge = window.gamecarryDesktop;
+      const status = await bridge.status();
+      if (typeof status.sourceId !== 'string')
+        throw new Error('The desktop host did not admit a smoke source.');
       const events = [];
       let cancellationPromise = null;
       const stopEvents = bridge.onOperationEvent((envelope) => {
@@ -132,7 +135,7 @@ async function runSmoke(): Promise<void> {
       const verification = await bridge.verifyBundle({
         formatVersion: 'gamecarry.desktop.verify-request@1',
         requestId: 'smoke-${scenario}',
-        sourceId: ${JSON.stringify(sourceId)}
+        sourceId: status.sourceId
       });
       const cancellation = cancellationPromise === null
         ? null
@@ -140,12 +143,12 @@ async function runSmoke(): Promise<void> {
       const wrongVersionVerification = await bridge.verifyBundle({
         formatVersion: 'gamecarry.desktop.verify-request@2',
         requestId: 'smoke-wrong-version',
-        sourceId: ${JSON.stringify(sourceId)}
+        sourceId: status.sourceId
       });
       const malformedVerification = await bridge.verifyBundle({
         formatVersion: 'gamecarry.desktop.verify-request@1',
         requestId: 'smoke-malformed',
-        sourceId: ${JSON.stringify(sourceId)},
+        sourceId: status.sourceId,
         archiveBytes: 'must-not-cross-ipc'
       });
       stopEvents();
@@ -159,9 +162,7 @@ async function runSmoke(): Promise<void> {
         bridgeFrozen: typeof bridge === 'object' && bridge !== null
           ? Object.isFrozen(bridge)
           : false,
-        status: typeof bridge === 'object' && bridge !== null
-          ? bridge.status
-          : null,
+        status,
         verification,
         wrongVersionVerification,
         malformedVerification,

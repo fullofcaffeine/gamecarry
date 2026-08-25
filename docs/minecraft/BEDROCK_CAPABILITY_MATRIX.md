@@ -27,8 +27,9 @@ That produces one honest product promise:
 Minecraft for import, an official account/Realms recipe, or an explicit
 unsupported result. These outcomes are not interchangeable.
 
-This document freezes the target contract. It does **not** claim that Minecraft
-discovery, projection, restore, or mobile handoff is implemented yet.
+This document freezes the target contract. The product-owned Windows discovery
+plan and its pure evidence interpreter are implemented. Live Windows traversal,
+projection, restore, and mobile handoff are not implemented yet.
 
 ## How to read the evidence
 
@@ -104,6 +105,13 @@ storage would be too broad.
 Discovery remains read-only. A discovered directory does not automatically
 authorize backup or restore; the host must grant the separately requested
 filesystem capability.
+
+The first product-owned implementation is in `packages/minecraft-bedrock-hx`. It
+compiles the known-folder request and the bounded `Minecraft Bedrock/users/**`
+observation into the generic discovery contracts. It reports missing,
+inaccessible, uncertain, off-layout, and multiple results without publishing a
+native path. Its tests use virtual path facts. Live Windows traversal remains
+disabled until the separate native containment proof is complete.
 
 ## Artifact matrix
 

@@ -40,6 +40,7 @@ class GameCarryVerification {
 	public static inline final CafeteraContractLane:CmlHxCafId = "caf:test-lane:gamecarry:test-cafetera-contract";
 	public static inline final ContractsLane:CmlHxCafId = "caf:test-lane:gamecarry:test-contracts-hx";
 	public static inline final EngineLane:CmlHxCafId = "caf:test-lane:gamecarry:test-engine-hx";
+	public static inline final MinecraftBedrockLane:CmlHxCafId = "caf:test-lane:gamecarry:test-minecraft-bedrock-hx";
 	public static inline final NativeTreeHelperLane:CmlHxCafId = "caf:test-lane:gamecarry:test-native-tree-helper";
 	public static inline final CloudCoreLane:CmlHxCafId = "caf:test-lane:gamecarry:test-cloud-core-hx";
 	public static inline final StorageDropboxLane:CmlHxCafId = "caf:test-lane:gamecarry:test-storage-dropbox-hx";
@@ -80,6 +81,7 @@ class GameCarryVerification {
 			lower(cafeteraContractMarkup()),
 			lower(contractsMarkup()),
 			lower(engineMarkup()),
+			lower(minecraftBedrockMarkup()),
 			lower(nativeTreeHelperMarkup()),
 			lower(cloudCoreMarkup()),
 			lower(storageDropboxMarkup()),
@@ -175,8 +177,11 @@ class GameCarryVerification {
 	public static function engineMarkup():TestLaneMarkup
 		return writeLane(EngineLane, ContractsLane, "@gamecarry/engine-hx test", "pnpm:@gamecarry/engine-hx:test");
 
+	public static function minecraftBedrockMarkup():TestLaneMarkup
+		return writeLane(MinecraftBedrockLane, EngineLane, "@gamecarry/minecraft-bedrock-hx test", "pnpm:@gamecarry/minecraft-bedrock-hx:test");
+
 	public static function nativeTreeHelperMarkup():TestLaneMarkup
-		return writeLane(NativeTreeHelperLane, EngineLane, "@gamecarry/native-tree-helper test", "pnpm:@gamecarry/native-tree-helper:test");
+		return writeLane(NativeTreeHelperLane, MinecraftBedrockLane, "@gamecarry/native-tree-helper test", "pnpm:@gamecarry/native-tree-helper:test");
 
 	public static function cloudCoreMarkup():TestLaneMarkup
 		return writeLane(CloudCoreLane, NativeTreeHelperLane, "@gamecarry/cloud-core-hx test", "pnpm:@gamecarry/cloud-core-hx:test");
@@ -221,7 +226,7 @@ class GameCarryVerification {
 		return writeLane(WebRendererLane, CliLane, "@gamecarry/web-react-proof test", "pnpm:@gamecarry/web-react-proof:test");
 
 	public static function desktopMarkup():TestLaneMarkup
-		return writeLane(DesktopLane, WebRendererLane, "@gamecarry/desktop test:shell", "pnpm:@gamecarry/desktop:test:shell");
+		return writeLane(DesktopLane, WebRendererLane, "@gamecarry/desktop test", "pnpm:@gamecarry/desktop:test");
 
 	public static function mobileMarkup():TestLaneMarkup
 		return writeLane(MobileLane, DesktopLane, "@gamecarry/mobile test", "pnpm:@gamecarry/mobile:test");

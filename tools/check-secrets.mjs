@@ -6,6 +6,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const ignoredDirectories = new Set([
   '.git',
   '.beads',
+  '.genes',
   'node_modules',
   'dist',
   'src-gen',

@@ -54,6 +54,15 @@ Neither object contains the resolved user directory. `HostGrantBinder` resolves
 the known-folder request after exact approval. It keeps the result in private
 memory for one execution attempt.
 
+An approved plan is still not host evidence. An enumerate-tree effect can
+produce a strict `gamecarry.tree-observation@1` audit record. The record binds
+the exact plan, execution, requirement, effect, and logical root.
+
+The record claims complete directory membership and regular-file sizes. Live
+admission must prove that completion claim. The record contains no native path
+and no file-content claim. See
+[the tree-observation guide](TREE_OBSERVATIONS.md).
+
 The binder first encodes and decodes the supplied typed plan. This step creates
 a strict snapshot, so later changes to the caller's arrays cannot change the
 execution. Trusted policy receives the exact plan digest, requirement IDs, and

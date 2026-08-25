@@ -4,6 +4,161 @@ This package owns effect-free backup and restore coordination. The first slice
 binds a validated plugin plan to private host sessions. It does not read files,
 write files, inspect processes, or resolve native paths.
 
+## Deterministic discovery planning
+
+`PluginDiscoveryPlanner.planDiscovery` converts one validated plugin manifest
+and one selected installation into a version-2 backup plan. The plan requests
+only read access and process observation. It does not perform either action.
+
+For the synthetic Windows fixture, this manifest input:
+
+```json
+{
+  "id": "game-data",
+  "locator": {
+    "kind": "knownFolder",
+    "name": "roamingAppData",
+    "relativePath": "SyntheticGame"
+  }
+}
+```
+
+produces a logical requirement like this:
+
+```json
+{
+  "id": "read:game-data",
+  "kind": "filesystemRead",
+  "rootId": "game-data",
+  "locator": {
+    "kind": "knownFolder",
+    "catalogId": "roamingAppData",
+    "below": "SyntheticGame"
+  },
+  "minimumContainment": "nativeHandleRelativeStrict"
+}
+```
+
+`SyntheticGame` is a relative request below a reviewed known folder. It is not
+the user's resolved directory. A later approved host session owns that private
+resolution.
+
+The planner keeps the manifest order and creates stable requirement and effect
+IDs from validated manifest IDs. It sends its generated JSON through the strict
+authority-plan codec before it returns a plan. As a result, the returned plan is
+a copied and validated snapshot with a deterministic SHA-256 digest.
+
+The planner also returns a discovery definition. This record freezes the product
+meaning that the authority plan does not contain.
+
+For example, the authority plan can permit this observation:
+
+```json
+{
+  "effectId": "enumerate:saves",
+  "rootId": "game-data",
+  "includes": ["saves/*"]
+}
+```
+
+The matching discovery definition records how GameCarry will interpret the
+admitted result:
+
+```json
+{
+  "ruleId": "saves",
+  "effectId": "enumerate:saves",
+  "rootId": "game-data",
+  "artifactKind": "save.world",
+  "grouping": "eachMatch",
+  "transforms": ["identity"]
+}
+```
+
+The first record limits what a future host adapter can observe. The second
+record tells pure Haxe code how to create artifact candidates from those facts.
+
+The strict definition codec binds the plugin, platform, root, and every effect
+to the matching authority plan. It rejects a mismatched pair before use.
+
+The codec copies each sequence before it calculates the definition digest. Haxe
+and generated TypeScript expose those sequences through read-only types. Later
+host code cannot change the definition by retaining a source-array reference.
+
+Neither record is host evidence. `gamecarry.tree-observation@1` is the first
+strict audit record for one claimed-complete enumerate-tree effect. It cites
+both exact digests, the execution, requirement, effect, and logical root.
+
+The observation contains exact relative path bytes, directory facts, and
+regular-file sizes. It does not contain native paths, links, special files, or
+file-content hashes. Its codec also checks the approved matchers and limits.
+
+Version 1 uses the conservative `portableAsciiExact@1` path policy. It rejects
+all non-ASCII names until a pinned Unicode table has cross-language evidence.
+See [the tree-observation guide](../../docs/TREE_OBSERVATIONS.md).
+
+The record is durable audit data. It does not prove helper completion or provide
+the live freshness lease that later backup planning requires. No current
+platform can produce an admitted live observation.
+
+The first slice supports known-folder roots and contained enumeration rules. A
+`processAbsent` condition adds an exact process-observation request.
+
+The discovery definition freezes the expected `absent` state and affected rules.
+It does not infer either fact from a process name or generated text.
+
+`gamecarry.process-observation@1` records only a reviewed catalog identity and
+an `absent` or `present` state. It contains no PID, executable, command, native
+path, or raw host result.
+
+The engine admits that record only with the exact observed receipt from the same
+open execution. Candidate projection requires and consumes the one-use process
+lease. A present process produces a normal blocked outcome.
+
+The candidate set cites the exact process evidence. Its pure codec can recompute
+the complete tree-and-process relationship without creating live authority. See
+[the process-observation guide](../../docs/PROCESS_OBSERVATIONS.md).
+
+Environment and package locators, `pathExists`, and JSON-field conditions fail
+closed until their reviewed catalogs and exact observation contracts exist.
+Enumeration does not claim that an arbitrary marker path exists.
+
+The planner re-encodes and strictly decodes the complete manifest before it
+reads any rule. This matters because decoded Haxe records remain mutable. A
+caller cannot remove a required capability or change a reference after the first
+decode and then use the changed record to mint a plan.
+
+The manifest and authority-plan codecs use one `PluginMatcherGrammar` parser.
+Includes must start with a literal directory. Exclusions can start with a
+whole-segment wildcard, but no matcher can select the complete granted root.
+
+This planner still produces requests, not host evidence.
+`HostGrantBinder.bindDiscovery` freezes the definition and authority plan as one
+execution input. A generic backup execution cannot add a discovery definition
+later.
+
+The engine can admit a strict tree record only with the exact observed receipt
+from the same open discovery execution. That admission creates a one-use
+in-memory lease.
+
+Pure Haxe can consume the exact lease and project
+`gamecarry.artifact-candidates@1`. The first projection supports `eachMatch`.
+For `saves/*`, it creates one candidate for each directly selected entry, such
+as `saves/world-a`. Descendants stay part of that candidate's cited observation.
+
+The candidate is deterministic data, not host authority. It has no native path,
+handle, capability, raw host error, file contents, or content digest. Its ID
+cannot authorize a later file read.
+
+The contract codec can independently recompute this data from the strict plan
+and canonical observations. Persisted candidate JSON is accepted only when it
+equals that result. This check proves the data relation, but it does not create
+a live lease or authorize a new host operation.
+
+`parentDirectory` and `singleArtifact` fail closed until focused fixtures prove
+their exact grouping rules. Process evidence still grants no file access.
+Therefore, this slice does not claim that a backup candidate is ready to read.
+
 ## Why this boundary exists
 
 A plugin plan can say: “read the logical save root.” It must not carry a path
@@ -77,6 +232,10 @@ numbers, sampled progress, path redaction, and the terminal operation receipt.
 The operation receipt links the durable bundle-verification receipt when one
 exists. A completed operation can still link an `invalid` verification result.
 See [`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for this split.
+
+An observed receipt can support tree admission only while its exact
+`BoundExecution` remains open. Copied receipt fields are insufficient. The
+canonical tree digest must also equal the receipt evidence digest.
 
 `close()` attempts every private session once. Its result reports uncertainty if
 any session throws while closing. A later call does not repeat the close and

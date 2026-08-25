@@ -1,0 +1,27 @@
+import {Register} from "./genes/Register.js"
+
+const $global = Register.$global
+
+/**
+ * A String buffer is an efficient way to build a big string by appending small
+ * elements together.
+ *
+ * Unlike String, an instance of StringBuf is not immutable in the sense that
+ * it can be passed as argument to functions which modify it by appending more
+ * values.
+ */
+export const StringBuf = Register.hxClasses()["StringBuf"] =
+class StringBuf extends Register.inherits() {
+	[Register.new]() {
+		this.b = "";
+	}
+	static get __name__() {
+		return "StringBuf"
+	}
+	get __class__() {
+		return StringBuf
+	}
+}
+StringBuf.prototype.b = null;
+
+//# sourceMappingURL=StringBuf.js.map

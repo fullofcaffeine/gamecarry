@@ -35,8 +35,22 @@ typedef DesktopIpcAuthorization = IpcMainInvokeEvent->Bool;
 **/
 function installDesktopIpc(authorize:DesktopIpcAuthorization,
     supervisor:DesktopWorkerSupervisor):Void {
+  final sourceIds = supervisor.sourceIds();
+  final sourceId = sourceIds.length == 1 ? sourceIds[0] : null;
+  IpcMain.removeHandler(DesktopIpcChannels.STATUS);
   IpcMain.removeHandler(DesktopIpcChannels.VERIFY);
   IpcMain.removeHandler(DesktopIpcChannels.CANCEL);
+
+  IpcMain.handle(DesktopIpcChannels.STATUS, (event, _raw) -> {
+    final admitted = authorize(event) ? sourceId : null;
+    return DesktopIpcCodec.encodeShellStatus({
+      schemaVersion: gamecarry.desktop.DesktopBridge.DesktopShellStatusSchema.V1,
+      runtime: gamecarry.desktop.DesktopBridge.DesktopRuntime.Electron,
+      authority: gamecarry.desktop.DesktopBridge.DesktopAuthority.BoundedWorker,
+      exposesPrivilegedCommands: admitted != null,
+      sourceId: admitted
+    });
+  });
 
   IpcMain.handle(DesktopIpcChannels.VERIFY, (event, raw) -> {
     if (!authorize(event))
@@ -196,6 +210,7 @@ private function issue(code:String, path:String,
   return {code: code, path: path, message: message};
 
 private class DesktopIpcChannels {
+  public static inline final STATUS = "gamecarry.desktop.status@1";
   public static inline final VERIFY = "gamecarry.desktop.verify@1";
   public static inline final CANCEL = "gamecarry.desktop.cancel@1";
   public static inline final EVENT = "gamecarry.desktop.event@1";

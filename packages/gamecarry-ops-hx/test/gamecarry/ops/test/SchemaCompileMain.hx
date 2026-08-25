@@ -44,8 +44,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 46) {
-			throw "expected eleven product declarations and thirty-five verification lanes";
+		if (artifact.document.declarations.length != 47) {
+			throw "expected eleven product declarations and thirty-six verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {

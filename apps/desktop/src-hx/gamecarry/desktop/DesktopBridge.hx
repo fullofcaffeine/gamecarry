@@ -14,6 +14,7 @@ import gamecarry.desktop.DesktopIpcContract.DesktopVerifyRequest;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponse;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponseSchema;
 import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
+import genes.ts.Unknown;
 import js.lib.Promise;
 
 enum abstract DesktopShellStatusSchema(String) to String {
@@ -33,30 +34,30 @@ typedef DesktopShellStatus = {
   final runtime:DesktopRuntime;
   final authority:DesktopAuthority;
   final exposesPrivilegedCommands:Bool;
+  final sourceId:Null<String>;
 }
 
 typedef DesktopPreloadBridge = {
-  final status:DesktopShellStatus;
+  final status:Void->Promise<DesktopShellStatus>;
   final verifyBundle:DesktopVerifyRequest->Promise<DesktopVerifyResponse>;
   final cancelOperation:DesktopCancelRequest->Promise<DesktopCancelResponse>;
   final onOperationEvent:(DesktopSharedOperationEvent->Void)->(Void->Void);
 }
 
 /**
-  Returns the renderer-visible authority summary.
+  Requests the renderer-visible authority summary from the main process.
 
   The renderer can request one named verification by opaque source ID. Native
   paths, archive bytes, Electron objects, and generic IPC remain unavailable.
 **/
 @:genes.moduleFunction("desktopShellStatus")
-function desktopShellStatus():DesktopShellStatus {
-  return {
-    schemaVersion: V1,
-    runtime: Electron,
-    authority: BoundedWorker,
-    exposesPrivilegedCommands: true
-  };
-}
+function desktopShellStatus():Promise<DesktopShellStatus>
+  return IpcRenderer.invoke(DesktopPreloadChannels.STATUS,
+    Unknown.fromBoundary(null)).then(raw ->
+    switch DesktopIpcCodec.shellStatus(raw) {
+      case Decoded(status): status;
+      case Rejected(_): unavailableStatus();
+    });
 
 /** Sends one closed verification request through the private Electron channel. */
 @:genes.moduleFunction("verifyBundle")
@@ -105,12 +106,21 @@ function onOperationEvent(listener:DesktopSharedOperationEvent->Void):Void->Void
 @:genes.moduleFunction("desktopPreloadBridge")
 function desktopPreloadBridge():DesktopPreloadBridge {
   return {
-    status: desktopShellStatus(),
+    status: desktopShellStatus,
     verifyBundle: verifyBundle,
     cancelOperation: cancelOperation,
     onOperationEvent: onOperationEvent
   };
 }
+
+private function unavailableStatus():DesktopShellStatus
+  return {
+    schemaVersion: V1,
+    runtime: Electron,
+    authority: BoundedWorker,
+    exposesPrivilegedCommands: false,
+    sourceId: null
+  };
 
 private function invalidVerifyResponse(requestId:String,
     problem:DesktopValidationIssue):DesktopVerifyResponse {
@@ -148,6 +158,7 @@ private function invalidCancelResponse(request:DesktopCancelRequest,
 }
 
 private class DesktopPreloadChannels {
+  public static inline final STATUS = "gamecarry.desktop.status@1";
   public static inline final VERIFY = "gamecarry.desktop.verify@1";
   public static inline final CANCEL = "gamecarry.desktop.cancel@1";
   public static inline final EVENT = "gamecarry.desktop.event@1";

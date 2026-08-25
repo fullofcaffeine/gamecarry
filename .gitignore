@@ -16,6 +16,7 @@ node_modules/
 dist/
 dist-server/
 dist-electron/
+dist-renderer/
 .cargo-target/
 .cargo-home/
 /packages/native-tree-helper/target/

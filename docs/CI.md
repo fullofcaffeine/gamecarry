@@ -21,9 +21,9 @@ the complete contract locally and record the exact command and result.
 
 [`caf/workflows/GameCarryVerification.hx`](../caf/workflows/GameCarryVerification.hx)
 describes the stable verification topology with Cafetera's Test Strategy CML. It
-contains 20 leaf lanes and one aggregate `ci:verify` gate. Each lane has a
-stable identity, one dependency, one semantic selection, and a bounded effect
-ceiling.
+contains 32 leaf lanes and one aggregate `ci:verify` gate. Each lane has a
+stable identity, declared dependencies, one semantic selection, and a bounded
+effect ceiling. The first lane has no dependency.
 
 For example, the CML says that the formatting lane follows the secret scan. It
 also says that the formatting lane can read files, start a bounded test-runner
@@ -32,17 +32,32 @@ process, and publish evidence:
 ```haxe
 return
   <testLane
-    lane="caf:test-lane:gamecarry:format-check"
-    evidenceProfile="action-backed-run-v1"
+    suite={SuiteId}
+    lane={FormatLane}
+    laneKind={TestLaneKind.Check}
+    owner={Owner}
+    executionPosture={TestLaneExecutionPosture.Exclusive}
+    runner="caf.capability.test-runner"
+    action="caf.action.run-test-lane"
+    evidenceProfile={EvidenceProfile}
     command="pnpm"
     hxml="format:check">
-    <dependencyLaneRef>
-      caf:test-lane:gamecarry:test-secrets
-    </dependencyLaneRef>
+    <dependencyLaneRef>{SecretsLane}</dependencyLaneRef>
     <selection>pnpm:root:format:check</selection>
     <expectedEffect>caf.effect.process.spawn</expectedEffect>
     <expectedEffect>caf.effect.fs.read</expectedEffect>
+    <expectedEffect>caf.effect.process.lifecycle.write</expectedEffect>
     <expectedEffect>caf.effect.artifact.write</expectedEffect>
+    <adapter
+      kind="caf.test-runner.node-script-compat"
+      supported={false}
+      reason={AdapterReason}
+    />
+    <provenance
+      label="GameCarry verification CML"
+      uri={SourceUri}
+      role="caf.provenance.authored-by"
+    />
   </testLane>;
 ```
 
@@ -69,7 +84,7 @@ Every adapter remains unsupported until native execution and durable commits
 produce the complete required evidence.
 
 The root `package.json` remains a compatibility launcher. A bounded parity check
-proves that its current `&&` chains select the same 20 lanes in the same order.
+proves that its current `&&` chains select the same 32 lanes in the same order.
 The check rejects an unknown native command instead of guessing its meaning.
 This bridge can be removed after an action-backed Caf runner executes the CML
 plan directly.
@@ -85,8 +100,9 @@ derived navigation over the same declarations and admitted evidence.
 1. verifies the reviewed bootstrap-file checksums;
 2. proves the pnpm lockfile is current without running install scripts again;
 3. checks Node, pnpm, Haxe, Lix, Genes, TypeScript, and maintained-fork pins;
-4. deletes only the declared ignored build directories, regenerates everything
-   twice, and compares every relative path, byte count, and SHA-256 digest;
+4. deletes every declared generated-output directory and private build cache,
+   regenerates everything twice, and compares every relative path, byte count,
+   and SHA-256 digest;
 5. runs the Haxe-authored contract goldens, provider-neutral fake storage tests,
    real local-filesystem provider tests, CLI runtime tests, and the
    Haxe-authored React proof in Playwright's pinned Chromium;
@@ -98,43 +114,32 @@ derived navigation over the same declarations and admitted evidence.
 The determinism gate also regenerates the package-neutral Genes pressure fixture
 and requires zero strict-TypeScript diagnostics on both passes.
 
-## What the determinism command deletes
+## Where deterministic output ownership lives
 
-`pnpm test:determinism` removes and recreates exactly these ignored build
-products:
+`tools/check-determinism.mjs` owns the exact deletion list. Its
+`privateBuildCaches` and `outputs` arrays are executable policy, so this guide
+does not keep a second path-by-path copy that can become stale.
 
-```text
-packages/contracts-hx/src-gen
-packages/contracts-hx/dist
-packages/cloud-core-hx/src-gen
-packages/cloud-core-hx/dist
-packages/storage-dropbox-hx/src-gen
-packages/storage-dropbox-hx/dist
-packages/cloud-auth-hx/src-gen
-packages/cloud-auth-hx/dist
-packages/cloud-auth-better-auth/src-gen
-packages/cloud-auth-better-auth/dist
-packages/platform-node/src-gen
-packages/platform-node/dist
-apps/cli/src-gen
-apps/cli/dist
-apps/web-react-proof/src-gen
-apps/web-react-proof/dist
-fixtures/genes/tink-cli/src-gen
-```
+The current list covers generated output for the contracts, engine, Minecraft
+Bedrock, native tree helper, cloud, Dropbox, Electron, React Native, Expo,
+authentication, RPC, platform, CLI, Cafops, web, desktop, mobile, landing-page,
+and package-neutral Genes fixtures. It also contains the native helper's two
+private Cargo build caches.
 
-Do not place authored source in those directories. The script intentionally
-leaves the second clean generation in place so it can be inspected or executed.
-If a file differs between passes, the gate reports the manifest mismatch rather
-than accepting whichever output happened to be generated last.
+Before you add an output directory, add it to the owning array in
+`tools/check-determinism.mjs`. Do not place authored source in a listed
+directory. The script intentionally leaves the second clean generation in place
+so it can be inspected or executed. If a file differs between passes, the gate
+reports the manifest mismatch instead of accepting whichever output happened to
+be generated last.
 
 ## Lock and generated-output staleness
 
 `pnpm install --frozen-lockfile` and `pnpm verify:lock` fail when a workspace
-manifest and `pnpm-lock.yaml` disagree. Generated outputs are ignored rather
-than committed, so they cannot become a hidden source prerequisite: CI begins
-without them, and the determinism command removes any local stale copy before
-each pass.
+manifest and `pnpm-lock.yaml` disagree. Most transient outputs are ignored. Some
+classic JavaScript parity artifacts are reviewed and committed. Neither form can
+become a hidden stale prerequisite because the determinism command removes every
+declared output before each clean generation pass.
 
 ## Security lanes
 
@@ -142,6 +147,11 @@ The local secret scanner is intentionally high-confidence and prints only the
 rule and path, never the matched value. Hosted CI additionally runs Gitleaks
 against complete Git history. The workflow uses read-only repository permissions
 and pins every third-party action to a reviewed commit SHA.
+
+The scanner skips `.genes/`. That directory is a disposable, generated cache of
+the exact compiler dependencies selected by the reviewed lock files. Some
+upstream test fixtures contain example certificates and private keys. GameCarry
+source files remain in the scan, including tracked fixtures and configuration.
 
 `pnpm audit:dependencies` uses the package registry and therefore requires
 network access. A registry outage is an external CI failure, not permission to

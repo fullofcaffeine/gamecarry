@@ -48,21 +48,31 @@ Haxe owns the complete API that the preload exposes:
 
 ```ts
 {
-  status: {
-    schemaVersion: 'gamecarry.desktop-shell-status@1',
-    runtime: 'electron',
-    authority: 'bounded-worker-operations',
-    exposesPrivilegedCommands: true
-  },
-  verifyBundle(request),
-  cancelOperation(request),
-  onOperationEvent(listener)
+  status: () => Promise<DesktopShellStatus>,
+  verifyBundle: (request: DesktopVerifyRequest) => Promise<DesktopVerifyResponse>,
+  cancelOperation: (request: DesktopCancelRequest) => Promise<DesktopCancelResponse>,
+  onOperationEvent: (listener: OperationEventListener) => () => void
 }
 ```
 
-`exposesPrivilegedCommands` is `true` because `verifyBundle` can start native
-work. It does not mean that the renderer has general host access. The bridge
-contains no channel name, path, file bytes, Electron object, or command runner.
+`status()` asks the main process for the current logical source:
+
+```ts
+{
+  schemaVersion: 'gamecarry.desktop-shell-status@1',
+  runtime: 'electron',
+  authority: 'bounded-worker-operations',
+  exposesPrivilegedCommands: true,
+  sourceId: 'selected-bundle'
+}
+```
+
+The main process creates this value from its validated source binding. The
+preload validates the reply before the renderer receives it.
+
+`exposesPrivilegedCommands` is true only when one logical source is available.
+It does not give general host access to the renderer. The bridge contains no
+native path, file bytes, Electron object, or generic command runner.
 
 The renderer can submit this exact request:
 
@@ -196,7 +206,20 @@ Set all three variables or none of them. A partial binding stops application
 startup. If no binding exists, the shell starts but verification returns a typed
 `source-unavailable` rejection.
 
-The product UI does not select or register native sources yet.
+The product UI does not select or register native sources yet. It uses the one
+logical source that the main process reports through `status()`.
+
+## Verification screen
+
+The renderer is a Haxe-authored React screen. It shows the admitted logical
+source, validated progress events, the terminal result, and receipt identity.
+
+The screen can start one verification and request cancellation. The main process
+still owns the source binding and the utility worker.
+
+The result language is exact. A completed operation is not automatically a
+verified backup. The screen says `Backup verified` only when the terminal
+response contains a verified bundle receipt.
 
 ## Run it
 
@@ -226,15 +249,19 @@ The focused checks cover these cases:
 - one real 16 MiB bundle cancelled during hashing.
 - path, object-identifier, and archive-byte absence from renderer output.
 - sandbox settings, navigation policy, and the Content Security Policy.
+- Haxe-authored React, strict generated TSX, and the production Vite build.
+- the exact main-owned logical source ID that reaches the renderer.
 
 The smoke test uses the production shell and real Electron binary. It does not
 enable Chromium remote debugging.
 
 ## Current limits
 
-This slice does not add a verification screen to the product renderer. It also
-does not create an installer, sign the application, or publish operation
-receipts to a durable journal.
+This slice does not create an installer, sign the application, or publish
+operation receipts to a durable journal.
+
+The screen supports one preconfigured source. A later source-selection flow must
+add a separate typed contract. It must not expose native paths to the renderer.
 
 The bundle-verification receipt already uses its reviewed durable sidecar. The
 operation receipt remains canonical in-memory evidence in this slice.

@@ -8,6 +8,21 @@ const fixtures = [
   ['ForgeExecutionId', /Cannot access private constructor/],
   ['ReadPrivateSession', /Cannot access private field sessions/],
   ['ReplaceEffectPayload', /Too many arguments/],
+  ['MutateDiscoveryDefinition', /has no field push/],
+  ['MutateTreeObservation', /has no field push/],
+  ['ConstructTreeAdmission', /Cannot access private constructor/],
+  ['ReadPrivateTreeAdmission', /has no field privateEvidence/],
+  [
+    'ProjectDecodedTreeObservation',
+    /should be gamecarry\.engine\.plugin\.AdmittedTreeObservation/,
+  ],
+  ['MutateArtifactCandidateSet', /has no field push/],
+  ['ConstructProcessAdmission', /Cannot access private constructor/],
+  [
+    'ProjectDecodedProcessObservation',
+    /should be gamecarry\.engine\.plugin\.AdmittedProcessObservation/,
+  ],
+  ['MutateProcessAdmission', /cannot be accessed for writing/i],
 ];
 
 for (const [name, expected] of fixtures) {
@@ -44,5 +59,5 @@ for (const [name, expected] of fixtures) {
 }
 
 console.log(
-  'Haxe rejects forged executions, private-session access, and replacement effect payloads',
+  'Haxe rejects forged executions and admissions, decoded audit-data substitution, private authority access, replacement effect payloads, and discovery snapshot mutation',
 );

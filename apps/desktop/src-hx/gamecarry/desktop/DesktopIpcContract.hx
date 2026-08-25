@@ -174,6 +174,9 @@ abstract SafeDesktopRecord(UnknownRecord) from UnknownRecord {
 class DesktopIpcCodec {
   static final IDENTIFIER = ~/^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
+  public static function shellStatus(raw:Unknown):DesktopDecodeResult<DesktopShellStatus>
+    return decode(raw, readShellStatus);
+
   public static function verifyRequest(raw:Unknown):DesktopDecodeResult<DesktopVerifyRequest>
     return decode(raw, readVerifyRequest);
 
@@ -202,6 +205,9 @@ class DesktopIpcCodec {
     return Unknown.fromBoundary(value);
 
   public static inline function encodeCancelResponse(value:DesktopCancelResponse):Unknown
+    return Unknown.fromBoundary(value);
+
+  public static inline function encodeShellStatus(value:DesktopShellStatus):Unknown
     return Unknown.fromBoundary(value);
 
   static function decode<T>(raw:Unknown, reader:Unknown->T):DesktopDecodeResult<T> {
@@ -327,27 +333,29 @@ class DesktopIpcCodec {
     return value;
   }
 
-  static function nullableStatus(object:SafeDesktopRecord, name:String,
-      path:String):Null<DesktopShellStatus> {
-    final value = required(object, name, path);
-    if (UnknownNarrow.isNull(value))
-      return null;
-    final status = exactRecord(value, '$path.$name', [
-      "schemaVersion", "runtime", "authority", "exposesPrivilegedCommands"
+  static function readShellStatus(raw:Unknown):DesktopShellStatus {
+    final status = exactRecord(raw, "$", [
+      "schemaVersion", "runtime", "authority", "exposesPrivilegedCommands",
+      "sourceId"
     ]);
-    exactString(status, "schemaVersion", '$path.$name', DesktopShellStatusSchema.V1);
-    exactString(status, "runtime", '$path.$name', DesktopRuntime.Electron);
-    exactString(status, "authority", '$path.$name', DesktopAuthority.BoundedWorker);
+    exactString(status, "schemaVersion", "$", DesktopShellStatusSchema.V1);
+    exactString(status, "runtime", "$", DesktopRuntime.Electron);
+    exactString(status, "authority", "$", DesktopAuthority.BoundedWorker);
     final exposed = UnknownNarrow.bool(required(status,
-      "exposesPrivilegedCommands", '$path.$name'));
-    if (exposed != true)
-      reject("field.boolean", '$path.$name.exposesPrivilegedCommands',
-        "Expected true for the bounded worker command surface.");
+      "exposesPrivilegedCommands", "$"));
+    if (exposed == null)
+      reject("field.boolean", "$.exposesPrivilegedCommands",
+        "Expected a Boolean command-availability value.");
+    final sourceId = nullableIdentifier(status, "sourceId", "$");
+    if (exposed != (sourceId != null))
+      reject("status.authority", "$",
+        "Command availability must match the admitted logical source.");
     return {
       schemaVersion: DesktopShellStatusSchema.V1,
       runtime: DesktopRuntime.Electron,
       authority: DesktopAuthority.BoundedWorker,
-      exposesPrivilegedCommands: true
+      exposesPrivilegedCommands: exposed,
+      sourceId: sourceId
     };
   }
 

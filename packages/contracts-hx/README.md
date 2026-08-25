@@ -53,6 +53,16 @@ native path or a live permission. Their decoder rejects later minor versions and
 all unknown fields. See
 [the authority-plan guide](../../docs/PLUGIN_AUTHORITY_PLANS.md).
 
+The package also owns `gamecarry.discovery-definition@1`,
+`gamecarry.tree-observation@1`, and `gamecarry.process-observation@1`.
+
+The definition freezes product interpretation and process expectations. The
+observation records contain tree membership or one reviewed process state. All
+three use strict fields and deterministic digests.
+
+See [the tree-observation guide](../../docs/TREE_OBSERVATIONS.md) and
+[the process-observation guide](../../docs/PROCESS_OBSERVATIONS.md).
+
 ## Cloud metadata contracts
 
 The `gamecarry.contracts.cloud` package adds the small wire records used by the
@@ -173,6 +183,10 @@ receipt stages. It checks deterministic bytes, digest separation, path aliases,
 cross-references, byte totals, version handling, and caller mutation. Its
 lifecycle validator also binds the four records into one digest and timestamp
 chain before a consumer treats them as related evidence.
+
+The engine integration suite checks tree and process evidence binding, exact
+path bytes, complete-tree invariants, matcher scope, immutable arrays,
+TypeScript/classic parity, and cold/warm compiler-server behavior.
 
 Run the Haxe-authored suite through Genes and strict TypeScript with:
 

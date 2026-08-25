@@ -91,6 +91,7 @@ class DesktopWorkerSupervisor {
   final workerModulePath:String;
   final maximumEvents:Int;
   final sources:Map<String, DesktopWorkerSourceBinding>;
+  final admittedSourceIds:Array<String>;
   final factory:DesktopUtilityProcessFactory;
   final active:Map<String, ActiveDesktopWorker> = [];
   final liveChildren:Map<String, ActiveDesktopWorker> = [];
@@ -99,10 +100,12 @@ class DesktopWorkerSupervisor {
 
   private function new(workerModulePath:String, maximumEvents:Int,
       sources:Map<String, DesktopWorkerSourceBinding>,
+      admittedSourceIds:Array<String>,
       factory:DesktopUtilityProcessFactory) {
     this.workerModulePath = workerModulePath;
     this.maximumEvents = maximumEvents;
     this.sources = sources;
+    this.admittedSourceIds = admittedSourceIds;
     this.factory = factory;
   }
 
@@ -117,6 +120,7 @@ class DesktopWorkerSupervisor {
     if (maximumEvents <= 0 || maximumEvents > OperationTimeline.MAX_EVENTS)
       return null;
     final owned:Map<String, DesktopWorkerSourceBinding> = [];
+    final sourceIds = new Array<String>();
     for (source in config.sources) {
       if (source == null || !identifier(source.sourceId)
         || !identifier(source.providerId) || source.sourceRoot == null
@@ -130,10 +134,15 @@ class DesktopWorkerSupervisor {
         sourceRoot: source.sourceRoot,
         sourceObjectId: source.sourceObjectId
       });
+      sourceIds.push(source.sourceId);
     }
     return new DesktopWorkerSupervisor(config.workerModulePath,
-      maximumEvents, owned, factory);
+      maximumEvents, owned, sourceIds, factory);
   }
+
+  /** Returns detached logical IDs; private host paths remain in main. */
+  public function sourceIds():Array<String>
+    return admittedSourceIds.copy();
 
   public function run(requestId:String, sourceId:String,
       publish:DesktopSharedOperationEvent->Bool):Promise<DesktopWorkerRunResult> {

@@ -1,0 +1,13 @@
+-lib genes-ts
+-cp ../contracts-hx/src
+-cp ../engine-hx/src
+-cp src
+-cp test
+-resource manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
+--main gamecarry.minecraft.bedrock.test.Main
+
+# Product discovery is pure. Tests supply canonical virtual observations and
+# this package receives no native filesystem or process capability.
+-js src-gen/index.ts
+-D genes.ts
+-debug

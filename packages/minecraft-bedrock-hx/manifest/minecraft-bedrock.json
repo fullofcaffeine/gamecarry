@@ -1,0 +1,58 @@
+{
+  "formatVersion": "gamecarry.plugin@1",
+  "id": "gamecarry.minecraft-bedrock",
+  "version": "0.1.0",
+  "game": {
+    "id": "minecraft-bedrock",
+    "displayName": "Minecraft Bedrock",
+    "publisher": "Mojang Studios",
+    "editions": ["current-gdk"]
+  },
+  "engineCompatibility": {
+    "minimum": "0.0.0",
+    "maximumMajor": 1
+  },
+  "capabilities": [
+    "known_folder.resolve",
+    "filesystem.enumerate",
+    "filesystem.read"
+  ],
+  "installations": [
+    {
+      "id": "windows-current-gdk",
+      "platform": "windows",
+      "edition": "current-gdk",
+      "roots": [
+        {
+          "id": "roaming-profile",
+          "locator": {
+            "kind": "knownFolder",
+            "name": "roamingAppData",
+            "relativePath": "Minecraft Bedrock"
+          }
+        }
+      ],
+      "preconditions": []
+    }
+  ],
+  "artifactRules": [
+    {
+      "id": "installation-roots",
+      "rootId": "roaming-profile",
+      "includes": ["users/**"],
+      "excludes": [],
+      "kind": "installation.root",
+      "portability": "sameInstallation",
+      "sensitivity": "personal",
+      "grouping": { "kind": "eachMatch" },
+      "transforms": [{ "id": "identity" }],
+      "restoreTargets": [],
+      "preconditions": []
+    }
+  ],
+  "extensions": {
+    "gamecarry.minecraft.discovery": {
+      "authority": "read-only bounded installation discovery"
+    }
+  }
+}

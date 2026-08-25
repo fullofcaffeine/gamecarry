@@ -80,7 +80,15 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
     /schemaVersion: "gamecarry\.desktop-shell-status@1"/,
   );
   assert.match(bridgeModule, /exposesPrivilegedCommands: boolean/);
-  assert.match(bridgeModule, /"exposesPrivilegedCommands": true/);
+  assert.match(bridgeModule, /sourceId: string \| null/);
+  assert.match(
+    bridgeModule,
+    /ipcRenderer\.invoke\("gamecarry\.desktop\.status@1", null\)/,
+  );
+  assert.match(
+    bridgeModule,
+    /"exposesPrivilegedCommands": false, "sourceId": null/,
+  );
   assert.match(bridgeModule, /"authority": "bounded-worker-operations"/);
   assert.match(
     bridgeModule,

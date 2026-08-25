@@ -32,6 +32,7 @@ import tink.core.Outcome;
 /** Adversarial checks for renderer and worker message ownership. */
 class Main {
   static function main():Void {
+    validatesMainOwnedShellStatus();
     acceptsTheExactVerificationRequest();
     rejectsUnknownVersionsAndFields();
     rejectsObjectsWithRuntimeBehavior();
@@ -48,6 +49,36 @@ class Main {
     testSupervisorRetainsCapacityUntilChildExit();
     testSupervisorStopsAtTheConfiguredEventLimit();
     testSupervisorRetainsForkFailure();
+  }
+
+  static function validatesMainOwnedShellStatus():Void {
+    switch DesktopIpcCodec.shellStatus(raw({
+      schemaVersion: "gamecarry.desktop-shell-status@1",
+      runtime: "electron",
+      authority: "bounded-worker-operations",
+      exposesPrivilegedCommands: true,
+      sourceId: "selected-bundle"
+    })) {
+      case Decoded(status):
+        assert(status.sourceId == "selected-bundle"
+          && status.exposesPrivilegedCommands,
+          "the logical source and command availability must survive validation");
+      case Rejected(problem): fail('the valid shell status was rejected as ${problem.code}');
+    }
+    expectStatusRejection(raw({
+      schemaVersion: "gamecarry.desktop-shell-status@1",
+      runtime: "electron",
+      authority: "bounded-worker-operations",
+      exposesPrivilegedCommands: true,
+      sourceId: null
+    }), "status.authority");
+    expectStatusRejection(raw({
+      schemaVersion: "gamecarry.desktop-shell-status@1",
+      runtime: "electron",
+      authority: "bounded-worker-operations",
+      exposesPrivilegedCommands: false,
+      sourceId: "../../private"
+    }), "field.identifier");
   }
 
   static function acceptsTheExactVerificationRequest():Void {
@@ -603,6 +634,14 @@ class Main {
   static function expectVerifyRejection(value:Unknown, expected:String):Void {
     final actual = switch DesktopIpcCodec.verifyRequest(value) {
       case Decoded(_): fail("the value was unexpectedly accepted");
+      case Rejected(problem): problem.code;
+    };
+    assert(actual == expected, 'expected $expected but received $actual');
+  }
+
+  static function expectStatusRejection(value:Unknown, expected:String):Void {
+    final actual = switch DesktopIpcCodec.shellStatus(value) {
+      case Decoded(_): fail("the shell status was unexpectedly accepted");
       case Rejected(problem): problem.code;
     };
     assert(actual == expected, 'expected $expected but received $actual');

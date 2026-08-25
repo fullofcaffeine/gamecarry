@@ -1,0 +1,11 @@
+-lib genes-ts
+-cp ../contracts-hx/src
+-cp ../engine-hx/src
+-cp src
+-cp test
+-resource manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
+--main gamecarry.minecraft.bedrock.test.Main
+
+# The same product decisions must agree with ordinary Haxe JavaScript output.
+-js classic-gen/index.js
+-debug

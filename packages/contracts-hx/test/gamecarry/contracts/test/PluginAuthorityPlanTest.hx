@@ -131,6 +131,15 @@ class PluginAuthorityPlanTest {
       "$.effects[0].includes[0]",
       "root-wide glob"
     );
+    requireBackup(PluginAuthorityPlanCodec.decodeBackupPlan(
+      replace(VALID_BACKUP, '"excludes":["worlds/cache/*"]', '"excludes":["*/cache/**"]')
+    ));
+    rejectBackup(
+      replace(VALID_BACKUP, '"excludes":["worlds/cache/*"]', '"excludes":["**"]'),
+      "plan.path.over-broad",
+      "$.effects[0].excludes[0]",
+      "root-wide exclusion"
+    );
     rejectBackup(
       replace(VALID_BACKUP, '["sha256"]', '["sha256","sha256"]'),
       "plan.feature.duplicate",

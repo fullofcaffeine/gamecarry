@@ -7,7 +7,7 @@
   "scripts": {
     "build": "pnpm build:renderer && pnpm build:shell",
     "build:dependencies": "pnpm --filter '@gamecarry/desktop^...' --if-present run build",
-    "build:renderer": "pnpm --filter @gamecarry/web-react-proof build",
+    "build:renderer": "haxe renderer/build.hxml && tsc -p renderer/tsconfig.json --noEmit && vite build --config renderer/vite.config.mjs",
     "build:haxe": "haxe build.hxml && haxe build-main.hxml && haxe build-worker.hxml",
     "build:ipc-main": "tsc -p tsconfig.worker.json && esbuild src/main.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/main.mjs && esbuild src-gen/worker/desktop-utility-worker.ts --bundle --platform=node --format=cjs --external:electron --sourcemap --outfile=dist-electron/utility-worker.cjs && esbuild src/security-policy.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/security-policy.mjs",
     "build:contract-test": "haxe build-contract-test.hxml && esbuild contract-test-gen/index.ts --bundle --platform=node --format=esm --sourcemap --outfile=dist-electron/contract-test.mjs",
@@ -15,7 +15,8 @@
     "build:preload": "tsc -p tsconfig.preload.json && esbuild src-gen/desktop-preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.cjs",
     "build:shell": "pnpm build:haxe && tsc -p tsconfig.json && pnpm build:ipc-main && pnpm build:preload",
     "start": "pnpm build && electron dist-electron/main.mjs",
-    "test": "pnpm build && pnpm test:contracts && pnpm test:shell && pnpm test:smoke:built",
+    "test": "pnpm build && pnpm test:contracts && pnpm test:renderer && pnpm test:shell && pnpm test:smoke:built",
+    "test:renderer": "pnpm build:renderer && playwright test --config renderer/playwright.config.mjs",
     "test:contracts": "pnpm build:contract-test && node dist-electron/contract-test.mjs",
     "test:shell": "pnpm build:worker-fixture && node --test test/security-policy.test.mjs test/electron-shell.test.mjs",
     "test:smoke": "pnpm build:dependencies && pnpm build && pnpm test:smoke:built",
@@ -23,18 +24,25 @@
   },
   "dependencies": {
     "@gamecarry/contracts-hx": "workspace:*",
+    "@gamecarry/design-tokens": "workspace:*",
     "@gamecarry/electron-hx": "workspace:*",
     "@gamecarry/engine-hx": "workspace:*",
     "@gamecarry/platform-node": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "yauzl": "3.4.0",
     "yazl": "3.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "@types/yauzl": "3.4.0",
     "electron": "catalog:",
     "esbuild": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "haxe build.hxml && haxe build-classic.hxml && tsc -p tsconfig.json",
-    "test": "pnpm run build && node test/check-haxe-negative.mjs && node test/check-summary-api.mjs && node dist/index.js && node classic-gen/index.js"
+    "test": "pnpm run build && pnpm run test:typescript-boundary && node test/check-haxe-negative.mjs && node test/check-summary-api.mjs && node test/compiler-server.test.mjs && node dist/index.js && node classic-gen/index.js",
+    "test:typescript-boundary": "tsc -p test/tsconfig.json"
   }
 }
