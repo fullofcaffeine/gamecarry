@@ -211,6 +211,62 @@ This policy allows a forward minor manifest such as `gamecarry.plugin@1.7`
 without allowing an older engine to guess the meaning of new operational keys.
 An unknown major version remains a hard failure.
 
+## Synthetic fixture harness
+
+The engine includes a product-neutral fixture harness for plugin authors. It
+accepts a manifest plus a small synthetic directory tree and process state. It
+then runs the real manifest decoder, planner, and candidate projector without
+reading the host machine.
+
+The harness returns canonical plans, candidate data, and a stable dry-run
+report. Every report says `executed: false`. It also lists the observations and
+terminal receipts that a future native run must produce. This list is a
+checklist only. It is not a receipt, host evidence, approval, or filesystem
+authority.
+
+For example, a manifest rule named `saves` creates the effect ID
+`enumerate:saves`. A `processAbsent` condition for `synthetic-game` creates
+`observe:synthetic-game`. The fixture supplies facts for those exact IDs:
+
+```haxe
+final result = runPluginFixture({
+  manifestJson: pluginJson,
+  platform: Windows,
+  installationId: "windows-release",
+  minimumContainment: NativeHandleRelativeStrict,
+  limits: limits,
+  executionId: "fixture-run-1",
+  treeSnapshots: [{
+    effectId: "enumerate:saves",
+    entries: [
+      {kind: Directory, pathSegments: ["saves"]},
+      {kind: RegularFile, pathSegments: ["saves", "slot.dat"], sizeBytes: "7"}
+    ]
+  }],
+  processSnapshots: [{
+    effectId: "observe:synthetic-game",
+    state: Absent
+  }]
+});
+```
+
+The completed report can contain `candidateCount: 1`, but it still contains
+`executed: false`. The count describes the supplied fixture. It does not
+describe a live machine.
+
+The TypeScript request, report, and artifact properties are read-only. The
+nested candidate inventory keeps its existing contract type. JavaScript can
+forge or mutate structural objects, so callers must not use a shape as proof
+that code ran. Use the canonical bytes and digest when a test compares fixture
+identity.
+
+Game-specific fixtures stay in the package that owns the game. The reusable
+harness contains no game names, paths, or provider rules.
+
+Run `pnpm --filter @gamecarry/engine-hx test` from the repository root. This one
+command checks the schema, path rules, golden report, generated TypeScript,
+classic JavaScript, and cold/warm compiler output.
+
 ## Built-in transformations only
 
 V1 transformations are a closed allowlist:

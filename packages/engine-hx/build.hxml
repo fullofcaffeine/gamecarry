@@ -6,6 +6,7 @@
 -cp test-support
 -resource ../contracts-hx/test/fixtures/bundle-manifest.json@bundle-manifest
 -resource ../contracts-hx/test/fixtures/bundle-creation-receipt.json@bundle-creation-receipt
+-resource test/fixtures/plugin-fixture-report.json@plugin-fixture-report
 --main gamecarry.engine.plugin.test.Main
 
 # The engine owns request-local authority state, but no native effects. Tests

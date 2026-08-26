@@ -182,8 +182,9 @@ class Main {
     verifyClosedProblemsAreRedacted();
     verifyCurrentPlatformContainmentReports();
     verifyDeterministicDiscoveryPlanning();
+    PluginFixtureHarnessTest.run();
     NativeTreeProtocolTest.run();
-    trace("Verified bundle inspection, discovery planning, canonical tree and process records, live evidence admission, deterministic candidates, request-local plugin authority, and the disabled native tree frame protocol.");
+    trace("Verified bundle inspection, synthetic plugin fixtures, discovery planning, canonical tree and process records, live evidence admission, deterministic candidates, request-local plugin authority, and the disabled native tree frame protocol.");
   }
 
   static function verifyDeterministicDiscoveryPlanning():Void {
