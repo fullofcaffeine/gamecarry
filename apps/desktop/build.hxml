@@ -1,5 +1,5 @@
 -lib genes-ts
--cp ../../packages/electron-hx/src
+-lib electron-hx
 -cp ../../packages/contracts-hx/src
 -cp src-hx
 --main gamecarry.desktop.BuildMain
