@@ -145,9 +145,6 @@ importers:
       '@gamecarry/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
-      '@gamecarry/electron-hx':
-        specifier: workspace:*
-        version: link:../../packages/electron-hx
       '@gamecarry/engine-hx':
         specifier: workspace:*
         version: link:../../packages/engine-hx

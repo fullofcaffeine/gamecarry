@@ -25,7 +25,6 @@
   "dependencies": {
     "@gamecarry/contracts-hx": "workspace:*",
     "@gamecarry/design-tokens": "workspace:*",
-    "@gamecarry/electron-hx": "workspace:*",
     "@gamecarry/engine-hx": "workspace:*",
     "@gamecarry/platform-node": "workspace:*",
     "react": "catalog:",

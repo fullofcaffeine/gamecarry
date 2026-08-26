@@ -1,8 +1,8 @@
 -lib genes-ts
+-lib electron-hx
 -lib hxnodejs
 -lib tink_chunk
 -lib tink_core
--cp ../../packages/electron-hx/src
 -cp ../../packages/cloud-core-hx/src
 -cp ../../packages/cloud-core-hx/test-support
 -cp ../../packages/contracts-hx/src

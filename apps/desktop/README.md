@@ -186,10 +186,15 @@ The renderer uses these Electron settings:
 The application allows one exact top-level URL:
 `gamecarry-app://shell/index.html`.
 
-The product-neutral Electron externs live in `packages/electron-hx`. That
-package owns only the exact APIs for `contextBridge`, IPC, `utilityProcess`, and
-`process.parentPort`. GameCarry owns all command names, schemas, paths, source
-bindings, authorization, recovery policy, and success rules.
+The desktop build pins the independent private `electron-hx` 0.1.1 release
+through `haxe_libraries/electron-hx.hxml`. That library owns only the exact APIs
+for `contextBridge`, IPC, `utilityProcess`, and `process.parentPort`. GameCarry
+owns all command names, schemas, paths, source bindings, authorization, recovery
+policy, and success rules.
+
+The original `packages/electron-hx` incubator remains in this repository until
+both GameCarry and Caffeine pin the accepted replacement. The desktop build no
+longer compiles through that relative source path.
 
 ## Local source binding
 

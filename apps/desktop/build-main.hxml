@@ -1,6 +1,6 @@
 -lib genes-ts
+-lib electron-hx
 -lib tink_core
--cp ../../packages/electron-hx/src
 -cp ../../packages/contracts-hx/src
 -cp ../../packages/engine-hx/src
 -cp src-hx
