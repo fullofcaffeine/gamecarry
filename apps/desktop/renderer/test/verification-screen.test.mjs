@@ -59,11 +59,11 @@ async function installHostWithLateTerminalEvent(page) {
         sourceId: null,
         issue: null,
       }),
-      verifyBundle: async () => {
+      verifyBundle: async (request) => {
         setTimeout(
           () =>
             listener({
-              requestId: 'desktop-ui-1',
+              requestId: request.requestId,
               event: {
                 operationId: 'desktop-verify-test',
                 phase: 'terminal',
@@ -73,7 +73,7 @@ async function installHostWithLateTerminalEvent(page) {
         );
         return {
           formatVersion: 'gamecarry.desktop.verify-response@1',
-          requestId: 'desktop-ui-1',
+          requestId: request.requestId,
           operationId: 'desktop-verify-test',
           outcome: 'completed',
           operationReceipt: {
@@ -97,6 +97,55 @@ async function installHostWithLateTerminalEvent(page) {
         listener = next;
         return () => (listener = () => {});
       },
+    });
+  });
+}
+
+async function installHostWithRequestRecorder(page, requestIds) {
+  await page.exposeFunction('recordGameCarryRequestId', (requestId) => {
+    requestIds.push(requestId);
+  });
+  await page.addInitScript(() => {
+    window.gamecarryDesktop = Object.freeze({
+      status: async () => ({
+        schemaVersion: 'gamecarry.desktop-shell-status@1',
+        runtime: 'electron',
+        authority: 'bounded-worker-operations',
+        exposesPrivilegedCommands: true,
+        sourceId: 'browser-test-source',
+      }),
+      selectSource: async (request) => ({
+        formatVersion: 'gamecarry.desktop.source-select-response@1',
+        requestId: request.requestId,
+        disposition: 'cancelled',
+        sourceId: null,
+        issue: null,
+      }),
+      verifyBundle: async (request) => {
+        await window.recordGameCarryRequestId(request.requestId);
+        return {
+          formatVersion: 'gamecarry.desktop.verify-response@1',
+          requestId: request.requestId,
+          operationId: 'desktop-verify-test',
+          outcome: 'completed',
+          operationReceipt: {
+            receiptId: 'operation-receipt',
+            receiptDigest: `sha256:${'a'.repeat(64)}`,
+          },
+          verificationReceipt: {
+            receiptId: 'verification-receipt',
+            receiptDigest: `sha256:${'b'.repeat(64)}`,
+          },
+          bundleOutcome: 'verified',
+          problemCode: null,
+          recovery: null,
+          issue: null,
+        };
+      },
+      cancelOperation: async () => {
+        throw new Error('No operation is active.');
+      },
+      onOperationEvent: () => () => {},
     });
   });
 }
@@ -181,6 +230,25 @@ test('shows the configured workspace with keyboard and contrast support', async 
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
+test('keeps the configured workspace inside a narrow viewport', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 420, height: 780 });
+  await installHost(page);
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', { name: 'Your backup workspace' }),
+  ).toBeVisible();
+  const geometry = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    pageWidth: document.documentElement.scrollWidth,
+  }));
+  expect(geometry.pageWidth).toBeLessThanOrEqual(geometry.viewportWidth);
+  await expect(page.locator('.topbar')).toHaveCSS('position', 'sticky');
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+});
+
 test('keeps unavailable, narrow, and reduced-motion states truthful', async ({
   page,
 }) => {
@@ -202,6 +270,22 @@ test('keeps unavailable, narrow, and reduced-motion states truthful', async ({
   await expect(page.locator('body')).not.toContainText('/private/');
 });
 
+test('shows host unavailable when preload did not install the bridge', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', {
+      name: 'GameCarry cannot reach its desktop host.',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.host-state')).toHaveText('Host unavailable');
+  await expect(
+    page.getByRole('button', { name: 'Choose a backup bundle' }),
+  ).toBeHidden();
+});
+
 test('keeps the final result when a terminal progress event arrives late', async ({
   page,
 }) => {
@@ -219,4 +303,25 @@ test('keeps the final result when a terminal progress event arrives late', async
   await expect(
     page.locator('.result-panel').getByText('Receipt verification-receipt'),
   ).toBeVisible();
+});
+
+test('uses a fresh verification identity after a renderer reload', async ({
+  page,
+}) => {
+  const requestIds = [];
+  await installHostWithRequestRecorder(page, requestIds);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Verify selected backup' }).click();
+  await expect(
+    page.locator('.result-panel').getByText('Backup verified'),
+  ).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Verify selected backup' }).click();
+  await expect(
+    page.locator('.result-panel').getByText('Backup verified'),
+  ).toBeVisible();
+
+  expect(requestIds).toHaveLength(2);
+  expect(requestIds[0]).not.toBe(requestIds[1]);
 });

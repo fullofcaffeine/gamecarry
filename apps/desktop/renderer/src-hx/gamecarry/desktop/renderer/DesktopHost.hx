@@ -26,3 +26,9 @@ extern class DesktopHost {
   public static function cancelOperation(request:DesktopCancelRequest):Promise<DesktopCancelResponse>;
   public static function onOperationEvent(listener:DesktopSharedOperationEvent->Void):Void->Void;
 }
+
+/** Exact secure-context browser API used to distinguish renderer lifetimes. */
+@:native("window.crypto")
+extern class DesktopRendererCrypto {
+  public static function randomUUID():String;
+}

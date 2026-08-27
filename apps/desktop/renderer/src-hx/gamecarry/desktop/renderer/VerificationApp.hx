@@ -8,6 +8,7 @@ import gamecarry.desktop.DesktopIpcContract.DesktopVerifyOutcome;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyRequestSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponse;
 import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
+import gamecarry.desktop.renderer.DesktopHost.DesktopRendererCrypto;
 import genes.react.Element;
 import genes.react.JSX.*;
 import genes.react.MouseEvent;
@@ -42,32 +43,53 @@ function VerificationApp():Element {
   final hostUnavailable = useState(false);
   final unexpectedProblem = useState(false);
   final requestSequence = useRef(0);
+  final rendererSessionId = useRef((null : Null<String>));
+
+  function requestIdentity(kind:String, sequence:Int):String {
+    var session = rendererSessionId.current;
+    if (session == null) {
+      session = DesktopRendererCrypto.randomUUID();
+      rendererSessionId.current = session;
+    }
+    return 'desktop-$kind-$session-$sequence';
+  }
 
   function attachHost():Void->Void {
     var mounted = true;
-    DesktopHost.status().then(status -> {
-      if (mounted) {
-        hostStatus.set(status);
-        hostUnavailable.set(!status.exposesPrivilegedCommands);
-        viewState.set(status.sourceId == null
-          ? VerificationViewState.Onboarding
-          : VerificationViewState.Ready);
-        phase.set(status.sourceId == null
-          ? "Choose a backup to open your workspace"
-          : "Ready to inspect the selected backup");
-      }
-    }).catchError(_problem -> {
+    var stop:Void->Void = () -> {};
+
+    function failHost():Void {
       if (mounted) {
         hostUnavailable.set(true);
         phase.set("The desktop host is unavailable");
       }
-      null;
-    });
-    final stop = DesktopHost.onOperationEvent(event -> {
-      if (mounted)
-        receiveEvent(event, value -> phase.set(value),
-          value -> activeOperationId.set(value));
-    });
+    }
+
+    try {
+      final pendingStatus = DesktopHost.status();
+      stop = DesktopHost.onOperationEvent(event -> {
+        if (mounted)
+          receiveEvent(event, value -> phase.set(value),
+            value -> activeOperationId.set(value));
+      });
+      pendingStatus.then(status -> {
+        if (mounted) {
+          hostStatus.set(status);
+          hostUnavailable.set(!status.exposesPrivilegedCommands);
+          viewState.set(status.sourceId == null
+            ? VerificationViewState.Onboarding
+            : VerificationViewState.Ready);
+          phase.set(status.sourceId == null
+            ? "Choose a backup to open your workspace"
+            : "Ready to inspect the selected backup");
+        }
+      }).catchError(_problem -> {
+        failHost();
+        null;
+      });
+    } catch (_:haxe.Exception) {
+      failHost();
+    }
     return () -> {
       mounted = false;
       stop();
@@ -90,7 +112,7 @@ function VerificationApp():Element {
     viewState.set(VerificationViewState.Selecting);
     DesktopHost.selectSource({
       formatVersion: DesktopSourceSelectRequestSchema.V1,
-      requestId: 'desktop-source-$next'
+      requestId: requestIdentity("source", next)
     }).then(result -> {
       switch result.disposition {
         case DesktopSourceSelectDisposition.Selected:
@@ -147,7 +169,7 @@ function VerificationApp():Element {
     viewState.set(VerificationViewState.Running);
     DesktopHost.verifyBundle({
       formatVersion: DesktopVerifyRequestSchema.V1,
-      requestId: 'desktop-ui-$next',
+      requestId: requestIdentity("ui", next),
       sourceId: status.sourceId
     }).then(result -> {
       response.set(result);
@@ -171,7 +193,8 @@ function VerificationApp():Element {
     phase.set("Asking the verifier to stop safely");
     DesktopHost.cancelOperation({
       formatVersion: DesktopCancelRequestSchema.V1,
-      requestId: 'desktop-cancel-${requestSequence.current}',
+      requestId: requestIdentity("cancel", requestSequence.current == null
+        ? 0 : requestSequence.current),
       operationId: operationId
     }).then(result -> {
       if (result.issue != null) {
@@ -276,12 +299,12 @@ function VerificationApp():Element {
         <aside className="app-rail" aria-label="Application navigation">
           <nav aria-label="Primary">
             <a className="rail-link is-current" href="#workspace" aria-current="page"><span aria-hidden="true">⌂</span>Overview</a>
-            <a className="rail-link" href="#backup"><span aria-hidden="true">□</span>Archives</a>
+            <span className="rail-link is-disabled" aria-disabled="true"><span aria-hidden="true">□</span>Archives<small>Soon</small></span>
             <span className="rail-link is-disabled" aria-disabled="true"><span aria-hidden="true">＋</span>Back up<small>Soon</small></span>
             <a className="rail-link" href="#backup"><span aria-hidden="true">✓</span>Verify</a>
             <a className="rail-link" href="#activity"><span aria-hidden="true">≡</span>Activity</a>
             <span className="rail-link is-disabled" aria-disabled="true"><span aria-hidden="true">↙</span>Restore<small>Soon</small></span>
-            <a className="rail-link" href="#settings"><span aria-hidden="true">⚙</span>Settings</a>
+            <span className="rail-link is-disabled" aria-disabled="true"><span aria-hidden="true">⚙</span>Settings<small>Soon</small></span>
           </nav>
           <div className="rail-footnote"><strong>Local mode</strong><span>No cloud account is required.</span></div>
         </aside>
@@ -332,7 +355,7 @@ function VerificationApp():Element {
             <p>{result == null ? "No verification has run in this session." : resultMessage(result)}</p>
           </section>
 
-          <aside className="privacy-note" id="settings" aria-labelledby="privacy-title">
+          <aside className="privacy-note" aria-labelledby="privacy-title">
             <span aria-hidden="true">⌂</span>
             <div><h2 id="privacy-title">The screen stays unprivileged</h2><p>It knows the logical source name and validated progress. Electron main keeps native paths, file access, and worker control.</p></div>
           </aside>

@@ -57,6 +57,20 @@ test('verifies one admitted backup through the real Electron application', async
       fixture.validObjectId,
     );
     await expect(window.locator('body')).not.toContainText('selected-backup');
+
+    await window.reload();
+    await expect(
+      window.getByRole('heading', {
+        level: 1,
+        name: 'Your backup workspace',
+      }),
+    ).toBeVisible();
+    await window
+      .getByRole('button', { name: 'Verify selected backup' })
+      .click();
+    await expect(
+      window.locator('.result-panel').getByText('Backup verified'),
+    ).toBeVisible({ timeout: 60_000 });
   } finally {
     if (application !== null) await application.close();
     await rm(sourceRoot, { force: true, recursive: true });

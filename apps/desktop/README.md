@@ -165,12 +165,14 @@ or dispatch error cannot produce a terminal receipt.
 
 One request and source identity can start only one worker attempt. A repeated
 identity is rejected and cannot repeat privileged work. A retry must use a new
-request identifier, which creates a distinct operation and receipt identity. The
-supervisor also admits only one live privileged worker at a time. A terminal
-result settles the operation, but it does not release process capacity. Capacity
-is released only after Electron reports that the child exited. If the
-termination request fails or throws, main stops new workers until an exit event
-proves that the old child is gone.
+request identifier, which creates a distinct operation and receipt identity.
+Each renderer lifetime includes a secure-context UUID in its request IDs, so a
+window reload cannot accidentally reuse an identity that Electron main still
+reserves. The supervisor also admits only one live privileged worker at a time.
+A terminal result settles the operation, but it does not release process
+capacity. Capacity is released only after Electron reports that the child
+exited. If the termination request fails or throws, main stops new workers until
+an exit event proves that the old child is gone.
 
 In those cases, the supervisor records this recovery information:
 
@@ -279,6 +281,7 @@ The focused checks cover these cases:
 - sandbox settings, navigation policy, and the Content Security Policy.
 - Haxe-authored React, strict generated TSX, and the production Vite build.
 - the exact main-owned logical source ID that reaches the renderer.
+- missing-preload fallback and fresh request identity after renderer reload.
 
 The smoke test uses the production shell and real Electron binary. It does not
 enable Chromium remote debugging.
@@ -288,8 +291,10 @@ enable Chromium remote debugging.
 This slice does not create an installer, sign the application, or publish
 operation receipts to a durable journal.
 
-The screen supports one preconfigured source. A later source-selection flow must
-add a separate typed contract. It must not expose native paths to the renderer.
+The screen supports one selected source at a time. Electron main keeps that
+selection in memory, so the user must select it again after the app restarts.
+The environment-based source binding remains available for deterministic
+development and smoke tests.
 
 The bundle-verification receipt already uses its reviewed durable sidecar. The
 operation receipt remains canonical in-memory evidence in this slice.
