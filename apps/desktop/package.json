@@ -19,7 +19,7 @@
     "test:renderer": "pnpm build:renderer && playwright test --config renderer/playwright.config.mjs",
     "test:contracts": "pnpm build:contract-test && node dist-electron/contract-test.mjs",
     "test:shell": "pnpm build:worker-fixture && node --test test/security-policy.test.mjs test/electron-shell.test.mjs",
-    "test:smoke": "pnpm build:dependencies && pnpm build && pnpm test:smoke:built",
+    "test:smoke": "pnpm build:dependencies && pnpm build && pnpm build:worker-fixture && pnpm test:smoke:built",
     "test:smoke:built": "playwright test --config playwright.smoke.config.mjs"
   },
   "dependencies": {

@@ -115,14 +115,11 @@ pnpm --filter @gamecarry/gamecarry-ops-hx test
 pnpm --filter @gamecarry/gamecarry-ops test
 ```
 
-The desktop smoke lane is still the native evidence owner. Bead `gc-vy9` tracks
-a clean-worktree setup bug: the lane does not build its worker fixture before
-Playwright uses it. Until that bug is fixed, verify the same journey after the
-desktop build with these commands:
+The desktop smoke lane is still the native evidence owner. Its public command
+builds the app and its Haxe-authored worker fixture before Playwright starts:
 
 ```sh
-pnpm --filter @gamecarry/desktop build:worker-fixture
-pnpm --filter @gamecarry/desktop test:smoke:built
+pnpm test:smoke:desktop
 ```
 
 The repository-wide acceptance command remains `pnpm ci:verify`.
