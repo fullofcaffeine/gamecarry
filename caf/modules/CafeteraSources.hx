@@ -2,13 +2,18 @@ package caf.modules;
 
 import caf.schema.SchemaHandler;
 import caf.system.agentspec.AgentSpecSchema.policy;
+import caf.system.application_contract.ApplicationContractSchema;
+import caf.system.application_profile.ApplicationProfileSchema;
+import caf.system.application_surface.ApplicationSurfaceSchema;
 import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsPreviewModule;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.infra_profile.InfraProfileSchema;
+import caf.system.craft_framework_profile.CraftFrameworkProfileSchema;
 import caf.system.ops_intent.OpsIntentSchema;
 import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategySchema.testLane;
+import caf.system.test_strategy.TestCoverageSchema.testCoverage;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
 import gamecarry.ops.cml.GameCarrySystemSchema;
 
@@ -24,6 +29,10 @@ class CafeteraSources {
 			GameCarrySystemSchema.codec(),
 			GameCarryOpsProfileSchema.codec(),
 			policy(),
+			ApplicationContractSchema.conformanceCaseHandler(),
+			ApplicationProfileSchema.profileHandler(),
+			ApplicationSurfaceSchema.surfaceHandler(),
+			CraftFrameworkProfileSchema.profileHandler(),
 			CafopsPlanBundleSchema.handler(),
 			CafopsPreviewModule.schemaContributions()[0].handler,
 			CafopsToolsetIntentSchema.intentHandler(),
@@ -33,7 +42,8 @@ class CafeteraSources {
 			OpsIntentSchema.healthCheckIntentHandler(),
 			OpsIntentSchema.rollbackIntentHandler(),
 			ToolPlanSchema.devboxProfileHandler(),
-			testLane()
+			testLane(),
+			testCoverage()
 		];
 	}
 }

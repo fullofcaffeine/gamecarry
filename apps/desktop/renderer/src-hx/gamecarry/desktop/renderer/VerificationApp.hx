@@ -197,14 +197,18 @@ function VerificationApp():Element {
 private function receiveEvent(event:DesktopSharedOperationEvent,
     updatePhase:String->Void, updateOperation:Null<String>->Void):Void {
   updateOperation(event.event.operationId);
-  updatePhase(switch event.event.phase {
+  final nextPhase = switch event.event.phase {
     case Started: "Verifier started";
     case Reading: "Reading the bounded archive";
     case Hashing: "Checking content digests";
     case Verifying: "Validating manifest and receipt";
-    case Terminal: "Recording the terminal result";
+    // The verify response owns the final user-facing result. A terminal
+    // progress event can arrive after that response and must not replace it.
+    case Terminal: null;
     case _: "Processing the backup";
-  });
+  };
+  if (nextPhase != null)
+    updatePhase(nextPhase);
 }
 
 private function resultMessage(result:DesktopVerifyResponse):String

@@ -2,6 +2,7 @@ package gamecarry.ops.test;
 
 import caf.Workspace;
 import caf.apps.GameCarryApps;
+import caf.craft.GameCarryDesktopCraft;
 import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryPreviewPipeline;
 import caf.infra.GameCarryProduction;
@@ -16,6 +17,12 @@ import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
 import caf.system.infra_profile.InfraProfileHeadlessProjection;
 import caf.system.infra_profile.InfraProfileModule;
+import caf.system.application_contract.ApplicationContractModule;
+import caf.system.application_contract.ApplicationContractGraphRefs.applicationConformanceCaseCardNodeId;
+import caf.system.application_profile.ApplicationProfileModule;
+import caf.system.application_profile.ApplicationProfileGraphRefs.applicationProfileCardNodeId;
+import caf.system.craft_framework_profile.CraftFrameworkProfileModule;
+import caf.system.craft_framework_profile.CraftFrameworkProfileGraphRefs.craftFrameworkProfileCardNodeId;
 import caf.system.cafops.CafopsIntentHeadlessProjection;
 import caf.system.cafops.CafopsModule;
 import caf.system.cafops.CafopsPlanContract;
@@ -26,6 +33,7 @@ import caf.system.ops_intent.OpsIntentModule;
 import caf.system.tool_plan.ToolPlanHeadlessProjection;
 import caf.system.tool_plan.ToolPlanModule;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
+import caf.system.test_strategy.TestStrategyGraphRefs.coverageNodeId;
 import caf.system.test_strategy.TestStrategyModule;
 import caf.workflows.GameCarryVerification;
 import gamecarry.ops.cml.GameCarryOpsProfileSchema;
@@ -44,8 +52,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 47) {
-			throw "expected eleven product declarations and thirty-six verification lanes";
+		if (artifact.document.declarations.length != 54) {
+			throw "expected eighteen product declarations and thirty-six verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -106,6 +114,9 @@ class SchemaCompileMain {
 		assertPreviewParity(preview);
 
 		final graph = switch GraphProjection.build(artifact, [
+			{owner: moduleBuild(ApplicationContractModule.manifest()), projector: ApplicationContractModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(ApplicationProfileModule.manifest()), projector: ApplicationProfileModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(CraftFrameworkProfileModule.manifest()), projector: CraftFrameworkProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(InfraProfileModule.manifest()), projector: InfraProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(OpsIntentModule.manifest()), projector: OpsIntentModule.projectorContributions()[0].projector},
@@ -120,6 +131,16 @@ class SchemaCompileMain {
 			if (!hasNode(graph.snapshot.nodes, expectedNode)) {
 				throw "verification lane is missing from the derived graph: " + lane.lane.toString();
 			}
+		}
+		for (expectedNode in [
+			applicationProfileCardNodeId(cafId("caf:application:profile:gamecarry-desktop")),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryDesktopCraft.FirstRunCaseId.toString())),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryDesktopCraft.ReturningCaseId.toString())),
+			coverageNodeId(cafId("caf:test-coverage:gamecarry:desktop-onboarding")),
+			craftFrameworkProfileCardNodeId(cafId("caf:framework:craft:profile:gamecarry-desktop"))
+		]) {
+			if (!hasNode(graph.snapshot.nodes, expectedNode.toString()))
+				throw "desktop Craft declaration is missing from the derived graph: " + expectedNode.toString();
 		}
 		final project = cafId("caf:gamecarry:project:main");
 		final client = cafId("caf:gamecarry:client:cafops-headless");

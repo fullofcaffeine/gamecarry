@@ -21,6 +21,59 @@ async function installHost(page, available = true) {
   }, available);
 }
 
+async function installHostWithLateTerminalEvent(page) {
+  await page.addInitScript(() => {
+    let listener = () => {};
+    window.gamecarryDesktop = Object.freeze({
+      status: async () => ({
+        schemaVersion: 'gamecarry.desktop-shell-status@1',
+        runtime: 'electron',
+        authority: 'bounded-worker-operations',
+        exposesPrivilegedCommands: true,
+        sourceId: 'browser-test-source',
+      }),
+      verifyBundle: async () => {
+        setTimeout(
+          () =>
+            listener({
+              requestId: 'desktop-ui-1',
+              event: {
+                operationId: 'desktop-verify-test',
+                phase: 'terminal',
+              },
+            }),
+          100,
+        );
+        return {
+          formatVersion: 'gamecarry.desktop.verify-response@1',
+          requestId: 'desktop-ui-1',
+          operationId: 'desktop-verify-test',
+          outcome: 'completed',
+          operationReceipt: {
+            receiptId: 'operation-receipt',
+            receiptDigest: `sha256:${'a'.repeat(64)}`,
+          },
+          verificationReceipt: {
+            receiptId: 'verification-receipt',
+            receiptDigest: `sha256:${'b'.repeat(64)}`,
+          },
+          bundleOutcome: 'verified',
+          problemCode: null,
+          recovery: null,
+          issue: null,
+        };
+      },
+      cancelOperation: async () => {
+        throw new Error('No operation is active.');
+      },
+      onOperationEvent: (next) => {
+        listener = next;
+        return () => (listener = () => {});
+      },
+    });
+  });
+}
+
 function luminance([red, green, blue]) {
   const linear = [red, green, blue].map((channel) => {
     const value = channel / 255;
@@ -83,4 +136,17 @@ test('keeps unavailable, narrow, and reduced-motion states usable', async ({
     '0s',
   );
   await expect(page.locator('body')).not.toContainText('/private/');
+});
+
+test('keeps the final result when a terminal progress event arrives late', async ({
+  page,
+}) => {
+  await installHostWithLateTerminalEvent(page);
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Verify configured backup' }).click();
+  await expect(page.getByText('Backup verified')).toBeVisible();
+  await page.waitForTimeout(200);
+  await expect(page.getByText('Backup verified')).toBeVisible();
+  await expect(page.getByText('Receipt verification-receipt')).toBeVisible();
 });

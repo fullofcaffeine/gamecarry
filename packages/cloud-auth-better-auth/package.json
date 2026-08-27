@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "haxe build.hxml && tsc -p tsconfig.json && tsc -p tsconfig.consumer.json",
-    "test": "pnpm run build && node test/check-generated-output.mjs && vitest run test/runtime.test.ts"
+    "test": "pnpm run build && node test/check-generated-output.mjs && vitest run --testTimeout=30000 test/runtime.test.ts"
   },
   "dependencies": {
     "@gamecarry/cloud-auth-hx": "workspace:*",

@@ -119,6 +119,20 @@ Compiled CML and admitted evidence feed rebuildable graph, headless, search, and
 VFS views. These views provide scope, navigation, and explanation. They do not
 approve effects, run commands, or prove success.
 
+## First Craft tracer
+
+`craft/GameCarryDesktopCraft.hx` composes the first bounded Craft view. It
+describes desktop onboarding and the returning archive workspace. Small files
+under `craft/spec/` own each schema's readable CML tags.
+
+The tracer links two outside-in behavior cases to the existing desktop smoke
+lane. Craft records intent only. GameCarry Haxe still owns the UI, Electron main
+still owns native source access, and the isolated worker still owns its attempt.
+
+The direct desktop workflow does not depend on Craft output. See
+`docs/architecture/craft-desktop-tracer.md` for the ownership model, Caffeine
+comparison, removal path, and possible later extraction.
+
 The GameCarry compatibility proof now calls Cafetera's reviewed Test Strategy
 projection with the real compiled workspace, 36-lane catalog, and 33-lane
 aggregate plan. The three extra lanes describe web, desktop, and Android smoke
