@@ -1,15 +1,19 @@
 package gamecarry.desktop;
 
 import gamecarry.desktop.DesktopIpcMain.installDesktopIpc;
+import gamecarry.desktop.DesktopIpcMain.DesktopSourceSelectionPort;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisorConfig;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisor;
 import gamecarry.desktop.ElectronDesktopUtilityProcess.ElectronDesktopUtilityProcessFactory;
 import gamecarry.engine.operation.OperationTimeline;
 
-/** Installs the Haxe-owned supervisor with one exact renderer origin. */
+/** Installs the Haxe-owned supervisor, picker port, and exact renderer origin. */
 @:expose("installDesktopIpcMain")
 @:genes.moduleFunction("installDesktopIpcMain")
-function installDesktopIpcMain(config:DesktopWorkerSupervisorConfig):Bool {
+function installDesktopIpcMain(config:DesktopWorkerSupervisorConfig,
+    selectSource:DesktopSourceSelectionPort):Bool {
+  if (selectSource == null)
+    return false;
   final supervisor = DesktopWorkerSupervisor.create(config,
     new ElectronDesktopUtilityProcessFactory(), OperationTimeline.MAX_EVENTS);
   if (supervisor == null)
@@ -18,7 +22,7 @@ function installDesktopIpcMain(config:DesktopWorkerSupervisorConfig):Bool {
     final frame = event.senderFrame;
     return frame != null
       && frame.url == "gamecarry-app://shell/index.html";
-  }, supervisor);
+  }, supervisor, selectSource);
   return true;
 }
 

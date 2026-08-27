@@ -78,14 +78,12 @@ async function runScenario(root, objectId, scenario) {
 }
 
 function assertCommon(observation, root, objectId) {
-  assert.equal(
-    observation.renderer.heading,
-    'Verify a backup before you trust it.',
-  );
+  assert.equal(observation.renderer.heading, 'Your backup workspace');
   assert.equal(observation.renderer.processType, 'undefined');
   assert.equal(observation.renderer.requireType, 'undefined');
   assert.deepEqual(observation.renderer.bridgeKeys, [
     'status',
+    'selectSource',
     'verifyBundle',
     'cancelOperation',
     'onOperationEvent',

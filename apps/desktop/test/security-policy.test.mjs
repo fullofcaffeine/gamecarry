@@ -92,6 +92,10 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
   assert.match(bridgeModule, /"authority": "bounded-worker-operations"/);
   assert.match(
     bridgeModule,
+    /selectSource: \(arg0: DesktopSourceSelectRequest\) => globalThis\.Promise<DesktopSourceSelectResponse>/,
+  );
+  assert.match(
+    bridgeModule,
     /verifyBundle: \(arg0: DesktopVerifyRequest\) => globalThis\.Promise<DesktopVerifyResponse>/,
   );
   assert.match(
@@ -108,6 +112,10 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
     /contextBridge\.exposeInMainWorld\("gamecarryDesktop", desktopPreloadBridge\(\)\)/,
   );
 
+  assert.match(
+    ipcMainModule,
+    /ipcMain\.handle\("gamecarry\.desktop\.source-select@1"/,
+  );
   assert.match(
     ipcMainModule,
     /ipcMain\.handle\("gamecarry\.desktop\.verify@1"/,

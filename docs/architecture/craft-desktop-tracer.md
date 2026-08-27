@@ -122,4 +122,11 @@ builds the app and its Haxe-authored worker fixture before Playwright starts:
 pnpm test:smoke:desktop
 ```
 
+The smoke suite exercises both Craft cases. One launch starts with a configured
+source and opens the returning workspace. A second launch starts with no source,
+selects a real fixture through the Electron-main picker boundary, opens the
+workspace, and verifies that bundle. The test replaces the operating system
+dialog result, but it uses the real typed renderer, preload, IPC, main process,
+utility worker, and receipt path.
+
 The repository-wide acceptance command remains `pnpm ci:verify`.

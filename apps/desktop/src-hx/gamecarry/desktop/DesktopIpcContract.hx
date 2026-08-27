@@ -31,6 +31,14 @@ enum abstract DesktopCancelResponseSchema(String) to String {
   final V1 = "gamecarry.desktop.cancel-response@1";
 }
 
+enum abstract DesktopSourceSelectRequestSchema(String) to String {
+  final V1 = "gamecarry.desktop.source-select-request@1";
+}
+
+enum abstract DesktopSourceSelectResponseSchema(String) to String {
+  final V1 = "gamecarry.desktop.source-select-response@1";
+}
+
 enum abstract DesktopVerifyOutcome(String) to String {
   final Completed = "completed";
   final Cancelled = "cancelled";
@@ -42,6 +50,12 @@ enum abstract DesktopVerifyOutcome(String) to String {
 enum abstract DesktopCancelDisposition(String) to String {
   final Accepted = "accepted";
   final NotActive = "not-active";
+  final Rejected = "rejected";
+}
+
+enum abstract DesktopSourceSelectDisposition(String) to String {
+  final Selected = "selected";
+  final Cancelled = "cancelled";
   final Rejected = "rejected";
 }
 
@@ -105,6 +119,19 @@ typedef DesktopCancelResponse = {
   final requestId:Null<String>;
   final operationId:Null<String>;
   final disposition:DesktopCancelDisposition;
+  final issue:Null<DesktopValidationIssue>;
+}
+
+typedef DesktopSourceSelectRequest = {
+  final formatVersion:DesktopSourceSelectRequestSchema;
+  final requestId:String;
+}
+
+typedef DesktopSourceSelectResponse = {
+  final formatVersion:DesktopSourceSelectResponseSchema;
+  final requestId:Null<String>;
+  final disposition:DesktopSourceSelectDisposition;
+  final sourceId:Null<String>;
   final issue:Null<DesktopValidationIssue>;
 }
 
@@ -192,6 +219,12 @@ class DesktopIpcCodec {
   public static function cancelResponse(raw:Unknown):DesktopDecodeResult<DesktopCancelResponse>
     return decode(raw, readCancelResponse);
 
+  public static function sourceSelectRequest(raw:Unknown):DesktopDecodeResult<DesktopSourceSelectRequest>
+    return decode(raw, readSourceSelectRequest);
+
+  public static function sourceSelectResponse(raw:Unknown):DesktopDecodeResult<DesktopSourceSelectResponse>
+    return decode(raw, readSourceSelectResponse);
+
   public static inline function encodeVerifyRequest(value:DesktopVerifyRequest):Unknown
     return Unknown.fromBoundary(value);
 
@@ -205,6 +238,12 @@ class DesktopIpcCodec {
     return Unknown.fromBoundary(value);
 
   public static inline function encodeCancelResponse(value:DesktopCancelResponse):Unknown
+    return Unknown.fromBoundary(value);
+
+  public static inline function encodeSourceSelectRequest(value:DesktopSourceSelectRequest):Unknown
+    return Unknown.fromBoundary(value);
+
+  public static inline function encodeSourceSelectResponse(value:DesktopSourceSelectResponse):Unknown
     return Unknown.fromBoundary(value);
 
   public static inline function encodeShellStatus(value:DesktopShellStatus):Unknown
@@ -333,6 +372,41 @@ class DesktopIpcCodec {
     return value;
   }
 
+  static function readSourceSelectRequest(raw:Unknown):DesktopSourceSelectRequest {
+    final object = exactRecord(raw, "$", ["formatVersion", "requestId"]);
+    exactString(object, "formatVersion", "$", DesktopSourceSelectRequestSchema.V1);
+    return {
+      formatVersion: DesktopSourceSelectRequestSchema.V1,
+      requestId: identifier(object, "requestId", "$")
+    };
+  }
+
+  static function readSourceSelectResponse(raw:Unknown):DesktopSourceSelectResponse {
+    final object = exactRecord(raw, "$", [
+      "formatVersion", "requestId", "disposition", "sourceId", "issue"
+    ]);
+    exactString(object, "formatVersion", "$", DesktopSourceSelectResponseSchema.V1);
+    final value:DesktopSourceSelectResponse = {
+      formatVersion: DesktopSourceSelectResponseSchema.V1,
+      requestId: nullableIdentifier(object, "requestId", "$"),
+      disposition: sourceSelectDisposition(object),
+      sourceId: nullableIdentifier(object, "sourceId", "$"),
+      issue: nullableIssue(object, "issue", "$")
+    };
+    switch value.disposition {
+      case Selected:
+        if (value.requestId == null || value.sourceId == null || value.issue != null)
+          reject("response.shape", "$", "A selected source requires both identities.");
+      case Cancelled:
+        if (value.requestId == null || value.sourceId != null || value.issue != null)
+          reject("response.shape", "$", "A cancelled selection requires only the request identity.");
+      case Rejected:
+        if (value.sourceId != null || value.issue == null)
+          reject("response.shape", "$", "A rejected selection requires one issue and no source.");
+    }
+    return value;
+  }
+
   static function readShellStatus(raw:Unknown):DesktopShellStatus {
     final status = exactRecord(raw, "$", [
       "schemaVersion", "runtime", "authority", "exposesPrivilegedCommands",
@@ -347,9 +421,9 @@ class DesktopIpcCodec {
       reject("field.boolean", "$.exposesPrivilegedCommands",
         "Expected a Boolean command-availability value.");
     final sourceId = nullableIdentifier(status, "sourceId", "$");
-    if (exposed != (sourceId != null))
+    if (!exposed && sourceId != null)
       reject("status.authority", "$",
-        "Command availability must match the admitted logical source.");
+        "An unavailable host cannot expose an admitted logical source.");
     return {
       schemaVersion: DesktopShellStatusSchema.V1,
       runtime: DesktopRuntime.Electron,
@@ -444,6 +518,15 @@ class DesktopIpcCodec {
       case "not-active": DesktopCancelDisposition.NotActive;
       case "rejected": DesktopCancelDisposition.Rejected;
       case _: reject("field.enum", "$.disposition", "Unknown cancellation disposition.");
+    };
+  }
+
+  static function sourceSelectDisposition(object:SafeDesktopRecord):DesktopSourceSelectDisposition {
+    return switch string(object, "disposition", "$", 16) {
+      case "selected": DesktopSourceSelectDisposition.Selected;
+      case "cancelled": DesktopSourceSelectDisposition.Cancelled;
+      case "rejected": DesktopSourceSelectDisposition.Rejected;
+      case _: reject("field.enum", "$.disposition", "Unknown source-selection disposition.");
     };
   }
 

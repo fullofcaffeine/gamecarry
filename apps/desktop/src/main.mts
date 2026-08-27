@@ -1,4 +1,5 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
+import { basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { installDesktopIpcMain } from '../src-gen/main/desktop-ipc-main.js';
@@ -29,12 +30,35 @@ const sources =
       ];
 
 if (
-  !installDesktopIpcMain({
-    workerModulePath: fileURLToPath(
-      new URL('./utility-worker.cjs', import.meta.url),
-    ),
-    sources,
-  })
+  !installDesktopIpcMain(
+    {
+      workerModulePath: fileURLToPath(
+        new URL('./utility-worker.cjs', import.meta.url),
+      ),
+      sources,
+    },
+    async (request) => {
+      const selection = await dialog.showOpenDialog({
+        title: request.title,
+        properties: ['openFile'],
+        filters: [
+          {
+            name: 'GameCarry backup bundle',
+            extensions: request.extensions,
+          },
+        ],
+      });
+      if (selection.canceled || selection.filePaths.length !== 1) return null;
+      const selectedPath = selection.filePaths[0];
+      if (selectedPath === undefined) return null;
+      return {
+        sourceId: 'selected-backup',
+        providerId: 'desktop-local',
+        sourceRoot: dirname(selectedPath),
+        sourceObjectId: basename(selectedPath),
+      };
+    },
+  )
 )
   throw new Error('The private desktop worker binding is invalid.');
 

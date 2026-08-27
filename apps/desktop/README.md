@@ -49,6 +49,7 @@ Haxe owns the complete API that the preload exposes:
 ```ts
 {
   status: () => Promise<DesktopShellStatus>,
+  selectSource: (request: DesktopSourceSelectRequest) => Promise<DesktopSourceSelectResponse>,
   verifyBundle: (request: DesktopVerifyRequest) => Promise<DesktopVerifyResponse>,
   cancelOperation: (request: DesktopCancelRequest) => Promise<DesktopCancelResponse>,
   onOperationEvent: (listener: OperationEventListener) => () => void
@@ -68,11 +69,24 @@ Haxe owns the complete API that the preload exposes:
 ```
 
 The main process creates this value from its validated source binding. The
-preload validates the reply before the renderer receives it.
+preload validates the reply before the renderer receives it. A connected host
+can return `sourceId: null`. That value means the app is ready to show
+onboarding, but the user has not selected a backup.
 
-`exposesPrivilegedCommands` is true only when one logical source is available.
-It does not give general host access to the renderer. The bridge contains no
-native path, file bytes, Electron object, or generic command runner.
+`exposesPrivilegedCommands` says that the exact desktop bridge is available. It
+does not say that a backup is selected, and it does not give general host access
+to the renderer. The bridge contains no native path, file bytes, Electron
+object, or generic command runner.
+
+The first screen asks the user to choose one `.gpb` backup. The Haxe renderer
+sends only a request ID. Electron main opens the operating system file picker,
+keeps the selected path private, and returns the logical ID `selected-backup`.
+The renderer then opens the application workspace. Cancelling the picker does
+not change the current source or create a verification claim.
+
+The top bar remains visible while the page scrolls. A connected host without a
+source says `Host connected`, not `Host unavailable`. `Host unavailable` is
+reserved for a bridge or main-process failure.
 
 The renderer can submit this exact request:
 
@@ -198,8 +212,13 @@ longer compiles through that relative source path.
 
 ## Local source binding
 
-The current composition accepts one source binding from three environment
-variables. This path exists for the local Electron proof and smoke test.
+The product flow uses the system file picker. Electron main turns the selected
+path into one private source binding. The renderer receives only the fixed
+logical ID `selected-backup`.
+
+The composition also accepts one source binding from three environment
+variables. This separate path exists for deterministic development and smoke
+tests.
 
 ```text
 GAMECARRY_DESKTOP_SOURCE_ROOT
@@ -208,19 +227,23 @@ GAMECARRY_DESKTOP_SOURCE_OBJECT_ID
 ```
 
 Set all three variables or none of them. A partial binding stops application
-startup. If no binding exists, the shell starts but verification returns a typed
-`source-unavailable` rejection.
+startup. If no binding exists, the shell starts in onboarding and asks the user
+to choose a `.gpb` file.
 
-The product UI does not select or register native sources yet. It uses the one
-logical source that the main process reports through `status()`.
+Source selection is disabled while the utility worker can still be active. A new
+selection replaces the previous private binding only after main validates the
+new value.
 
-## Verification screen
+## Desktop application workspace
 
-The renderer is a Haxe-authored React screen. It shows the admitted logical
-source, validated progress events, the terminal result, and receipt identity.
+The renderer is a Haxe-authored React application shell. First use shows local-
+first onboarding. A selected backup opens a workspace with navigation, source
+summary, activity, and the verification action. Restore is visible as future
+scope but does not claim to work.
 
-The screen can start one verification and request cancellation. The main process
-still owns the source binding and the utility worker.
+The workspace can start one verification, request cancellation, or choose
+another bundle. The main process still owns the source binding and utility
+worker.
 
 The result language is exact. A completed operation is not automatically a
 verified backup. The screen says `Backup verified` only when the terminal
