@@ -8,6 +8,9 @@ import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponse;
 import gamecarry.desktop.DesktopIpcContract.DesktopCancelResponseSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
 import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectRequest;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectResponse;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectResponseSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopValidationIssue;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyOutcome;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyRequest;
@@ -39,9 +42,22 @@ typedef DesktopShellStatus = {
 
 typedef DesktopPreloadBridge = {
   final status:Void->Promise<DesktopShellStatus>;
+  final selectSource:DesktopSourceSelectRequest->Promise<DesktopSourceSelectResponse>;
   final verifyBundle:DesktopVerifyRequest->Promise<DesktopVerifyResponse>;
   final cancelOperation:DesktopCancelRequest->Promise<DesktopCancelResponse>;
   final onOperationEvent:(DesktopSharedOperationEvent->Void)->(Void->Void);
+}
+
+/** Opens the one main-owned bundle picker through the closed preload API. */
+@:genes.moduleFunction("selectSource")
+function selectSource(request:DesktopSourceSelectRequest):Promise<DesktopSourceSelectResponse> {
+  return IpcRenderer.invoke(
+    DesktopPreloadChannels.SELECT_SOURCE,
+    DesktopIpcCodec.encodeSourceSelectRequest(request)
+  ).then(raw -> switch DesktopIpcCodec.sourceSelectResponse(raw) {
+    case Decoded(response): response;
+    case Rejected(problem): invalidSourceSelectResponse(request.requestId, problem);
+  });
 }
 
 /**
@@ -107,9 +123,25 @@ function onOperationEvent(listener:DesktopSharedOperationEvent->Void):Void->Void
 function desktopPreloadBridge():DesktopPreloadBridge {
   return {
     status: desktopShellStatus,
+    selectSource: selectSource,
     verifyBundle: verifyBundle,
     cancelOperation: cancelOperation,
     onOperationEvent: onOperationEvent
+  };
+}
+
+private function invalidSourceSelectResponse(requestId:String,
+    problem:DesktopValidationIssue):DesktopSourceSelectResponse {
+  return {
+    formatVersion: DesktopSourceSelectResponseSchema.V1,
+    requestId: requestId,
+    disposition: gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectDisposition.Rejected,
+    sourceId: null,
+    issue: {
+      code: "bridge.response.invalid",
+      path: problem.path,
+      message: "The desktop host returned an invalid source-selection response."
+    }
   };
 }
 
@@ -159,6 +191,7 @@ private function invalidCancelResponse(request:DesktopCancelRequest,
 
 private class DesktopPreloadChannels {
   public static inline final STATUS = "gamecarry.desktop.status@1";
+  public static inline final SELECT_SOURCE = "gamecarry.desktop.source-select@1";
   public static inline final VERIFY = "gamecarry.desktop.verify@1";
   public static inline final CANCEL = "gamecarry.desktop.cancel@1";
   public static inline final EVENT = "gamecarry.desktop.event@1";

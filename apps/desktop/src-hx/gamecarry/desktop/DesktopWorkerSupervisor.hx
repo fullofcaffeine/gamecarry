@@ -122,19 +122,11 @@ class DesktopWorkerSupervisor {
     final owned:Map<String, DesktopWorkerSourceBinding> = [];
     final sourceIds = new Array<String>();
     for (source in config.sources) {
-      if (source == null || !identifier(source.sourceId)
-        || !identifier(source.providerId) || source.sourceRoot == null
-        || source.sourceRoot.length == 0 || source.sourceRoot.length > 4096
-        || source.sourceObjectId == null || source.sourceObjectId.length == 0
-        || source.sourceObjectId.length > 4096 || owned.exists(source.sourceId))
+      final admitted = copySource(source);
+      if (admitted == null || owned.exists(admitted.sourceId))
         return null;
-      owned.set(source.sourceId, {
-        sourceId: source.sourceId,
-        providerId: source.providerId,
-        sourceRoot: source.sourceRoot,
-        sourceObjectId: source.sourceObjectId
-      });
-      sourceIds.push(source.sourceId);
+      owned.set(admitted.sourceId, admitted);
+      sourceIds.push(admitted.sourceId);
     }
     return new DesktopWorkerSupervisor(config.workerModulePath,
       maximumEvents, owned, sourceIds, factory);
@@ -143,6 +135,26 @@ class DesktopWorkerSupervisor {
   /** Returns detached logical IDs; private host paths remain in main. */
   public function sourceIds():Array<String>
     return admittedSourceIds.copy();
+
+  /**
+    Replaces the one main-owned source while no worker is active.
+
+    Native paths enter only through the trusted Electron-main adapter. The
+    renderer receives the detached logical ID returned by sourceIds().
+  **/
+  public function configureSource(source:DesktopWorkerSourceBinding):Bool {
+    if (active.iterator().hasNext() || liveChildren.iterator().hasNext())
+      return false;
+    final admitted = copySource(source);
+    if (admitted == null)
+      return false;
+    sources.clear();
+    while (admittedSourceIds.length > 0)
+      admittedSourceIds.pop();
+    sources.set(admitted.sourceId, admitted);
+    admittedSourceIds.push(admitted.sourceId);
+    return true;
+  }
 
   public function run(requestId:String, sourceId:String,
       publish:DesktopSharedOperationEvent->Bool):Promise<DesktopWorkerRunResult> {
@@ -459,6 +471,22 @@ class DesktopWorkerSupervisor {
   static function identifier(value:String):Bool
     return value != null && value.length > 0 && value.length <= MAX_ID
       && IDENTIFIER.match(value);
+
+  static function copySource(
+      source:DesktopWorkerSourceBinding):Null<DesktopWorkerSourceBinding> {
+    if (source == null || !identifier(source.sourceId)
+      || !identifier(source.providerId) || source.sourceRoot == null
+      || source.sourceRoot.length == 0 || source.sourceRoot.length > 4096
+      || source.sourceObjectId == null || source.sourceObjectId.length == 0
+      || source.sourceObjectId.length > 4096)
+      return null;
+    return {
+      sourceId: source.sourceId,
+      providerId: source.providerId,
+      sourceRoot: source.sourceRoot,
+      sourceObjectId: source.sourceObjectId
+    };
+  }
 }
 
 private typedef ActiveDesktopWorker = {

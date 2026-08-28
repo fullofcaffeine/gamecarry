@@ -1,24 +1,44 @@
 import { expect, test } from '@playwright/test';
 
-async function installHost(page, available = true) {
-  await page.addInitScript((hasSource) => {
-    window.gamecarryDesktop = Object.freeze({
-      status: async () => ({
-        schemaVersion: 'gamecarry.desktop-shell-status@1',
-        runtime: 'electron',
-        authority: 'bounded-worker-operations',
-        exposesPrivilegedCommands: hasSource,
-        sourceId: hasSource ? 'browser-test-source' : null,
-      }),
-      verifyBundle: async () => {
-        throw new Error('This visual contract does not start native work.');
-      },
-      cancelOperation: async () => {
-        throw new Error('No operation is active.');
-      },
-      onOperationEvent: () => () => {},
-    });
-  }, available);
+async function installHost(
+  page,
+  { initialSource = 'browser-test-source', statusFails = false } = {},
+) {
+  await page.addInitScript(
+    ({ source, failStatus }) => {
+      let sourceId = source;
+      window.gamecarryDesktop = Object.freeze({
+        status: async () => {
+          if (failStatus) throw new Error('desktop host unavailable');
+          return {
+            schemaVersion: 'gamecarry.desktop-shell-status@1',
+            runtime: 'electron',
+            authority: 'bounded-worker-operations',
+            exposesPrivilegedCommands: true,
+            sourceId,
+          };
+        },
+        selectSource: async (request) => {
+          sourceId = 'chosen-backup';
+          return {
+            formatVersion: 'gamecarry.desktop.source-select-response@1',
+            requestId: request.requestId,
+            disposition: 'selected',
+            sourceId,
+            issue: null,
+          };
+        },
+        verifyBundle: async () => {
+          throw new Error('This visual contract does not start native work.');
+        },
+        cancelOperation: async () => {
+          throw new Error('No operation is active.');
+        },
+        onOperationEvent: () => () => {},
+      });
+    },
+    { source: initialSource, failStatus: statusFails },
+  );
 }
 
 async function installHostWithLateTerminalEvent(page) {
@@ -32,11 +52,18 @@ async function installHostWithLateTerminalEvent(page) {
         exposesPrivilegedCommands: true,
         sourceId: 'browser-test-source',
       }),
-      verifyBundle: async () => {
+      selectSource: async (request) => ({
+        formatVersion: 'gamecarry.desktop.source-select-response@1',
+        requestId: request.requestId,
+        disposition: 'cancelled',
+        sourceId: null,
+        issue: null,
+      }),
+      verifyBundle: async (request) => {
         setTimeout(
           () =>
             listener({
-              requestId: 'desktop-ui-1',
+              requestId: request.requestId,
               event: {
                 operationId: 'desktop-verify-test',
                 phase: 'terminal',
@@ -46,7 +73,7 @@ async function installHostWithLateTerminalEvent(page) {
         );
         return {
           formatVersion: 'gamecarry.desktop.verify-response@1',
-          requestId: 'desktop-ui-1',
+          requestId: request.requestId,
           operationId: 'desktop-verify-test',
           outcome: 'completed',
           operationReceipt: {
@@ -74,6 +101,55 @@ async function installHostWithLateTerminalEvent(page) {
   });
 }
 
+async function installHostWithRequestRecorder(page, requestIds) {
+  await page.exposeFunction('recordGameCarryRequestId', (requestId) => {
+    requestIds.push(requestId);
+  });
+  await page.addInitScript(() => {
+    window.gamecarryDesktop = Object.freeze({
+      status: async () => ({
+        schemaVersion: 'gamecarry.desktop-shell-status@1',
+        runtime: 'electron',
+        authority: 'bounded-worker-operations',
+        exposesPrivilegedCommands: true,
+        sourceId: 'browser-test-source',
+      }),
+      selectSource: async (request) => ({
+        formatVersion: 'gamecarry.desktop.source-select-response@1',
+        requestId: request.requestId,
+        disposition: 'cancelled',
+        sourceId: null,
+        issue: null,
+      }),
+      verifyBundle: async (request) => {
+        await window.recordGameCarryRequestId(request.requestId);
+        return {
+          formatVersion: 'gamecarry.desktop.verify-response@1',
+          requestId: request.requestId,
+          operationId: 'desktop-verify-test',
+          outcome: 'completed',
+          operationReceipt: {
+            receiptId: 'operation-receipt',
+            receiptDigest: `sha256:${'a'.repeat(64)}`,
+          },
+          verificationReceipt: {
+            receiptId: 'verification-receipt',
+            receiptDigest: `sha256:${'b'.repeat(64)}`,
+          },
+          bundleOutcome: 'verified',
+          problemCode: null,
+          recovery: null,
+          issue: null,
+        };
+      },
+      cancelOperation: async () => {
+        throw new Error('No operation is active.');
+      },
+      onOperationEvent: () => () => {},
+    });
+  });
+}
+
 function luminance([red, green, blue]) {
   const linear = [red, green, blue].map((channel) => {
     const value = channel / 255;
@@ -88,23 +164,59 @@ function rgb(value) {
   return channels;
 }
 
-test('shows one main-owned source with keyboard and contrast support', async ({
+test('onboards a connected user and opens the application workspace', async ({
+  page,
+}) => {
+  await installHost(page, { initialSource: null });
+  await page.goto('/');
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Open a backup with confidence.',
+  );
+  await expect(page.getByText('Host connected')).toBeVisible();
+  await expect(page.getByText('Host unavailable')).toBeHidden();
+  await expect(page.locator('.topbar')).toHaveCSS('position', 'sticky');
+  await expect(
+    page.getByLabel('Local profile, no account required'),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Choose a backup bundle' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Your backup workspace' }),
+  ).toBeVisible();
+  await expect(page.getByText('Selected .gpb backup').first()).toBeVisible();
+  const navigation = page.getByRole('navigation', { name: 'Primary' });
+  for (const destination of [
+    'Archives',
+    'Back up',
+    'Verify',
+    'Restore',
+    'Settings',
+  ])
+    await expect(navigation).toContainText(destination);
+  await expect(page.locator('body')).not.toContainText('/private/');
+  await expect(page.locator('body')).not.toContainText('chosen-backup');
+});
+
+test('shows the configured workspace with keyboard and contrast support', async ({
   page,
 }) => {
   await installHost(page);
   await page.goto('/');
 
-  const action = page.getByRole('button', {
-    name: 'Verify configured backup',
-  });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Verify a backup before you trust it.',
-  );
-  await expect(page.getByText('browser-test-source')).toBeVisible();
+  const action = page.getByRole('button', { name: 'Verify selected backup' });
+  await expect(
+    page.getByRole('heading', { name: 'Your backup workspace' }),
+  ).toBeVisible();
+  await expect(page.getByText('Workspace ready')).toBeVisible();
   await expect(action).toBeEnabled();
 
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const topbarBox = await page.locator('.topbar').boundingBox();
+  expect(topbarBox).not.toBeNull();
+  expect(topbarBox.y).toBeLessThanOrEqual(1);
+
+  await action.focus();
   await expect(action).toBeFocused();
   const colors = await action.evaluate((button) => {
     const style = getComputedStyle(button);
@@ -118,24 +230,60 @@ test('shows one main-owned source with keyboard and contrast support', async ({
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-test('keeps unavailable, narrow, and reduced-motion states usable', async ({
+test('keeps the configured workspace inside a narrow viewport', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 420, height: 780 });
+  await installHost(page);
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', { name: 'Your backup workspace' }),
+  ).toBeVisible();
+  const geometry = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    pageWidth: document.documentElement.scrollWidth,
+  }));
+  expect(geometry.pageWidth).toBeLessThanOrEqual(geometry.viewportWidth);
+  await expect(page.locator('.topbar')).toHaveCSS('position', 'sticky');
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+});
+
+test('keeps unavailable, narrow, and reduced-motion states truthful', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 420, height: 780 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await installHost(page, false);
+  await installHost(page, { initialSource: null, statusFails: true });
   await page.goto('/');
 
-  await expect(page.getByText('No backup source is configured')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Verify configured backup' }),
-  ).toBeDisabled();
-  await expect(page.locator('.actions')).toHaveCSS('flex-direction', 'column');
-  await expect(page.locator('.primary-action')).toHaveCSS(
-    'transition-duration',
-    '0s',
-  );
+    page.getByRole('heading', {
+      name: 'GameCarry cannot reach its desktop host.',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.host-state')).toHaveText('Host unavailable');
+  await expect(
+    page.getByRole('button', { name: 'Choose a backup bundle' }),
+  ).toBeHidden();
+  await expect(page.locator('.topbar')).toHaveCSS('transition-duration', '0s');
   await expect(page.locator('body')).not.toContainText('/private/');
+});
+
+test('shows host unavailable when preload did not install the bridge', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', {
+      name: 'GameCarry cannot reach its desktop host.',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.host-state')).toHaveText('Host unavailable');
+  await expect(
+    page.getByRole('button', { name: 'Choose a backup bundle' }),
+  ).toBeHidden();
 });
 
 test('keeps the final result when a terminal progress event arrives late', async ({
@@ -144,9 +292,36 @@ test('keeps the final result when a terminal progress event arrives late', async
   await installHostWithLateTerminalEvent(page);
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Verify configured backup' }).click();
-  await expect(page.getByText('Backup verified')).toBeVisible();
+  await page.getByRole('button', { name: 'Verify selected backup' }).click();
+  await expect(
+    page.locator('.result-panel').getByText('Backup verified'),
+  ).toBeVisible();
   await page.waitForTimeout(200);
-  await expect(page.getByText('Backup verified')).toBeVisible();
-  await expect(page.getByText('Receipt verification-receipt')).toBeVisible();
+  await expect(
+    page.locator('.result-panel').getByText('Backup verified'),
+  ).toBeVisible();
+  await expect(
+    page.locator('.result-panel').getByText('Receipt verification-receipt'),
+  ).toBeVisible();
+});
+
+test('uses a fresh verification identity after a renderer reload', async ({
+  page,
+}) => {
+  const requestIds = [];
+  await installHostWithRequestRecorder(page, requestIds);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Verify selected backup' }).click();
+  await expect(
+    page.locator('.result-panel').getByText('Backup verified'),
+  ).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Verify selected backup' }).click();
+  await expect(
+    page.locator('.result-panel').getByText('Backup verified'),
+  ).toBeVisible();
+
+  expect(requestIds).toHaveLength(2);
+  expect(requestIds[0]).not.toBe(requestIds[1]);
 });

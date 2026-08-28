@@ -33,6 +33,7 @@ import tink.core.Outcome;
 class Main {
   static function main():Void {
     validatesMainOwnedShellStatus();
+    validatesSourceSelectionMessages();
     acceptsTheExactVerificationRequest();
     rejectsUnknownVersionsAndFields();
     rejectsObjectsWithRuntimeBehavior();
@@ -49,6 +50,7 @@ class Main {
     testSupervisorRetainsCapacityUntilChildExit();
     testSupervisorStopsAtTheConfiguredEventLimit();
     testSupervisorRetainsForkFailure();
+    testSupervisorReplacesTheIdleSource();
   }
 
   static function validatesMainOwnedShellStatus():Void {
@@ -65,20 +67,74 @@ class Main {
           "the logical source and command availability must survive validation");
       case Rejected(problem): fail('the valid shell status was rejected as ${problem.code}');
     }
-    expectStatusRejection(raw({
+    switch DesktopIpcCodec.shellStatus(raw({
       schemaVersion: "gamecarry.desktop-shell-status@1",
       runtime: "electron",
       authority: "bounded-worker-operations",
       exposesPrivilegedCommands: true,
       sourceId: null
-    }), "status.authority");
+    })) {
+      case Decoded(status):
+        assert(status.sourceId == null && status.exposesPrivilegedCommands,
+          "a connected host without a source must remain an onboarding state");
+      case Rejected(problem):
+        fail('the onboarding shell status was rejected as ${problem.code}');
+    }
     expectStatusRejection(raw({
       schemaVersion: "gamecarry.desktop-shell-status@1",
       runtime: "electron",
       authority: "bounded-worker-operations",
       exposesPrivilegedCommands: false,
+      sourceId: "selected-bundle"
+    }), "status.authority");
+    expectStatusRejection(raw({
+      schemaVersion: "gamecarry.desktop-shell-status@1",
+      runtime: "electron",
+      authority: "bounded-worker-operations",
+      exposesPrivilegedCommands: true,
       sourceId: "../../private"
     }), "field.identifier");
+  }
+
+  static function validatesSourceSelectionMessages():Void {
+    switch DesktopIpcCodec.sourceSelectRequest(raw({
+      formatVersion: "gamecarry.desktop.source-select-request@1",
+      requestId: "select-source-1"
+    })) {
+      case Decoded(request):
+        assert(request.requestId == "select-source-1",
+          "the source-selection request identity must survive validation");
+      case Rejected(problem):
+        fail('the valid source-selection request was rejected as ${problem.code}');
+    }
+    switch DesktopIpcCodec.sourceSelectResponse(raw({
+      formatVersion: "gamecarry.desktop.source-select-response@1",
+      requestId: "select-source-1",
+      disposition: "selected",
+      sourceId: "selected-backup",
+      issue: null
+    })) {
+      case Decoded(response):
+        assert(response.sourceId == "selected-backup"
+          && response.issue == null,
+          "the selected logical source must survive validation without a path");
+      case Rejected(problem):
+        fail('the valid source-selection response was rejected as ${problem.code}');
+    }
+    expectSourceSelectResponseRejection(raw({
+      formatVersion: "gamecarry.desktop.source-select-response@1",
+      requestId: "select-source-1",
+      disposition: "cancelled",
+      sourceId: "must-not-be-present",
+      issue: null
+    }), "response.shape");
+    expectSourceSelectResponseRejection(raw({
+      formatVersion: "gamecarry.desktop.source-select-response@2",
+      requestId: "select-source-1",
+      disposition: "cancelled",
+      sourceId: null,
+      issue: null
+    }), "version.major");
   }
 
   static function acceptsTheExactVerificationRequest():Void {
@@ -447,6 +503,42 @@ class Main {
     });
   }
 
+  static function testSupervisorReplacesTheIdleSource():Void {
+    final factory = new FakeProcessFactory();
+    final supervisor = createSupervisor(factory);
+    assert(supervisor.configureSource({
+      sourceId: "chosen-backup",
+      providerId: "desktop-local",
+      sourceRoot: "/private/chosen",
+      sourceObjectId: "backup.gpb"
+    }), "an idle supervisor must admit one validated source replacement");
+    final ids = supervisor.sourceIds();
+    assert(ids.length == 1 && ids[0] == "chosen-backup",
+      "the renderer must receive only the replacement logical source ID");
+    expectRejection(supervisor.run("old-source-request", "selected-bundle",
+      _ -> true), "desktop.worker.source-unavailable",
+      "the replaced private binding must no longer be available");
+
+    final result = supervisor.run("chosen-source-request", "chosen-backup",
+      _ -> true);
+    final process = factory.last();
+    process.spawn();
+    final start = process.start();
+    assert(start.sourceRoot == "/private/chosen"
+      && start.sourceObjectId == "backup.gpb",
+      "main must keep and dispatch the selected private binding");
+    assert(!supervisor.configureSource({
+      sourceId: "another-backup",
+      providerId: "desktop-local",
+      sourceRoot: "/private/another",
+      sourceObjectId: "backup.gpb"
+    }), "source selection must not replace an active privileged worker binding");
+    process.exit(7);
+    expectRecovery(result, DesktopWorkerRecoveryKind.WorkerExited,
+      "desktop.worker.exited-nonzero", 0,
+      "the replacement-source fixture must retain its worker outcome");
+  }
+
   static function beginAttempt(requestId:String):SupervisorAttempt {
     final factory = new FakeProcessFactory();
     final supervisor = createSupervisor(factory);
@@ -651,6 +743,15 @@ class Main {
       expected:String):Void {
     final actual = switch DesktopIpcCodec.verifyResponse(value) {
       case Decoded(_): fail("the response was unexpectedly accepted");
+      case Rejected(problem): problem.code;
+    };
+    assert(actual == expected, 'expected $expected but received $actual');
+  }
+
+  static function expectSourceSelectResponseRejection(value:Unknown,
+      expected:String):Void {
+    final actual = switch DesktopIpcCodec.sourceSelectResponse(value) {
+      case Decoded(_): fail("the source-selection response was unexpectedly accepted");
       case Rejected(problem): problem.code;
     };
     assert(actual == expected, 'expected $expected but received $actual');

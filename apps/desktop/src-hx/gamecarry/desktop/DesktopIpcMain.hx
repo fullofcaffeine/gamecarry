@@ -13,6 +13,10 @@ import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
 import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventWire;
 import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventWireSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopRecoveryKind;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectDisposition;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectRequest;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectResponse;
+import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectResponseSchema;
 import gamecarry.desktop.DesktopIpcContract.DesktopValidationIssue;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyOutcome;
 import gamecarry.desktop.DesktopIpcContract.DesktopVerifyRequest;
@@ -21,35 +25,62 @@ import gamecarry.desktop.DesktopIpcContract.DesktopVerifyResponseSchema;
 import gamecarry.desktop.DesktopOperationAdapter.DesktopSharedOperationEvent;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerRunResult;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerRecoveryKind;
+import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSourceBinding;
 import gamecarry.desktop.DesktopWorkerSupervisor.DesktopWorkerSupervisor;
 import genes.ts.Unknown;
+import js.lib.Promise;
 
 typedef DesktopIpcAuthorization = IpcMainInvokeEvent->Bool;
 
+typedef DesktopSourcePickerRequest = {
+  final title:String;
+  final extensions:Array<String>;
+}
+
+typedef DesktopSourceSelectionPort = DesktopSourcePickerRequest->Promise<Null<DesktopWorkerSourceBinding>>;
+
 /**
-  Installs the exact GameCarry verification and cancellation channels.
+  Installs source selection, verification, and cancellation channels.
 
   Renderer requests are validated before the supervisor sees them. Events are
   canonical shared engine events wrapped only with request identity. No native
   path, archive byte, Electron object, or generic command crosses this API.
 **/
 function installDesktopIpc(authorize:DesktopIpcAuthorization,
-    supervisor:DesktopWorkerSupervisor):Void {
-  final sourceIds = supervisor.sourceIds();
-  final sourceId = sourceIds.length == 1 ? sourceIds[0] : null;
+    supervisor:DesktopWorkerSupervisor,
+    selectSource:DesktopSourceSelectionPort):Void {
   IpcMain.removeHandler(DesktopIpcChannels.STATUS);
+  IpcMain.removeHandler(DesktopIpcChannels.SELECT_SOURCE);
   IpcMain.removeHandler(DesktopIpcChannels.VERIFY);
   IpcMain.removeHandler(DesktopIpcChannels.CANCEL);
 
   IpcMain.handle(DesktopIpcChannels.STATUS, (event, _raw) -> {
-    final admitted = authorize(event) ? sourceId : null;
+    final allowed = authorize(event);
+    final sourceIds = supervisor.sourceIds();
+    final admitted = allowed && sourceIds.length == 1 ? sourceIds[0] : null;
     return DesktopIpcCodec.encodeShellStatus({
       schemaVersion: gamecarry.desktop.DesktopBridge.DesktopShellStatusSchema.V1,
       runtime: gamecarry.desktop.DesktopBridge.DesktopRuntime.Electron,
       authority: gamecarry.desktop.DesktopBridge.DesktopAuthority.BoundedWorker,
-      exposesPrivilegedCommands: admitted != null,
+      exposesPrivilegedCommands: allowed,
       sourceId: admitted
     });
+  });
+
+  IpcMain.handle(DesktopIpcChannels.SELECT_SOURCE, (event, raw) -> {
+    if (!authorize(event))
+      return Promise.resolve(DesktopIpcCodec.encodeSourceSelectResponse(
+        rejectedSourceSelect(issue("ipc.sender", "$",
+          "The invoking renderer is not authorized."), null)));
+
+    return switch DesktopIpcCodec.sourceSelectRequest(raw) {
+      case Rejected(problem):
+        Promise.resolve(DesktopIpcCodec.encodeSourceSelectResponse(
+          rejectedSourceSelect(problem, null)));
+      case Decoded(request):
+        select(supervisor, selectSource, request).then(result ->
+          DesktopIpcCodec.encodeSourceSelectResponse(result));
+    };
   });
 
   IpcMain.handle(DesktopIpcChannels.VERIFY, (event, raw) -> {
@@ -82,6 +113,40 @@ function installDesktopIpc(authorize:DesktopIpcAuthorization,
         DesktopIpcCodec.encodeCancelResponse(cancel(supervisor, request));
     };
   });
+}
+
+private function select(supervisor:DesktopWorkerSupervisor,
+    selectSource:DesktopSourceSelectionPort,
+    request:DesktopSourceSelectRequest):Promise<DesktopSourceSelectResponse> {
+  final pending = selectSource({
+    title: "Choose a GameCarry backup bundle",
+    extensions: ["gpb"]
+  });
+  return pending.then(source -> {
+    if (source == null) {
+      final cancelled:DesktopSourceSelectResponse = {
+        formatVersion: DesktopSourceSelectResponseSchema.V1,
+        requestId: request.requestId,
+        disposition: DesktopSourceSelectDisposition.Cancelled,
+        sourceId: null,
+        issue: null
+      };
+      return cancelled;
+    }
+    if (!supervisor.configureSource(source))
+      return rejectedSourceSelect(issue("source.selection.rejected", "$",
+        "The selected source could not be admitted."), request.requestId);
+    final selected:DesktopSourceSelectResponse = {
+      formatVersion: DesktopSourceSelectResponseSchema.V1,
+      requestId: request.requestId,
+      disposition: DesktopSourceSelectDisposition.Selected,
+      sourceId: source.sourceId,
+      issue: null
+    };
+    return selected;
+  }).catchError(_problem -> rejectedSourceSelect(issue(
+    "source.selection.failed", "$",
+    "The desktop host could not select the source."), request.requestId));
 }
 
 private function publish(event:IpcMainInvokeEvent,
@@ -205,12 +270,24 @@ private function rejectedCancel(problem:DesktopValidationIssue,
   };
 }
 
+private function rejectedSourceSelect(problem:DesktopValidationIssue,
+    requestId:Null<String>):DesktopSourceSelectResponse {
+  return {
+    formatVersion: DesktopSourceSelectResponseSchema.V1,
+    requestId: requestId,
+    disposition: DesktopSourceSelectDisposition.Rejected,
+    sourceId: null,
+    issue: problem
+  };
+}
+
 private function issue(code:String, path:String,
     message:String):DesktopValidationIssue
   return {code: code, path: path, message: message};
 
 private class DesktopIpcChannels {
   public static inline final STATUS = "gamecarry.desktop.status@1";
+  public static inline final SELECT_SOURCE = "gamecarry.desktop.source-select@1";
   public static inline final VERIFY = "gamecarry.desktop.verify@1";
   public static inline final CANCEL = "gamecarry.desktop.cancel@1";
   public static inline final EVENT = "gamecarry.desktop.event@1";
