@@ -4,6 +4,7 @@ import caf.Workspace;
 import caf.apps.GameCarryApps;
 import caf.craft.GameCarryDesktopCraft;
 import caf.infra.GameCarryOperations;
+import caf.infra.GameCarryEnvironments;
 import caf.infra.GameCarryPreviewPipeline;
 import caf.infra.GameCarryProduction;
 import caf.graph.GraphProjection;
@@ -21,9 +22,15 @@ import caf.system.application_contract.ApplicationContractModule;
 import caf.system.application_contract.ApplicationContractGraphRefs.applicationConformanceCaseCardNodeId;
 import caf.system.application_profile.ApplicationProfileModule;
 import caf.system.application_profile.ApplicationProfileGraphRefs.applicationProfileCardNodeId;
-import caf.system.craft_framework_profile.CraftFrameworkProfileModule;
-import caf.system.craft_framework_profile.CraftFrameworkProfileGraphRefs.craftFrameworkProfileCardNodeId;
+import caf.system.craft_convention_profile.CraftConventionProfileModule;
+import caf.system.craft_convention_profile.CraftConventionProfileGraphRefs.craftConventionProfileCardNodeId;
 import caf.system.cafops.CafopsIntentHeadlessProjection;
+import caf.system.cafops.CafopsEnvironmentGraphRefs.environmentCardId;
+import caf.system.cafops.CafopsEnvironmentGraphRefs.environmentFollowsPolicyRelation;
+import caf.system.cafops.CafopsEnvironmentGraphRefs.environmentReferenceCardId;
+import caf.system.cafops.CafopsEnvironmentGraphRefs.environmentRequiresBindingRelation;
+import caf.system.cafops.CafopsEnvironmentModule;
+import caf.system.cafops.CafopsEnvironmentSchema;
 import caf.system.cafops.CafopsModule;
 import caf.system.cafops.CafopsPlanContract;
 import caf.system.cafops.CafopsPreviewSchema;
@@ -52,8 +59,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 54) {
-			throw "expected eighteen product declarations and thirty-six verification lanes";
+		if (artifact.document.declarations.length != 55) {
+			throw "expected nineteen product declarations and thirty-six verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -112,12 +119,73 @@ class SchemaCompileMain {
 			case Err(diagnostics): throw "compiled preview pipeline failed to decode: " + diagnostics.length;
 		};
 		assertPreviewParity(preview);
+		final environmentDeclaration = findDeclaration(artifact.document.declarations, "caf.cafops.environments");
+		final environments = switch CafopsEnvironmentSchema.decode(environmentDeclaration.value) {
+			case Ok(value): value;
+			case Err(diagnostics): throw "compiled environments failed to decode: " + diagnostics.length;
+		};
+		if (environments.environments.length != 5
+			|| environments.systemRef.toString() != "caf:gamecarry:system:main"
+			|| environments.infraProfileRef.toString() != GameCarryProduction.profileRef().toString()) {
+			throw "GameCarry environment CML changed its shared system or environment set";
+		}
+		final expectedEnvironments = [
+			{
+				id: "caf:gamecarry:environment:local-fast",
+				posture: "local-development",
+				lifecycle: "disposable",
+				binding: "caf:gamecarry:binding-requirement:local-container-smoke",
+				policies: ["caf:gamecarry:policy:environment:local-fast"]
+			},
+			{
+				id: "caf:gamecarry:environment:local-staging",
+				posture: "local-staging",
+				lifecycle: "disposable",
+				binding: "caf:gamecarry:binding-requirement:complete-local-linux-vm",
+				policies: ["caf:gamecarry:policy:environment:local-staging"]
+			},
+			{
+				id: "caf:gamecarry:environment:local-prod-mirror",
+				posture: "local-production-mirror",
+				lifecycle: "disposable",
+				binding: "caf:gamecarry:binding-requirement:complete-local-linux-vm",
+				policies: ["caf:gamecarry:policy:environment:local-production-mirror"]
+			},
+			{
+				id: "caf:gamecarry:environment:remote-staging",
+				posture: "remote-staging",
+				lifecycle: "disposable",
+				binding: "caf:gamecarry:binding-requirement:disposable-remote-host",
+				policies: ["caf:gamecarry:policy:environment:remote-staging"]
+			},
+			{
+				id: "caf:gamecarry:environment:production",
+				posture: "production",
+				lifecycle: "persistent",
+				binding: "caf:gamecarry:binding-requirement:production-host",
+				policies: [
+					"caf:gamecarry:policy:environment:production",
+					"caf:gamecarry:policy:environment:production-approval"
+				]
+			}
+		];
+		for (index in 0...expectedEnvironments.length) {
+			final actual = environments.environments[index];
+			final expected = expectedEnvironments[index];
+			if (actual.id.toString() != expected.id
+				|| actual.posture != expected.posture
+				|| actual.lifecycle != expected.lifecycle
+				|| actual.bindingRequirementRef.toString() != expected.binding
+				|| !sameIds(actual.policyRefs, expected.policies))
+				throw "GameCarry environment identity, posture, lifecycle, binding, or policy changed: " + actual.id.toString();
+		}
 
 		final graph = switch GraphProjection.build(artifact, [
 			{owner: moduleBuild(ApplicationContractModule.manifest()), projector: ApplicationContractModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ApplicationProfileModule.manifest()), projector: ApplicationProfileModule.projectorContributions()[0].projector},
-			{owner: moduleBuild(CraftFrameworkProfileModule.manifest()), projector: CraftFrameworkProfileModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(CraftConventionProfileModule.manifest()), projector: CraftConventionProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(CafopsEnvironmentModule.manifest()), projector: CafopsEnvironmentModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(InfraProfileModule.manifest()), projector: InfraProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(OpsIntentModule.manifest()), projector: OpsIntentModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector},
@@ -137,10 +205,23 @@ class SchemaCompileMain {
 			applicationConformanceCaseCardNodeId(cafId(GameCarryDesktopCraft.FirstRunCaseId.toString())),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryDesktopCraft.ReturningCaseId.toString())),
 			coverageNodeId(cafId("caf:test-coverage:gamecarry:desktop-onboarding")),
-			craftFrameworkProfileCardNodeId(cafId("caf:framework:craft:profile:gamecarry-desktop"))
+			craftConventionProfileCardNodeId(cafId("caf:framework:craft:profile:gamecarry-desktop"))
 		]) {
 			if (!hasNode(graph.snapshot.nodes, expectedNode.toString()))
 				throw "desktop Craft declaration is missing from the derived graph: " + expectedNode.toString();
+		}
+		for (environment in environments.environments) {
+			final environmentNode = environmentCardId(environmentDeclaration.id, environment.id);
+			if (!hasNode(graph.snapshot.nodes, environmentNode.toString()))
+				throw "GameCarry environment is missing from the derived graph: " + environment.id.toString();
+			final bindingNode = environmentReferenceCardId(environmentDeclaration.id, "binding-requirement", environment.bindingRequirementRef);
+			assertCitation(graph.snapshot.nodes, graph.snapshot.edges, environmentNode, bindingNode, environmentRequiresBindingRelation(),
+				"binding requirement " + environment.bindingRequirementRef.toString());
+			for (policyRef in environment.policyRefs) {
+				final policyNode = environmentReferenceCardId(environmentDeclaration.id, "policy", policyRef);
+				assertCitation(graph.snapshot.nodes, graph.snapshot.edges, environmentNode, policyNode, environmentFollowsPolicyRelation(),
+					"policy " + policyRef.toString());
+			}
 		}
 		final project = cafId("caf:gamecarry:project:main");
 		final client = cafId("caf:gamecarry:client:cafops-headless");
@@ -172,6 +253,27 @@ class SchemaCompileMain {
 			}
 		}
 		return false;
+	}
+
+	static function assertCitation(nodes:Array<caf.graph.GraphNode>, edges:Array<caf.graph.GraphEdge>, from:CafId, to:CafId, relation:caf.protocol.RelationId,
+			label:String):Void {
+		if (!hasNode(nodes, to.toString()))
+			throw "GameCarry environment graph is missing its " + label + " card";
+		for (edge in edges)
+			if (edge.from.toString() == from.toString()
+				&& edge.to.toString() == to.toString()
+				&& edge.relation.toString() == relation.toString())
+				return;
+		throw "GameCarry environment graph is missing its " + label + " citation";
+	}
+
+	static function sameIds(actual:Array<CafId>, expected:Array<String>):Bool {
+		if (actual.length != expected.length)
+			return false;
+		for (index in 0...actual.length)
+			if (actual[index].toString() != expected[index])
+				return false;
+		return true;
 	}
 
 	static function decodeSystem(declaration:CompiledDeclaration):gamecarry.ops.cml.GameCarrySystem {

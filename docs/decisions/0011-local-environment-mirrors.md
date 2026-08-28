@@ -227,53 +227,38 @@ expired artifact, a digest mismatch, and an unapproved production destination.
 Sensitive-value scans and canaries add defense in depth. They do not replace
 complete classification, transformation coverage, or closed-schema validation.
 
-## Illustrative CML-HX
+## Accepted CML-HX declaration
 
-The following source is a design example. The exact tags do not exist yet and
-must not be copied into GameCarry before Cafetera accepts the reusable contract.
+Caf now owns the `caf.cafops.environments@1` schema and the tags in this
+example. GameCarry uses them in `caf/infra/GameCarryEnvironments.hx`.
 
 ```haxe
-class GameCarryEnvironments {
-  public static function cml() return
-    <environmentInstances
-      id="gamecarry:environment-instances:main"
-      subjectRef="gamecarry:system:main"
-      infraProfileRef="gamecarry:infra-profile:single-host">
+<environments
+  id="caf:gamecarry:environment-set:main"
+  title="GameCarry environments">
+  <forSystem ref="caf:gamecarry:system:main" />
+  <usesInfrastructure ref="caf:gamecarry:infra-profile:production" />
 
-      <environment
-        id="gamecarry:environment:local-fast"
-        posture={LocalDevelopment}
-        bindingRequirementRef="caf:binding-requirement:container-smoke" />
-
-      <environment
-        id="gamecarry:environment:local-staging"
-        posture={LocalStaging}
-        bindingRequirementRef="caf:binding-requirement:complete-linux-vm"
-        dataPolicyRef="gamecarry:data-policy:synthetic" />
-
-      <environment
-        id="gamecarry:environment:local-prod-mirror"
-        posture={LocalProductionMirror}
-        bindingRequirementRef="caf:binding-requirement:complete-linux-vm"
-        dataPolicyRef="gamecarry:data-policy:sanitized-production-export" />
-
-      <environment
-        id="gamecarry:environment:remote-staging"
-        posture={RemoteStaging}
-        bindingRequirementRef="caf:binding-requirement:disposable-remote-host" />
-
-      <environment
-        id="gamecarry:environment:production"
-        posture={Production}
-        bindingRequirementRef="caf:binding-requirement:production-host"
-        effectPolicyRef="gamecarry:effect-policy:production" />
-    </environmentInstances>;
-}
+  <environment
+    id="caf:gamecarry:environment:local-staging"
+    title="Local staging"
+    posture={CafopsEnvironmentPosture.LocalStaging}
+    lifecycle={CafopsEnvironmentLifecycle.Disposable}>
+    <requiresBinding
+      ref="caf:gamecarry:binding-requirement:complete-local-linux-vm" />
+    <followsPolicy
+      ref="caf:gamecarry:policy:environment:local-staging" />
+  </environment>
+</environments>
 ```
 
-The authored source names stable relationships and policies. It does not name
-Lima, Docker, an IP address, a VM identifier, a host port, an SSH user, a
-provider account, a secret value, or a local path.
+The complete declaration contains all five named environments. The Haxe compiler
+checks each posture and lifecycle as a closed type. The Caf schema checks the
+same values when CML enters through an untrusted wire boundary.
+
+This declaration is not a VM configuration. It names stable relationships and
+policies only. It does not name Lima, Docker, an IP address, a VM identifier, a
+host port, an SSH user, a provider account, a secret value, or a local path.
 
 ## Native backend plan
 
@@ -493,6 +478,10 @@ request, and local acceptance evidence. GameCarry consumes only the exact merged
 Cafetera commit and tree digest.
 
 ## Implementation sequence
+
+The environment-declaration contract and GameCarry authoring in steps 4 and 5
+are now implemented. This does not complete the native runtime work in the later
+steps.
 
 1. Reconcile this proposal and keep it Proposed until the missing contracts and
    owner choices have evidence.

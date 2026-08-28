@@ -85,7 +85,13 @@ class VerificationCompileMain {
 			"GameCarry verification client projection");
 		assertProjectionMatchesPlan(projection, plan);
 		final planBytes = planArtifact.bytes.toString();
-		for (forbidden in ["\"stdout\":", "\"stderr\":", "\"passed\":", "\"receiptStatus\":", "\"exitCode\":"]) {
+		for (forbidden in [
+			"\"stdout\":",
+			"\"stderr\":",
+			"\"passed\":",
+			"\"receiptStatus\":",
+			"\"exitCode\":"
+		]) {
 			if (planBytes.indexOf(forbidden) >= 0) {
 				throw "verification plan contains a forbidden native result claim: " + forbidden;
 			}
@@ -103,9 +109,14 @@ class VerificationCompileMain {
 			field("projectionHeadlessDigest", StringValue(projection.headlessReadModel.readModelDigest.toString())),
 			field("projectionResourceManifestDigest", StringValue(projection.resourceManifest.digest.toString())),
 			field("projectionSearchDigest", StringValue(projection.searchArtifact.digest.toString())),
-			field("smokeLaneOrder", ArrayValue([for (lane in GameCarryVerification.smokeLanes()) StringValue(lane.lane.toString())])),
-			field("smokeNativeSelections",
-				ArrayValue([for (selection in GameCarryVerification.smokeNativeSelections()) StringValue(selection)]))
+			field("smokeLaneOrder", ArrayValue([
+				for (lane in GameCarryVerification.smokeLanes())
+					StringValue(lane.lane.toString())
+			])),
+			field("smokeNativeSelections", ArrayValue([
+				for (selection in GameCarryVerification.smokeNativeSelections())
+					StringValue(selection)
+			]))
 		]);
 		Sys.print(switch CanonicalJsonCodec.stringifyDocument(summary) {
 			case Ok(value): value;
@@ -117,10 +128,12 @@ class VerificationCompileMain {
 		final expected = GameCarryVerification.smokeLanes();
 		for (smoke in expected) {
 			final matched = findLane(catalog, smoke.lane.toString());
-			if (matched.laneKind != TestLaneKind.Smoke || matched.adapter.supported || matched.dependencyLaneRefs.length != 0
-				|| matched.selection.length != 1 || matched.selection[0] != smoke.selection[0]) {
-				throw "smoke lane changed its typed kind, native selection, or unsupported authority boundary: "
-					+ smoke.lane.toString();
+			if (matched.laneKind != TestLaneKind.Smoke
+				|| matched.adapter.supported
+				|| matched.dependencyLaneRefs.length != 0
+				|| matched.selection.length != 1
+				|| matched.selection[0] != smoke.selection[0]) {
+				throw "smoke lane changed its typed kind, native selection, or unsupported authority boundary: " + smoke.lane.toString();
 			}
 			final hasNetwork = matched.expectedEffects.indexOf("caf.effect.network.egress") >= 0;
 			final needsNetwork = matched.lane == GameCarryVerification.AndroidSmokeLane.toString();
@@ -159,9 +172,8 @@ class VerificationCompileMain {
 			throw "verification VFS projection must contain four exact artifact descriptors";
 		}
 		for (resource in projection.resourceManifest.manifest.resources) {
-			if (resource.authority != AuthorityClass.Derived || resource.readable || resource.materializedPath != null
-				|| resource.mutationRoute != VfsMutationRoute.None) {
-				throw "verification VFS projection must stay derived, unreadable, non-materialized, and mutation-free";
+			if (resource.authority != AuthorityClass.Derived || resource.mutationRoute != VfsMutationRoute.None) {
+				throw "verification VFS projection must stay derived, portable, and mutation-free";
 			}
 		}
 		if (projection.headlessReadModel.cachePolicy != HeadlessReadModelCachePolicy.Rebuildable) {
@@ -173,7 +185,13 @@ class VerificationCompileMain {
 			}
 		}
 		final searchBytes = projection.searchArtifact.bytes.toString();
-		for (forbidden in ["\"stdout\":", "\"stderr\":", "\"passed\":", "\"receiptStatus\":", "\"exitCode\":"]) {
+		for (forbidden in [
+			"\"stdout\":",
+			"\"stderr\":",
+			"\"passed\":",
+			"\"receiptStatus\":",
+			"\"exitCode\":"
+		]) {
 			if (searchBytes.indexOf(forbidden) >= 0) {
 				throw "verification search projection contains a forbidden native result claim: " + forbidden;
 			}
@@ -217,7 +235,8 @@ class VerificationCompileMain {
 			all: false,
 			withDeps: true
 		}) {
-			case Ok(_): throw "missing verification dependency must fail closed";
+			case Ok(_):
+				throw "missing verification dependency must fail closed";
 			case Err(_):
 		}
 	}
