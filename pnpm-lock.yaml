@@ -239,9 +239,6 @@ importers:
       '@gamecarry/expo-hx':
         specifier: workspace:*
         version: link:../../packages/expo-hx
-      '@gamecarry/react-native-hx':
-        specifier: workspace:*
-        version: link:../../packages/react-native-hx
       '@types/react':
         specifier: catalog:expo-runtime
         version: 19.2.4

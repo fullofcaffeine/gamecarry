@@ -1,0 +1,4 @@
+# @install: lix --silent download "git:git@github.com:/fullofcaffeine/react-native-hx#2ee41f1a1a3513cabf713019ef7ab0bde427d88f" into react-native-hx/0.1.0/git/2ee41f1a1a3513cabf713019ef7ab0bde427d88f
+-lib genes-ts
+-cp ${HAXE_LIBCACHE}/react-native-hx/0.1.0/git/2ee41f1a1a3513cabf713019ef7ab0bde427d88f/src
+-D react-native-hx=0.1.0

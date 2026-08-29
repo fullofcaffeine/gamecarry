@@ -1,5 +1,5 @@
 -lib genes-ts
--cp ../../packages/react-native-hx/src
+-lib react-native-hx
 -cp ../../packages/expo-hx/src
 -cp ../../packages/contracts-hx/src
 -cp src-hx
