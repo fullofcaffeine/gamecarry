@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "ea40f4d8151b25b2510b2cf336f3e954605b606d",
+  "cafeteraRevision": "8247c4944ddf7bdaef7fbe1a61d6e4a875996e7e",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -121,6 +121,23 @@
       "consumerDisposition": "Reuse the bounded class opt-in and schema-owned tag lowering. A CML host compiled by Genes must add @:jsx_no_inline_markup so React and CML cannot claim the same Haxe markup. Do not create a global tag registry or let markup claim runtime facts."
     },
     {
+      "id": "craft-convention-profile",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/craft_convention_profile/src/caf/system/craft_convention_profile/CraftConventionProfileHxxAuthoring.hx",
+        "modules/system/craft_convention_profile/src/caf/system/craft_convention_profile/CraftConventionProfileModule.hx",
+        "modules/system/craft_convention_profile/src/caf/system/craft_convention_profile/CraftConventionProfileSchema.hx"
+      ],
+      "testRefs": [
+        "modules/system/craft_convention_profile/tests/haxe/caf/system/craft_convention_profile/tests/CraftConventionProfileModuleTest.hx"
+      ],
+      "docRefs": [
+        "docs/architecture/craft-convention-profile.md"
+      ],
+      "consumerDisposition": "Use the renamed convention profile for GameCarry's removable Craft guidance. It recommends product-neutral conventions and evidence expectations only; it does not generate UI, select native adapters, run work, or prove results."
+    },
+    {
       "id": "generated-artifact-lineage",
       "implementationStatus": "implemented",
       "documentationStatus": "mismatched-spec-only-posture",
@@ -168,6 +185,23 @@
         "modules/system/cafops/README.md"
       ],
       "consumerDisposition": "Reuse the closed CML-HX toolset-intent schema for stable desired tool authority. Keep GameCarry topology, versions, paths, commands, observations, policy, and outcomes in their existing product or native owners."
+    },
+    {
+      "id": "cafops-environment-intent",
+      "implementationStatus": "implemented-narrow-contract",
+      "documentationStatus": "current",
+      "sourceRefs": [
+        "modules/system/cafops/src/caf/system/cafops/CafopsEnvironmentHxxAuthoring.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsEnvironmentModule.hx",
+        "modules/system/cafops/src/caf/system/cafops/CafopsEnvironmentSchema.hx"
+      ],
+      "testRefs": [
+        "modules/system/cafops/tests/haxe/caf/system/cafops/tests/CafopsEnvironmentModuleTest.hx"
+      ],
+      "docRefs": [
+        "modules/system/cafops/README.md"
+      ],
+      "consumerDisposition": "Reuse the effect-free named-environment schema and graph projection. GameCarry owns its environment names and policy references. Native bindings, observations, change plans, Actions, effects, receipts, promotion, and state transfer remain separate later authorities."
     },
     {
       "id": "cafops-plan-bundle-action",

@@ -2,8 +2,8 @@ package caf.craft.spec;
 
 import caf.craft.GameCarryDesktopCraft;
 import caf.system.cml_authoring.CmlInlineMarkup.hxx;
-import caf.system.craft_framework_profile.CraftFrameworkProfileHxxAuthoring.*;
-import caf.system.craft_framework_profile.CraftFrameworkProfileMarkup;
+import caf.system.craft_convention_profile.CraftConventionProfileHxxAuthoring.*;
+import caf.system.craft_convention_profile.CraftConventionProfileMarkup;
 
 /** Removable Craft guidance for the desktop tracer. **/
 @:jsx_no_inline_markup
@@ -11,8 +11,8 @@ import caf.system.craft_framework_profile.CraftFrameworkProfileMarkup;
 class GameCarryDesktopCraftFrameworkSpec {
 	public static inline final SourceUri = "caf://project/caf:gamecarry:project:main/source/caf/craft/spec/GameCarryDesktopCraftFrameworkSpec.hx";
 
-	public static function markup():CraftFrameworkProfileMarkup {
-		return <craftFrameworkProfile id="caf:framework:craft:profile:gamecarry-desktop" title="GameCarry desktop Craft profile">
+	public static function markup():CraftConventionProfileMarkup {
+		return <craftConventionProfile id="caf:framework:craft:profile:gamecarry-desktop" title="GameCarry desktop Craft profile">
 			<owner label="GameCarry desktop Craft profile CML" uri={SourceUri} />
 			<scope kind="caf.scope.project" id="caf:gamecarry:project:main" />
 			<purpose>Guide one outside-in desktop story from readable intent to native Haxe and Electron evidence.</purpose>
@@ -33,6 +33,6 @@ class GameCarryDesktopCraftFrameworkSpec {
 			<nonGoal>No Craft runtime dependency, UI generation, native path authority, worker execution, or evidence publication.</nonGoal>
 			<migrationOrDeletionPlan>Delete this profile if it does not improve the direct Haxe and Electron workflow.</migrationOrDeletionPlan>
 			<provenance label="GameCarry desktop Craft profile CML" uri={SourceUri} role="caf.provenance.authored-by" />
-		</craftFrameworkProfile>;
+		</craftConventionProfile>;
 	}
 }

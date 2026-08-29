@@ -145,10 +145,10 @@ string-based copy of those tags.
 
 The projection golden pins the search-label, VFS-resource, and
 headless-read-model digests. The proof also checks that each label points to the
-same lane graph node, every VFS descriptor stays unreadable and mutation-free,
-and the query does not advertise an unproved `SearchLabels` backend. This is a
-real consumer proof of the generic Caf contract. It is not a search service or
-test result.
+same lane graph node, every VFS descriptor stays portable and mutation-free, and
+the query does not advertise an unproved `SearchLabels` backend. This is a real
+consumer proof of the generic Caf contract. It is not a search service or test
+result.
 
 ## Cafops extraction boundary
 
@@ -164,3 +164,22 @@ bindings, and operator decisions.
 Do not add a generic Cafops contract under a `gamecarry.*` name. A temporary
 local proof must have a clear extraction seam. Move the proven neutral contract
 to Cafetera through its own Bead, worktree, and reviewed pull request.
+
+### Named environments
+
+`infra/GameCarryEnvironments.hx` uses Caf's environment CML to name five uses of
+the same desired system:
+
+- a fast disposable local check;
+- a complete disposable local staging VM;
+- a disposable local production-shaped mirror;
+- disposable remote staging; and
+- persistent production.
+
+These names are desired intent. They do not mean that a VM, container, remote
+host, or production host exists. The declaration contains no native path,
+address, credential, provider resource, observed status, Action, or receipt.
+
+A later trusted composition must select an exact native binding. A fresh native
+observation must then report what exists. A successful local receipt can support
+a later promotion decision, but it cannot authorize production.

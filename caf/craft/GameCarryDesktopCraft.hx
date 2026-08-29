@@ -21,9 +21,9 @@ import caf.system.application_surface.ApplicationSurface;
 import caf.system.application_surface.ApplicationSurfaceMarkupAuthoring.surfaceFromMarkup;
 import caf.system.application_surface.ApplicationSurfaceSchema;
 import caf.system.cml_authoring.CmlHxCafId;
-import caf.system.craft_framework_profile.CraftFrameworkProfile;
-import caf.system.craft_framework_profile.CraftFrameworkProfileMarkupAuthoring.profileFromMarkup as craftProfileFromMarkup;
-import caf.system.craft_framework_profile.CraftFrameworkProfileSchema;
+import caf.system.craft_convention_profile.CraftConventionProfile;
+import caf.system.craft_convention_profile.CraftConventionProfileMarkupAuthoring.profileFromMarkup as craftProfileFromMarkup;
+import caf.system.craft_convention_profile.CraftConventionProfileSchema;
 import caf.system.test_strategy.TestCoverageMarkupAuthoring.testCoverageFromMarkup;
 import caf.system.test_strategy.TestCoverageSchema.encodeTestCoverage;
 import caf.system.test_strategy.TestCoverageSchema.testCoverageRef;
@@ -75,8 +75,8 @@ class GameCarryDesktopCraft {
 			declaration(workspace.id, ApplicationSurfaceSchema.surfaceRef(), surfaceSource, projectScope(), workspace.provenance,
 				ApplicationSurfaceSchema.encodeSurface(workspace)),
 			declaration(coverage.id, testCoverageRef(), coverageSource, projectScope(), coverage.provenance, encodeTestCoverage(coverage)),
-			declaration(craft.id, CraftFrameworkProfileSchema.profileRef(), craftSource, projectScope(), craft.provenance,
-				CraftFrameworkProfileSchema.encodeProfile(craft))
+			declaration(craft.id, CraftConventionProfileSchema.profileRef(), craftSource, projectScope(), craft.provenance,
+				CraftConventionProfileSchema.encodeProfile(craft))
 		];
 	}
 
@@ -89,7 +89,7 @@ class GameCarryDesktopCraft {
 	}
 
 	static function validateLinks(application:ApplicationProfile, cases:Array<ApplicationConformanceCase>, surfaces:Array<ApplicationSurface>,
-			coverage:TestCoverageSpec, craft:CraftFrameworkProfile):Void {
+			coverage:TestCoverageSpec, craft:CraftConventionProfile):Void {
 		final caseIds = [for (item in cases) item.id.toString()];
 		final applicationCases = application.conformanceCaseRefs.map(item -> item.toString());
 		final coveredCases = coverage.coveredRefs.map(item -> item.toString());
