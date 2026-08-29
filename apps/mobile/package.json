@@ -33,7 +33,6 @@
   "devDependencies": {
     "@babel/plugin-transform-typescript": "catalog:expo-runtime",
     "@gamecarry/expo-hx": "workspace:*",
-    "@gamecarry/react-native-hx": "workspace:*",
     "@types/react": "catalog:expo-runtime",
     "babel-preset-expo": "catalog:expo-runtime",
     "typescript": "catalog:expo-runtime"

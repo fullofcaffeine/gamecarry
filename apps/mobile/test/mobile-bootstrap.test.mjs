@@ -104,6 +104,14 @@ const generatedDocumentCapability = await readFile(
   path.join(appRoot, 'src-gen/expohx/document/ExpoDocumentCapabilities.tsx'),
   'utf8',
 );
+const haxeBuild = await readFile(path.join(appRoot, 'build.hxml'), 'utf8');
+const reactNativeHxLibrary = await readFile(
+  path.join(root, 'haxe_libraries/react-native-hx.hxml'),
+  'utf8',
+);
+const mobilePackage = JSON.parse(
+  await readFile(path.join(appRoot, 'package.json'), 'utf8'),
+);
 const babelConfiguration = await readFile(
   path.join(appRoot, 'babel.config.cjs'),
   'utf8',
@@ -150,6 +158,16 @@ assert.match(generatedApp, /operationSequence\.current = operationId/);
 assert.match(generatedWorkflow, /Verification has not run yet/);
 assert.match(generatedWorkflow, /HandoffAcceptedImportUnconfirmed/);
 assert.match(generatedWorkflow, /Import is not confirmed/);
+assert.match(haxeBuild, /^-lib react-native-hx$/m);
+assert.doesNotMatch(haxeBuild, /packages\/react-native-hx/);
+assert.match(
+  reactNativeHxLibrary,
+  /react-native-hx#2ee41f1a1a3513cabf713019ef7ab0bde427d88f/,
+);
+assert.equal(
+  mobilePackage.devDependencies['@gamecarry/react-native-hx'],
+  undefined,
+);
 assert.match(babelConfiguration, /allowDeclareFields: true/);
 assert.doesNotMatch(
   babelConfiguration,

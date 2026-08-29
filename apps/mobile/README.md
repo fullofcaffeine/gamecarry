@@ -84,17 +84,24 @@ and native composition. The visible product screen is authored in
 `src-hx/gamecarry/mobile/App.hx`. Genes emits the TypeScript entry under
 `src-gen`. Contributors must change the Haxe source instead of generated files.
 
-`packages/react-native-hx` owns the exact `View`, `Text`, `Pressable`, event,
-accessibility, and style surface used here. `packages/expo-hx` owns typed root
-registration and the product-neutral Expo document capability. It validates one
-app-cache copy and keeps its native URI opaque. GameCarry owns the MIME
-selection, user-facing state, later `.gpb` verification, and import policy. Both
-neutral packages contain positive and fail-closed fixtures, direct native
-imports, and no GameCarry policy.
+The mobile build pins the independent private `react-native-hx` 0.1.0 release
+through `haxe_libraries/react-native-hx.hxml`. That library owns the exact
+`View`, `Text`, `Pressable`, event, accessibility, and style surface used here.
+GameCarry owns navigation, copy, handoff policy, and application state. The
+mobile build no longer compiles React Native types through a relative path into
+the GameCarry incubator.
 
-These packages remain private until stable use or a second real consumer proves
-their APIs. Their neutral namespaces and focused tests keep later extraction
-mechanical. Electron and Expo do not share one artificial host abstraction.
+The original `packages/react-native-hx` incubator remains in this repository
+until both GameCarry and Caffeine pin the accepted replacement. Keep extending
+the independent library only when a real consumer needs another product-neutral
+React Native contract. Each addition requires typed positive and fail-closed
+fixtures, generated TypeScript checks, and a real host proof.
+
+`packages/expo-hx` still owns typed root registration and the product-neutral
+Expo document capability. It validates one app-cache copy and keeps its native
+URI opaque. GameCarry owns the MIME selection, user-facing state, later `.gpb`
+verification, and import policy. Electron and Expo do not share one artificial
+host abstraction.
 
 ## Truthful workflow state
 
