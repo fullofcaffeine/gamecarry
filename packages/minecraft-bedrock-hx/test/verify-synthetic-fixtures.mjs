@@ -28,9 +28,15 @@ const forbiddenSegmentCharacters = /[<>:"|?*\u0000-\u001f]/u;
 
 function validatePortablePath(path) {
   assert.equal(typeof path, 'string');
+  assert.equal(
+    hasUnpairedSurrogate(path),
+    false,
+    `${path} must contain valid Unicode scalar values`,
+  );
   assert.ok(
-    path.length > 0 && path.length <= 1024,
-    `${path} has an invalid length`,
+    Buffer.byteLength(path, 'utf8') > 0 &&
+      Buffer.byteLength(path, 'utf8') <= 1024,
+    `${path} has an invalid UTF-8 byte length`,
   );
   assert.equal(path.startsWith('/'), false, `${path} must be relative`);
   assert.equal(path.startsWith('//'), false, `${path} must not be a UNC path`);
@@ -42,8 +48,9 @@ function validatePortablePath(path) {
   assert.equal(path.normalize('NFC'), path, `${path} must be NFC`);
   for (const segment of path.split('/')) {
     assert.ok(
-      segment.length > 0 && segment.length <= 255,
-      `${path} has an invalid segment length`,
+      Buffer.byteLength(segment, 'utf8') > 0 &&
+        Buffer.byteLength(segment, 'utf8') <= 255,
+      `${path} has an invalid segment UTF-8 byte length`,
     );
     assert.ok(
       segment !== '.' && segment !== '..',
@@ -65,6 +72,18 @@ function validatePortablePath(path) {
       `${path} has a reserved name`,
     );
   }
+}
+
+function hasUnpairedSurrogate(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const unit = value.charCodeAt(index);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+      index += 1;
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) return true;
+  }
+  return false;
 }
 
 function entryBytes(entry) {
@@ -98,6 +117,9 @@ for (const invalidPath of [
   'world/name ',
   'world/CON',
   'world/question?',
+  `world/${'界'.repeat(255)}`,
+  'world/\ud800',
+  'world/\udc00',
 ])
   assert.throws(
     () => validatePortablePath(invalidPath),
@@ -219,6 +241,22 @@ for (const fixture of corpus.cases) {
         expectedModuleType,
         `${item.id} has the wrong module type`,
       );
+      if (item.kind !== 'skinPack') {
+        assert.equal(
+          typeof manifest.header.description,
+          'string',
+          `${item.id} needs a description`,
+        );
+        assert.ok(
+          manifest.header.description.length > 0,
+          `${item.id} needs a nonempty description`,
+        );
+        assert.deepEqual(
+          manifest.header.min_engine_version,
+          [1, 20, 0],
+          `${item.id} needs the reviewed minimum engine version`,
+        );
+      }
       if (item.kind === 'skinPack') {
         const skinsEntry = fixture.entries.find(
           (entry) =>
@@ -239,10 +277,48 @@ for (const fixture of corpus.cases) {
           (entry) => entry.path === texturePath,
         );
         assert.ok(textureEntry, `${item.id} cites a missing skin texture`);
+        const textureBytes = entryBytes(textureEntry);
         assert.deepEqual(
-          [...entryBytes(textureEntry).subarray(0, 8)],
+          [...textureBytes.subarray(0, 8)],
           [137, 80, 78, 71, 13, 10, 26, 10],
           `${item.id} texture must be a PNG`,
+        );
+        assert.equal(
+          textureBytes.subarray(12, 16).toString('ascii'),
+          'IHDR',
+          `${item.id} texture must start with an IHDR chunk`,
+        );
+        assert.deepEqual(
+          [textureBytes.readUInt32BE(16), textureBytes.readUInt32BE(20)],
+          [64, 64],
+          `${item.id} texture must use the reviewed 64x64 skin size`,
+        );
+        const languagesEntry = fixture.entries.find(
+          (entry) =>
+            item.evidencePaths.includes(entry.path) &&
+            entry.path.endsWith('/texts/languages.json'),
+        );
+        const englishEntry = fixture.entries.find(
+          (entry) =>
+            item.evidencePaths.includes(entry.path) &&
+            entry.path.endsWith('/texts/en_US.lang'),
+        );
+        assert.ok(languagesEntry, `${item.id} needs a language catalog`);
+        assert.ok(englishEntry, `${item.id} needs English localization`);
+        assert.deepEqual(
+          JSON.parse(languagesEntry.contentUtf8),
+          ['en_US'],
+          `${item.id} needs the reviewed locale`,
+        );
+        assert.match(
+          englishEntry.contentUtf8,
+          /^skinpack\.gamecarry_synthetic_skins=.+$/mu,
+          `${item.id} needs its skin-pack localization key`,
+        );
+        assert.match(
+          englishEntry.contentUtf8,
+          /^skin\.gamecarry_synthetic_skins\.synthetic_skin=.+$/mu,
+          `${item.id} needs its skin localization key`,
         );
       }
     }

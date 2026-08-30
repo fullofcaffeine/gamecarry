@@ -6,8 +6,8 @@ Minecraft binaries, Marketplace content, account data, credentials, personal
 paths, or bytes copied from a real installation.
 
 The corpus is released under CC0-1.0. Its UUIDs, names, database placeholders,
-manifest contents, and one-pixel PNG were authored from scratch for this
-repository.
+manifest contents, localization text, and 64×64 PNG were authored from scratch
+for this repository.
 
 `corpus.json` separates observed entries from expected product meaning. The
 entries model a bounded virtual `com.mojang` tree. The expected section records
