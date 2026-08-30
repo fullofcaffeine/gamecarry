@@ -50,19 +50,43 @@
             "id": "world:complete-world",
             "kind": "world",
             "portability": "sameGameFamily",
-            "status": "supported"
+            "status": "supported",
+            "evidencePaths": [
+              "minecraftWorlds/complete-world/level.dat",
+              "minecraftWorlds/complete-world/levelname.txt",
+              "minecraftWorlds/complete-world/db/000001.ldb",
+              "minecraftWorlds/complete-world/world_behavior_packs.json",
+              "minecraftWorlds/complete-world/world_resource_packs.json"
+            ],
+            "sizeBytes": "222"
           },
           {
             "id": "world:complete-world:behavior:local-behavior",
             "kind": "worldBehaviorPack",
             "portability": "sameGameFamily",
-            "status": "supported"
+            "status": "supported",
+            "evidencePaths": [
+              "minecraftWorlds/complete-world/behavior_packs/local-behavior/manifest.json"
+            ],
+            "sizeBytes": "215",
+            "identity": {
+              "uuid": "11111111-1111-4111-8111-111111111111",
+              "version": [1, 0, 0]
+            }
           },
           {
             "id": "world:complete-world:resource:local-resource",
             "kind": "worldResourcePack",
             "portability": "sameGameFamily",
-            "status": "supported"
+            "status": "supported",
+            "evidencePaths": [
+              "minecraftWorlds/complete-world/resource_packs/local-resource/manifest.json"
+            ],
+            "sizeBytes": "221",
+            "identity": {
+              "uuid": "22222222-2222-4222-8222-222222222222",
+              "version": [1, 0, 0]
+            }
           }
         ],
         "groups": [
@@ -98,17 +122,27 @@
         {
           "kind": "file",
           "path": "behavior_packs/global-behavior/manifest.json",
-          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global behavior\",\"uuid\":\"33333333-3333-4333-8333-333333333333\",\"version\":[1,0,0]},\"modules\":[]}"
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global behavior\",\"uuid\":\"33333333-3333-4333-8333-333333333333\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"data\",\"uuid\":\"33333333-3333-4333-8333-333333333334\",\"version\":[1,0,0]}]}"
         },
         {
           "kind": "file",
           "path": "resource_packs/global-resource/manifest.json",
-          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global resources\",\"uuid\":\"44444444-4444-4444-8444-444444444444\",\"version\":[1,0,0]},\"modules\":[]}"
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global resources\",\"uuid\":\"44444444-4444-4444-8444-444444444444\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"resources\",\"uuid\":\"44444444-4444-4444-8444-444444444445\",\"version\":[1,0,0]}]}"
         },
         {
           "kind": "file",
           "path": "skin_packs/global-skins/manifest.json",
-          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global skins\",\"uuid\":\"55555555-5555-4555-8555-555555555555\",\"version\":[1,0,0]},\"modules\":[]}"
+          "contentUtf8": "{\"format_version\":1,\"header\":{\"name\":\"Global skins\",\"uuid\":\"55555555-5555-4555-8555-555555555555\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"skin_pack\",\"uuid\":\"55555555-5555-4555-8555-555555555556\",\"version\":[1,0,0]}]}"
+        },
+        {
+          "kind": "file",
+          "path": "skin_packs/global-skins/skins.json",
+          "contentUtf8": "{\"serialize_name\":\"gamecarry_synthetic_skins\",\"localization_name\":\"gamecarry_synthetic_skins\",\"skins\":[{\"localization_name\":\"synthetic_skin\",\"geometry\":\"geometry.humanoid.custom\",\"texture\":\"synthetic.png\",\"type\":\"free\"}]}"
+        },
+        {
+          "kind": "file",
+          "path": "skin_packs/global-skins/synthetic.png",
+          "contentBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNQaHD4DwADhAHgG0PjMwAAAABJRU5ErkJggg=="
         }
       ],
       "expected": {
@@ -117,19 +151,41 @@
             "id": "behavior:global-behavior",
             "kind": "globalBehaviorPack",
             "portability": "sameGameFamily",
-            "status": "supported"
+            "status": "supported",
+            "evidencePaths": ["behavior_packs/global-behavior/manifest.json"],
+            "sizeBytes": "212",
+            "identity": {
+              "uuid": "33333333-3333-4333-8333-333333333333",
+              "version": [1, 0, 0]
+            }
           },
           {
             "id": "resource:global-resource",
             "kind": "globalResourcePack",
             "portability": "sameGameFamily",
-            "status": "supported"
+            "status": "supported",
+            "evidencePaths": ["resource_packs/global-resource/manifest.json"],
+            "sizeBytes": "218",
+            "identity": {
+              "uuid": "44444444-4444-4444-8444-444444444444",
+              "version": [1, 0, 0]
+            }
           },
           {
             "id": "skin:global-skins",
             "kind": "skinPack",
             "portability": "unknown",
-            "status": "reviewRequired"
+            "status": "reviewRequired",
+            "evidencePaths": [
+              "skin_packs/global-skins/manifest.json",
+              "skin_packs/global-skins/skins.json",
+              "skin_packs/global-skins/synthetic.png"
+            ],
+            "sizeBytes": "505",
+            "identity": {
+              "uuid": "55555555-5555-4555-8555-555555555555",
+              "version": [1, 0, 0]
+            }
           }
         ],
         "groups": [],
@@ -155,12 +211,12 @@
         {
           "kind": "file",
           "path": "behavior_packs/duplicate-a/manifest.json",
-          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Duplicate A\",\"uuid\":\"66666666-6666-4666-8666-666666666666\",\"version\":[1,0,0]},\"modules\":[]}"
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Duplicate A\",\"uuid\":\"66666666-6666-4666-8666-666666666666\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"data\",\"uuid\":\"66666666-6666-4666-8666-666666666667\",\"version\":[1,0,0]}]}"
         },
         {
           "kind": "file",
           "path": "behavior_packs/duplicate-b/manifest.json",
-          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Duplicate B\",\"uuid\":\"66666666-6666-4666-8666-666666666666\",\"version\":[1,0,0]},\"modules\":[]}"
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Duplicate B\",\"uuid\":\"66666666-6666-4666-8666-666666666666\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"data\",\"uuid\":\"66666666-6666-4666-8666-666666666668\",\"version\":[1,0,0]}]}"
         }
       ],
       "expected": {
@@ -169,13 +225,25 @@
             "id": "behavior:duplicate-a",
             "kind": "globalBehaviorPack",
             "portability": "unknown",
-            "status": "ambiguousIdentity"
+            "status": "ambiguousIdentity",
+            "evidencePaths": ["behavior_packs/duplicate-a/manifest.json"],
+            "sizeBytes": "208",
+            "identity": {
+              "uuid": "66666666-6666-4666-8666-666666666666",
+              "version": [1, 0, 0]
+            }
           },
           {
             "id": "behavior:duplicate-b",
             "kind": "globalBehaviorPack",
             "portability": "unknown",
-            "status": "ambiguousIdentity"
+            "status": "ambiguousIdentity",
+            "evidencePaths": ["behavior_packs/duplicate-b/manifest.json"],
+            "sizeBytes": "208",
+            "identity": {
+              "uuid": "66666666-6666-4666-8666-666666666666",
+              "version": [1, 0, 0]
+            }
           }
         ],
         "groups": [],
@@ -209,19 +277,27 @@
             "id": "behavior:malformed",
             "kind": "globalBehaviorPack",
             "portability": "unknown",
-            "status": "malformed"
+            "status": "malformed",
+            "evidencePaths": ["behavior_packs/malformed/manifest.json"],
+            "sizeBytes": "9"
           },
           {
             "id": "world:missing-level-data",
             "kind": "world",
             "portability": "unknown",
-            "status": "partial"
+            "status": "partial",
+            "evidencePaths": [
+              "minecraftWorlds/missing-level-data/levelname.txt"
+            ],
+            "sizeBytes": "13"
           },
           {
             "id": "world:missing-database",
             "kind": "world",
             "portability": "unknown",
-            "status": "partial"
+            "status": "partial",
+            "evidencePaths": ["minecraftWorlds/missing-database/level.dat"],
+            "sizeBytes": "28"
           }
         ],
         "groups": [],
@@ -260,6 +336,11 @@
         },
         {
           "kind": "file",
+          "path": "cache/remote-image.bin",
+          "contentUtf8": "SYNTHETIC CACHE"
+        },
+        {
+          "kind": "file",
           "path": "unknown-root/file.bin",
           "contentUtf8": "UNKNOWN"
         }
@@ -270,7 +351,12 @@
             "id": "world:Caf\u00e9 \u4e16\u754c",
             "kind": "world",
             "portability": "sameGameFamily",
-            "status": "supported"
+            "status": "supported",
+            "evidencePaths": [
+              "minecraftWorlds/Caf\u00e9 \u4e16\u754c/level.dat",
+              "minecraftWorlds/Caf\u00e9 \u4e16\u754c/db/000001.ldb"
+            ],
+            "sizeBytes": "57"
           }
         ],
         "groups": [
@@ -294,11 +380,17 @@
           }
         ],
         "excluded": [
-          "logs/latest.log",
-          "minecraftpe/clientId.txt",
-          "minecraftWorlds/Caf\u00e9 \u4e16\u754c/world.lock"
+          { "path": "cache/remote-image.bin", "reason": "cache" },
+          { "path": "logs/latest.log", "reason": "log" },
+          { "path": "minecraftpe/clientId.txt", "reason": "credentialShaped" },
+          {
+            "path": "minecraftWorlds/Caf\u00e9 \u4e16\u754c/world.lock",
+            "reason": "lock"
+          }
         ],
-        "unknown": ["unknown-root/file.bin"]
+        "unknown": [
+          { "path": "unknown-root/file.bin", "reason": "unsupportedRoot" }
+        ]
       }
     }
   ]
