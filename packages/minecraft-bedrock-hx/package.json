@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "build": "haxe build.hxml && haxe build-classic.hxml && tsc -p tsconfig.json",
-    "test": "pnpm run build && node test/check-output.mjs && node dist/index.js && node classic-gen/index.js"
+    "test": "pnpm run build && node test/check-output.mjs && node test/verify-synthetic-fixtures.mjs && node dist/index.js && node classic-gen/index.js"
   }
 }

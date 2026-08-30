@@ -1,0 +1,305 @@
+{
+  "formatVersion": "gamecarry.minecraft.synthetic-corpus@1",
+  "license": "CC0-1.0",
+  "provenance": "Authored from scratch for GameCarry tests. No bytes came from Minecraft, Marketplace, a user profile, or a real game installation.",
+  "cases": [
+    {
+      "id": "complete-world-with-local-packs",
+      "purpose": "A complete world with one world-local behavior pack and one world-local resource pack.",
+      "entries": [
+        { "kind": "directory", "path": "minecraftWorlds/complete-world" },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/level.dat",
+          "contentUtf8": "GAMECARRY_SYNTHETIC_LEVEL_V1"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/levelname.txt",
+          "contentUtf8": "GameCarry Synthetic World"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/db/000001.ldb",
+          "contentUtf8": "SYNTHETIC_LEVELDB_PLACEHOLDER"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/world_behavior_packs.json",
+          "contentUtf8": "[{\"pack_id\":\"11111111-1111-4111-8111-111111111111\",\"version\":[1,0,0]}]"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/world_resource_packs.json",
+          "contentUtf8": "[{\"pack_id\":\"22222222-2222-4222-8222-222222222222\",\"version\":[1,0,0]}]"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/behavior_packs/local-behavior/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Synthetic behavior\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"data\",\"uuid\":\"11111111-1111-4111-8111-111111111112\",\"version\":[1,0,0]}]}"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/complete-world/resource_packs/local-resource/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Synthetic resources\",\"uuid\":\"22222222-2222-4222-8222-222222222222\",\"version\":[1,0,0]},\"modules\":[{\"type\":\"resources\",\"uuid\":\"22222222-2222-4222-8222-222222222223\",\"version\":[1,0,0]}]}"
+        }
+      ],
+      "expected": {
+        "inventory": [
+          {
+            "id": "world:complete-world",
+            "kind": "world",
+            "portability": "sameGameFamily",
+            "status": "supported"
+          },
+          {
+            "id": "world:complete-world:behavior:local-behavior",
+            "kind": "worldBehaviorPack",
+            "portability": "sameGameFamily",
+            "status": "supported"
+          },
+          {
+            "id": "world:complete-world:resource:local-resource",
+            "kind": "worldResourcePack",
+            "portability": "sameGameFamily",
+            "status": "supported"
+          }
+        ],
+        "groups": [
+          {
+            "id": "world-group:complete-world",
+            "members": [
+              "world:complete-world",
+              "world:complete-world:behavior:local-behavior",
+              "world:complete-world:resource:local-resource"
+            ]
+          }
+        ],
+        "projections": [
+          {
+            "kind": "mcworld",
+            "sourceGroup": "world-group:complete-world",
+            "status": "eligible"
+          }
+        ],
+        "restorePlans": [
+          {
+            "target": "minecraftWorlds",
+            "sourceGroup": "world-group:complete-world",
+            "status": "reviewRequired"
+          }
+        ]
+      }
+    },
+    {
+      "id": "global-pack-families",
+      "purpose": "Global behavior, resource, and skin-pack roots remain separate artifacts.",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "behavior_packs/global-behavior/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global behavior\",\"uuid\":\"33333333-3333-4333-8333-333333333333\",\"version\":[1,0,0]},\"modules\":[]}"
+        },
+        {
+          "kind": "file",
+          "path": "resource_packs/global-resource/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global resources\",\"uuid\":\"44444444-4444-4444-8444-444444444444\",\"version\":[1,0,0]},\"modules\":[]}"
+        },
+        {
+          "kind": "file",
+          "path": "skin_packs/global-skins/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Global skins\",\"uuid\":\"55555555-5555-4555-8555-555555555555\",\"version\":[1,0,0]},\"modules\":[]}"
+        }
+      ],
+      "expected": {
+        "inventory": [
+          {
+            "id": "behavior:global-behavior",
+            "kind": "globalBehaviorPack",
+            "portability": "sameGameFamily",
+            "status": "supported"
+          },
+          {
+            "id": "resource:global-resource",
+            "kind": "globalResourcePack",
+            "portability": "sameGameFamily",
+            "status": "supported"
+          },
+          {
+            "id": "skin:global-skins",
+            "kind": "skinPack",
+            "portability": "unknown",
+            "status": "reviewRequired"
+          }
+        ],
+        "groups": [],
+        "projections": [
+          {
+            "kind": "mcpack",
+            "sourceGroup": "behavior:global-behavior",
+            "status": "eligible"
+          },
+          {
+            "kind": "mcpack",
+            "sourceGroup": "resource:global-resource",
+            "status": "eligible"
+          }
+        ],
+        "restorePlans": []
+      }
+    },
+    {
+      "id": "duplicate-pack-identity",
+      "purpose": "Two global packs claim the same UUID and version and must remain ambiguous.",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "behavior_packs/duplicate-a/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Duplicate A\",\"uuid\":\"66666666-6666-4666-8666-666666666666\",\"version\":[1,0,0]},\"modules\":[]}"
+        },
+        {
+          "kind": "file",
+          "path": "behavior_packs/duplicate-b/manifest.json",
+          "contentUtf8": "{\"format_version\":2,\"header\":{\"name\":\"Duplicate B\",\"uuid\":\"66666666-6666-4666-8666-666666666666\",\"version\":[1,0,0]},\"modules\":[]}"
+        }
+      ],
+      "expected": {
+        "inventory": [
+          {
+            "id": "behavior:duplicate-a",
+            "kind": "globalBehaviorPack",
+            "portability": "unknown",
+            "status": "ambiguousIdentity"
+          },
+          {
+            "id": "behavior:duplicate-b",
+            "kind": "globalBehaviorPack",
+            "portability": "unknown",
+            "status": "ambiguousIdentity"
+          }
+        ],
+        "groups": [],
+        "projections": [],
+        "restorePlans": []
+      }
+    },
+    {
+      "id": "malformed-and-partial-worlds",
+      "purpose": "Malformed pack metadata and incomplete worlds are reported instead of copied as valid artifacts.",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "behavior_packs/malformed/manifest.json",
+          "contentUtf8": "{not-json"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/missing-level-data/levelname.txt",
+          "contentUtf8": "Partial World"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/missing-database/level.dat",
+          "contentUtf8": "GAMECARRY_SYNTHETIC_LEVEL_V1"
+        }
+      ],
+      "expected": {
+        "inventory": [
+          {
+            "id": "behavior:malformed",
+            "kind": "globalBehaviorPack",
+            "portability": "unknown",
+            "status": "malformed"
+          },
+          {
+            "id": "world:missing-level-data",
+            "kind": "world",
+            "portability": "unknown",
+            "status": "partial"
+          },
+          {
+            "id": "world:missing-database",
+            "kind": "world",
+            "portability": "unknown",
+            "status": "partial"
+          }
+        ],
+        "groups": [],
+        "projections": [],
+        "restorePlans": []
+      }
+    },
+    {
+      "id": "unicode-and-excluded-siblings",
+      "purpose": "Unicode artifact names remain data while caches, logs, credentials, locks, and unknown siblings are excluded or reported.",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/Caf\u00e9 \u4e16\u754c/level.dat",
+          "contentUtf8": "GAMECARRY_SYNTHETIC_LEVEL_V1"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/Caf\u00e9 \u4e16\u754c/db/000001.ldb",
+          "contentUtf8": "SYNTHETIC_LEVELDB_PLACEHOLDER"
+        },
+        {
+          "kind": "file",
+          "path": "logs/latest.log",
+          "contentUtf8": "SYNTHETIC LOG"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftpe/clientId.txt",
+          "contentUtf8": "SYNTHETIC-SECRET-SHAPED-BUT-NOT-A-SECRET"
+        },
+        {
+          "kind": "file",
+          "path": "minecraftWorlds/Caf\u00e9 \u4e16\u754c/world.lock",
+          "contentUtf8": "LOCK"
+        },
+        {
+          "kind": "file",
+          "path": "unknown-root/file.bin",
+          "contentUtf8": "UNKNOWN"
+        }
+      ],
+      "expected": {
+        "inventory": [
+          {
+            "id": "world:Caf\u00e9 \u4e16\u754c",
+            "kind": "world",
+            "portability": "sameGameFamily",
+            "status": "supported"
+          }
+        ],
+        "groups": [
+          {
+            "id": "world-group:Caf\u00e9 \u4e16\u754c",
+            "members": ["world:Caf\u00e9 \u4e16\u754c"]
+          }
+        ],
+        "projections": [
+          {
+            "kind": "mcworld",
+            "sourceGroup": "world-group:Caf\u00e9 \u4e16\u754c",
+            "status": "eligible"
+          }
+        ],
+        "restorePlans": [
+          {
+            "target": "minecraftWorlds",
+            "sourceGroup": "world-group:Caf\u00e9 \u4e16\u754c",
+            "status": "reviewRequired"
+          }
+        ],
+        "excluded": [
+          "logs/latest.log",
+          "minecraftpe/clientId.txt",
+          "minecraftWorlds/Caf\u00e9 \u4e16\u754c/world.lock"
+        ],
+        "unknown": ["unknown-root/file.bin"]
+      }
+    }
+  ]
+}
