@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -21,6 +23,7 @@ function generatedPrefix(scope) {
 function eventStream(child) {
   const seen = [];
   const waiting = [];
+  let terminalError;
   const lines = readline.createInterface({ input: child.stdout });
   lines.on('line', (line) => {
     let value;
@@ -36,22 +39,52 @@ function eventStream(child) {
       resolve(value);
     }
   });
-  child.once('exit', (code, signal) => {
-    const error = new Error(
+  // `exit` can precede delivery of the child's final stdout bytes. Terminalize
+  // only after `close`, when readline has received every structured event.
+  child.once('close', (code, signal) => {
+    terminalError = new Error(
       `development command stopped before the expected event (${signal ?? `exit ${code}`})`,
     );
-    for (const waiter of waiting.splice(0)) waiter.reject(error);
+    for (const waiter of waiting.splice(0)) waiter.reject(terminalError);
   });
   return {
     wait(predicate) {
       const existing = seen.find(predicate);
       if (existing !== undefined) return Promise.resolve(existing);
+      if (terminalError !== undefined) return Promise.reject(terminalError);
       return new Promise((resolve, reject) =>
         waiting.push({ predicate, resolve, reject }),
       );
     },
   };
 }
+
+test('settles event waits after the development command exits', async () => {
+  const child = new EventEmitter();
+  child.stdout = new PassThrough();
+  const events = eventStream(child);
+  const pendingRejection = assert.rejects(
+    events.wait((record) => record.event?.kind === 'never-emitted'),
+    /development command stopped before the expected event \(exit 0\)/,
+  );
+
+  child.emit('exit', 0, null);
+  child.stdout.end(`${JSON.stringify({ event: { kind: 'observed' } })}\n`);
+  const observed = await events.wait(
+    (record) => record.event?.kind === 'observed',
+  );
+  child.emit('close', 0, null);
+
+  assert.deepEqual(
+    await events.wait((record) => record.event?.kind === 'observed'),
+    observed,
+  );
+  await pendingRejection;
+  await assert.rejects(
+    events.wait((record) => record.event?.kind === 'never-emitted'),
+    /development command stopped before the expected event \(exit 0\)/,
+  );
+});
 
 test(
   'keeps the accepted browser generation through an invalid Haxe edit',
