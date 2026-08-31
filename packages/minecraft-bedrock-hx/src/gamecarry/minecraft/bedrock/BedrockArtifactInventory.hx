@@ -82,7 +82,14 @@ typedef BedrockArtifactInventory = {
 private typedef MutableArtifact = {
   final id:String;
   final kind:BedrockArtifactKind;
+  final rootPath:String;
   final entries:Array<BedrockInventoryEntry>;
+}
+
+/** Exact JavaScript Unicode normalization used at the untrusted path boundary. */
+@:native("String.prototype.normalize")
+private extern class NativeUnicodeNormalization {
+  public static function call(value:String, form:String):String;
 }
 
 /**
@@ -119,7 +126,12 @@ function inventoryBedrockArtifacts(source:ReadOnlyArray<BedrockInventoryEntry>):
     }
     var artifact = byId.get(descriptor.id);
     if (artifact == null) {
-      artifact = {id: descriptor.id, kind: descriptor.kind, entries: []};
+      artifact = {
+        id: descriptor.id,
+        kind: descriptor.kind,
+        rootPath: descriptor.rootPath,
+        entries: []
+      };
       byId.set(descriptor.id, artifact);
       artifacts.push(artifact);
     }
@@ -133,31 +145,53 @@ function inventoryBedrockArtifacts(source:ReadOnlyArray<BedrockInventoryEntry>):
   return {inventory: result, excluded: excluded, unknown: unknown};
 }
 
-private function artifactFor(segments:Array<String>):Null<{id:String, kind:BedrockArtifactKind}> {
+private function artifactFor(segments:Array<String>):Null<{
+    id:String,
+    kind:BedrockArtifactKind,
+    rootPath:String
+  }> {
   if (segments.length < 2)
     return null;
   return switch segments[0] {
     case "minecraftWorlds":
       if (segments.length >= 5 && segments[2] == "behavior_packs")
-        {id: 'world:${segments[1]}:behavior:${segments[3]}', kind: WorldBehaviorPack};
+        {
+          id: 'world:${segments[1]}:behavior:${segments[3]}',
+          kind: WorldBehaviorPack,
+          rootPath: 'minecraftWorlds/${segments[1]}/behavior_packs/${segments[3]}'
+        };
       else if (segments.length >= 5 && segments[2] == "resource_packs")
-        {id: 'world:${segments[1]}:resource:${segments[3]}', kind: WorldResourcePack};
+        {
+          id: 'world:${segments[1]}:resource:${segments[3]}',
+          kind: WorldResourcePack,
+          rootPath: 'minecraftWorlds/${segments[1]}/resource_packs/${segments[3]}'
+        };
       else
-        {id: 'world:${segments[1]}', kind: World};
-    case "behavior_packs": {id: 'behavior:${segments[1]}', kind: GlobalBehaviorPack};
-    case "resource_packs": {id: 'resource:${segments[1]}', kind: GlobalResourcePack};
-    case "skin_packs": {id: 'skin:${segments[1]}', kind: SkinPack};
-    case "development_behavior_packs": {id: 'development-behavior:${segments[1]}', kind: DevelopmentBehaviorPack};
-    case "development_resource_packs": {id: 'development-resource:${segments[1]}', kind: DevelopmentResourcePack};
+        {
+          id: 'world:${segments[1]}',
+          kind: World,
+          rootPath: 'minecraftWorlds/${segments[1]}'
+        };
+    case "behavior_packs": packDescriptor('behavior:${segments[1]}', GlobalBehaviorPack, segments);
+    case "resource_packs": packDescriptor('resource:${segments[1]}', GlobalResourcePack, segments);
+    case "skin_packs": packDescriptor('skin:${segments[1]}', SkinPack, segments);
+    case "development_behavior_packs":
+      packDescriptor('development-behavior:${segments[1]}', DevelopmentBehaviorPack, segments);
+    case "development_resource_packs":
+      packDescriptor('development-resource:${segments[1]}', DevelopmentResourcePack, segments);
     default: null;
   };
 }
+
+private function packDescriptor(id:String, kind:BedrockArtifactKind,
+    segments:Array<String>):{id:String, kind:BedrockArtifactKind, rootPath:String}
+  return {id: id, kind: kind, rootPath: '${segments[0]}/${segments[1]}'};
 
 private function exclusionFor(segments:Array<String>):Null<BedrockExclusionReason> {
   final root = segments[0];
   final leaf = segments[segments.length - 1].toLowerCase();
   if (hasSegment(segments, ["cache", "caches", "premium_cache", "temp"])) return Cache;
-  if (root == "logs" || StringTools.endsWith(leaf, ".log")) return Log;
+  if (hasSegment(segments, ["logs"]) || StringTools.endsWith(leaf, ".log")) return Log;
   if (root == "minecraftpe" || leaf == "clientid.txt" || leaf.indexOf("credential") >= 0 || leaf.indexOf("token") >= 0) return CredentialShaped;
   if (leaf == "world.lock" || StringTools.endsWith(leaf, ".lock")) return Lock;
   if (StringTools.endsWith(leaf, ".exe") || StringTools.endsWith(leaf, ".dll")
@@ -175,12 +209,16 @@ private function hasSegment(segments:Array<String>, values:Array<String>):Bool {
 
 private function finalizeArtifact(source:MutableArtifact):BedrockInventoryArtifact {
   final paths = source.entries.map(entry -> entry.path);
-  final identity = isPack(source.kind) ? manifestIdentity(source.entries, source.kind) : null;
+  final identity = isPack(source.kind)
+    ? manifestIdentity(source.entries, source.kind, source.rootPath)
+    : null;
   var status:BedrockArtifactStatus = Supported;
   var portability:BedrockPortability = SameGameFamily;
   if (source.kind == World) {
-    final hasLevel = hasSuffix(paths, "/level.dat");
-    final hasDatabase = anyPath(paths, path -> path.indexOf("/db/") >= 0);
+    final hasLevel = paths.indexOf('${source.rootPath}/level.dat') >= 0;
+    final databasePrefix = '${source.rootPath}/db/';
+    final hasDatabase = anyPath(paths, path -> StringTools.startsWith(path, databasePrefix)
+      && path.length > databasePrefix.length);
     if (!hasLevel || !hasDatabase) { status = Partial; portability = Unknown; }
   } else if (identity == null) {
     status = Malformed;
@@ -201,10 +239,10 @@ private function finalizeArtifact(source:MutableArtifact):BedrockInventoryArtifa
 }
 
 private function manifestIdentity(entries:Array<BedrockInventoryEntry>,
-    kind:BedrockArtifactKind):Null<BedrockPackIdentity> {
+    kind:BedrockArtifactKind, rootPath:String):Null<BedrockPackIdentity> {
   var manifest:Null<BedrockInventoryEntry> = null;
   for (entry in entries)
-    if (StringTools.endsWith(entry.path, "/manifest.json")) {
+    if (entry.path == '$rootPath/manifest.json') {
       manifest = entry;
       break;
     }
@@ -291,6 +329,7 @@ private function moduleType(kind:BedrockArtifactKind):String {
 
 private final UUID = ~/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 private final DECIMAL = ~/^(0|[1-9][0-9]*)$/;
+private final WINDOWS_RESERVED_NAME = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 private inline final MAX_UNSIGNED_64 = "18446744073709551615";
 
 private function validateEntry(entry:BedrockInventoryEntry):Void {
@@ -301,11 +340,16 @@ private function validateEntry(entry:BedrockInventoryEntry):Void {
     throw "Invalid admitted Bedrock inventory entry.";
   for (segment in entry.path.split("/")) {
     if (segment.length == 0 || segment == "." || segment == ".."
-      || haxe.io.Bytes.ofString(segment).length > 255)
+      || haxe.io.Bytes.ofString(segment).length > 255
+      || hasUnpairedSurrogate(segment)
+      || NativeUnicodeNormalization.call(segment, "NFC") != segment
+      || WINDOWS_RESERVED_NAME.match(segment)
+      || StringTools.endsWith(segment, ".") || StringTools.endsWith(segment, " "))
       throw "Invalid admitted Bedrock inventory path.";
     for (index in 0...segment.length) {
       final code = segment.charCodeAt(index);
-      if (code == null || code < 0x20 || code == 0x7f)
+      if (code == null || code < 0x20 || code == 0x7f
+        || '<>:"|?*'.indexOf(segment.charAt(index)) >= 0)
         throw "Invalid admitted Bedrock inventory path.";
     }
   }
@@ -313,9 +357,27 @@ private function validateEntry(entry:BedrockInventoryEntry):Void {
     throw "The admitted Bedrock metadata content exceeds 1 MiB.";
 }
 
+private function hasUnpairedSurrogate(value:String):Bool {
+  var index = 0;
+  while (index < value.length) {
+    final unit = value.charCodeAt(index);
+    if (unit == null)
+      return true;
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      final next = value.charCodeAt(index + 1);
+      if (next == null || next < 0xdc00 || next > 0xdfff)
+        return true;
+      index += 2;
+    } else {
+      if (unit >= 0xdc00 && unit <= 0xdfff)
+        return true;
+      index++;
+    }
+  }
+  return false;
+}
+
 private function isPack(kind:BedrockArtifactKind):Bool return kind != World;
-private function hasSuffix(paths:Array<String>, suffix:String):Bool
-  return anyPath(paths, path -> StringTools.endsWith(path, suffix));
 private function anyPath(paths:Array<String>, predicate:String->Bool):Bool {
   for (path in paths) if (predicate(path)) return true;
   return false;

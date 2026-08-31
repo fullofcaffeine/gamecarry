@@ -51,7 +51,7 @@ class BedrockArtifactInventory_Fields_ {
 			};
 			let artifact = byId.get(descriptor.id);
 			if (artifact == null) {
-				artifact = {"id": descriptor.id, "kind": descriptor.kind, "entries": []};
+				artifact = {"id": descriptor.id, "kind": descriptor.kind, "rootPath": descriptor.rootPath, "entries": []};
 				byId.set(descriptor.id, artifact);
 				artifacts.push(artifact);
 			};
@@ -81,32 +81,35 @@ class BedrockArtifactInventory_Fields_ {
 		};
 		switch (segments[0]) {
 			case "behavior_packs":
-				return {"id": "behavior:" + segments[1], "kind": "globalBehaviorPack"};
+				return BedrockArtifactInventory_Fields_.packDescriptor("behavior:" + segments[1], "globalBehaviorPack", segments);
 				break
 			case "development_behavior_packs":
-				return {"id": "development-behavior:" + segments[1], "kind": "developmentBehaviorPack"};
+				return BedrockArtifactInventory_Fields_.packDescriptor("development-behavior:" + segments[1], "developmentBehaviorPack", segments);
 				break
 			case "development_resource_packs":
-				return {"id": "development-resource:" + segments[1], "kind": "developmentResourcePack"};
+				return BedrockArtifactInventory_Fields_.packDescriptor("development-resource:" + segments[1], "developmentResourcePack", segments);
 				break
 			case "minecraftWorlds":
 				if (segments.length >= 5 && segments[2] == "behavior_packs") {
-					return {"id": "world:" + segments[1] + ":behavior:" + segments[3], "kind": "worldBehaviorPack"};
+					return {"id": "world:" + segments[1] + ":behavior:" + segments[3], "kind": "worldBehaviorPack", "rootPath": "minecraftWorlds/" + segments[1] + "/behavior_packs/" + segments[3]};
 				} else if (segments.length >= 5 && segments[2] == "resource_packs") {
-					return {"id": "world:" + segments[1] + ":resource:" + segments[3], "kind": "worldResourcePack"};
+					return {"id": "world:" + segments[1] + ":resource:" + segments[3], "kind": "worldResourcePack", "rootPath": "minecraftWorlds/" + segments[1] + "/resource_packs/" + segments[3]};
 				} else {
-					return {"id": "world:" + segments[1], "kind": "world"};
+					return {"id": "world:" + segments[1], "kind": "world", "rootPath": "minecraftWorlds/" + segments[1]};
 				};
 				break
 			case "resource_packs":
-				return {"id": "resource:" + segments[1], "kind": "globalResourcePack"};
+				return BedrockArtifactInventory_Fields_.packDescriptor("resource:" + segments[1], "globalResourcePack", segments);
 				break
 			case "skin_packs":
-				return {"id": "skin:" + segments[1], "kind": "skinPack"};
+				return BedrockArtifactInventory_Fields_.packDescriptor("skin:" + segments[1], "skinPack", segments);
 				break
 			default:
 			return null;
 		};
+	}
+	static packDescriptor(id, kind, segments) {
+		return {"id": id, "kind": kind, "rootPath": "" + segments[0] + "/" + segments[1]};
 	}
 	static exclusionFor(segments) {
 		const root = segments[0];
@@ -114,7 +117,7 @@ class BedrockArtifactInventory_Fields_ {
 		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["cache", "caches", "premium_cache", "temp"])) {
 			return "cache";
 		};
-		if (root == "logs" || leaf.endsWith(".log")) {
+		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["logs"]) || leaf.endsWith(".log")) {
 			return "log";
 		};
 		if (root == "minecraftpe" || leaf == "clientid.txt" || leaf.indexOf("credential") >= 0 || leaf.indexOf("token") >= 0) {
@@ -152,13 +155,18 @@ class BedrockArtifactInventory_Fields_ {
 			result[i] = _this[i].path;
 		};
 		const paths = result;
-		const identity = (BedrockArtifactInventory_Fields_.isPack(source.kind)) ? BedrockArtifactInventory_Fields_.manifestIdentity(source.entries, source.kind) : null;
+		const identity = (BedrockArtifactInventory_Fields_.isPack(source.kind)) ? BedrockArtifactInventory_Fields_.manifestIdentity(source.entries, source.kind, source.rootPath) : null;
 		let status = "supported";
 		let portability = "sameGameFamily";
 		if (source.kind == "world") {
-			const hasLevel = BedrockArtifactInventory_Fields_.hasSuffix(paths, "/level.dat");
+			const hasLevel = paths.indexOf("" + source.rootPath + "/level.dat") >= 0;
+			const databasePrefix = "" + source.rootPath + "/db/";
 			const hasDatabase = BedrockArtifactInventory_Fields_.anyPath(paths, function (path) {
-				return path.indexOf("/db/") >= 0;
+				if (path.startsWith(databasePrefix)) {
+					return path.length > databasePrefix.length;
+				} else {
+					return false;
+				};
 			});
 			if (!hasLevel || !hasDatabase) {
 				status = "partial";
@@ -173,13 +181,13 @@ class BedrockArtifactInventory_Fields_ {
 		};
 		return {"id": source.id, "kind": source.kind, "portability": portability, "status": status, "evidencePaths": paths, "sizeBytes": BedrockArtifactInventory_Fields_.sumSizes(source.entries), "identity": identity};
 	}
-	static manifestIdentity(entries, kind) {
+	static manifestIdentity(entries, kind, rootPath) {
 		let manifest = null;
 		let _g = 0;
 		while (_g < entries.length) {
 			const entry = entries[_g];
 			++_g;
-			if (entry.path.endsWith("/manifest.json")) {
+			if (entry.path == "" + rootPath + "/manifest.json") {
 				manifest = entry;
 				break;
 			};
@@ -294,7 +302,7 @@ class BedrockArtifactInventory_Fields_ {
 		while (_g < _g1.length) {
 			const segment = _g1[_g];
 			++_g;
-			if (segment.length == 0 || segment == "." || segment == ".." || Bytes.ofString(segment).length > 255) {
+			if (segment.length == 0 || segment == "." || segment == ".." || Bytes.ofString(segment).length > 255 || BedrockArtifactInventory_Fields_.hasUnpairedSurrogate(segment) || String.prototype.normalize.call(segment, "NFC") != segment || BedrockArtifactInventory_Fields_.WINDOWS_RESERVED_NAME.match(segment) || segment.endsWith(".") || segment.endsWith(" ")) {
 				throw Exception.thrown("Invalid admitted Bedrock inventory path.");
 			};
 			let _g2 = 0;
@@ -302,7 +310,7 @@ class BedrockArtifactInventory_Fields_ {
 			while (_g2 < _g3) {
 				const index = _g2++;
 				const code = HxOverrides.cca(segment, index);
-				if (code == null || code < 32 || code == 127) {
+				if (code == null || code < 32 || code == 127 || "<>:\"|?*".indexOf(segment.charAt(index)) >= 0) {
 					throw Exception.thrown("Invalid admitted Bedrock inventory path.");
 				};
 			};
@@ -311,13 +319,30 @@ class BedrockArtifactInventory_Fields_ {
 			throw Exception.thrown("The admitted Bedrock metadata content exceeds 1 MiB.");
 		};
 	}
+	static hasUnpairedSurrogate(value) {
+		let index = 0;
+		while (index < value.length) {
+			const unit = HxOverrides.cca(value, index);
+			if (unit == null) {
+				return true;
+			};
+			if (unit >= 55296 && unit <= 56319) {
+				const next = HxOverrides.cca(value, index + 1);
+				if (next == null || next < 56320 || next > 57343) {
+					return true;
+				};
+				index += 2;
+			} else {
+				if (unit >= 56320 && unit <= 57343) {
+					return true;
+				};
+				++index;
+			};
+		};
+		return false;
+	}
 	static isPack(kind) {
 		return kind != "world";
-	}
-	static hasSuffix(paths, suffix) {
-		return BedrockArtifactInventory_Fields_.anyPath(paths, function (path) {
-			return path.endsWith(suffix);
-		});
 	}
 	static anyPath(paths, predicate) {
 		let _g = 0;
@@ -449,6 +474,7 @@ class BedrockArtifactInventory_Fields_ {
 
 BedrockArtifactInventory_Fields_.UUID = new EReg("^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", "")
 BedrockArtifactInventory_Fields_.DECIMAL = new EReg("^(0|[1-9][0-9]*)$", "")
+BedrockArtifactInventory_Fields_.WINDOWS_RESERVED_NAME = new EReg("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\.|$)", "i")
 BedrockArtifactInventory_Fields_.MAX_UNSIGNED_64 = "18446744073709551615"
 export const inventoryBedrockArtifacts = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts
 

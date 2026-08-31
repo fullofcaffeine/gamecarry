@@ -56,7 +56,9 @@ The inventory classifier receives bounded logical paths and byte counts from a
 validated observation. It does not receive an absolute path or a file handle. It
 returns three lists:
 
-- `inventory` contains supported worlds and pack families.
+- `inventory` contains every recognized artifact candidate and its status.
+  Membership alone does not mean the artifact is safe to back up. Partial,
+  malformed, and ambiguous candidates stay visible for review.
 - `excluded` contains known unsafe or temporary file classes, with a reason.
 - `unknown` contains unfamiliar roots that require a later product decision.
 

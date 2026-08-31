@@ -68,6 +68,7 @@ class Main {
         '{"format_version":2,"header":{"name":"Dev resources","description":"Invented","uuid":"88888888-8888-4888-8888-888888888888","version":[1,0,0],"min_engine_version":[1,20,0]},"modules":[{"type":"resources","uuid":"88888888-8888-4888-8888-888888888889","version":[1,0,0]}]}'),
       inventoryEntry("marketplace/owned/content.bin", "protected"),
       inventoryEntry("minecraftWorlds/dev/cache/transient.bin", "cache"),
+      inventoryEntry("minecraftWorlds/dev/logs/session.txt", "log"),
       inventoryEntry("minecraftWorlds/dev/native/helper.dll", "binary"),
       inventoryEntry("mystery/new-format.bin", "unknown")
     ]);
@@ -77,16 +78,26 @@ class Main {
       && Std.string(result.inventory[0].status) == "supported"
       && Std.string(result.inventory[1].status) == "supported",
       "the two reviewed development-pack roots must remain explicit artifact families");
-    assert(result.excluded.length == 3
+    assert(result.excluded.length == 4
       && Std.string(result.excluded[0].reason) == "protectedOrAccountContent"
       && Std.string(result.excluded[1].reason) == "cache"
-      && Std.string(result.excluded[2].reason) == "binary",
-      "protected content, nested caches, and binaries must remain excluded by product policy");
+      && Std.string(result.excluded[2].reason) == "log"
+      && Std.string(result.excluded[3].reason) == "binary",
+      "protected content, nested caches and logs, and binaries must remain excluded by product policy");
     assert(result.unknown.length == 1 && result.unknown[0].path == "mystery/new-format.bin",
       "an unfamiliar root must remain visible and must not become an artifact");
 
     assertInventoryRejected([inventoryEntry("../outside", "bad")],
       "a traversal-shaped logical path must fail before classification");
+    for (path in [
+      "minecraftWorlds/CON/level.dat",
+      "minecraftWorlds/world?/level.dat",
+      "minecraftWorlds/name./level.dat",
+      "minecraftWorlds/Cafe\u0301/level.dat",
+      "minecraftWorlds/" + String.fromCharCode(0xd800) + "/level.dat"
+    ])
+      assertInventoryRejected([inventoryEntry(path, "bad")],
+        '$path must fail the shared portable-path boundary');
     assertInventoryRejected([
       inventoryEntry("unknown/same", "one"),
       inventoryEntry("unknown/same", "two")
@@ -96,6 +107,22 @@ class Main {
       sizeBytes: "18446744073709551616",
       contentUtf8: null
     }], "a byte size above UInt64 must fail before classification");
+
+    final nestedWorld = inventoryBedrockArtifacts([
+      inventoryEntry("minecraftWorlds/spoof/nested/level.dat", "level"),
+      inventoryEntry("minecraftWorlds/spoof/nested/db/chunk", "chunk")
+    ]);
+    assert(nestedWorld.inventory.length == 1
+      && Std.string(nestedWorld.inventory[0].status) == "partial",
+      "nested world markers must not make the artifact root complete");
+
+    final nestedPack = inventoryBedrockArtifacts([
+      inventoryEntry("behavior_packs/spoof/nested/manifest.json",
+        '{"format_version":2,"header":{"name":"Nested","description":"Invented","uuid":"99999999-9999-4999-8999-999999999999","version":[1,0,0],"min_engine_version":[1,20,0]},"modules":[{"type":"data","uuid":"99999999-9999-4999-8999-999999999998","version":[1,0,0]}]}')
+    ]);
+    assert(nestedPack.inventory.length == 1
+      && Std.string(nestedPack.inventory[0].status) == "malformed",
+      "a nested manifest must not provide pack-root identity");
   }
 
   static function inventoryEntry(path:String, content:String):BedrockInventoryEntry
