@@ -44,6 +44,8 @@ gamecarry/contracts/TreeObservationCodec.js
 gamecarry/contracts/TreeObservationCodec.js.map
 gamecarry/engine/plugin/PluginDiscoveryPlanner.js
 gamecarry/engine/plugin/PluginDiscoveryPlanner.js.map
+gamecarry/minecraft/bedrock/BedrockArtifactInventory.js
+gamecarry/minecraft/bedrock/BedrockArtifactInventory.js.map
 gamecarry/minecraft/bedrock/BedrockDiscoveryPlan.js
 gamecarry/minecraft/bedrock/BedrockDiscoveryPlan.js.map
 gamecarry/minecraft/bedrock/BedrockInstallationDiscovery.js

@@ -1,9 +1,13 @@
+import {BedrockArtifactInventory_Fields_} from "../BedrockArtifactInventory.js"
+import {Std} from "../../../../Std.js"
+import {Bytes} from "../../../../haxe/io/Bytes.js"
+import {Resource} from "../../../../haxe/Resource.js"
+import {Base64} from "../../../../haxe/crypto/Base64.js"
 import {PluginAuthorityPlanCodec} from "../../../contracts/PluginAuthorityPlanCodec.js"
 import {BedrockInstallationDiscovery_Fields_, BedrockDiscoveryAttempt} from "../BedrockInstallationDiscovery.js"
 import {StringTools} from "../../../../StringTools.js"
 import {BedrockDiscoveryPlan_Fields_} from "../BedrockDiscoveryPlan.js"
 import {HxOverrides} from "../../../../HxOverrides.js"
-import {Std} from "../../../../Std.js"
 import {Exception} from "../../../../haxe/Exception.js"
 import {Register} from "../../../../genes/Register.js"
 
@@ -20,7 +24,89 @@ class Main {
 		Main.verifyInaccessibleAndUncertain();
 		Main.verifyMultiple(planned);
 		Main.verifyInvalid(planned);
-		console.log("test/gamecarry/minecraft/bedrock/test/Main.hx:30:","Verified bounded current Windows Bedrock installation discovery.");
+		Main.verifySyntheticInventoryCorpus();
+		Main.verifyInventoryPolicyControls();
+		console.log("test/gamecarry/minecraft/bedrock/test/Main.hx:60:","Verified bounded current Windows Bedrock installation discovery.");
+	}
+	static verifyInventoryPolicyControls() {
+		const result = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts([Main.inventoryEntry("development_behavior_packs/dev/manifest.json", "{\"format_version\":2,\"header\":{\"name\":\"Dev behavior\",\"description\":\"Invented\",\"uuid\":\"77777777-7777-4777-8777-777777777777\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"data\",\"uuid\":\"77777777-7777-4777-8777-777777777778\",\"version\":[1,0,0]}]}"), Main.inventoryEntry("development_resource_packs/dev/manifest.json", "{\"format_version\":2,\"header\":{\"name\":\"Dev resources\",\"description\":\"Invented\",\"uuid\":\"88888888-8888-4888-8888-888888888888\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"resources\",\"uuid\":\"88888888-8888-4888-8888-888888888889\",\"version\":[1,0,0]}]}"), Main.inventoryEntry("marketplace/owned/content.bin", "protected"), Main.inventoryEntry("minecraftWorlds/dev/cache/transient.bin", "cache"), Main.inventoryEntry("minecraftWorlds/dev/native/helper.dll", "binary"), Main.inventoryEntry("mystery/new-format.bin", "unknown")]);
+		Main.assert(result.inventory.length == 2 && Std.string(result.inventory[0].kind) == "developmentBehaviorPack" && Std.string(result.inventory[1].kind) == "developmentResourcePack" && Std.string(result.inventory[0].status) == "supported" && Std.string(result.inventory[1].status) == "supported", "the two reviewed development-pack roots must remain explicit artifact families");
+		Main.assert(result.excluded.length == 3 && Std.string(result.excluded[0].reason) == "protectedOrAccountContent" && Std.string(result.excluded[1].reason) == "cache" && Std.string(result.excluded[2].reason) == "binary", "protected content, nested caches, and binaries must remain excluded by product policy");
+		Main.assert(result.unknown.length == 1 && result.unknown[0].path == "mystery/new-format.bin", "an unfamiliar root must remain visible and must not become an artifact");
+		Main.assertInventoryRejected([Main.inventoryEntry("../outside", "bad")], "a traversal-shaped logical path must fail before classification");
+		Main.assertInventoryRejected([Main.inventoryEntry("unknown/same", "one"), Main.inventoryEntry("unknown/same", "two")], "duplicate observed paths must fail before classification");
+		Main.assertInventoryRejected([{"path": "unknown/too-large", "sizeBytes": "18446744073709551616", "contentUtf8": null}], "a byte size above UInt64 must fail before classification");
+	}
+	static inventoryEntry(path, content) {
+		return {"path": path, "sizeBytes": Std.string(Bytes.ofString(content).length), "contentUtf8": content};
+	}
+	static assertInventoryRejected(entries, message) {
+		let rejected = false;
+		try {
+			BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts(entries);
+		}catch (_g) {
+			rejected = true;
+		};
+		Main.assert(rejected, message);
+	}
+	static verifySyntheticInventoryCorpus() {
+		const source = Resource.getString("minecraft-bedrock-synthetic-corpus");
+		if (source == null) {
+			Main.fail("the synthetic inventory corpus resource is missing");
+		};
+		const corpus = JSON.parse(source);
+		let _g = 0;
+		const _g1 = corpus.cases;
+		while (_g < _g1.length) {
+			const fixture = _g1[_g];
+			++_g;
+			const entries = [];
+			let _g2 = 0;
+			const _g3 = fixture.entries;
+			while (_g2 < _g3.length) {
+				const entry = _g3[_g2];
+				++_g2;
+				if (entry.kind == "directory") {
+					continue;
+				};
+				const bytes = (entry.contentUtf8 != null) ? Bytes.ofString(entry.contentUtf8) : (entry.contentBase64 != null) ? Base64.decode(entry.contentBase64) : Main.fail("fixture " + fixture.id + " has a file without content");
+				entries.push({"path": entry.path, "sizeBytes": (bytes.length == null) ? "null" : "" + bytes.length, "contentUtf8": entry.contentUtf8});
+			};
+			Main.assertInventory(fixture.id, BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts(entries), fixture.expected);
+		};
+	}
+	static assertInventory(caseId, actual, expected) {
+		Main.assert(actual.inventory.length == expected.inventory.length, "" + caseId + " inventory count changed");
+		let _g = 0;
+		const _g1 = expected.inventory.length;
+		while (_g < _g1) {
+			const index = _g++;
+			const left = actual.inventory[index];
+			const right = expected.inventory[index];
+			Main.assert(left.id == right.id && Std.string(left.kind) == right.kind && Std.string(left.portability) == right.portability && Std.string(left.status) == right.status && left.sizeBytes == right.sizeBytes, "" + caseId + " inventory[" + index + "] classification changed");
+			Main.assert(left.evidencePaths.join("\n") == right.evidencePaths.join("\n"), "" + caseId + " inventory[" + index + "] evidence changed");
+			if (right.identity == null) {
+				Main.assert(left.identity == null, "" + caseId + " inventory[" + index + "] invented an identity");
+			} else {
+				Main.assert(left.identity != null && left.identity.uuid == right.identity.uuid && left.identity.version.join(".") == right.identity.version.join("."), "" + caseId + " inventory[" + index + "] identity changed");
+			};
+		};
+		const excluded = (expected.excluded == null) ? [] : expected.excluded;
+		Main.assert(actual.excluded.length == excluded.length, "" + caseId + " exclusion count changed");
+		let _g2 = 0;
+		const _g3 = excluded.length;
+		while (_g2 < _g3) {
+			const index = _g2++;
+			Main.assert(actual.excluded[index].path == excluded[index].path && Std.string(actual.excluded[index].reason) == excluded[index].reason, "" + caseId + " exclusion[" + index + "] changed");
+		};
+		const unknown = (expected.unknown == null) ? [] : expected.unknown;
+		Main.assert(actual.unknown.length == unknown.length, "" + caseId + " unknown count changed");
+		let _g4 = 0;
+		const _g5 = unknown.length;
+		while (_g4 < _g5) {
+			const index = _g4++;
+			Main.assert(actual.unknown[index].path == unknown[index].path && actual.unknown[index].reason == unknown[index].reason, "" + caseId + " unknown[" + index + "] changed");
+		};
 	}
 	static verifyPlan(planned) {
 		const first = PluginAuthorityPlanCodec.encodeBackupPlan(planned.authorityPlan.plan);
