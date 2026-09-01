@@ -52,9 +52,9 @@
             "portability": "sameGameFamily",
             "status": "supported",
             "evidencePaths": [
+              "minecraftWorlds/complete-world/db/000001.ldb",
               "minecraftWorlds/complete-world/level.dat",
               "minecraftWorlds/complete-world/levelname.txt",
-              "minecraftWorlds/complete-world/db/000001.ldb",
               "minecraftWorlds/complete-world/world_behavior_packs.json",
               "minecraftWorlds/complete-world/world_resource_packs.json"
             ],
@@ -190,8 +190,8 @@
               "skin_packs/global-skins/manifest.json",
               "skin_packs/global-skins/skins.json",
               "skin_packs/global-skins/synthetic.png",
-              "skin_packs/global-skins/texts/languages.json",
-              "skin_packs/global-skins/texts/en_US.lang"
+              "skin_packs/global-skins/texts/en_US.lang",
+              "skin_packs/global-skins/texts/languages.json"
             ],
             "sizeBytes": "748",
             "identity": {
@@ -365,8 +365,8 @@
             "portability": "sameGameFamily",
             "status": "supported",
             "evidencePaths": [
-              "minecraftWorlds/Caf\u00e9 \u4e16\u754c/level.dat",
-              "minecraftWorlds/Caf\u00e9 \u4e16\u754c/db/000001.ldb"
+              "minecraftWorlds/Caf\u00e9 \u4e16\u754c/db/000001.ldb",
+              "minecraftWorlds/Caf\u00e9 \u4e16\u754c/level.dat"
             ],
             "sizeBytes": "57"
           }

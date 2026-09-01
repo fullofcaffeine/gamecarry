@@ -138,6 +138,8 @@ function inventoryBedrockArtifacts(source:ReadOnlyArray<BedrockInventoryEntry>):
     artifact.entries.push(entry);
   }
 
+  for (artifact in artifacts)
+    artifact.entries.sort((left, right) -> compareText(left.path, right.path));
   final result = artifacts.map(finalizeArtifact);
   markDuplicateIdentities(result);
   excluded.sort((left, right) -> compareText(left.path, right.path));

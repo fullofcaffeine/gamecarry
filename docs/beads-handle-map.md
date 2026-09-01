@@ -25,6 +25,10 @@ below during the first seed on July 27, 2026.
 | `GC-QA.1`       | `gc-d5s.4.1` |
 | `GC-MC`         | `gc-d5s.5`   |
 | `GC-MC.1`       | `gc-d5s.5.1` |
+| `GC-MC.2`       | `gc-d5s.5.3` |
+| `GC-MC.3`       | `gc-d5s.5.2` |
+| `GC-MC.4`       | `gc-d5s.5.4` |
+| `GC-MC.5`       | `gc-d5s.5.5` |
 
 Do not infer IDs for future records. Append mappings only after Beads returns
 the generated ID.

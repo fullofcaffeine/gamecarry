@@ -57,12 +57,20 @@ class BedrockArtifactInventory_Fields_ {
 			};
 			artifact.entries.push(entry);
 		};
+		let _g2 = 0;
+		while (_g2 < artifacts.length) {
+			const artifact = artifacts[_g2];
+			++_g2;
+			artifact.entries.sort(function (left, right) {
+				return BedrockArtifactInventory_Fields_.compareText(left.path, right.path);
+			});
+		};
 		const f = BedrockArtifactInventory_Fields_.finalizeArtifact;
 		const result = new Array(artifacts.length);
-		let _g2 = 0;
-		const _g3 = artifacts.length;
-		while (_g2 < _g3) {
-			const i = _g2++;
+		let _g3 = 0;
+		const _g4 = artifacts.length;
+		while (_g3 < _g4) {
+			const i = _g3++;
 			result[i] = f(artifacts[i]);
 		};
 		const result1 = result;
