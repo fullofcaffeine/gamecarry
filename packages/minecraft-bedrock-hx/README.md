@@ -1,4 +1,4 @@
-# Minecraft Bedrock discovery
+# Minecraft Bedrock discovery and inventory
 
 This package owns GameCarry's rules for locating a current Minecraft Bedrock
 installation on Windows. The rules are game-specific, so they do not belong in
@@ -41,6 +41,47 @@ that location at run time. The durable plan remains unchanged.
 
 Candidate IDs are hashes of relative path evidence. They are not paths and do
 not grant filesystem access.
+
+## How artifact inventory works
+
+Discovery answers one question: where is the supported `com.mojang` tree?
+Inventory answers a different question: which observed files have product
+meaning inside that tree?
+
+For example, `minecraftWorlds/my-world/level.dat` can belong to a world.
+`logs/latest.log` does not belong to a backup. An unfamiliar root is not safe
+only because it exists next to a world.
+
+The inventory classifier receives bounded logical paths and byte counts from a
+validated observation. It does not receive an absolute path or a file handle. It
+returns three lists:
+
+- `inventory` contains every recognized artifact candidate and its status.
+  Membership alone does not mean the artifact is safe to back up. Partial,
+  malformed, and ambiguous candidates stay visible for review.
+- `excluded` contains known unsafe or temporary file classes, with a reason.
+- `unknown` contains unfamiliar roots that require a later product decision.
+
+Every artifact retains the exact logical paths and byte count that support its
+classification. Pack artifacts also retain a UUID and version from a valid
+manifest. Duplicate identities become `ambiguousIdentity`. The classifier does
+not select one duplicate.
+
+Worlds without both `level.dat` and database evidence become `partial`.
+Malformed manifests become `malformed`. Skin packs remain `reviewRequired`
+because their portability and entitlement need a separate policy decision.
+
+The classifier recognizes the reviewed development-pack roots. It does not
+enable them by a wildcard. Caches, logs, lock files, credential-shaped files,
+and protected account content stay outside the inventory.
+
+The synthetic corpus is the independent expected result. It contains invented
+world and pack records, exclusions, Unicode names, malformed cases, and
+duplicate identities. Both generated TypeScript and classic JavaScript must
+produce the same decisions from that corpus.
+
+Inventory is still not backup permission. A later approved operation must bind
+fresh native evidence before it reads payload bytes or writes a bundle.
 
 ## Why this does not scan a real machine yet
 

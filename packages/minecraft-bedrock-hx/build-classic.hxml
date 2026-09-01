@@ -4,6 +4,7 @@
 -cp src
 -cp test
 -resource manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
+-resource test/fixtures/synthetic-bedrock-v1/corpus.json@minecraft-bedrock-synthetic-corpus
 --main gamecarry.minecraft.bedrock.test.Main
 
 # The same product decisions must agree with ordinary Haxe JavaScript output.
