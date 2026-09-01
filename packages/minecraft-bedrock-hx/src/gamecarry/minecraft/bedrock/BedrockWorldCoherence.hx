@@ -299,12 +299,13 @@ private function resolveReference(source:ReferenceSource, reference:ParsedRefere
   }
   local.sort(compareText);
   external.sort(compareText);
-  final candidates = local.length > 0 ? local : external;
+  final candidates = local.concat(external);
+  candidates.sort(compareText);
   final resolution:BedrockDependencyResolution = if (candidates.length == 0)
     Missing
   else if (candidates.length > 1)
     Ambiguous
-  else if (local.length == 1)
+  else if (local.length == 1 && external.length == 0)
     ResolvedLocal
   else
     ResolvedExternal;
@@ -428,10 +429,7 @@ private function integerTriple(value:genes.ts.Unknown):Null<Array<Int>> {
 }
 
 private function manifestPathFor(artifact:BedrockInventoryArtifact):String {
-  for (path in artifact.evidencePaths)
-    if (StringTools.endsWith(path, "/manifest.json"))
-      return path;
-  return "";
+  return '${artifact.rootPath}/manifest.json';
 }
 
 private function worldRootFor(worldArtifactId:String):String

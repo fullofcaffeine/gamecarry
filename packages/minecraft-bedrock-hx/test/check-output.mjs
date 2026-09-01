@@ -50,6 +50,7 @@ assert.match(
   /export type BedrockInventoryEntry = Readonly/,
 );
 assert.match(inventoryDeclarations, /readonly BedrockInventoryArtifact\[\]/);
+assert.match(inventoryDeclarations, /rootPath: string/);
 assert.match(inventoryDeclarations, /readonly BedrockExcludedEntry\[\]/);
 assert.match(inventoryDeclarations, /readonly BedrockUnknownEntry\[\]/);
 assert.doesNotMatch(inventoryDeclarations, /Dynamic|\bany\b/);

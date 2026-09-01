@@ -45,9 +45,11 @@ typedef BedrockPackIdentity = {
   @:ts.type("readonly number[]") final version:ReadOnlyArray<Int>;
 }
 
-@:ts.type("Readonly<{ id: string; kind: 'world' | 'worldBehaviorPack' | 'worldResourcePack' | 'globalBehaviorPack' | 'globalResourcePack' | 'skinPack' | 'developmentBehaviorPack' | 'developmentResourcePack'; portability: 'sameGameFamily' | 'unknown'; status: 'supported' | 'reviewRequired' | 'ambiguousIdentity' | 'malformed' | 'partial'; evidencePaths: readonly string[]; sizeBytes: string; identity: BedrockPackIdentity | null }>")
+@:ts.type("Readonly<{ id: string; rootPath: string; kind: 'world' | 'worldBehaviorPack' | 'worldResourcePack' | 'globalBehaviorPack' | 'globalResourcePack' | 'skinPack' | 'developmentBehaviorPack' | 'developmentResourcePack'; portability: 'sameGameFamily' | 'unknown'; status: 'supported' | 'reviewRequired' | 'ambiguousIdentity' | 'malformed' | 'partial'; evidencePaths: readonly string[]; sizeBytes: string; identity: BedrockPackIdentity | null }>")
 typedef BedrockInventoryArtifact = {
   final id:String;
+  /** Canonical logical root from which exact artifact sentinels are resolved. */
+  final rootPath:String;
   final kind:BedrockArtifactKind;
   final portability:BedrockPortability;
   final status:BedrockArtifactStatus;
@@ -231,6 +233,7 @@ private function finalizeArtifact(source:MutableArtifact):BedrockInventoryArtifa
   }
   return {
     id: source.id,
+    rootPath: source.rootPath,
     kind: source.kind,
     portability: portability,
     status: status,
@@ -257,7 +260,8 @@ private function manifestIdentity(entries:Array<BedrockInventoryEntry>,
       || !root.hasOwn("modules"))
       return null;
     final formatVersion = UnknownNarrow.int32(root.get("format_version"));
-    if (formatVersion == null || (formatVersion != 1 && formatVersion != 2))
+    if (formatVersion == null
+      || (kind == SkinPack ? formatVersion != 1 : formatVersion != 2))
       return null;
     final header = UnknownNarrow.record(root.get("header"));
     if (header == null || !nonEmptyString(header, "name") || !header.hasOwn("uuid")
@@ -446,7 +450,7 @@ private function markDuplicateIdentities(artifacts:Array<BedrockInventoryArtifac
       for (index in indexes) {
         final current = artifacts[index];
         artifacts[index] = {
-          id: current.id, kind: current.kind, portability: Unknown,
+          id: current.id, rootPath: current.rootPath, kind: current.kind, portability: Unknown,
           status: AmbiguousIdentity, evidencePaths: current.evidencePaths,
           sizeBytes: current.sizeBytes, identity: current.identity
         };

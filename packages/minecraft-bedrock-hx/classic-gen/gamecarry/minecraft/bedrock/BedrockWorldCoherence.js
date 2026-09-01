@@ -220,8 +220,9 @@ class BedrockWorldCoherence_Fields_ {
 		};
 		local.sort(BedrockWorldCoherence_Fields_.compareText);
 		external.sort(BedrockWorldCoherence_Fields_.compareText);
-		const candidates = (local.length > 0) ? local : external;
-		const resolution = (candidates.length == 0) ? "missing" : (candidates.length > 1) ? "ambiguous" : (local.length == 1) ? "resolvedLocal" : "resolvedExternal";
+		const candidates = local.concat(external);
+		candidates.sort(BedrockWorldCoherence_Fields_.compareText);
+		const resolution = (candidates.length == 0) ? "missing" : (candidates.length > 1) ? "ambiguous" : (local.length == 1 && external.length == 0) ? "resolvedLocal" : "resolvedExternal";
 		return {"ownerArtifactId": source.ownerArtifactId, "sourcePath": source.sourcePath, "sourceKind": source.sourceKind, "authoredIndex": reference.authoredIndex, "requested": BedrockWorldCoherence_Fields_.copyIdentity(reference.identity), "resolution": resolution, "candidateArtifactIds": candidates, "resolvedArtifactId": (candidates.length == 1) ? candidates[0] : null};
 	}
 	static parseWorldReferences(content) {
@@ -362,16 +363,7 @@ class BedrockWorldCoherence_Fields_ {
 		return result;
 	}
 	static manifestPathFor(artifact) {
-		let _g = 0;
-		const _g1 = artifact.evidencePaths;
-		while (_g < _g1.length) {
-			const path = _g1[_g];
-			++_g;
-			if (path.endsWith("/manifest.json")) {
-				return path;
-			};
-		};
-		return "";
+		return "" + artifact.rootPath + "/manifest.json";
 	}
 	static worldRootFor(worldArtifactId) {
 		return "minecraftWorlds/" + HxOverrides.substr(worldArtifactId, "world:".length, null);

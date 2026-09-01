@@ -1,6 +1,7 @@
 import {BedrockWorldCoherence_Fields_} from "../BedrockWorldCoherence.js"
 import {Std} from "../../../../Std.js"
 import {HxOverrides} from "../../../../HxOverrides.js"
+import {StringTools} from "../../../../StringTools.js"
 import {StringMap} from "../../../../haxe/ds/StringMap.js"
 import {BedrockArtifactInventory_Fields_} from "../BedrockArtifactInventory.js"
 import {Bytes} from "../../../../haxe/io/Bytes.js"
@@ -8,7 +9,6 @@ import {Resource} from "../../../../haxe/Resource.js"
 import {Base64} from "../../../../haxe/crypto/Base64.js"
 import {PluginAuthorityPlanCodec} from "../../../contracts/PluginAuthorityPlanCodec.js"
 import {BedrockInstallationDiscovery_Fields_, BedrockDiscoveryAttempt} from "../BedrockInstallationDiscovery.js"
-import {StringTools} from "../../../../StringTools.js"
 import {BedrockDiscoveryPlan_Fields_} from "../BedrockDiscoveryPlan.js"
 import {Exception} from "../../../../haxe/Exception.js"
 import {Register} from "../../../../genes/Register.js"
@@ -62,6 +62,7 @@ class Main {
 		Main.verifyMissingAndMalformedDependencies();
 		Main.verifyManifestDependencyControls();
 		Main.verifyAmbiguousDependency();
+		Main.verifyLocalAndExternalDependencyIsAmbiguous();
 		Main.verifyExternalDependencyIsNotGroupOwned();
 		Main.verifyCoherenceOrdering(entries);
 	}
@@ -76,6 +77,10 @@ class Main {
 		const wrongFamily = [Main.inventoryEntry("minecraftWorlds/wrong-family/level.dat", "level"), Main.inventoryEntry("minecraftWorlds/wrong-family/db/chunk", "chunk"), Main.inventoryEntry("minecraftWorlds/wrong-family/world_resource_packs.json", "[{\"pack_id\":\"" + behaviorUuid + "\",\"version\":[1,0,0]}]"), Main.inventoryEntry("minecraftWorlds/wrong-family/behavior_packs/local/manifest.json", Main.packManifest("Behavior", behaviorUuid, "12121212-1212-4212-8212-121212121212", "data"))];
 		const wrongFamilyDependency = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(wrongFamily).worldGroups[0].dependencies[0];
 		Main.assert(Std.string(wrongFamilyDependency.resolution) == "missing", "a resource-pack list must not resolve a behavior pack with the same identity");
+		const nestedDependency = [Main.inventoryEntry("minecraftWorlds/nested-manifest/level.dat", "level"), Main.inventoryEntry("minecraftWorlds/nested-manifest/db/chunk", "chunk"), Main.inventoryEntry("minecraftWorlds/nested-manifest/world_behavior_packs.json", "[{\"pack_id\":\"" + behaviorUuid + "\",\"version\":[1,0,0]}]"), Main.inventoryEntry("minecraftWorlds/nested-manifest/behavior_packs/local/manifest.json", Main.packManifest("Behavior", behaviorUuid, "34343434-3434-4434-8434-343434343434", "data")), Main.inventoryEntry("minecraftWorlds/nested-manifest/behavior_packs/local/a/manifest.json", Main.packManifest("Nested spoof", "56565656-5656-4656-8656-565656565656", "78787878-7878-4878-8878-787878787878", "data", resourceUuid)), Main.inventoryEntry("minecraftWorlds/nested-manifest/resource_packs/local/manifest.json", Main.packManifest("Resource", resourceUuid, "90909090-9090-4090-8090-909090909090", "resources"))];
+		const nestedGroup = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(nestedDependency).worldGroups[0];
+		Main.assert(nestedGroup.dependencies.length == 1 && Std.string(nestedGroup.dependencies[0].sourceKind) == "worldBehaviorList", "a descendant manifest must not invent dependencies for the pack-root manifest");
+		Main.assert(Main.warningKinds(nestedGroup).indexOf("localPackUnreferenced") >= 0, "the unreferenced resource pack must remain visible after the nested manifest is ignored");
 	}
 	static verifyMissingAndMalformedDependencies() {
 		const missingUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -90,6 +95,12 @@ class Main {
 		const group = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(entries).worldGroups[0];
 		Main.assert(group.dependencies.length == 1 && Std.string(group.dependencies[0].resolution) == "ambiguous" && group.dependencies[0].candidateArtifactIds.join("\n") == ["world:ambiguous:behavior:one", "world:ambiguous:behavior:two"].join("\n"), "two local packs with one identity must remain ambiguous");
 		Main.assert(Main.warningKinds(group).indexOf("dependencyAmbiguous") >= 0, "an ambiguous dependency must reduce portability");
+	}
+	static verifyLocalAndExternalDependencyIsAmbiguous() {
+		const duplicateUuid = "adadadad-adad-4dad-8dad-adadadadadad";
+		const entries = [Main.inventoryEntry("minecraftWorlds/local-external/level.dat", "level"), Main.inventoryEntry("minecraftWorlds/local-external/db/chunk", "chunk"), Main.inventoryEntry("minecraftWorlds/local-external/world_behavior_packs.json", "[{\"pack_id\":\"" + duplicateUuid + "\",\"version\":[1,0,0]}]"), Main.inventoryEntry("minecraftWorlds/local-external/behavior_packs/local/manifest.json", Main.packManifest("Local", duplicateUuid, "bebebebe-bebe-4ebe-8ebe-bebebebebebe", "data")), Main.inventoryEntry("behavior_packs/global/manifest.json", Main.packManifest("Global", duplicateUuid, "cfcfcfcf-cfcf-4fcf-8fcf-cfcfcfcfcfcf", "data"))];
+		const dependency = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(entries).worldGroups[0].dependencies[0];
+		Main.assert(Std.string(dependency.resolution) == "ambiguous" && dependency.resolvedArtifactId == null && dependency.candidateArtifactIds.join("\n") == ["behavior:global", "world:local-external:behavior:local"].join("\n"), "local and external exact matches must remain one complete ambiguity set");
 	}
 	static verifyExternalDependencyIsNotGroupOwned() {
 		const externalUuid = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -141,6 +152,9 @@ class Main {
 	static packManifest(name, uuid, moduleUuid, moduleType, dependencyUuid) {
 		const dependency = (dependencyUuid == null) ? "" : ",\"dependencies\":[{\"uuid\":\"" + dependencyUuid + "\",\"version\":[1,0,0]}]";
 		return "{\"format_version\":2,\"header\":{\"name\":\"" + name + "\",\"description\":\"Invented\",\"uuid\":\"" + uuid + "\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"" + moduleType + "\",\"uuid\":\"" + moduleUuid + "\",\"version\":[1,0,0]}]" + dependency + "}";
+	}
+	static versionOnePackManifest(name, uuid, moduleUuid, moduleType) {
+		return StringTools.replace(Main.packManifest(name, uuid, moduleUuid, moduleType), "\"format_version\":2", "\"format_version\":1");
 	}
 	static warningKinds(group) {
 		const _g = [];
@@ -234,6 +248,12 @@ class Main {
 		Main.assert(nestedWorld.inventory.length == 1 && Std.string(nestedWorld.inventory[0].status) == "partial", "nested world markers must not make the artifact root complete");
 		const nestedPack = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts([Main.inventoryEntry("behavior_packs/spoof/nested/manifest.json", "{\"format_version\":2,\"header\":{\"name\":\"Nested\",\"description\":\"Invented\",\"uuid\":\"99999999-9999-4999-8999-999999999999\",\"version\":[1,0,0],\"min_engine_version\":[1,20,0]},\"modules\":[{\"type\":\"data\",\"uuid\":\"99999999-9999-4999-8999-999999999998\",\"version\":[1,0,0]}]}")]);
 		Main.assert(nestedPack.inventory.length == 1 && Std.string(nestedPack.inventory[0].status) == "malformed", "a nested manifest must not provide pack-root identity");
+		const invalidVersionOne = Main.inventoryEntry("behavior_packs/version-one/manifest.json", Main.versionOnePackManifest("Behavior v1", "12121212-1212-4212-8212-121212121212", "23232323-2323-4323-8323-232323232323", "data"));
+		const result1 = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts([invalidVersionOne]);
+		Main.assert(result1.inventory.length == 1 && Std.string(result1.inventory[0].status) == "malformed", "manifest format version 1 must remain skin-pack-only");
+		const invalidVersionOne1 = Main.inventoryEntry("resource_packs/version-one/manifest.json", Main.versionOnePackManifest("Resource v1", "45454545-4545-4545-8545-454545454545", "67676767-6767-4767-8767-676767676767", "resources"));
+		const result2 = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts([invalidVersionOne1]);
+		Main.assert(result2.inventory.length == 1 && Std.string(result2.inventory[0].status) == "malformed", "manifest format version 1 must remain skin-pack-only");
 	}
 	static inventoryEntry(path, content) {
 		return {"path": path, "sizeBytes": Std.string(Bytes.ofString(content).length), "contentUtf8": content};

@@ -106,6 +106,7 @@ class Main {
     verifyMissingAndMalformedDependencies();
     verifyManifestDependencyControls();
     verifyAmbiguousDependency();
+    verifyLocalAndExternalDependencyIsAmbiguous();
     verifyExternalDependencyIsNotGroupOwned();
     verifyCoherenceOrdering(entries);
   }
@@ -142,6 +143,28 @@ class Main {
       .worldGroups[0].dependencies[0];
     assert(Std.string(wrongFamilyDependency.resolution) == "missing",
       "a resource-pack list must not resolve a behavior pack with the same identity");
+
+    final nestedDependency = [
+      inventoryEntry("minecraftWorlds/nested-manifest/level.dat", "level"),
+      inventoryEntry("minecraftWorlds/nested-manifest/db/chunk", "chunk"),
+      inventoryEntry("minecraftWorlds/nested-manifest/world_behavior_packs.json",
+        '[{"pack_id":"$behaviorUuid","version":[1,0,0]}]'),
+      inventoryEntry("minecraftWorlds/nested-manifest/behavior_packs/local/manifest.json",
+        packManifest("Behavior", behaviorUuid,
+          "34343434-3434-4434-8434-343434343434", "data")),
+      inventoryEntry("minecraftWorlds/nested-manifest/behavior_packs/local/a/manifest.json",
+        packManifest("Nested spoof", "56565656-5656-4656-8656-565656565656",
+          "78787878-7878-4878-8878-787878787878", "data", resourceUuid)),
+      inventoryEntry("minecraftWorlds/nested-manifest/resource_packs/local/manifest.json",
+        packManifest("Resource", resourceUuid,
+          "90909090-9090-4090-8090-909090909090", "resources"))
+    ];
+    final nestedGroup = analyzeBedrockWorldCoherence(nestedDependency).worldGroups[0];
+    assert(nestedGroup.dependencies.length == 1
+      && Std.string(nestedGroup.dependencies[0].sourceKind) == "worldBehaviorList",
+      "a descendant manifest must not invent dependencies for the pack-root manifest");
+    assert(warningKinds(nestedGroup).indexOf("localPackUnreferenced") >= 0,
+      "the unreferenced resource pack must remain visible after the nested manifest is ignored");
   }
 
   static function verifyMissingAndMalformedDependencies():Void {
@@ -183,6 +206,30 @@ class Main {
       ].join("\n"), "two local packs with one identity must remain ambiguous");
     assert(warningKinds(group).indexOf("dependencyAmbiguous") >= 0,
       "an ambiguous dependency must reduce portability");
+  }
+
+  static function verifyLocalAndExternalDependencyIsAmbiguous():Void {
+    final duplicateUuid = "adadadad-adad-4dad-8dad-adadadadadad";
+    final entries = [
+      inventoryEntry("minecraftWorlds/local-external/level.dat", "level"),
+      inventoryEntry("minecraftWorlds/local-external/db/chunk", "chunk"),
+      inventoryEntry("minecraftWorlds/local-external/world_behavior_packs.json",
+        '[{"pack_id":"$duplicateUuid","version":[1,0,0]}]'),
+      inventoryEntry("minecraftWorlds/local-external/behavior_packs/local/manifest.json",
+        packManifest("Local", duplicateUuid,
+          "bebebebe-bebe-4ebe-8ebe-bebebebebebe", "data")),
+      inventoryEntry("behavior_packs/global/manifest.json",
+        packManifest("Global", duplicateUuid,
+          "cfcfcfcf-cfcf-4fcf-8fcf-cfcfcfcfcfcf", "data"))
+    ];
+    final dependency = analyzeBedrockWorldCoherence(entries).worldGroups[0].dependencies[0];
+    assert(Std.string(dependency.resolution) == "ambiguous"
+      && dependency.resolvedArtifactId == null
+      && dependency.candidateArtifactIds.join("\n") == [
+        "behavior:global",
+        "world:local-external:behavior:local"
+      ].join("\n"),
+      "local and external exact matches must remain one complete ambiguity set");
   }
 
   static function verifyExternalDependencyIsNotGroupOwned():Void {
@@ -248,6 +295,11 @@ class Main {
       ',"dependencies":[{"uuid":"$dependencyUuid","version":[1,0,0]}]';
     return '{"format_version":2,"header":{"name":"$name","description":"Invented","uuid":"$uuid","version":[1,0,0],"min_engine_version":[1,20,0]},"modules":[{"type":"$moduleType","uuid":"$moduleUuid","version":[1,0,0]}]$dependency}';
   }
+
+  static function versionOnePackManifest(name:String, uuid:String,
+      moduleUuid:String, moduleType:String):String
+    return StringTools.replace(packManifest(name, uuid, moduleUuid, moduleType),
+      '"format_version":2', '"format_version":1');
 
   static function warningKinds(group:gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldGroup):Array<String>
     return [for (warning in group.warnings) Std.string(warning.kind)];
@@ -357,6 +409,20 @@ class Main {
     assert(nestedPack.inventory.length == 1
       && Std.string(nestedPack.inventory[0].status) == "malformed",
       "a nested manifest must not provide pack-root identity");
+
+    for (invalidVersionOne in [
+      inventoryEntry("behavior_packs/version-one/manifest.json",
+        versionOnePackManifest("Behavior v1", "12121212-1212-4212-8212-121212121212",
+          "23232323-2323-4323-8323-232323232323", "data")),
+      inventoryEntry("resource_packs/version-one/manifest.json",
+        versionOnePackManifest("Resource v1", "45454545-4545-4545-8545-454545454545",
+          "67676767-6767-4767-8767-676767676767", "resources"))
+    ]) {
+      final result = inventoryBedrockArtifacts([invalidVersionOne]);
+      assert(result.inventory.length == 1
+        && Std.string(result.inventory[0].status) == "malformed",
+        "manifest format version 1 must remain skin-pack-only");
+    }
   }
 
   static function inventoryEntry(path:String, content:String):BedrockInventoryEntry

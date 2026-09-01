@@ -187,7 +187,7 @@ class BedrockArtifactInventory_Fields_ {
 			status = "reviewRequired";
 			portability = "unknown";
 		};
-		return {"id": source.id, "kind": source.kind, "portability": portability, "status": status, "evidencePaths": paths, "sizeBytes": BedrockArtifactInventory_Fields_.sumSizes(source.entries), "identity": identity};
+		return {"id": source.id, "rootPath": source.rootPath, "kind": source.kind, "portability": portability, "status": status, "evidencePaths": paths, "sizeBytes": BedrockArtifactInventory_Fields_.sumSizes(source.entries), "identity": identity};
 	}
 	static manifestIdentity(entries, kind, rootPath) {
 		let manifest = null;
@@ -210,7 +210,7 @@ class BedrockArtifactInventory_Fields_ {
 				return null;
 			};
 			const formatVersion = UnknownNarrow.int32(Object.prototype.hasOwnProperty.call(root, "format_version") ? root["format_version"] : undefined);
-			if (formatVersion == null || formatVersion != 1 && formatVersion != 2) {
+			if (formatVersion == null || ((kind == "skinPack") ? formatVersion != 1 : formatVersion != 2)) {
 				return null;
 			};
 			let header = UnknownNarrow.record(Object.prototype.hasOwnProperty.call(root, "header") ? root["header"] : undefined);
@@ -466,7 +466,7 @@ class BedrockArtifactInventory_Fields_ {
 					const index = indexes1[_g];
 					++_g;
 					const current = artifacts[index];
-					artifacts[index] = {"id": current.id, "kind": current.kind, "portability": "unknown", "status": "ambiguousIdentity", "evidencePaths": current.evidencePaths, "sizeBytes": current.sizeBytes, "identity": current.identity};
+					artifacts[index] = {"id": current.id, "rootPath": current.rootPath, "kind": current.kind, "portability": "unknown", "status": "ambiguousIdentity", "evidencePaths": current.evidencePaths, "sizeBytes": current.sizeBytes, "identity": current.identity};
 				};
 			};
 		};

@@ -142,12 +142,13 @@ Script-runtime dependencies, such as `@minecraft/server`, do not name local pack
 files. The analyzer validates their basic metadata shape, but it does not turn
 them into local pack edges.
 
-The parser follows Microsoft's documented UUID and version shapes for
+The parser follows Microsoft's documented UUID, version, and pack-format shapes
+for
 [world pack lists](https://learn.microsoft.com/en-us/minecraft/creator/documents/createaworldtemplate?view=minecraft-bedrock-stable)
 and
 [pack manifest dependencies](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/addonsreference/packmanifest?view=minecraft-bedrock-stable).
-It supports the reviewed version 1 and version 2 manifest forms. Manifest
-version 3 remains outside this slice.
+It accepts manifest version 1 for skin packs and version 2 for behavior and
+resource packs. Manifest version 3 remains outside this slice.
 
 ## Why this does not scan a real machine yet
 
