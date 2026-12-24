@@ -6,7 +6,6 @@ import caf.GameCarryCmlSupport.source;
 import caf.craft.spec.GameCarryDesktopApplicationSpec;
 import caf.craft.spec.GameCarryDesktopConformanceSpec;
 import caf.craft.spec.GameCarryDesktopCoverageSpec;
-import caf.craft.spec.GameCarryDesktopCraftFrameworkSpec;
 import caf.craft.spec.GameCarryDesktopSurfaceSpec;
 import caf.protocol.AuthoredDeclaration;
 import caf.protocol.Diagnostic;
@@ -21,9 +20,6 @@ import caf.system.application_surface.ApplicationSurface;
 import caf.system.application_surface.ApplicationSurfaceMarkupAuthoring.surfaceFromMarkup;
 import caf.system.application_surface.ApplicationSurfaceSchema;
 import caf.system.cml_authoring.CmlHxCafId;
-import caf.system.craft_convention_profile.CraftConventionProfile;
-import caf.system.craft_convention_profile.CraftConventionProfileMarkupAuthoring.profileFromMarkup as craftProfileFromMarkup;
-import caf.system.craft_convention_profile.CraftConventionProfileSchema;
 import caf.system.test_strategy.TestCoverageMarkupAuthoring.testCoverageFromMarkup;
 import caf.system.test_strategy.TestCoverageSchema.encodeTestCoverage;
 import caf.system.test_strategy.TestCoverageSchema.testCoverageRef;
@@ -47,21 +43,19 @@ class GameCarryDesktopCraft {
 	public static inline final EvidenceExpectationId:CmlHxCafId = "caf:evidence:expectation:gamecarry-desktop-smoke";
 	public static inline final SourceUri = "caf://project/caf:gamecarry:project:main/source/caf/craft/GameCarryDesktopCraft.hx";
 
-	/** Returns the seven schema-owned declarations in stable authoring order. **/
+	/** Returns the six schema-owned declarations in stable authoring order. **/
 	public static function declarations():Array<AuthoredDeclaration> {
 		final applicationSource = source("GameCarry desktop application CML", GameCarryDesktopApplicationSpec.SourceUri);
 		final conformanceSource = source("GameCarry desktop behavior CML", GameCarryDesktopConformanceSpec.SourceUri);
 		final surfaceSource = source("GameCarry desktop surface CML", GameCarryDesktopSurfaceSpec.SourceUri);
 		final coverageSource = source("GameCarry desktop coverage CML", GameCarryDesktopCoverageSpec.SourceUri);
-		final craftSource = source("GameCarry desktop Craft profile CML", GameCarryDesktopCraftFrameworkSpec.SourceUri);
 		final application = required(profileFromMarkup(GameCarryDesktopApplicationSpec.markup()), "application profile");
 		final firstRun = required(conformanceCaseFromMarkup(GameCarryDesktopConformanceSpec.firstRun()), "application conformance case");
 		final returning = required(conformanceCaseFromMarkup(GameCarryDesktopConformanceSpec.returningWorkspace()), "application conformance case");
 		final onboarding = required(surfaceFromMarkup(GameCarryDesktopSurfaceSpec.onboarding()), "application surface");
 		final workspace = required(surfaceFromMarkup(GameCarryDesktopSurfaceSpec.workspace()), "application surface");
 		final coverage = required(testCoverageFromMarkup(GameCarryDesktopCoverageSpec.markup()), "test coverage");
-		final craft = required(craftProfileFromMarkup(GameCarryDesktopCraftFrameworkSpec.markup()), "Craft framework profile");
-		validateLinks(application, [firstRun, returning], [onboarding, workspace], coverage, craft);
+		validateLinks(application, [firstRun, returning], [onboarding, workspace], coverage);
 
 		return [
 			declaration(application.id, ApplicationProfileSchema.profileRef(), applicationSource, projectScope(), application.provenance,
@@ -74,9 +68,7 @@ class GameCarryDesktopCraft {
 				ApplicationSurfaceSchema.encodeSurface(onboarding)),
 			declaration(workspace.id, ApplicationSurfaceSchema.surfaceRef(), surfaceSource, projectScope(), workspace.provenance,
 				ApplicationSurfaceSchema.encodeSurface(workspace)),
-			declaration(coverage.id, testCoverageRef(), coverageSource, projectScope(), coverage.provenance, encodeTestCoverage(coverage)),
-			declaration(craft.id, CraftConventionProfileSchema.profileRef(), craftSource, projectScope(), craft.provenance,
-				CraftConventionProfileSchema.encodeProfile(craft))
+			declaration(coverage.id, testCoverageRef(), coverageSource, projectScope(), coverage.provenance, encodeTestCoverage(coverage))
 		];
 	}
 
@@ -89,7 +81,7 @@ class GameCarryDesktopCraft {
 	}
 
 	static function validateLinks(application:ApplicationProfile, cases:Array<ApplicationConformanceCase>, surfaces:Array<ApplicationSurface>,
-			coverage:TestCoverageSpec, craft:CraftConventionProfile):Void {
+			coverage:TestCoverageSpec):Void {
 		final caseIds = [for (item in cases) item.id.toString()];
 		final applicationCases = application.conformanceCaseRefs.map(item -> item.toString());
 		final coveredCases = coverage.coveredRefs.map(item -> item.toString());
@@ -102,7 +94,5 @@ class GameCarryDesktopCraft {
 		if (surfaces[0].conformanceCaseRefs[0].toString() != FirstRunCaseId.toString()
 			|| surfaces[1].conformanceCaseRefs[0].toString() != ReturningCaseId.toString())
 			throw "GameCarry desktop Craft surfaces cite the wrong behavior";
-		if (craft.nativeOwnerExpectationRefs.length != 1 || craft.removalExpectationRefs.length != 1)
-			throw "GameCarry desktop Craft must keep native and removal ownership explicit";
 	}
 }

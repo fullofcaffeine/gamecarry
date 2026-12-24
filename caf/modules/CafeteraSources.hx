@@ -8,7 +8,6 @@ import caf.system.application_surface.ApplicationSurfaceSchema;
 import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsEnvironmentModule;
 import caf.system.cafops.CafopsToolsetIntentSchema;
-import caf.system.craft_convention_profile.CraftConventionProfileSchema;
 import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategySchema.testLane;
 import caf.system.test_strategy.TestCoverageSchema.testCoverage;
@@ -30,7 +29,6 @@ class CafeteraSources {
 			ApplicationContractSchema.conformanceCaseHandler(),
 			ApplicationProfileSchema.profileHandler(),
 			ApplicationSurfaceSchema.surfaceHandler(),
-			CraftConventionProfileSchema.profileHandler(),
 			CafopsPlanBundleSchema.handler(),
 			CafopsEnvironmentModule.schemaContributions()[0].handler,
 			CafopsToolsetIntentSchema.intentHandler(),

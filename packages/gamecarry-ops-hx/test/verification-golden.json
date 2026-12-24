@@ -1,5 +1,5 @@
 {
-  "catalogDigest": "sha256:57f30071bbdb680d57d382f86411751aefd69f582a6a8a062f578c6747df0b1b",
+  "catalogDigest": "sha256:46bf47d4e99a4d1e9de06e95f0296faf4de725f81aac4b5f9d775857699356ab",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "laneCount": 33,
@@ -72,10 +72,10 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:01e336eb796e06e8e6a5dcd8f7c62d10cc1b67ecbb4f2d6636278dca37785b91",
-  "projectionHeadlessDigest": "sha256:0064da6b3d3c078edecc55dbf01b71d28ec6634995ea6dac5b2a61ec1044e7ae",
-  "projectionResourceManifestDigest": "sha256:62580401aab23f59bb9642af3eeb1bf9c8dac1ecf9edc169df5820fbc221e37a",
-  "projectionSearchDigest": "sha256:81bbeebc27dfc58497f9ecda89f78c574bb863e94eced19a9735726eff7dc130",
+  "planDigest": "sha256:cfc78881ed77bc4263c076b400491d27d5142baa21acb036e8bb5eeefdac48c8",
+  "projectionHeadlessDigest": "sha256:e754996faee8869804f264052e08cd4f7ddce4e7a1783fdc857dd5c8042d1306",
+  "projectionResourceManifestDigest": "sha256:7dde61dcd3e2c8da49977c12dd57bdcda478b2ef6564bb83f99f1074c0e5afc2",
+  "projectionSearchDigest": "sha256:ce15c260acf5c932b1f6266e69aaa301fda076055f7f3af50d92182ac889d6e2",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",

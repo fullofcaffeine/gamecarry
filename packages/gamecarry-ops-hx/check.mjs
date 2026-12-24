@@ -39,8 +39,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'modules/system/application_surface/src'),
     '-cp',
-    path.join(cafeteraRoot, 'modules/system/craft_convention_profile/src'),
-    '-cp',
     path.join(cafeteraRoot, 'modules/system/tool_plan/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/test_strategy/src'),
