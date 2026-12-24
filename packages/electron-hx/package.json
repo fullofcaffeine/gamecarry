@@ -2,6 +2,7 @@
   "name": "@gamecarry/electron-hx",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "haxe build.hxml && tsc -p tsconfig.json",

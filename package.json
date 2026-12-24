@@ -2,6 +2,7 @@
   "name": "gamecarry",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "Local-first, verifiable game backup and portability.",
   "type": "module",
   "packageManager": "pnpm@10.13.1",
