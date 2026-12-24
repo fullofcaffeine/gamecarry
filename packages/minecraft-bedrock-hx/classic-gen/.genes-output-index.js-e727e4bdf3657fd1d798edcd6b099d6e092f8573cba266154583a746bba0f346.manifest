@@ -50,6 +50,8 @@ gamecarry/minecraft/bedrock/BedrockDiscoveryPlan.js
 gamecarry/minecraft/bedrock/BedrockDiscoveryPlan.js.map
 gamecarry/minecraft/bedrock/BedrockInstallationDiscovery.js
 gamecarry/minecraft/bedrock/BedrockInstallationDiscovery.js.map
+gamecarry/minecraft/bedrock/BedrockWorldCoherence.js
+gamecarry/minecraft/bedrock/BedrockWorldCoherence.js.map
 gamecarry/minecraft/bedrock/test/Main.js
 gamecarry/minecraft/bedrock/test/Main.js.map
 genes/Register.js
