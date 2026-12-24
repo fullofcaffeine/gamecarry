@@ -90,6 +90,49 @@ later Node adapter must prove handle-relative traversal, link and alias
 handling, limits, mutation races, process identity, and publication guarantees
 before this report can change.
 
+## Reading one user-selected folder
+
+`SelectedFolderReader` reads one folder that the user explicitly selected. It is
+the first step of the owner-only backup command, and it exists under the narrow
+exception in
+[ADR 0012](../../docs/decisions/0012-owner-only-selected-folder-read.md). It is
+not plugin containment, and it does not change the report in the section above.
+
+```text
+SelectedFolderReader.read({selectedFolder, limits, cancellation})
+  -> Success(SelectedFolderSnapshot) | Failure(SelectedFolderProblem)
+```
+
+`snapshot.observation()` is frozen data that is safe to store or show:
+
+- `files`: `path`, `sizeBytes`, `sha256`, `contentUtf8`, and `textState`, in
+  ordinal path order;
+- `directories`: every directory below the selected folder, including empty
+  ones; and
+- `totalBytes`: the exact sum as decimal text.
+
+Paths are relative to the selected folder and use `/`. A caller adds its own
+logical prefix, such as `minecraftWorlds/NAME/`, before it gives the entries to
+the Bedrock inventory. Text is returned only for `.json` files up to the text
+limit. `textState` says why a text is absent.
+
+The reader never follows a link and never writes. For each file it observes the
+entry with `lstat`, opens it with `O_NOFOLLOW` where Node has that flag,
+compares the opened handle with the observation, hashes 1 MiB chunks, and
+compares again. After all files, it repeats every directory listing and every
+observation. Any difference is `changedDuringRead`. The reader does not return a
+partial result.
+
+`snapshot.payloadSource(path, archivePath, cancellation)` returns a
+`BundlePayloadSource` for one observed file. It accepts only an exact observed
+`path`. When the bundle writer opens the source, the reader checks every parent
+directory and the opened handle against the observation, and it checks the
+handle again before it releases the last chunk. A difference is the existing
+`sourceChanged` writer problem.
+
+Every problem has a closed `kind`, a stable `code`, and a path relative to the
+selected folder. A refused name is not echoed; the problem names its directory.
+
 ## Disabled contained-tree transport
 
 `ContainedTreeHelperTransport` starts only the executable exported by
