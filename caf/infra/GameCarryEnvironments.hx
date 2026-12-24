@@ -19,6 +19,15 @@ import caf.system.cml_authoring.CmlInlineMarkup.hxx;
 class GameCarryEnvironments {
 	public static inline final SourceUri = "caf://project/gamecarry/source/caf/infra/GameCarryEnvironments.hx";
 
+	/**
+		The stable name of GameCarry's production infrastructure requirements.
+
+		Cafetera's environment schema requires this reference. No declaration in
+		this workspace has this ID, because Cafetera removed the infra-profile
+		schema that used to describe it.
+	**/
+	public static inline final InfrastructureRequirementsRef = "caf:gamecarry:infra-profile:production";
+
 	/** Returns readable, schema-owned environment CML-HX. **/
 	public static function markup():CafopsEnvironmentMarkup
 		return <environments id="caf:gamecarry:environment-set:main" title="GameCarry environments">
@@ -26,7 +35,7 @@ class GameCarryEnvironments {
 			<scope kind="caf.scope.project" id="caf:gamecarry:project:main" />
 			<purpose>Realize one reviewed GameCarry system in disposable local checks and separately governed remote environments.</purpose>
 			<forSystem ref="caf:gamecarry:system:main" />
-			<usesInfrastructure ref="caf:gamecarry:infra-profile:production" />
+			<usesInfrastructure ref={InfrastructureRequirementsRef} />
 			<environment id="caf:gamecarry:environment:local-fast" title="Local fast" posture={CafopsEnvironmentPosture.LocalDevelopment} lifecycle={CafopsEnvironmentLifecycle.Disposable}>
 				<requiresBinding ref="caf:gamecarry:binding-requirement:local-container-smoke" />
 				<followsPolicy ref="caf:gamecarry:policy:environment:local-fast" />

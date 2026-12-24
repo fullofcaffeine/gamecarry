@@ -3,9 +3,7 @@ package gamecarry.ops.test;
 import caf.Workspace;
 import caf.apps.GameCarryApps;
 import caf.craft.GameCarryDesktopCraft;
-import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryEnvironments;
-import caf.infra.GameCarryProduction;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
 import caf.protocol.CafId;
@@ -15,8 +13,6 @@ import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
-import caf.system.infra_profile.InfraProfileHeadlessProjection;
-import caf.system.infra_profile.InfraProfileModule;
 import caf.system.application_contract.ApplicationContractModule;
 import caf.system.application_contract.ApplicationContractGraphRefs.applicationConformanceCaseCardNodeId;
 import caf.system.application_profile.ApplicationProfileModule;
@@ -33,8 +29,6 @@ import caf.system.cafops.CafopsEnvironmentSchema;
 import caf.system.cafops.CafopsModule;
 import caf.system.cafops.CafopsPlanContract;
 import caf.system.cafops.CafopsToolsetIntentSchema;
-import caf.system.ops_intent.OpsIntentHeadlessProjection;
-import caf.system.ops_intent.OpsIntentModule;
 import caf.system.tool_plan.ToolPlanHeadlessProjection;
 import caf.system.tool_plan.ToolPlanModule;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
@@ -57,8 +51,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 54) {
-			throw "expected eighteen product declarations and thirty-six verification lanes";
+		if (artifact.document.declarations.length != 49) {
+			throw "expected thirteen product declarations and thirty-six verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -96,9 +90,7 @@ class SchemaCompileMain {
 			case Ok(value): value;
 			case Err(diagnostics): throw "compiled operations profile failed to decode: " + diagnostics.length;
 		};
-		if (profile.systemRef.toString() != system.id.toString()
-			|| profile.deployIntentRefs.length != 1
-			|| profile.devboxProfileRefs.length != 1) {
+		if (profile.systemRef.toString() != system.id.toString() || profile.devboxProfileRefs.length != 1) {
 			throw "operations profile does not select the intended declarations";
 		}
 		final toolset = switch CafopsToolsetIntentSchema.decode(findDeclaration(artifact.document.declarations, "caf.cafops.toolset-intent").value) {
@@ -119,7 +111,7 @@ class SchemaCompileMain {
 		};
 		if (environments.environments.length != 5
 			|| environments.systemRef.toString() != "caf:gamecarry:system:main"
-			|| environments.infraProfileRef.toString() != GameCarryProduction.profileRef().toString()) {
+			|| environments.infraProfileRef.toString() != GameCarryEnvironments.InfrastructureRequirementsRef) {
 			throw "GameCarry environment CML changed its shared system or environment set";
 		}
 		final expectedEnvironments = [
@@ -179,8 +171,6 @@ class SchemaCompileMain {
 			{owner: moduleBuild(CraftConventionProfileModule.manifest()), projector: CraftConventionProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsEnvironmentModule.manifest()), projector: CafopsEnvironmentModule.projectorContributions()[0].projector},
-			{owner: moduleBuild(InfraProfileModule.manifest()), projector: InfraProfileModule.projectorContributions()[0].projector},
-			{owner: moduleBuild(OpsIntentModule.manifest()), projector: OpsIntentModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(TestStrategyModule.manifest()), projector: TestStrategyModule.projectorContributions()[0].projector}
 		]) {
@@ -218,8 +208,6 @@ class SchemaCompileMain {
 		}
 		final project = cafId("caf:gamecarry:project:main");
 		final client = cafId("caf:gamecarry:client:cafops-headless");
-		final infraHeadless = headlessDigest(InfraProfileHeadlessProjection.build(project, client, artifact), "infra");
-		final opsHeadless = headlessDigest(OpsIntentHeadlessProjection.build(project, client, artifact), "ops");
 		final toolHeadless = headlessDigest(ToolPlanHeadlessProjection.build(project, client, artifact), "tool");
 		final cafopsHeadless = headlessDigest(CafopsIntentHeadlessProjection.build(project, client, artifact), "cafops");
 		final summary:WireValue = ObjectValue([
@@ -229,8 +217,6 @@ class SchemaCompileMain {
 			field("graphDigest", StringValue(graph.digest.toString())),
 			field("graphEdgeCount", NumberValue(Std.string(graph.snapshot.edges.length))),
 			field("graphNodeCount", NumberValue(Std.string(graph.snapshot.nodes.length))),
-			field("infraHeadlessDigest", StringValue(infraHeadless)),
-			field("opsHeadlessDigest", StringValue(opsHeadless)),
 			field("toolHeadlessDigest", StringValue(toolHeadless))
 		]);
 		Sys.print(switch CanonicalJsonCodec.stringifyDocument(summary) {
