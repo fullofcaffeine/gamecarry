@@ -168,8 +168,11 @@ class Main {
 		const cachePack = "minecraftWorlds/dropped/behavior_packs/temp/manifest.json";
 		const group = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(world.concat([Main.inventoryEntry(cachePack, "{}")])).worldGroups[0];
 		Main.assert(Std.string(group.status) == "reviewRequired" && Std.string(group.portability) == "unknown" && group.warnings.length == 1 && Std.string(group.warnings[0].kind) == "contentExcluded" && group.warnings[0].sourcePath == cachePack, "a world must not be coherent when content inside it was excluded");
+		const packLock = "minecraftWorlds/dropped/behavior_packs/local/functions/door.lock";
+		const withPackLock = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(world.concat([Main.inventoryEntry(packLock, "content")])).worldGroups[0];
+		Main.assert(Std.string(withPackLock.status) == "reviewRequired" && withPackLock.warnings.length == 1 && Std.string(withPackLock.warnings[0].kind) == "contentExcluded" && withPackLock.warnings[0].sourcePath == packLock, "only the world's own lock file may be left out without a warning");
 		const unaffected = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(world.concat([Main.inventoryEntry("minecraftWorlds/dropped/world.lock", ""), Main.inventoryEntry("minecraftWorlds/dropped-sibling/cache/item", "cache")])).worldGroups[0];
-		Main.assert(Std.string(unaffected.status) == "coherent", "lock files and another world's exclusions must not affect this world");
+		Main.assert(Std.string(unaffected.status) == "coherent", "the world lock and another world's exclusions must not affect this world");
 	}
 	static verifyPackReferencesStartAtWorld() {
 		const firstUuid = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";

@@ -129,7 +129,8 @@ The group becomes `reviewRequired` in these cases:
 - a dependency exists only outside the world;
 - the world does not use a nested pack, directly or through another pack;
 - a member did not pass inventory classification; or
-- the inventory excluded a file inside the world, other than a lock file.
+- the inventory excluded a file inside the world, other than its own
+  `world.lock`.
 
 An excluded file has no owner in the group. The `contentExcluded` warning gives
 its path, so the world does not look complete without it. A pack that only names

@@ -306,12 +306,22 @@ class Main {
       && group.warnings[0].sourcePath == cachePack,
       "a world must not be coherent when content inside it was excluded");
 
+    final packLock = "minecraftWorlds/dropped/behavior_packs/local/functions/door.lock";
+    final withPackLock = analyzeBedrockWorldCoherence(world.concat([
+      inventoryEntry(packLock, "content")
+    ])).worldGroups[0];
+    assert(Std.string(withPackLock.status) == "reviewRequired"
+      && withPackLock.warnings.length == 1
+      && Std.string(withPackLock.warnings[0].kind) == "contentExcluded"
+      && withPackLock.warnings[0].sourcePath == packLock,
+      "only the world's own lock file may be left out without a warning");
+
     final unaffected = analyzeBedrockWorldCoherence(world.concat([
       inventoryEntry("minecraftWorlds/dropped/world.lock", ""),
       inventoryEntry("minecraftWorlds/dropped-sibling/cache/item", "cache")
     ])).worldGroups[0];
     assert(Std.string(unaffected.status) == "coherent",
-      "lock files and another world's exclusions must not affect this world");
+      "the world lock and another world's exclusions must not affect this world");
   }
 
   static function verifyPackReferencesStartAtWorld():Void {

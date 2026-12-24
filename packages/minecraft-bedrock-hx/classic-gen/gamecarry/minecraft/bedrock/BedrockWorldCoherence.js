@@ -123,11 +123,12 @@ class BedrockWorldCoherence_Fields_ {
 			};
 		};
 		const contentPrefix = "" + world.rootPath + "/";
+		const worldLock = ("" + contentPrefix + "world.lock").toLowerCase();
 		let _g6 = 0;
 		while (_g6 < excluded.length) {
 			const entry = excluded[_g6];
 			++_g6;
-			if (entry.reason != "lock" && entry.path.startsWith(contentPrefix)) {
+			if (entry.path.toLowerCase() != worldLock && entry.path.startsWith(contentPrefix)) {
 				warnings.push({"kind": "contentExcluded", "artifactId": world.id, "sourcePath": entry.path, "authoredIndex": null});
 			};
 		};

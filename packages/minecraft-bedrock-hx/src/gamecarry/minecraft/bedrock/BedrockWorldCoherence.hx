@@ -187,10 +187,12 @@ private function buildWorldGroup(world:BedrockInventoryArtifact,
       });
 
   // Excluded files have no owner. The world must not look complete without them.
-  // A lock file holds no world data, so its absence changes nothing.
+  // Only the world's own lock file holds no world data. A file in a pack can
+  // also end in `.lock`, and that file is content.
   final contentPrefix = '${world.rootPath}/';
+  final worldLock = '${contentPrefix}world.lock'.toLowerCase();
   for (entry in excluded)
-    if (entry.reason != Lock && StringTools.startsWith(entry.path, contentPrefix))
+    if (entry.path.toLowerCase() != worldLock && StringTools.startsWith(entry.path, contentPrefix))
       warnings.push({
         kind: ContentExcluded,
         artifactId: world.id,
