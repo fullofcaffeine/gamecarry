@@ -9,16 +9,17 @@ and what comes later.
 Automated tests cover each item in this table. No item is a finished product for
 players.
 
-| Part                                  | What it does today                                                                                                                                                                |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bundle format (`.gpb`)                | A ZIP archive with your files and a manifest. The manifest lists each file with its size and SHA-256 fingerprint. See [the format](BUNDLE_FORMAT.md).                             |
-| Bundle writer                         | Creates a closed bundle from a list of files without loading large files into memory. It is not connected to a real game folder yet. See [creation](BUNDLE_CREATION.md).          |
-| Bundle inspection and verification    | Reads a bundle safely, checks every byte, and writes a receipt. See [inspection](BUNDLE_INSPECTION.md) and [verification](BUNDLE_VERIFICATION.md).                                |
-| Local storage                         | Stores a finished bundle in a folder that you select. It does not replace an existing file. See [the Node adapter](../packages/platform-node/README.md).                          |
-| Minecraft Bedrock rules for Windows   | Describes where a current Bedrock installation keeps its data, and sorts files into worlds, packs, and data that must not be copied. Tests use made-up data, not a real game.     |
-| Desktop app (run from source)         | Lets you select one `.gpb` file and check it. The check runs in a separate process. The window cannot read your files directly. See [the desktop app](../apps/desktop/README.md). |
-| Command-line tool (`gamecarry`)       | Has three commands: `version`, `doctor`, and `operationEvent`. It has no backup, verify, or restore command yet. See [the CLI](../apps/cli/README.md).                            |
-| Mobile app and web page (from source) | Early screens only. They contain no finished backup, import, or restore flow.                                                                                                     |
+| Part                                  | What it does today                                                                                                                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bundle format (`.gpb`)                | A ZIP archive with your files and a manifest. The manifest lists each file with its size and SHA-256 fingerprint. See [the format](BUNDLE_FORMAT.md).                                                                              |
+| Bundle writer                         | Creates a closed bundle from a list of files without loading large files into memory. It is not connected to a real game folder yet. See [creation](BUNDLE_CREATION.md).                                                           |
+| Bundle inspection and verification    | Reads a bundle safely, checks every byte, and writes a receipt. See [inspection](BUNDLE_INSPECTION.md) and [verification](BUNDLE_VERIFICATION.md).                                                                                 |
+| Local storage                         | Stores a finished bundle in a folder that you select. It does not replace an existing file. See [the Node adapter](../packages/platform-node/README.md).                                                                           |
+| Plugin format                         | Describes a game in a JSON file that cannot run code. A strict checker refuses unsafe or unknown content, and a test kit tries a plugin against made-up files. You cannot install a plugin yet. See [plugins](PLUGIN_MANIFEST.md). |
+| Minecraft Bedrock rules for Windows   | Describes where a current Bedrock installation keeps its data, and sorts files into worlds, packs, and data that must not be copied. Tests use made-up data, not a real game.                                                      |
+| Desktop app (run from source)         | Lets you select one `.gpb` file and check it. The check runs in a separate process. The window cannot read your files directly. See [the desktop app](../apps/desktop/README.md).                                                  |
+| Command-line tool (`gamecarry`)       | Has three commands: `version`, `doctor`, and `operationEvent`. It has no backup, verify, or restore command yet. See [the CLI](../apps/cli/README.md).                                                                             |
+| Mobile app and web page (from source) | Early screens only. They contain no finished backup, import, or restore flow.                                                                                                                                                      |
 
 ## How the four rules stand in the code
 
@@ -74,12 +75,14 @@ installation succeeds.
 
 ## Later
 
-1. **Android import and export assistant.** Android does not let one app read
+1. **More games.** A second game that keeps its saves in files, and plugins that
+   you can install. The second game is not chosen yet.
+2. **Android import and export assistant.** Android does not let one app read
    the private files of another app. So GameCarry cannot scan Minecraft on a
    phone or tablet. It will open a bundle that you select and hand a standard
    Minecraft file to Android. You then confirm the import in Minecraft.
-2. **iOS.** Possible later, with the same limits as Android.
-3. **Optional cloud storage.** Local use will stay complete without it.
+3. **iOS.** Possible later, with the same limits as Android.
+4. **Optional cloud storage.** Local use will stay complete without it.
 
 No dates are fixed.
 

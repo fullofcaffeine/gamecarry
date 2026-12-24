@@ -9,10 +9,12 @@
 
 **Carry the world. Keep the proof.**
 
-Years of building live in one folder, on one device. One dead disk or one lost
-tablet can take all of it. GameCarry is being built to copy that world, prove
-that the copy is complete, and put it back when you need it. It starts with
-Minecraft: Bedrock Edition.
+Years of play live in one folder, on one device. One dead disk or one lost
+tablet can take all of it. GameCarry is being built to copy your game worlds and
+saves, prove that the copy is complete, and put them back when you need them.
+
+It is made for many games. Each game is added with a plugin, and Minecraft:
+Bedrock Edition is the first.
 
 > **Status: early development.** There is no download, and you cannot back up or
 > restore a world with GameCarry yet. See [Where it stands](#where-it-stands).
@@ -35,6 +37,32 @@ GameCarry stops. You do not get a copy that only looks complete.
 **No account.** GameCarry runs on your own computer, with no sign-in and no
 subscription. Your worlds stay where you put them.
 
+## One tool, many games
+
+The steps of a safe backup are the same for every game: copy, check, keep,
+restore. What changes is where a game keeps its data and which files matter. So
+GameCarry keeps the two apart. The shared engine knows no game by name. A plugin
+tells it about one game:
+
+- where the game keeps its data on each system;
+- which files are worlds or saves, and which to leave out, such as caches;
+- what must be true first, for example that the game is closed;
+- how and where the data can go back.
+
+**A plugin is a description, not a program.** It is a JSON file that GameCarry
+checks before use. It cannot run code, start commands, or use the network. It
+can ask for access, but it cannot give itself any. This makes a plugin easier to
+review, and safer to accept from another person.
+
+A few games need more than a description. For those, reviewed code ships inside
+GameCarry. Minecraft uses both.
+
+**Today,** the plugin format, its checker, and a test kit with made-up games
+exist. You cannot install a plugin yet, and Minecraft is the only real game in
+progress. A second game is planned, to prove that the design is not tied to
+Minecraft. Read [how plugins work](docs/PLUGIN_MANIFEST.md) and see
+[an example](packages/contracts-hx/examples/plugins/minimal-synthetic.json).
+
 ## Where it stands
 
 - **Works today.** The backup file format (`.gpb`, a "bundle") and the code that
@@ -44,9 +72,10 @@ subscription. Your worlds stay where you put them.
 - **Being built now.** A command-line tool. On Windows, it will back up, verify,
   and restore a world of an installed game. On a Mac, it will work with a world
   folder that you copied there, and with bundles: check, keep, and extract.
-- **Later.** An Android assistant that hands a world file to Minecraft, because
-  Android does not let one app read the files of another app. Possibly iOS. An
-  optional cloud storage service; local use will not depend on it.
+- **Later.** Plugins that you can install, and a second game. An Android
+  assistant that hands a world file to Minecraft, because Android does not let
+  one app read the files of another app. Possibly iOS. An optional cloud storage
+  service; local use will not depend on it.
 
 [The status page](docs/STATUS.md) has the details and the limits for each
 platform.
