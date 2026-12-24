@@ -37,19 +37,48 @@ jobs:
         run: pnpm ci:verify
 
   secret-scan:
-    name: Full-history secret scan
+    name: Secret scan and file policy
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # This job needs no secret and no write access. For a pull request from a
+    # fork, GitHub gives the same read-only token and no repository secrets.
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - name: Check out complete history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Scan committed history
-        uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+
+      # The hooks and CI read the same version file. The archive must match
+      # the SHA-256 that the official Gitleaks release publishes; the value is
+      # reviewed and stored in config/hooks/gitleaks.sha256.
+      - name: Install the pinned Gitleaks release
+        run: |
+          version=$(tr -d '[:space:]' < config/hooks/gitleaks.version)
+          asset="gitleaks_${version}_linux_x64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --output "$asset" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${asset}"
+          grep -F "  ${asset}" "$GITHUB_WORKSPACE/config/hooks/gitleaks.sha256" |
+            sha256sum --check --strict
+          mkdir gitleaks-bin
+          tar -xzf "$asset" -C gitleaks-bin gitleaks
+          echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
+
+      - name: Scan every commit for secrets
+        run: sh tools/hooks/scan-secrets.sh --history
+
+      - name: Check every commit and the current tree against the file policy
+        run: |
+          node tools/hooks/check-file-policy.mjs --history
+          node tools/hooks/check-file-policy.mjs --tree
+
+      - name: Test the Git hooks
+        run: node --test tools/hooks/hooks.test.mjs
