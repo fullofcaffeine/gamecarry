@@ -1,0 +1,32 @@
+# Secret-scan rules for GameCarry. Used by the Git hooks and by CI through
+# tools/hooks/scan-secrets.sh, so both always apply the same rules.
+title = "GameCarry secret scan"
+
+# Keep every default Gitleaks rule. The entries below only add to them.
+[extend]
+useDefault = true
+
+# A real home folder path shows the name of a person's account. Documentation
+# and tests must use a placeholder name instead.
+[[rules]]
+id = "gamecarry-personal-path"
+description = "Home folder path with a real account name (macOS, Linux or Windows)"
+regex = '''(?:^|[^A-Za-z0-9_.-])(?:/Users/|/home/|[A-Za-z]:[\\/]+Users[\\/]+)([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)'''
+secretGroup = 1
+keywords = ["users", "home"]
+
+  # Placeholder names that the repository already uses. Add a name here only
+  # if it cannot be the account name of a real person.
+  [[rules.allowlists]]
+  regexTarget = "match"
+  regexes = ['''(?i)[\\/](?:alice|example|name|owner|private)$''']
+
+# The cloud RPC tests send the well-known example UUID (and copies that differ
+# only in the last two digits) as an idempotency key. It is not a credential.
+# The exception applies to those values in that folder only.
+[[allowlists]]
+description = "Example UUID used as an idempotency key in the cloud RPC tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^packages/cloud-rpc-hx/test/''']
+regexes = ['''123e4567-e89b-42d3-a456-4266141740[0-9]{2}''']
