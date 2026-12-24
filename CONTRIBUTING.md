@@ -3,27 +3,25 @@
 Thank you for your interest. GameCarry is in early development, and its design
 changes quickly. This page tells you how to help without lost work.
 
-## Before you start
+## What is welcome now
+
+Issues, documentation feedback, and design ideas are welcome. Code contributions
+wait until the project has a contributor agreement.
 
 - For a bug, open an issue with the steps that show it.
-- For a new feature or a large change, open an issue first and wait for a reply.
-  Much of the design is fixed in
-  [the decision records](docs/decisions/README.md), and a change that conflicts
-  with them cannot be merged.
+- For a design idea, read [the decision records](docs/decisions/README.md)
+  first. Much of the design is fixed there.
 - For a security problem, do not open an issue. Obey [SECURITY.md](SECURITY.md).
 
 ## Build limit at the moment
 
-Two dependencies are in private repositories at the moment. As a result, a
-person outside the project cannot complete `pnpm install` yet. The
-[README](README.md#build-and-test) has the current state. Until this changes,
-documentation fixes, bug reports, and design feedback are the most useful
-contributions.
+A person outside the project cannot complete `pnpm install` yet. The
+[README](README.md#build-and-test) gives the reason and the current state.
 
 ## Set up and check
 
 [The development guide](docs/DEVELOPMENT.md) gives the tools and the commands.
-Before you open a pull request, run:
+The maintainers run this command before each pull request:
 
 ```sh
 pnpm ci:verify
@@ -56,14 +54,12 @@ pnpm verify:checksums
 - **Use Conventional Commits** for commit subjects, for example
   `fix(engine): reject duplicate archive names`.
 
-The maintainers track tasks with a tool named Beads. You do not need it for a
-contribution. If you use an AI coding agent, make it read
-[`AGENTS.md`](AGENTS.md) first.
+The maintainers track tasks with a tool named Beads. You do not need it to open
+an issue. If you use an AI coding agent, make it read [`AGENTS.md`](AGENTS.md)
+first.
 
-## License of contributions
+## License
 
 GameCarry is licensed under the GNU General Public License, version 3 only
-(`GPL-3.0-only`). When you send a contribution, you agree that it has the same
-license, and you confirm that you have the right to send it.
-
-Third-party code must keep its own license and copyright notices.
+(`GPL-3.0-only`). Third-party code keeps its own license and copyright notices.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

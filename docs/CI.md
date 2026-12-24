@@ -14,8 +14,9 @@ pnpm install --frozen-lockfile
 pnpm ci:verify
 ```
 
-Private-repository GitHub jobs are not acceptance evidence for this project. Run
-the complete contract locally and record the exact command and result.
+The hosted GitHub workflow runs this command for each pull request and for each
+push to `main`. Before you propose a change, run the complete contract locally
+and record the exact command and result.
 
 ## Where the workflow meaning lives
 
