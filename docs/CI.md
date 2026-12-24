@@ -145,7 +145,8 @@ declared output before each clean generation pass.
 
 The local secret scanner is intentionally high-confidence and prints only the
 rule and path, never the matched value. Hosted CI additionally runs Gitleaks
-against complete Git history. The workflow uses read-only repository permissions
+against complete Git history, with the same scripts as the local Git hooks; see
+[Git hooks](GIT_HOOKS.md). The workflow uses read-only repository permissions
 and pins every third-party action to a reviewed commit SHA.
 
 The scanner skips `.genes/`. That directory is a disposable, generated cache of

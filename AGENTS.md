@@ -339,6 +339,16 @@ an abstraction before repeated use proves it.
 The full decision, ordered proof slices, and stop criteria are in
 `docs/decisions/0007-product-local-trpc-proof.md`.
 
+## Git hooks for the public repository
+
+`pnpm install` (or `pnpm hooks:install`) turns on the tracked hooks. At commit
+and at push they run a redacted Gitleaks secret scan and a file policy that
+refuses real game saves, `.env` files, private key files and files above 2 MiB.
+The hooks only check; they change nothing. CI runs the same scripts over the
+full history and is the check that cannot be skipped. Do not bypass a finding:
+remove the value, or add a narrow reviewed exception. Details:
+`docs/GIT_HOOKS.md`.
+
 ## Quick Reference
 
 ```bash
