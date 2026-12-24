@@ -11,6 +11,8 @@ wait until the project has a contributor agreement.
 - For a bug, open an issue with the steps that show it.
 - For a design idea, read [the decision records](docs/decisions/README.md)
   first. Much of the design is fixed there.
+- To propose another game, open an issue that says where the game keeps its
+  saves.
 - For a security problem, do not open an issue. Obey [SECURITY.md](SECURITY.md).
 
 ## Build limit at the moment
@@ -39,8 +41,8 @@ pnpm verify:checksums
 
 ## Rules for a change
 
-- **No real game data.** Do not add Minecraft game files, art, or a real world.
-  Tests use small made-up data.
+- **No real game data.** Do not add files or art from any game, or a real world
+  or save. Tests use small made-up data.
 - **No private data.** Do not add home-folder paths, user names, tokens, or
   e-mail addresses.
 - **Do not edit generated files.** Most code is written in Haxe and compiled to

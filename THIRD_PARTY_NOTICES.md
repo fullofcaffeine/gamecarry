@@ -70,7 +70,7 @@ repository contains no compiler code, so that section is not copied here.
 - Notice from `LICENSE` in the runtime source. The `LICENSE` file inside the
   tooling archive has the same text:
 
-````text
+```text
 MIT License
 
 Copyright (c) 2019 Ben Merckx
@@ -91,7 +91,8 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.```
+SOFTWARE.
+```
 
 The generated `haxe/io/Bytes` files come from a module that Genes copies from
 the Haxe standard library. The Haxe notice above applies to them.
@@ -126,7 +127,7 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-````
+```
 
 ## Other dependencies
 

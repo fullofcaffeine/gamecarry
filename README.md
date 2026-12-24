@@ -31,8 +31,8 @@ day you need it.
 **Nothing replaced without your decision.** GameCarry does not overwrite a
 backup or a world silently. If something is in the way, it stops and tells you.
 
-**No half-copied world.** If the game changes the world during a backup,
-GameCarry stops. You do not get a copy that only looks complete.
+**No half-copied world.** If files change while GameCarry copies them, it stops.
+You do not get a copy that only looks complete.
 
 **No account.** GameCarry runs on your own computer, with no sign-in and no
 subscription. Your worlds stay where you put them.
@@ -41,18 +41,17 @@ subscription. Your worlds stay where you put them.
 
 The steps of a safe backup are the same for every game: copy, check, keep,
 restore. What changes is where a game keeps its data and which files matter. So
-GameCarry keeps the two apart. The shared engine knows no game by name. A plugin
-tells it about one game:
+GameCarry keeps the two apart. The shared engine is not written for any one
+game. A plugin tells it about one game:
 
 - where the game keeps its data on each system;
 - which files are worlds or saves, and which to leave out, such as caches;
 - what must be true first, for example that the game is closed;
 - how and where the data can go back.
 
-**A plugin is a description, not a program.** It is a JSON file that GameCarry
-checks before use. It cannot run code, start commands, or use the network. It
-can ask for access, but it cannot give itself any. This makes a plugin easier to
-review, and safer to accept from another person.
+**A plugin is a description, not a program.** It contains no code. It can only
+name actions from a fixed list, and GameCarry decides whether to allow each one.
+This makes a plugin easy to review, and safer to accept from another person.
 
 A few games need more than a description. For those, reviewed code ships inside
 GameCarry. Minecraft uses both.
@@ -79,24 +78,6 @@ Minecraft. Read [how plugins work](docs/PLUGIN_MANIFEST.md) and see
 
 [The status page](docs/STATUS.md) has the details and the limits for each
 platform.
-
-## How it works
-
-```text
-  your world folder
-        |   1. Copy each file and record its fingerprint.
-        |      If a file changes during the copy, stop.
-        v
-  bundle (.gpb)
-        |   2. Open the bundle again, read every byte, and compare.
-        v
-  receipt: verified or invalid
-        |   3. Keep the bundle where you want.
-        v
-  restore to the game, or hand a file to Minecraft on a phone   (planned)
-```
-
-Steps 1 and 2 exist as tested libraries. Step 3 works for a local folder.
 
 ## Build and test
 
