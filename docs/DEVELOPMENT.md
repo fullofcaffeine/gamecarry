@@ -1,7 +1,8 @@
 # Development guide
 
 This guide is for people who build or change GameCarry. For what GameCarry is
-and what works today, read [the project README](../README.md).
+and why it exists, read [the project README](../README.md). For what works
+today, read [the status page](STATUS.md).
 
 Most GameCarry code is written in Haxe. A compiler named Genes turns that Haxe
 into strict TypeScript. Small handwritten TypeScript files connect the result to
@@ -72,8 +73,7 @@ The product-local authentication contract lives in
 [`packages/cloud-auth-hx`](../packages/cloud-auth-hx/README.md). It gives Haxe
 code distinct anonymous and authenticated values plus exact GameCarry
 permissions, without implementing passwords, cookies, tokens, or a provider
-runtime. The package is deliberately shaped for later `cafauth-core` extraction
-after a second real consumer proves the same boundary.
+runtime.
 
 The first runtime proof lives in
 [`packages/cloud-auth-better-auth`](../packages/cloud-auth-better-auth/README.md).
@@ -106,12 +106,10 @@ pnpm dev:ops -- dev setup
 pnpm dev:ops -- dev plan
 ```
 
-This product-local split is the test bed for a later Cafetera module. Only a
-product-neutral seam proven by a second real consumer moves to Cafetera;
-GameCarry topology, versions, paths, effects, and operator policy stay here. The
-[backend and extraction contract](architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
-explains why Ansible is the first host backend, when Pulumi is appropriate, and
-why Cafops must verify backend results independently.
+GameCarry topology, versions, paths, effects, and operator policy stay in this
+repository. The
+[backend contract](architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md) explains the
+host backends and why each backend result is verified independently.
 
 ## Planning documents
 
@@ -175,10 +173,12 @@ pnpm ci:verify
 ```
 
 The stable verification topology is authored in
-[`caf/workflows/GameCarryVerification.hx`](../caf/workflows/GameCarryVerification.hx)
-with Cafetera's Test Strategy CML. It names each lane, its dependency, its
-selection, and its bounded effect ceiling. `pnpm ci:verify` remains the native
-compatibility entrypoint while GameCarry develops an action-backed Caf runner.
+[`caf/workflows/GameCarryVerification.hx`](../caf/workflows/GameCarryVerification.hx).
+It names each lane, its dependency, its selection, and its bounded effect
+ceiling. `pnpm ci:verify` is the entrypoint.
+
+`pnpm test:cafetera-contract` needs a private development dependency.
+`pnpm test` and `pnpm ci:verify` include that check, so they need it too.
 
 The current entrypoint validates the frozen lock and toolchain, regenerates all
 Haxe output twice, compares deterministic file hashes, runs contract and CLI
