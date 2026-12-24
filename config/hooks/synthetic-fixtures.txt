@@ -1,0 +1,1 @@
+packages/minecraft-bedrock-hx/test/fixtures/
