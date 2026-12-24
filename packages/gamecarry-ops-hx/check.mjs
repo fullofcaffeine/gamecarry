@@ -283,40 +283,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     generationNegativeFirst,
     'Cold GameCarry Ops generation negative-fixture output changed.',
   );
-  const previewFirst = runMain('gamecarry.ops.test.PreviewCompileMain');
-  const previewSecond = runMain('gamecarry.ops.test.PreviewCompileMain');
-  assert.equal(
-    previewSecond,
-    previewFirst,
-    'Cold GameCarry preview Action plan changed.',
-  );
-  const previewGolden = JSON.stringify(
-    JSON.parse(
-      await readFile(
-        path.join(
-          projectRoot,
-          'packages/gamecarry-ops-hx/test/preview-golden.json',
-        ),
-        'utf8',
-      ),
-    ),
-  );
-  assert.equal(
-    previewFirst,
-    previewGolden,
-    'GameCarry preview Action plan golden changed.',
-  );
-  const previewNegativeFirst = runMain(
-    'gamecarry.ops.test.PreviewNegativeMain',
-  );
-  const previewNegativeSecond = runMain(
-    'gamecarry.ops.test.PreviewNegativeMain',
-  );
-  assert.equal(
-    previewNegativeSecond,
-    previewNegativeFirst,
-    'Cold GameCarry preview negative fixtures changed.',
-  );
   const actionFirst = runMain('gamecarry.ops.test.ActionCompileMain');
   const actionSecond = runMain('gamecarry.ops.test.ActionCompileMain');
   assert.equal(

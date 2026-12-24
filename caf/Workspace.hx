@@ -9,7 +9,6 @@ import caf.apps.GameCarryApps;
 import caf.craft.GameCarryDesktopCraft;
 import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryEnvironments;
-import caf.infra.GameCarryPreviewPipeline;
 import caf.infra.GameCarryProduction;
 import caf.protocol.AuthoredDocument;
 import caf.schema.SchemaWireTools.schemaRef;
@@ -18,7 +17,6 @@ import caf.system.agentspec.AgentSpecSchema.policyRef;
 import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.ops_intent.OpsIntentSchema;
 import caf.system.cafops.CafopsToolsetIntentSchema;
-import caf.system.cafops.CafopsPreviewSchema;
 import caf.system.cafops.CafopsEnvironmentSchema;
 import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategySchema.testLane;
@@ -41,7 +39,6 @@ class Workspace {
 		final rollback = GameCarryOperations.rollbackIntent();
 		final devbox = GameCarryDevbox.profile();
 		final cafopsToolset = GameCarryCafopsToolset.intent();
-		final previewPipeline = GameCarryPreviewPipeline.pipeline();
 		final environments = GameCarryEnvironments.environmentSet();
 		final verificationLanes = GameCarryVerification.workspaceLanes();
 		final verificationPolicy = GameCarryVerificationPolicy.policy();
@@ -63,8 +60,6 @@ class Workspace {
 				ToolPlanSchema.encodeDevboxProfile(devbox)),
 			declaration(cafopsToolset.id, CafopsToolsetIntentSchema.intentRef(), cafopsToolset.owner, cafopsToolset.scope, cafopsToolset.provenance,
 				CafopsToolsetIntentSchema.encode(cafopsToolset)),
-			declaration(previewPipeline.id, CafopsPreviewSchema.ref(), source("GameCarry infrastructure preview CML", GameCarryPreviewPipeline.SourceUri),
-				previewPipeline.scope, previewPipeline.provenance, CafopsPreviewSchema.encode(previewPipeline)),
 			declaration(environments.id, CafopsEnvironmentSchema.ref(), source("GameCarry environment CML", GameCarryEnvironments.SourceUri),
 				environments.scope, environments.provenance, CafopsEnvironmentSchema.encode(environments)),
 			declaration(verificationPolicy.id, policyRef(), source("GameCarry verification AgentSpec CML", GameCarryVerificationPolicy.SourceUri),

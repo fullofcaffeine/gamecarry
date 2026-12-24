@@ -5,7 +5,6 @@ import caf.apps.GameCarryApps;
 import caf.craft.GameCarryDesktopCraft;
 import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryEnvironments;
-import caf.infra.GameCarryPreviewPipeline;
 import caf.infra.GameCarryProduction;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
@@ -33,7 +32,6 @@ import caf.system.cafops.CafopsEnvironmentModule;
 import caf.system.cafops.CafopsEnvironmentSchema;
 import caf.system.cafops.CafopsModule;
 import caf.system.cafops.CafopsPlanContract;
-import caf.system.cafops.CafopsPreviewSchema;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.ops_intent.OpsIntentHeadlessProjection;
 import caf.system.ops_intent.OpsIntentModule;
@@ -59,8 +57,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 55) {
-			throw "expected nineteen product declarations and thirty-six verification lanes";
+		if (artifact.document.declarations.length != 54) {
+			throw "expected eighteen product declarations and thirty-six verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -114,11 +112,6 @@ class SchemaCompileMain {
 		if (toolset.tools.length != 6 || managedReleaseEffect != CafopsPlanContract.ManagedReleaseEffectId) {
 			throw "Cafops toolset does not select the intended GameCarry tool authority";
 		}
-		final preview = switch CafopsPreviewSchema.decode(findDeclaration(artifact.document.declarations, "caf.cafops.preview-pipeline").value) {
-			case Ok(value): value;
-			case Err(diagnostics): throw "compiled preview pipeline failed to decode: " + diagnostics.length;
-		};
-		assertPreviewParity(preview);
 		final environmentDeclaration = findDeclaration(artifact.document.declarations, "caf.cafops.environments");
 		final environments = switch CafopsEnvironmentSchema.decode(environmentDeclaration.value) {
 			case Ok(value): value;
@@ -280,50 +273,6 @@ class SchemaCompileMain {
 		return switch GameCarrySystemSchema.decode(declaration.value) {
 			case Ok(value): value;
 			case Err(diagnostics): throw "compiled system failed to decode: " + diagnostics.length;
-		};
-	}
-
-	static function assertPreviewParity(compiled:caf.system.cafops.CafopsPreviewPipeline):Void {
-		final markup = canonicalPreview(GameCarryPreviewPipeline.pipeline());
-		final reference = canonicalPreview(GameCarryPreviewPipeline.typedReference());
-		if (markup != reference) {
-			throw "GameCarry preview markup changed the canonical CML bytes";
-		}
-		if (canonicalPreview(compiled) != markup || compiled.operations.length != 3 || !compiled.stopOnFailure) {
-			throw "compiled GameCarry preview pipeline changed its required sequence";
-		}
-		if (compiled.infraProfileRef.toString() != GameCarryProduction.profileRef().toString()
-			|| compiled.providerBindingCandidateRefs.length != 1
-			|| compiled.providerBindingCandidateRefs[0].toString() != GameCarryProduction.providerBindingCandidateRef().toString()
-			|| compiled.opsIntentRefs.length != 1
-			|| compiled.opsIntentRefs[0].toString() != GameCarryOperations.deployIntentRef().toString()) {
-			throw "compiled GameCarry preview pipeline changed its infrastructure or operations references";
-		}
-		final deploy = GameCarryOperations.deployIntent();
-		for (operation in compiled.operations) {
-			if (!containsId(deploy.toolPlanRefs, operation.toolPlanRef)
-				|| !containsId(deploy.adapterAttemptPlanRefs, operation.adapterAttemptPlanRef)) {
-				throw "preview operation is not bound to a plan declared by the GameCarry deploy intent: " + operation.id.toString();
-			}
-		}
-	}
-
-	static function containsId(values:Array<CafId>, expected:CafId):Bool {
-		for (value in values) {
-			if (value.toString() == expected.toString())
-				return true;
-		}
-		return false;
-	}
-
-	static function canonicalPreview(value:caf.system.cafops.CafopsPreviewPipeline):String {
-		final wire = switch CafopsPreviewSchema.encode(value) {
-			case Ok(result): result;
-			case Err(diagnostics): throw "preview pipeline did not encode: " + diagnostics.length;
-		};
-		return switch CanonicalJsonCodec.stringifyDocument(wire) {
-			case Ok(result): result;
-			case Err(diagnostics): throw "preview pipeline was not canonical: " + diagnostics.length;
 		};
 	}
 

@@ -7,7 +7,6 @@ import caf.system.application_profile.ApplicationProfileSchema;
 import caf.system.application_surface.ApplicationSurfaceSchema;
 import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsEnvironmentModule;
-import caf.system.cafops.CafopsPreviewModule;
 import caf.system.cafops.CafopsToolsetIntentSchema;
 import caf.system.infra_profile.InfraProfileSchema;
 import caf.system.craft_convention_profile.CraftConventionProfileSchema;
@@ -36,7 +35,6 @@ class CafeteraSources {
 			CraftConventionProfileSchema.profileHandler(),
 			CafopsPlanBundleSchema.handler(),
 			CafopsEnvironmentModule.schemaContributions()[0].handler,
-			CafopsPreviewModule.schemaContributions()[0].handler,
 			CafopsToolsetIntentSchema.intentHandler(),
 			InfraProfileSchema.profileHandler(),
 			OpsIntentSchema.buildProfileHandler(),
