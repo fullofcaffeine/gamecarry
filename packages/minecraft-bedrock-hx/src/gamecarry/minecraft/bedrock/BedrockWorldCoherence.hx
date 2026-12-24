@@ -2,6 +2,7 @@ package gamecarry.minecraft.bedrock;
 
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockArtifactKind;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockArtifactStatus;
+import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockExcludedEntry;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockInventoryArtifact;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockInventoryEntry;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockPackIdentity;
@@ -27,7 +28,7 @@ enum abstract BedrockDependencyResolution(String) {
   final Ambiguous = "ambiguous";
 }
 
-@:ts.type('"metadataMalformed" | "dependencyMissing" | "dependencyAmbiguous" | "dependencyExternal" | "localPackUnreferenced" | "memberNotSupported"')
+@:ts.type('"metadataMalformed" | "dependencyMissing" | "dependencyAmbiguous" | "dependencyExternal" | "localPackUnreferenced" | "memberNotSupported" | "contentExcluded"')
 /** A closed reason that prevents a world group from claiming coherence. */
 enum abstract BedrockCoherenceWarningKind(String) {
   final MetadataMalformed = "metadataMalformed";
@@ -36,6 +37,7 @@ enum abstract BedrockCoherenceWarningKind(String) {
   final DependencyExternal = "dependencyExternal";
   final LocalPackUnreferenced = "localPackUnreferenced";
   final MemberNotSupported = "memberNotSupported";
+  final ContentExcluded = "contentExcluded";
 }
 
 @:ts.type('"coherent" | "reviewRequired"')
@@ -57,7 +59,7 @@ typedef BedrockPackDependencyEvidence = {
   final resolvedArtifactId:Null<String>;
 }
 
-@:ts.type("Readonly<{ kind: 'metadataMalformed' | 'dependencyMissing' | 'dependencyAmbiguous' | 'dependencyExternal' | 'localPackUnreferenced' | 'memberNotSupported'; artifactId: string; sourcePath: string | null; authoredIndex: number | null }>")
+@:ts.type("Readonly<{ kind: 'metadataMalformed' | 'dependencyMissing' | 'dependencyAmbiguous' | 'dependencyExternal' | 'localPackUnreferenced' | 'memberNotSupported' | 'contentExcluded'; artifactId: string; sourcePath: string | null; authoredIndex: number | null }>")
 typedef BedrockCoherenceWarning = {
   final kind:BedrockCoherenceWarningKind;
   final artifactId:String;
@@ -126,11 +128,13 @@ function analyzeBedrockWorldCoherence(source:ReadOnlyArray<BedrockInventoryEntry
 
   final artifacts = inventory.inventory.copy();
   artifacts.sort((left, right) -> compareText(left.id, right.id));
+  final excluded = inventory.excluded.copy();
   final grouped:Map<String, Bool> = [];
   final worldGroups:Array<BedrockWorldGroup> = [];
   for (world in artifacts)
     if (world.kind == World && world.status == Supported)
-      worldGroups.push(buildWorldGroup(world, artifacts, entriesByPath, grouped));
+      worldGroups.push(buildWorldGroup(world, artifacts, excluded, entriesByPath,
+        grouped));
 
   final ungroupedArtifactIds:Array<String> = [];
   for (artifact in artifacts)
@@ -143,8 +147,8 @@ function analyzeBedrockWorldCoherence(source:ReadOnlyArray<BedrockInventoryEntry
 }
 
 private function buildWorldGroup(world:BedrockInventoryArtifact,
-    artifacts:Array<BedrockInventoryArtifact>, entriesByPath:Map<String, BedrockInventoryEntry>,
-    grouped:Map<String, Bool>):BedrockWorldGroup {
+    artifacts:Array<BedrockInventoryArtifact>, excluded:Array<BedrockExcludedEntry>,
+    entriesByPath:Map<String, BedrockInventoryEntry>, grouped:Map<String, Bool>):BedrockWorldGroup {
   final prefix = '${world.id}:';
   final members:Array<BedrockInventoryArtifact> = [world];
   for (artifact in artifacts)
@@ -182,6 +186,18 @@ private function buildWorldGroup(world:BedrockInventoryArtifact,
         authoredIndex: null
       });
 
+  // Excluded files have no owner. The world must not look complete without them.
+  // A lock file holds no world data, so its absence changes nothing.
+  final contentPrefix = '${world.rootPath}/';
+  for (entry in excluded)
+    if (entry.reason != Lock && StringTools.startsWith(entry.path, contentPrefix))
+      warnings.push({
+        kind: ContentExcluded,
+        artifactId: world.id,
+        sourcePath: entry.path,
+        authoredIndex: null
+      });
+
   final sources:Array<ReferenceSource> = [];
   final worldRoot = worldRootFor(world.id);
   appendWorldReferenceSource(sources, warnings, world.id,
@@ -195,7 +211,7 @@ private function buildWorldGroup(world:BedrockInventoryArtifact,
       appendManifestReferenceSource(sources, warnings, member, entriesByPath);
 
   final dependencies:Array<BedrockPackDependencyEvidence> = [];
-  final referencedLocal:Map<String, Bool> = [];
+  final localReferences:Map<String, Array<String>> = [];
   for (referenceSource in sources)
     for (reference in referenceSource.parsed.references) {
       final evidence = resolveReference(referenceSource, reference, artifacts,
@@ -204,7 +220,8 @@ private function buildWorldGroup(world:BedrockInventoryArtifact,
       switch evidence.resolution {
         case ResolvedLocal:
           if (evidence.resolvedArtifactId != null)
-            referencedLocal.set(evidence.resolvedArtifactId, true);
+            addLocalReference(localReferences, evidence.ownerArtifactId,
+              evidence.resolvedArtifactId);
         case ResolvedExternal:
           warnings.push(warningForEvidence(DependencyExternal, evidence));
         case Missing:
@@ -214,8 +231,9 @@ private function buildWorldGroup(world:BedrockInventoryArtifact,
       }
     }
 
+  final usedByWorld = reachableFrom(world.id, localReferences);
   for (member in members)
-    if (member.kind != World && !referencedLocal.exists(member.id))
+    if (member.kind != World && !usedByWorld.exists(member.id))
       warnings.push({
         kind: LocalPackUnreferenced,
         artifactId: member.id,
@@ -235,6 +253,36 @@ private function buildWorldGroup(world:BedrockInventoryArtifact,
     dependencies: dependencies,
     warnings: warnings
   };
+}
+
+private function addLocalReference(references:Map<String, Array<String>>,
+    ownerId:String, targetId:String):Void {
+  final targets = references.get(ownerId);
+  if (targets == null) references.set(ownerId, [targetId]); else targets.push(targetId);
+}
+
+/**
+ * Follows references from the world. A pack that only names itself, or packs
+ * that only name each other, are not used by the world.
+ */
+private function reachableFrom(startId:String,
+    references:Map<String, Array<String>>):Map<String, Bool> {
+  final reached:Map<String, Bool> = [startId => true];
+  final pending = [startId];
+  while (pending.length > 0) {
+    final ownerId = pending.pop();
+    if (ownerId == null)
+      break;
+    final targets = references.get(ownerId);
+    if (targets == null)
+      continue;
+    for (target in targets)
+      if (!reached.exists(target)) {
+        reached.set(target, true);
+        pending.push(target);
+      }
+  }
+  return reached;
 }
 
 private function appendWorldReferenceSource(sources:Array<ReferenceSource>,

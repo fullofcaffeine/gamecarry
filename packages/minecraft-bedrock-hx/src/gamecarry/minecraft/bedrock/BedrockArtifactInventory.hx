@@ -195,7 +195,8 @@ private function exclusionFor(segments:Array<String>):Null<BedrockExclusionReaso
   final root = segments[0];
   final leaf = segments[segments.length - 1].toLowerCase();
   if (hasSegment(segments, ["cache", "caches", "premium_cache", "temp"])) return Cache;
-  if (hasSegment(segments, ["logs"]) || StringTools.endsWith(leaf, ".log")) return Log;
+  if (hasSegment(segments, ["logs"])
+    || (StringTools.endsWith(leaf, ".log") && !isDatabaseJournal(segments))) return Log;
   if (root == "minecraftpe" || leaf == "clientid.txt" || leaf.indexOf("credential") >= 0 || leaf.indexOf("token") >= 0) return CredentialShaped;
   if (leaf == "world.lock" || StringTools.endsWith(leaf, ".lock")) return Lock;
   if (StringTools.endsWith(leaf, ".exe") || StringTools.endsWith(leaf, ".dll")
@@ -203,6 +204,14 @@ private function exclusionFor(segments:Array<String>):Null<BedrockExclusionReaso
   if (hasSegment(segments, ["marketplace", "premium_world_templates"])) return ProtectedOrAccountContent;
   return null;
 }
+
+/**
+ * LevelDB, the world database, keeps its newest writes in `db/<number>.log`.
+ * That file is world data, not a text log. A backup without it loses progress.
+ */
+private function isDatabaseJournal(segments:Array<String>):Bool
+  return segments.length == 4 && segments[0] == "minecraftWorlds"
+    && segments[2] == "db" && DATABASE_JOURNAL.match(segments[3]);
 
 private function hasSegment(segments:Array<String>, values:Array<String>):Bool {
   for (segment in segments)
@@ -334,6 +343,7 @@ private function moduleType(kind:BedrockArtifactKind):String {
 }
 
 private final UUID = ~/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+private final DATABASE_JOURNAL = ~/^[0-9]+\.log$/;
 private final DECIMAL = ~/^(0|[1-9][0-9]*)$/;
 private final WINDOWS_RESERVED_NAME = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 private inline final MAX_UNSIGNED_64 = "18446744073709551615";

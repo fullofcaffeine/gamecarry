@@ -34,6 +34,7 @@ class BedrockWorldCoherence_Fields_ {
 		artifacts.sort(function (left, right) {
 			return BedrockWorldCoherence_Fields_.compareText(left.id, right.id);
 		});
+		const excluded = inventory.excluded.slice();
 		const grouped = new StringMap();
 		const worldGroups = [];
 		let _g2 = 0;
@@ -41,7 +42,7 @@ class BedrockWorldCoherence_Fields_ {
 			const world = artifacts[_g2];
 			++_g2;
 			if (world.kind == "world" && world.status == "supported") {
-				worldGroups.push(BedrockWorldCoherence_Fields_.buildWorldGroup(world, artifacts, entriesByPath, grouped));
+				worldGroups.push(BedrockWorldCoherence_Fields_.buildWorldGroup(world, artifacts, excluded, entriesByPath, grouped));
 			};
 		};
 		const ungroupedArtifactIds = [];
@@ -55,7 +56,7 @@ class BedrockWorldCoherence_Fields_ {
 		};
 		return {"worldGroups": worldGroups, "ungroupedArtifactIds": ungroupedArtifactIds};
 	}
-	static buildWorldGroup(world, artifacts, entriesByPath, grouped) {
+	static buildWorldGroup(world, artifacts, excluded, entriesByPath, grouped) {
 		const prefix = "" + world.id + ":";
 		const members = [world];
 		let _g = 0;
@@ -121,24 +122,33 @@ class BedrockWorldCoherence_Fields_ {
 				warnings.push({"kind": "memberNotSupported", "artifactId": member.id, "sourcePath": null, "authoredIndex": null});
 			};
 		};
+		const contentPrefix = "" + world.rootPath + "/";
+		let _g6 = 0;
+		while (_g6 < excluded.length) {
+			const entry = excluded[_g6];
+			++_g6;
+			if (entry.reason != "lock" && entry.path.startsWith(contentPrefix)) {
+				warnings.push({"kind": "contentExcluded", "artifactId": world.id, "sourcePath": entry.path, "authoredIndex": null});
+			};
+		};
 		const sources = [];
 		const worldRoot = BedrockWorldCoherence_Fields_.worldRootFor(world.id);
 		BedrockWorldCoherence_Fields_.appendWorldReferenceSource(sources, warnings, world.id, "" + worldRoot + "/world_behavior_packs.json", "worldBehaviorList", "worldBehaviorPack", entriesByPath);
 		BedrockWorldCoherence_Fields_.appendWorldReferenceSource(sources, warnings, world.id, "" + worldRoot + "/world_resource_packs.json", "worldResourceList", "worldResourcePack", entriesByPath);
-		let _g6 = 0;
-		while (_g6 < members.length) {
-			const member = members[_g6];
-			++_g6;
+		let _g7 = 0;
+		while (_g7 < members.length) {
+			const member = members[_g7];
+			++_g7;
 			if (member.kind != "world") {
 				BedrockWorldCoherence_Fields_.appendManifestReferenceSource(sources, warnings, member, entriesByPath);
 			};
 		};
 		const dependencies = [];
-		const referencedLocal = new StringMap();
-		let _g7 = 0;
-		while (_g7 < sources.length) {
-			const referenceSource = sources[_g7];
-			++_g7;
+		const localReferences = new StringMap();
+		let _g8 = 0;
+		while (_g8 < sources.length) {
+			const referenceSource = sources[_g8];
+			++_g8;
 			let _g = 0;
 			const _g1 = referenceSource.parsed.references;
 			while (_g < _g1.length) {
@@ -158,23 +168,63 @@ class BedrockWorldCoherence_Fields_ {
 						break
 					case "resolvedLocal":
 						if (evidence.resolvedArtifactId != null) {
-							referencedLocal.set(evidence.resolvedArtifactId, true);
+							BedrockWorldCoherence_Fields_.addLocalReference(localReferences, evidence.ownerArtifactId, evidence.resolvedArtifactId);
 						};
 						break
 				};
 			};
 		};
-		let _g8 = 0;
-		while (_g8 < members.length) {
-			const member = members[_g8];
-			++_g8;
-			if (member.kind != "world" && !referencedLocal.exists(member.id)) {
+		const usedByWorld = BedrockWorldCoherence_Fields_.reachableFrom(world.id, localReferences);
+		let _g9 = 0;
+		while (_g9 < members.length) {
+			const member = members[_g9];
+			++_g9;
+			if (member.kind != "world" && !usedByWorld.exists(member.id)) {
 				warnings.push({"kind": "localPackUnreferenced", "artifactId": member.id, "sourcePath": null, "authoredIndex": null});
 			};
 		};
 		warnings.sort(BedrockWorldCoherence_Fields_.compareWarnings);
 		const coherent = warnings.length == 0;
 		return {"id": "world-group:" + HxOverrides.substr(world.id, "world:".length, null), "worldArtifactId": world.id, "status": (coherent) ? "coherent" : "reviewRequired", "portability": (coherent) ? "sameGameFamily" : "unknown", "memberArtifactIds": memberIds, "sourceOwnership": sourceOwnership, "dependencies": dependencies, "warnings": warnings};
+	}
+	static addLocalReference(references, ownerId, targetId) {
+		const targets = references.get(ownerId);
+		if (targets == null) {
+			references.set(ownerId, [targetId]);
+		} else {
+			targets.push(targetId);
+		};
+	}
+
+	/**
+	 * Follows references from the world. A pack that only names itself, or packs
+	 * that only name each other, are not used by the world.
+	 */
+	static reachableFrom(startId, references) {
+		const _g = new StringMap();
+		_g.set(startId, true);
+		const reached = _g;
+		const pending = [startId];
+		while (pending.length > 0) {
+			const ownerId = pending.pop();
+			if (ownerId == null) {
+				break;
+			};
+			const targets = references.get(ownerId);
+			if (targets == null) {
+				continue;
+			};
+			let _g = 0;
+			while (_g < targets.length) {
+				const target = targets[_g];
+				++_g;
+				if (!reached.exists(target)) {
+					reached.set(target, true);
+					pending.push(target);
+				};
+			};
+		};
+		return reached;
 	}
 	static appendWorldReferenceSource(sources, warnings, ownerArtifactId, sourcePath, sourceKind, expectedKind, entriesByPath) {
 		const entry = entriesByPath.get(sourcePath);

@@ -75,6 +75,10 @@ The classifier recognizes the reviewed development-pack roots. It does not
 enable them by a wildcard. Caches, logs, lock files, credential-shaped files,
 and protected account content stay outside the inventory.
 
+One file looks like a log but is world data. LevelDB, the world database, keeps
+its newest writes in `db/<number>.log`. The inventory keeps that file with the
+world, because a backup without it loses recent progress.
+
 The synthetic corpus is the independent expected result. It contains invented
 world and pack records, exclusions, Unicode names, malformed cases, and
 duplicate identities. Both generated TypeScript and classic JavaScript must
@@ -123,8 +127,13 @@ The group becomes `reviewRequired` in these cases:
 - a dependency is missing;
 - two packs match one dependency;
 - a dependency exists only outside the world;
-- a nested pack is not referenced; or
-- a member did not pass inventory classification.
+- the world does not use a nested pack, directly or through another pack;
+- a member did not pass inventory classification; or
+- the inventory excluded a file inside the world, other than a lock file.
+
+An excluded file has no owner in the group. The `contentExcluded` warning gives
+its path, so the world does not look complete without it. A pack that only names
+itself does not count as used.
 
 `reviewRequired` is not a backup or portability claim. It means that the graph
 needs a later product decision.

@@ -1,9 +1,9 @@
 import {BedrockWorldCoherence_Fields_} from "../BedrockWorldCoherence.js"
 import {Std} from "../../../../Std.js"
 import {HxOverrides} from "../../../../HxOverrides.js"
+import {BedrockArtifactInventory_Fields_} from "../BedrockArtifactInventory.js"
 import {StringTools} from "../../../../StringTools.js"
 import {StringMap} from "../../../../haxe/ds/StringMap.js"
-import {BedrockArtifactInventory_Fields_} from "../BedrockArtifactInventory.js"
 import {Bytes} from "../../../../haxe/io/Bytes.js"
 import {Resource} from "../../../../haxe/Resource.js"
 import {Base64} from "../../../../haxe/crypto/Base64.js"
@@ -64,6 +64,9 @@ class Main {
 		Main.verifyAmbiguousDependency();
 		Main.verifyLocalAndExternalDependencyIsAmbiguous();
 		Main.verifyExternalDependencyIsNotGroupOwned();
+		Main.verifyDatabaseJournalStaysWithWorld();
+		Main.verifyExcludedWorldContentNeedsReview();
+		Main.verifyPackReferencesStartAtWorld();
 		Main.verifyCoherenceOrdering(entries);
 	}
 	static verifyManifestDependencyControls() {
@@ -138,6 +141,47 @@ class Main {
 				Main.assert(!ownership.path.startsWith("resource_packs/shared/"), "external dependency bytes must not be copied through a world group");
 			};
 		};
+	}
+
+	/**
+	 * LevelDB keeps the newest world writes in `db/<number>.log`.
+	 */
+	static verifyDatabaseJournalStaysWithWorld() {
+		const journal = "minecraftWorlds/journal/db/000005.log";
+		const group = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence([Main.inventoryEntry("minecraftWorlds/journal/level.dat", "level"), Main.inventoryEntry("minecraftWorlds/journal/db/CURRENT", "MANIFEST-000004"), Main.inventoryEntry(journal, "newest writes")]).worldGroups[0];
+		const _g = [];
+		let _g1 = 0;
+		const _g2 = group.sourceOwnership;
+		while (_g1 < _g2.length) {
+			const ownership = _g2[_g1];
+			++_g1;
+			_g.push(ownership.path);
+		};
+		const ownedPaths = _g;
+		Main.assert(ownedPaths.indexOf(journal) >= 0, "the world must own its database journal, which holds the newest writes");
+		Main.assert(Std.string(group.status) == "coherent", "a complete world with a database journal must be coherent");
+		const outside = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts([Main.inventoryEntry("minecraftWorlds/journal/db/debug.log", "text"), Main.inventoryEntry("minecraftWorlds/journal/000005.log", "text"), Main.inventoryEntry("minecraftWorlds/journal/db/nested/000005.log", "text"), Main.inventoryEntry("behavior_packs/db/000005.log", "text")]);
+		Main.assert(outside.excluded.length == 4 && outside.inventory.length == 0, "only numbered files directly in a world database are database journals");
+	}
+	static verifyExcludedWorldContentNeedsReview() {
+		const world = [Main.inventoryEntry("minecraftWorlds/dropped/level.dat", "level"), Main.inventoryEntry("minecraftWorlds/dropped/db/CURRENT", "MANIFEST-000004")];
+		const cachePack = "minecraftWorlds/dropped/behavior_packs/temp/manifest.json";
+		const group = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(world.concat([Main.inventoryEntry(cachePack, "{}")])).worldGroups[0];
+		Main.assert(Std.string(group.status) == "reviewRequired" && Std.string(group.portability) == "unknown" && group.warnings.length == 1 && Std.string(group.warnings[0].kind) == "contentExcluded" && group.warnings[0].sourcePath == cachePack, "a world must not be coherent when content inside it was excluded");
+		const unaffected = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(world.concat([Main.inventoryEntry("minecraftWorlds/dropped/world.lock", ""), Main.inventoryEntry("minecraftWorlds/dropped-sibling/cache/item", "cache")])).worldGroups[0];
+		Main.assert(Std.string(unaffected.status) == "coherent", "lock files and another world's exclusions must not affect this world");
+	}
+	static verifyPackReferencesStartAtWorld() {
+		const firstUuid = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";
+		const secondUuid = "b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2";
+		const moduleUuid = "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3";
+		const world = [Main.inventoryEntry("minecraftWorlds/cycle/level.dat", "level"), Main.inventoryEntry("minecraftWorlds/cycle/db/CURRENT", "MANIFEST-000004")];
+		const self = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(world.concat([Main.inventoryEntry("minecraftWorlds/cycle/behavior_packs/first/manifest.json", Main.packManifest("First", firstUuid, moduleUuid, "data", firstUuid))])).worldGroups[0];
+		Main.assert(Main.warningKinds(self).join(",") == "localPackUnreferenced", "a pack must not count as used because it names itself");
+		const cycle = world.concat([Main.inventoryEntry("minecraftWorlds/cycle/behavior_packs/first/manifest.json", Main.packManifest("First", firstUuid, moduleUuid, "data", secondUuid)), Main.inventoryEntry("minecraftWorlds/cycle/behavior_packs/second/manifest.json", Main.packManifest("Second", secondUuid, moduleUuid, "data", firstUuid))]);
+		Main.assert(Main.warningKinds(BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(cycle).worldGroups[0]).join(",") == "localPackUnreferenced,localPackUnreferenced", "two packs must not count as used because they name each other");
+		const listed = BedrockWorldCoherence_Fields_.analyzeBedrockWorldCoherence(cycle.concat([Main.inventoryEntry("minecraftWorlds/cycle/world_behavior_packs.json", "[{\"pack_id\":\"" + firstUuid + "\",\"version\":[1,0,0]}]")])).worldGroups[0];
+		Main.assert(Std.string(listed.status) == "coherent", "a listed pack and the packs that it needs must count as used");
 	}
 	static verifyCoherenceOrdering(entries) {
 		const reversed = entries.slice();

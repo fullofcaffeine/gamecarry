@@ -125,7 +125,7 @@ class BedrockArtifactInventory_Fields_ {
 		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["cache", "caches", "premium_cache", "temp"])) {
 			return "cache";
 		};
-		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["logs"]) || leaf.endsWith(".log")) {
+		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["logs"]) || leaf.endsWith(".log") && !BedrockArtifactInventory_Fields_.isDatabaseJournal(segments)) {
 			return "log";
 		};
 		if (root == "minecraftpe" || leaf == "clientid.txt" || leaf.indexOf("credential") >= 0 || leaf.indexOf("token") >= 0) {
@@ -141,6 +141,18 @@ class BedrockArtifactInventory_Fields_ {
 			return "protectedOrAccountContent";
 		};
 		return null;
+	}
+
+	/**
+	 * LevelDB, the world database, keeps its newest writes in `db/<number>.log`.
+	 * That file is world data, not a text log. A backup without it loses progress.
+	 */
+	static isDatabaseJournal(segments) {
+		if (segments.length == 4 && segments[0] == "minecraftWorlds" && segments[2] == "db") {
+			return BedrockArtifactInventory_Fields_.DATABASE_JOURNAL.match(segments[3]);
+		} else {
+			return false;
+		};
 	}
 	static hasSegment(segments, values) {
 		let _g = 0;
@@ -481,6 +493,7 @@ class BedrockArtifactInventory_Fields_ {
 
 
 BedrockArtifactInventory_Fields_.UUID = new EReg("^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", "")
+BedrockArtifactInventory_Fields_.DATABASE_JOURNAL = new EReg("^[0-9]+\\.log$", "")
 BedrockArtifactInventory_Fields_.DECIMAL = new EReg("^(0|[1-9][0-9]*)$", "")
 BedrockArtifactInventory_Fields_.WINDOWS_RESERVED_NAME = new EReg("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\.|$)", "i")
 BedrockArtifactInventory_Fields_.MAX_UNSIGNED_64 = "18446744073709551615"

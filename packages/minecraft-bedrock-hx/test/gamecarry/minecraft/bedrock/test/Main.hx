@@ -108,6 +108,9 @@ class Main {
     verifyAmbiguousDependency();
     verifyLocalAndExternalDependencyIsAmbiguous();
     verifyExternalDependencyIsNotGroupOwned();
+    verifyDatabaseJournalStaysWithWorld();
+    verifyExcludedWorldContentNeedsReview();
+    verifyPackReferencesStartAtWorld();
     verifyCoherenceOrdering(entries);
   }
 
@@ -261,6 +264,87 @@ class Main {
         assert(!StringTools.startsWith(ownership.path, "resource_packs/shared/"),
           "external dependency bytes must not be copied through a world group");
     }
+  }
+
+  /** LevelDB keeps the newest world writes in `db/<number>.log`. */
+  static function verifyDatabaseJournalStaysWithWorld():Void {
+    final journal = "minecraftWorlds/journal/db/000005.log";
+    final group = analyzeBedrockWorldCoherence([
+      inventoryEntry("minecraftWorlds/journal/level.dat", "level"),
+      inventoryEntry("minecraftWorlds/journal/db/CURRENT", "MANIFEST-000004"),
+      inventoryEntry(journal, "newest writes")
+    ]).worldGroups[0];
+    final ownedPaths = [for (ownership in group.sourceOwnership) ownership.path];
+    assert(ownedPaths.indexOf(journal) >= 0,
+      "the world must own its database journal, which holds the newest writes");
+    assert(Std.string(group.status) == "coherent",
+      "a complete world with a database journal must be coherent");
+
+    final outside = inventoryBedrockArtifacts([
+      inventoryEntry("minecraftWorlds/journal/db/debug.log", "text"),
+      inventoryEntry("minecraftWorlds/journal/000005.log", "text"),
+      inventoryEntry("minecraftWorlds/journal/db/nested/000005.log", "text"),
+      inventoryEntry("behavior_packs/db/000005.log", "text")
+    ]);
+    assert(outside.excluded.length == 4 && outside.inventory.length == 0,
+      "only numbered files directly in a world database are database journals");
+  }
+
+  static function verifyExcludedWorldContentNeedsReview():Void {
+    final world = [
+      inventoryEntry("minecraftWorlds/dropped/level.dat", "level"),
+      inventoryEntry("minecraftWorlds/dropped/db/CURRENT", "MANIFEST-000004")
+    ];
+    final cachePack = "minecraftWorlds/dropped/behavior_packs/temp/manifest.json";
+    final group = analyzeBedrockWorldCoherence(world.concat([
+      inventoryEntry(cachePack, "{}")
+    ])).worldGroups[0];
+    assert(Std.string(group.status) == "reviewRequired"
+      && Std.string(group.portability) == "unknown"
+      && group.warnings.length == 1
+      && Std.string(group.warnings[0].kind) == "contentExcluded"
+      && group.warnings[0].sourcePath == cachePack,
+      "a world must not be coherent when content inside it was excluded");
+
+    final unaffected = analyzeBedrockWorldCoherence(world.concat([
+      inventoryEntry("minecraftWorlds/dropped/world.lock", ""),
+      inventoryEntry("minecraftWorlds/dropped-sibling/cache/item", "cache")
+    ])).worldGroups[0];
+    assert(Std.string(unaffected.status) == "coherent",
+      "lock files and another world's exclusions must not affect this world");
+  }
+
+  static function verifyPackReferencesStartAtWorld():Void {
+    final firstUuid = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1";
+    final secondUuid = "b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2";
+    final moduleUuid = "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3";
+    final world = [
+      inventoryEntry("minecraftWorlds/cycle/level.dat", "level"),
+      inventoryEntry("minecraftWorlds/cycle/db/CURRENT", "MANIFEST-000004")
+    ];
+    final self = analyzeBedrockWorldCoherence(world.concat([
+      inventoryEntry("minecraftWorlds/cycle/behavior_packs/first/manifest.json",
+        packManifest("First", firstUuid, moduleUuid, "data", firstUuid))
+    ])).worldGroups[0];
+    assert(warningKinds(self).join(",") == "localPackUnreferenced",
+      "a pack must not count as used because it names itself");
+
+    final cycle = world.concat([
+      inventoryEntry("minecraftWorlds/cycle/behavior_packs/first/manifest.json",
+        packManifest("First", firstUuid, moduleUuid, "data", secondUuid)),
+      inventoryEntry("minecraftWorlds/cycle/behavior_packs/second/manifest.json",
+        packManifest("Second", secondUuid, moduleUuid, "data", firstUuid))
+    ]);
+    assert(warningKinds(analyzeBedrockWorldCoherence(cycle).worldGroups[0]).join(",")
+      == "localPackUnreferenced,localPackUnreferenced",
+      "two packs must not count as used because they name each other");
+
+    final listed = analyzeBedrockWorldCoherence(cycle.concat([
+      inventoryEntry("minecraftWorlds/cycle/world_behavior_packs.json",
+        '[{"pack_id":"$firstUuid","version":[1,0,0]}]')
+    ])).worldGroups[0];
+    assert(Std.string(listed.status) == "coherent",
+      "a listed pack and the packs that it needs must count as used");
   }
 
   static function verifyCoherenceOrdering(entries:Array<BedrockInventoryEntry>):Void {
