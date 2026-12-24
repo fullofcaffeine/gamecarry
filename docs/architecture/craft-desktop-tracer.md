@@ -9,15 +9,18 @@ service.
 
 ## What the tracer describes
 
-The tracer contains seven Caf declarations:
+The tracer contains six Caf declarations:
 
 - one portable desktop application profile;
 - one onboarding surface;
 - one archive workspace surface;
 - one first-run behavior case;
-- one returning-user behavior case;
-- one link to the existing desktop smoke-test lane; and
-- one removable Craft development profile.
+- one returning-user behavior case; and
+- one link to the existing desktop smoke-test lane.
+
+A seventh declaration, a Craft convention profile, was removed on 2026-12-24.
+Current Cafetera no longer has that schema. The amendment in
+`docs/decisions/0008-gamecarry-ops-dogfood.md` records the guidance it held.
 
 The behavior cases use Given, When, Then, failure, authority, and removal
 statements. These statements explain the expected result before a reader opens

@@ -246,3 +246,98 @@ likely reusable seam stays visible and testable. The cost is temporary
 namespacing and a later mechanical migration; the benefit is avoiding a generic
 operations framework whose authority and adapters have never survived a real
 deployment.
+
+## Amendment 2026-12-24: remove contracts that Cafetera removed upstream
+
+Tracked by `gc-d5s.4.5.1`.
+
+### Why
+
+GameCarry builds against one pinned Cafetera revision
+(`8247c4944ddf7bdaef7fbe1a61d6e4a875996e7e`). Current Cafetera no longer has
+several modules that this ADR selected. GameCarry could not move its pin while
+it still used them. This amendment removes those uses at the old pin. The pin
+did not change.
+
+The modules were removed upstream. They were not rejected as a design. The Caf
+fleet is deciding in `cafetera-y2br` whether to recover or replace them. If they
+return in some form, GameCarry can declare this intent again from the facts
+below.
+
+### What was removed
+
+| Upstream module that no longer exists              | GameCarry part removed                                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `caf.system.infra_profile`                         | `caf/infra/GameCarryProduction.hx`, the production infrastructure profile                                                                  |
+| `caf.system.ops_intent`                            | the build profile and the deploy, health-check, and rollback intents in `caf/infra/GameCarryOperations.hx`                                 |
+| `caf.system.cafops.CafopsPreview*`                 | `caf/infra/GameCarryPreviewPipeline.hx`, its plan input port, the receipt publisher, the test-only native runner, and the preview fixtures |
+| `caf.system.craft_convention_profile`              | `caf/craft/spec/GameCarryDesktopCraftFrameworkSpec.hx`                                                                                     |
+| `caf.system.action_host`, `infra_provider_binding` | their entries in the `tools/cafetera-contract` compatibility fixture; no product code used them                                            |
+
+A check of every `caf.*` type that GameCarry names found 57 imported or
+fully-qualified symbols and 41 fixture type names that current Cafetera does not
+have. After this change it finds none.
+
+### What changed in code that stays
+
+- `gamecarry.ops.profile` is now version 2. Version 1 selected infra-profile,
+  provider-binding, build, deploy, health-check, and rollback declarations.
+  Version 2 selects the system, the environment, the devbox profile, and the
+  effect policy. The statement in this ADR that the profile composes Cafetera
+  infra and operations-intent contracts applies to version 1 only.
+- The workspace validator no longer checks that each operation targets a
+  GameCarry deployable, because no operation declaration exists.
+- Cafetera's environment schema still requires one infrastructure reference.
+  `caf/infra/GameCarryEnvironments.hx` keeps the ID
+  `caf:gamecarry:infra-profile:production` as a stable name. No declaration has
+  that ID.
+- `apps/gamecarry-ops/src/caf/host/process/ProcessHostComposition.hx` was
+  deleted. Its only caller was the removed native preview runner. Cafetera's
+  private process composer admits only the type name
+  `caf.host.process.ProcessHostComposition`, so the file could not move to a
+  GameCarry package.
+- The compatibility fixture still proves the bounded process runtime port. That
+  module exists in current Cafetera, but no GameCarry code calls it now.
+
+`gamecarry.system@1`, the five named environments, the devbox profile, the
+Cafops toolset intent, the verification lanes and policy, the release archive,
+nginx and Ansible generators, and the action, approval, and evidence code did
+not change.
+
+### Product facts that the removed declarations held
+
+These facts are still GameCarry decisions. Each one was checked against the
+deleted source before it was written here.
+
+- **Host shape.** One Linux host serves the site. nginx is the public boundary.
+  The site is one immutable static release that is published atomically.
+- **Public entry.** The site is reached through public HTTPS and needs a DNS
+  record and a TLS certificate for the public origin. The hostname
+  `gamecarry.f12.co` and the `/` and `/download` routes remain declared in
+  `caf/apps/GameCarryApps.hx`.
+- **Secrets.** The DNS provider credential is named only by a symbolic
+  reference. Authored CML and durable evidence never contain its value.
+- **Deploy order.** Preview comes before apply. The deploy mode was named
+  `preview-first-atomic-release`. An operator must approve the exact plan before
+  an apply. A terminal receipt is required.
+- **Preview order.** The removed pipeline ran nginx syntax validation, then
+  Ansible syntax validation, then Ansible `--check --diff`. It stopped at the
+  first failure.
+- **Health signals.** Health needs five independent signals: release digests,
+  nginx configuration, the root route, the download route, and external HTTPS.
+  The observations must be fresh. A stale observation must not be promoted.
+- **Rollback.** Rollback needs a captured baseline of the release,
+  configuration, and service. It needs its own approval of the exact rollback
+  plan. It returns to the previous verified release. An independent health check
+  must verify the result. A failed health check after an apply is the trigger.
+- **Not in scope.** No application daemon in the static-only slice. No
+  multi-host topology.
+- **Desktop Craft guidance.** The removed Craft profile recommended the Haxe,
+  React, and Electron stack. It named Electron main as the native owner and
+  direct native debugging as the debug path. It said that the profile must stay
+  removable and must not generate UI, own native paths, run work, or publish
+  evidence. `docs/architecture/craft-desktop-tracer.md` keeps the ownership
+  model.
+
+None of these facts claims that a host exists, that a deployment ran, or that a
+route is healthy.
