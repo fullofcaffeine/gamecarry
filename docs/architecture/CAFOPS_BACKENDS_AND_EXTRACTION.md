@@ -162,11 +162,13 @@ Ansible `check`/`diff` is a preview, not approval. Ansible reporting `ok` or
 digests, nginx configuration, local Host-header responses, and external HTTPS
 before it can say `verified`.
 
-The current native tracer proves the preview boundary before host mutation. It
-runs three fixed Caf Actions: nginx syntax, Ansible syntax, then Ansible
-`--check --diff`. Each action needs its own valid terminal receipt before the
-next action starts. The tracer rejects a stale plan, changed binding, changed
-artifact identity, wrong native run, missing receipt, and reordered receipt.
+An earlier native tracer proved the preview boundary before host mutation. It
+ran three fixed Caf Actions: nginx syntax, Ansible syntax, then Ansible
+`--check --diff`. Each action needed its own valid terminal receipt before the
+next action started. GameCarry removed that tracer on 2026-12-24 because current
+Cafetera no longer has the preview-pipeline contracts it used. The required
+order and the receipt rule stay as design input for a later replacement. See the
+amendment in `docs/decisions/0008-gamecarry-ops-dogfood.md`.
 
 The check-mode playbook hashes the immutable release archive but does not expand
 it. Ansible predicts a destination directory during check mode but does not
@@ -253,8 +255,8 @@ Ansible/Pulumi process stopped before mutation, and it does not prove rollback.
 | Immutable toolset plan bundle and candidate Caf Action             | Implemented in Caf and proved by GameCarry CML       |
 | Structural plan-bound approval candidate                           | Implemented as one input to authenticated admission  |
 | Release archive, nginx, and Ansible preview generation             | Implemented as deterministic candidates              |
-| Caf Action-backed nginx/Ansible preview tracer                     | Implemented on disposable local state                |
-| Native preview receipts and immutable evidence                     | Implemented for the test-only tracer                 |
+| Caf Action-backed nginx/Ansible preview tracer                     | Removed on 2026-12-24; Cafetera dropped its contract |
+| Native preview receipts and immutable evidence                     | Removed with the test-only tracer                    |
 | Digest-pinned Node stage-zero apply                                | Implemented as an explicit local bootstrap effect    |
 | `cafops dev setup/inspect/plan/verify`                             | Implemented. Ambient PATH tools remain unverified    |
 | Bounded Caf Action and target-scoped effect-policy admission       | Implemented as pure product-local Haxe               |

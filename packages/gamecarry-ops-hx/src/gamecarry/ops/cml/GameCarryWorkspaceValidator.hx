@@ -6,8 +6,6 @@ import caf.protocol.CompiledDocument;
 import caf.protocol.Diagnostic;
 import caf.protocol.DiagnosticTools;
 import caf.protocol.Ordering.compareDiagnostics;
-import caf.protocol.Outcome;
-import caf.system.ops_intent.OpsIntentSchema;
 import gamecarry.ops.cml.GameCarryOpsDiagnosticCodes.ReferenceMissing;
 import gamecarry.ops.cml.GameCarryOpsDiagnosticCodes.ReferenceSchemaMismatch;
 
@@ -33,15 +31,15 @@ class GameCarryWorkspaceValidator {
 			};
 			if (system != null) {
 				validateSystemTopology(system, diagnostics);
-				validateProfile(profileDeclaration, systemDeclaration, system, byId, diagnostics);
+				validateProfile(profileDeclaration, systemDeclaration, byId, diagnostics);
 			}
 		}
 		diagnostics.sort(compareDiagnostics);
 		return diagnostics;
 	}
 
-	static function validateProfile(profileDeclaration:CompiledDeclaration, systemDeclaration:CompiledDeclaration, system:GameCarrySystem,
-			byId:Map<String, CompiledDeclaration>, diagnostics:Array<Diagnostic>):Void {
+	static function validateProfile(profileDeclaration:CompiledDeclaration, systemDeclaration:CompiledDeclaration, byId:Map<String, CompiledDeclaration>,
+			diagnostics:Array<Diagnostic>):Void {
 		final profile = switch GameCarryOpsProfileSchema.decode(profileDeclaration.value) {
 			case Ok(value): value;
 			case Err(errors):
@@ -53,20 +51,7 @@ class GameCarryWorkspaceValidator {
 			diagnostics.push(DiagnosticTools.errorCode(ReferenceSchemaMismatch,
 				"operations profile must select the workspace system declaration: " + systemDeclaration.id.toString()));
 		}
-		validateRefs(profile.infraProfileRefs, "caf.infra.profile", byId, diagnostics);
-		validateRefs(profile.buildProfileRefs, "caf.ops.build-profile", byId, diagnostics);
-		validateRefs(profile.deployIntentRefs, "caf.ops.deploy-intent", byId, diagnostics);
-		validateRefs(profile.healthCheckIntentRefs, "caf.ops.health-check-intent", byId, diagnostics);
-		validateRefs(profile.rollbackIntentRefs, "caf.ops.rollback-intent", byId, diagnostics);
 		validateRefs(profile.devboxProfileRefs, "caf.devbox.profile", byId, diagnostics);
-		final deployables = [
-			for (application in system.applications)
-				if (application.deployableRef != null) application.deployableRef.toString()
-		];
-		validateOperationTargets(profile.buildProfileRefs, "caf.ops.build-profile", deployables, byId, diagnostics);
-		validateOperationTargets(profile.deployIntentRefs, "caf.ops.deploy-intent", deployables, byId, diagnostics);
-		validateOperationTargets(profile.healthCheckIntentRefs, "caf.ops.health-check-intent", deployables, byId, diagnostics);
-		validateOperationTargets(profile.rollbackIntentRefs, "caf.ops.rollback-intent", deployables, byId, diagnostics);
 	}
 
 	static function validateSystemTopology(system:GameCarrySystem, diagnostics:Array<Diagnostic>):Void {
@@ -85,43 +70,6 @@ class GameCarryWorkspaceValidator {
 		} else if (rootTarget != downloadTarget) {
 			diagnostics.push(DiagnosticTools.errorCode(ReferenceSchemaMismatch, "GameCarry / and /download routes must share one deployable"));
 		}
-	}
-
-	static function validateOperationTargets(refs:Array<CafId>, schema:String, deployables:Array<String>, byId:Map<String, CompiledDeclaration>,
-			diagnostics:Array<Diagnostic>):Void {
-		for (ref in refs) {
-			final declaration = byId.get(ref.toString());
-			if (declaration != null && declaration.schema.id.toString() == schema) {
-				final target = operationTarget(declaration, schema, diagnostics);
-				if (target != null && deployables.indexOf(target) < 0) {
-					diagnostics.push(DiagnosticTools.errorCode(ReferenceSchemaMismatch,
-						"operation " + ref.toString() + " must target a GameCarry deployable"));
-				}
-			}
-		}
-	}
-
-	static function operationTarget(declaration:CompiledDeclaration, schema:String, diagnostics:Array<Diagnostic>):Null<String> {
-		final outcome = switch schema {
-			case "caf.ops.build-profile": mapTarget(OpsIntentSchema.decodeBuildProfile(declaration.value));
-			case "caf.ops.deploy-intent": mapTarget(OpsIntentSchema.decodeDeployIntent(declaration.value));
-			case "caf.ops.health-check-intent": mapTarget(OpsIntentSchema.decodeHealthCheckIntent(declaration.value));
-			case "caf.ops.rollback-intent": mapTarget(OpsIntentSchema.decodeRollbackIntent(declaration.value));
-			case _: Ok(null);
-		};
-		return switch outcome {
-			case Ok(value): value;
-			case Err(errors):
-				append(diagnostics, errors);
-				null;
-		};
-	}
-
-	static function mapTarget<T:{final targetRef:CafId;}>(outcome:Outcome<T, Array<Diagnostic>>):Outcome<Null<String>, Array<Diagnostic>> {
-		return switch outcome {
-			case Ok(value): Ok(value.targetRef.toString());
-			case Err(errors): Err(errors);
-		};
 	}
 
 	static function validateRefs(refs:Array<CafId>, expectedSchema:String, byId:Map<String, CompiledDeclaration>, diagnostics:Array<Diagnostic>):Void {

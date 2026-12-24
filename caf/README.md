@@ -7,8 +7,7 @@ canonical document is listed by the root.
 The files have intentionally separate owners:
 
 - `apps/` owns product applications, deployables, hostname, and routes;
-- `infra/` supplies GameCarry values to Cafetera's infrastructure and
-  operations-intent contracts;
+- `infra/` names the GameCarry environments and the thin operations selection;
 - `workspace/` supplies the desired development-tool posture and the concrete
   GameCarry values for Cafetera's reusable Cafops tool-intent schema;
 - `policies/` names product policy refs but grants no effect; and
@@ -123,7 +122,9 @@ approve effects, run commands, or prove success.
 
 `craft/GameCarryDesktopCraft.hx` composes the first bounded Craft view. It
 describes desktop onboarding and the returning archive workspace. Small files
-under `craft/spec/` own each schema's readable CML tags.
+under `craft/spec/` own each schema's readable CML tags. The view has six
+declarations: one application profile, two surfaces, two behavior cases, and one
+coverage link.
 
 The tracer links two outside-in behavior cases to the existing desktop smoke
 lane. Craft records intent only. GameCarry Haxe still owns the UI, Electron main
@@ -183,3 +184,22 @@ address, credential, provider resource, observed status, Action, or receipt.
 A later trusted composition must select an exact native binding. A fresh native
 observation must then report what exists. A successful local receipt can support
 a later promotion decision, but it cannot authorize production.
+
+The environment schema requires one infrastructure reference. GameCarry keeps
+the name `caf:gamecarry:infra-profile:production` for it. No declaration has
+that ID now, so the reference is a stable name only.
+
+### Declarations removed on 2026-12-24
+
+Current Cafetera no longer has these schemas, so GameCarry removed its
+declarations that used them:
+
+- the infrastructure profile (`caf.system.infra_profile`);
+- the build, deploy, health-check, and rollback intents
+  (`caf.system.ops_intent`);
+- the preview pipeline (`caf.system.cafops.CafopsPreview*`); and
+- the Craft convention profile (`caf.system.craft_convention_profile`).
+
+The schemas were removed upstream. The Caf fleet has not yet decided whether to
+recover or replace them. The product facts that those declarations held are in
+the 2026-12-24 amendment of `docs/decisions/0008-gamecarry-ops-dogfood.md`.

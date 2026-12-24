@@ -54,6 +54,10 @@ class SchemaNegativeMain {
 		};
 		expectCode(GameCarryOpsProfileSchema.validate(addField(profileWire, {name: "rawSecret", value: StringValue("password=not-real")})),
 			PortableValueRequired, "profile raw secret");
+		expectCode(GameCarryOpsProfileSchema.validate(addField(profileWire, {
+			name: "deployIntentRefs",
+			value: ArrayValue([StringValue("caf:gamecarry:deploy-intent:web-landing")])
+		})), FieldInvalid, "profile selection that version 2 removed");
 
 		final markup = GameCarryApps.markup();
 		expectOutcomeCode(GameCarrySystemMarkupAuthoring.systemFromMarkup({
@@ -82,11 +86,8 @@ class SchemaNegativeMain {
 			})
 		}), FieldInvalid, "missing markup authority boundary");
 
-		expectWorkspaceCode(documentWithBuildSelection("caf:gamecarry:build-profile:missing"), registry, ReferenceMissing, "missing selected declaration");
-		expectWorkspaceCode(documentWithBuildSelection("caf:gamecarry:infra-profile:production"), registry, ReferenceSchemaMismatch,
-			"selected declaration schema mismatch");
-		expectWorkspaceCode(documentWithDeclarationField("caf.ops.build-profile", "targetRef", StringValue("caf:gamecarry:system:main")), registry,
-			ReferenceSchemaMismatch, "operation target mismatch");
+		expectWorkspaceCode(documentWithDevboxSelection("caf:gamecarry:devbox-profile:missing"), registry, ReferenceMissing, "missing selected declaration");
+		expectWorkspaceCode(documentWithDevboxSelection("caf:gamecarry:system:main"), registry, ReferenceSchemaMismatch, "selected declaration schema mismatch");
 		expectWorkspaceCode(documentWithoutDownload(), registry, ReferenceMissing, "missing /download route");
 
 		final nativeDocument = replaceFirstAuthority(Workspace.document(), AuthorityClass.Native);
@@ -112,23 +113,8 @@ class SchemaNegativeMain {
 		};
 	}
 
-	static function documentWithBuildSelection(selected:String):AuthoredDocument {
-		return replaceProfileBuildSelection(Workspace.document(), selected);
-	}
-
-	static function documentWithDeclarationField(schemaId:String, fieldName:String, replacement:WireValue):AuthoredDocument {
-		final document = Workspace.document();
-		final declarations = [
-			for (declaration in document.declarations)
-				declaration.schema.id.toString() == schemaId ? copyDeclaration(declaration, replaceField(declaration.value, fieldName, replacement),
-					declaration.authority) : declaration
-		];
-		return {
-			schema: document.schema,
-			id: document.id,
-			imports: document.imports,
-			declarations: declarations
-		};
+	static function documentWithDevboxSelection(selected:String):AuthoredDocument {
+		return replaceProfileDevboxSelection(Workspace.document(), selected);
 	}
 
 	static function documentWithoutDownload():AuthoredDocument {
@@ -146,11 +132,11 @@ class SchemaNegativeMain {
 		};
 	}
 
-	static function replaceProfileBuildSelection(document:AuthoredDocument, selected:String):AuthoredDocument {
+	static function replaceProfileDevboxSelection(document:AuthoredDocument, selected:String):AuthoredDocument {
 		final declarations = [
 			for (declaration in document.declarations)
 				if (declaration.schema.id.toString() == "gamecarry.ops.profile") copyDeclaration(declaration,
-					replaceField(declaration.value, "buildProfileRefs", ArrayValue([StringValue(selected)])), declaration.authority) else declaration
+					replaceField(declaration.value, "devboxProfileRefs", ArrayValue([StringValue(selected)])), declaration.authority) else declaration
 		];
 		return {
 			schema: document.schema,

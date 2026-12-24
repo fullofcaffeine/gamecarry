@@ -16,8 +16,10 @@ authored CML surface owns only two product-specific schemas:
 
 - `gamecarry.system@1` describes GameCarry applications, its public origin, and
   the `/` and `/download` route ownership; and
-- `gamecarry.ops.profile@1` selects declarations implemented by Cafetera's
-  infra-profile, operations-intent, tool-plan, graph, and headless modules.
+- `gamecarry.ops.profile@2` selects the system, the production environment, the
+  Cafetera devbox profile, and the product effect policy. Version 1 also
+  selected infra-profile and operations-intent declarations. Cafetera removed
+  those schemas upstream, so version 2 has no fields for them.
 
 It also consumes Cafetera's product-neutral `caf.cafops.toolset-intent@1`
 schema. GameCarry supplies its concrete tool, selection, artifact, target,
@@ -119,17 +121,17 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 47 authored declarations:
+`caf/Workspace.hx` composes 48 authored declarations:
 
 - the GameCarry system and thin operations selection;
-- one Cafetera infrastructure profile;
-- Cafetera build, deploy, health-check, and rollback intents;
 - one Cafetera devbox profile;
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
+- one Cafetera environment set that names five environments;
 - 32 ordered Test Strategy leaf lanes;
 - one aggregate `ci:verify` gate;
 - three platform smoke lanes that are not part of `ci:verify`;
-- one AgentSpec policy that refers to the aggregate gate by identity.
+- one AgentSpec policy that refers to the aggregate gate by identity; and
+- six desktop Craft declarations.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates

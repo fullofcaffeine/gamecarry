@@ -11,10 +11,6 @@ import caf.system.process_adapter_runtime.ProcessAdapterRuntimeModule;
 class ProcessCompatibilityMain {
 	static function main():Void {
 		final inventory = [
-			ContractShape.describe("caf.system.cafops.CafopsPreviewExecution"),
-			ContractShape.describe("caf.system.cafops.CafopsPreviewRunner"),
-			ContractShape.describe("caf.system.cafops.CafopsPreviewRunSummary"),
-			ContractShape.describe("caf.system.cafops.CafopsPreviewTerminalReceiptPort"),
 			"process-adapter-runtime.module=" + ProcessAdapterRuntimeModule.manifest().id.toString(),
 			ContractShape.describe("caf.system.process_adapter_runtime.ProcessAdapterRuntimeModule"),
 			ContractShape.describe("caf.system.process_adapter_runtime.ProcessExecutionPort"),
