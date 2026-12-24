@@ -39,53 +39,17 @@
       "consumerDisposition": "Reuse the repository-relative plan and action contract. Native source-file materialization remains deferred."
     },
     {
-      "id": "infra-profile-and-provider-binding",
-      "implementationStatus": "implemented-no-effect-schemas",
-      "documentationStatus": "mismatched-provider-binding-posture",
-      "sourceRefs": [
-        "modules/system/infra_profile/src/caf/system/infra_profile/InfraProfileSchema.hx",
-        "modules/system/infra_provider_binding/src/caf/system/infra_provider_binding/InfraProviderBindingSchema.hx"
-      ],
-      "testRefs": [
-        "tests/unit/caf/tests/InfraProfileModuleTest.hx"
-      ],
-      "docRefs": [
-        "docs/architecture/infra-profile-v0.md",
-        "docs/architecture/infra-provider-binding-v0.md"
-      ],
-      "consumerDisposition": "Reuse the portable no-effect schemas. Provider adapters and end-to-end apply remain absent."
-    },
-    {
-      "id": "action-host-and-effect-policy",
+      "id": "effect-policy",
       "implementationStatus": "implemented",
-      "documentationStatus": "mismatched-action-host-posture",
+      "documentationStatus": "current",
       "sourceRefs": [
-        "modules/system/action_host/src/caf/system/action_host/ActionHostSchema.hx",
         "modules/system/effect_policy/src/caf/system/effect_policy/EffectPolicyContracts.hx"
       ],
       "testRefs": [
-        "tests/unit/caf/tests/ActionHostSchemaTest.hx",
         "tests/unit/caf/tests/EffectPolicyModuleTest.hx"
       ],
-      "docRefs": [
-        "docs/architecture/action-host.md"
-      ],
-      "consumerDisposition": "Reuse descriptors and pure policy evaluation. Do not reuse the application-public-action planner as a deployment planner."
-    },
-    {
-      "id": "operations-intent",
-      "implementationStatus": "implemented-no-effect-schemas",
-      "documentationStatus": "partly-stale-first-implementation-posture",
-      "sourceRefs": [
-        "modules/system/ops_intent/src/caf/system/ops_intent/OpsIntentSchema.hx"
-      ],
-      "testRefs": [
-        "tests/unit/caf/tests/OpsIntentModuleTest.hx"
-      ],
-      "docRefs": [
-        "docs/architecture/ops-deploy-health-rollback-build-v0.md"
-      ],
-      "consumerDisposition": "Reuse deploy, health, rollback, and build intent schemas. Release, OTA, store, and native execution remain outside this proof."
+      "docRefs": [],
+      "consumerDisposition": "Reuse the pure target-scoped policy evaluation. GameCarry supplies product effect rules and exact approvals."
     },
     {
       "id": "tool-plan-and-devbox-profile",
@@ -119,23 +83,6 @@
         "docs/architecture/hxx-authoring.md"
       ],
       "consumerDisposition": "Reuse the bounded class opt-in and schema-owned tag lowering. A CML host compiled by Genes must add @:jsx_no_inline_markup so React and CML cannot claim the same Haxe markup. Do not create a global tag registry or let markup claim runtime facts."
-    },
-    {
-      "id": "craft-convention-profile",
-      "implementationStatus": "implemented-narrow-contract",
-      "documentationStatus": "current",
-      "sourceRefs": [
-        "modules/system/craft_convention_profile/src/caf/system/craft_convention_profile/CraftConventionProfileHxxAuthoring.hx",
-        "modules/system/craft_convention_profile/src/caf/system/craft_convention_profile/CraftConventionProfileModule.hx",
-        "modules/system/craft_convention_profile/src/caf/system/craft_convention_profile/CraftConventionProfileSchema.hx"
-      ],
-      "testRefs": [
-        "modules/system/craft_convention_profile/tests/haxe/caf/system/craft_convention_profile/tests/CraftConventionProfileModuleTest.hx"
-      ],
-      "docRefs": [
-        "docs/architecture/craft-convention-profile.md"
-      ],
-      "consumerDisposition": "Use the renamed convention profile for GameCarry's removable Craft guidance. It recommends product-neutral conventions and evidence expectations only; it does not generate UI, select native adapters, run work, or prove results."
     },
     {
       "id": "generated-artifact-lineage",
@@ -222,26 +169,6 @@
       "consumerDisposition": "Reuse the canonical machine-produced plan bundle and exact candidate Action. GameCarry owns operator enrollment and approval policy; adapters, events, receipts, and later convergence proof remain separate owners."
     },
     {
-      "id": "cafops-preview-pipeline",
-      "implementationStatus": "implemented-narrow-contract",
-      "documentationStatus": "current",
-      "sourceRefs": [
-        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewModule.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewSchema.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewPlanner.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsPreviewReceiptSetValidator.hx",
-        "modules/system/cafops/native-src/caf/system/cafops/CafopsPreviewRunner.hx"
-      ],
-      "testRefs": [
-        "modules/system/cafops/tests/check.mjs",
-        "modules/system/cafops/tests/native-haxe/caf/system/cafops/tests/CafopsPreviewRunnerTestMain.hx"
-      ],
-      "docRefs": [
-        "modules/system/cafops/README.md"
-      ],
-      "consumerDisposition": "Reuse Caf's product-neutral CML schema, planner, exact Action and artifact binding, terminal-receipt validator, and ordered runner. GameCarry owns its generated nginx and Ansible artifacts, target observations, closed native adapters, approvals, receipt publication, and deployment meaning."
-    },
-    {
       "id": "native-operations-execution",
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
@@ -258,7 +185,7 @@
       "docRefs": [
         "modules/system/process_adapter_runtime/README.md"
       ],
-      "consumerDisposition": "Reuse the bounded process port and trusted host composer for fixed nginx and Ansible preview operations. GameCarry supplies product Actions, generated artifacts, local bindings, redaction, receipts, and result meaning. Do not add a second process runner or expose command selection through CML or Action input."
+      "consumerDisposition": "Keep this compile proof of the bounded process port and trusted host composer for a later fixed native adapter. No GameCarry code calls them after the nginx and Ansible preview tracer was removed. Do not add a second process runner or expose command selection through CML or Action input."
     },
     {
       "id": "agentspec-cml",
