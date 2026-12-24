@@ -344,7 +344,8 @@ The full decision, ordered proof slices, and stop criteria are in
 The owner decided on 2026-12-24 that a push or merge does not wait for owner
 approval. An independent review is the gate. This section is GameCarry's
 explicit opt-in to the **Team-maintainer** profile in the Beads block below, for
-Git branches and pull requests in this repository.
+Git branches and pull requests in this repository. It does not include Beads
+remote sync.
 
 1. Work on a branch in a linked worktree. Do not push directly to `main`.
 2. Push the branch and open a pull request without asking.
@@ -352,7 +353,8 @@ Git branches and pull requests in this repository.
    reviewer must not be the author. A later code change needs a new review of
    that change.
 4. Merge your own pull request when the review accepts it and all checks are
-   green. A red, missing, or skipped required check is not green.
+   green. This means every check that CI defines for the commit. A red, missing,
+   or skipped check is not green.
 5. Never force-push a shared branch, use an administrator bypass, or weaken a
    check to make it pass.
 
@@ -360,9 +362,11 @@ This rule does not cover a release, a publication, a deployment, spending,
 credentials, a change of who can see a repository, or deletion of work that you
 did not create. Ask the owner first for those.
 
-Cafetera has the same rule for repositories that the owner maintains, in
-`caf:agentspec:rule:dependency-integration-lifecycle`. When GameCarry inherits
-it from Cafetera, replace this section with a reference to that rule.
+Cafetera has a similar rule in
+`caf:agentspec:rule:dependency-integration-lifecycle`, but it covers only the
+repositories that Cafetera marks as owner-maintained. GameCarry is not marked
+yet. When GameCarry can inherit a rule from Cafetera, replace this section with
+a reference to it.
 
 ## Quick Reference
 
