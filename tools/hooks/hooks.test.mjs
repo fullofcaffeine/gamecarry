@@ -224,6 +224,10 @@ test('a real home folder path is refused and a placeholder is accepted', () => {
     homePath('/Us', 'ers/', 'example', '/world'),
     homePath('/ho', 'me/', 'alice', '/world'),
     homePath('C:', '\\Us', 'ers\\', 'owner', '\\world'),
+    // Machine names that are nobody's account.
+    homePath('/ho', 'me/', 'runner', '/work'),
+    homePath('/Us', 'ers/', 'Shared', '/games'),
+    homePath('C:', '\\Us', 'ers\\', 'Public', '\\games'),
   ].join('\n');
   const accepted = stageAndCommit(repo, env, 'doc.md', `${placeholders}\n`);
   assert.equal(accepted.status, 0, accepted.output);
@@ -499,4 +503,117 @@ test('Beads still runs and its managed section is intact', () => {
   const lines = modes.trim().split('\n');
   assert.equal(lines.length, 4, modes);
   for (const line of lines) assert.ok(line.startsWith('100755 '), line);
+});
+
+test('a secret that exists only in a merge commit stops the push', () => {
+  const { repo, env } = newRepo();
+  const remote = path.join(scratch, `remote-${counter}.git`);
+  ok(scratch, 'git', ['init', '--quiet', '--bare', remote]);
+  ok(repo, 'git', ['remote', 'add', 'origin', remote], env);
+  ok(repo, 'git', ['push', '--quiet', 'origin', 'main'], env);
+
+  ok(repo, 'git', ['switch', '--quiet', '-c', 'side'], env);
+  assert.equal(stageAndCommit(repo, env, 'side.txt', 'clean\n').status, 0);
+  ok(repo, 'git', ['switch', '--quiet', 'main'], env);
+  assert.equal(stageAndCommit(repo, env, 'main.txt', 'clean\n').status, 0);
+  // The merge itself adds the secret; neither parent has it.
+  ok(repo, 'git', ['merge', '--quiet', '--no-ff', '--no-commit', 'side'], env);
+  write(repo, 'merged.txt', `${fakeToken}\n`);
+  ok(repo, 'git', ['add', 'merged.txt'], env);
+  assert.equal(commit(repo, env, 'test: merge', ['--no-verify']).status, 0);
+
+  const pushed = run(repo, 'git', ['push', '--quiet', 'origin', 'main'], env);
+  assert.notEqual(pushed.status, 0, 'the merge commit was pushed');
+  assert.match(pushed.output, /github-pat/u);
+  assert.ok(!pushed.output.includes(fakeToken), 'the value was printed');
+});
+
+test('a remote path with a space is checked like any other remote', () => {
+  const { repo, env, log } = newRepo();
+  const remote = path.join(scratch, `remote with space ${counter}`, 'r.git');
+  mkdirSync(path.dirname(remote));
+  ok(scratch, 'git', ['init', '--quiet', '--bare', remote]);
+
+  // A clean push to such a remote continues.
+  ok(repo, 'git', ['push', '--quiet', remote, 'main'], env);
+  assert.match(readFileSync(log, 'utf8'), /stdin: refs\/heads\/main /u);
+
+  // A new branch with a secret is stopped.
+  ok(repo, 'git', ['switch', '--quiet', '-c', 'feature'], env);
+  write(repo, 'notes.txt', `${fakeToken}\n`);
+  ok(repo, 'git', ['add', 'notes.txt'], env);
+  assert.equal(commit(repo, env, 'test: skip', ['--no-verify']).status, 0);
+  const pushed = run(repo, 'git', ['push', '--quiet', remote, 'feature'], env);
+  assert.notEqual(pushed.status, 0, 'the secret commit was pushed');
+  assert.match(pushed.output, /github-pat/u);
+  assert.equal(
+    ok(remote, 'git', ['for-each-ref', '--format=%(refname)']).trim(),
+    'refs/heads/main',
+  );
+});
+
+test('the secret scan stops when its revisions are not valid', () => {
+  const { repo, env } = newRepo();
+  const scan = (...args) =>
+    run(repo, 'sh', ['tools/hooks/scan-secrets.sh', ...args], env);
+  assert.equal(scan('--range', 'HEAD').status, 0);
+  assert.notEqual(scan('--range', 'no-such-branch..HEAD').status, 0);
+  assert.notEqual(scan('--range', 'HEAD', '--not', '--remotes=a b').status, 0);
+  assert.notEqual(scan('--range', '--bogus-option').status, 0);
+});
+
+test('a secret in a commit message stops the push', () => {
+  const { repo, env } = newRepo();
+  const remote = path.join(scratch, `remote-${counter}.git`);
+  ok(scratch, 'git', ['init', '--quiet', '--bare', remote]);
+  ok(repo, 'git', ['remote', 'add', 'origin', remote], env);
+  write(repo, 'notes.txt', 'clean\n');
+  ok(repo, 'git', ['add', 'notes.txt'], env);
+  assert.equal(commit(repo, env, `test: use ${fakeToken}`).status, 0);
+  const pushed = run(repo, 'git', ['push', '--quiet', 'origin', 'main'], env);
+  assert.notEqual(pushed.status, 0, 'the message was pushed');
+  assert.match(pushed.output, /github-pat/u);
+  assert.ok(!pushed.output.includes(fakeToken), 'the value was printed');
+});
+
+test('the file policy ignores case and refuses scan-ignore files', () => {
+  const { repo, env } = newRepo();
+  const refused = {
+    '.gitleaksignore': 'scan-ignore-file',
+    'saves/LEVEL.DAT': 'game-save',
+    'world/region/r.0.0.mca': 'game-save',
+    'export/Pack.McAddon': 'game-save',
+    'world/db/000007.sst': 'game-save',
+    'world/DB/current': 'game-save',
+    'deploy/prod.env': 'environment-file',
+    'deploy/.ENV': 'environment-file',
+    '.envrc': 'environment-file',
+    'deploy/id_ed25519_work': 'private-key-file',
+    'deploy/ID_RSA': 'private-key-file',
+    'deploy/Server.PEM': 'private-key-file',
+  };
+  for (const [relative, rule] of Object.entries(refused)) {
+    write(repo, relative, 'synthetic\n');
+    ok(repo, 'git', ['add', '-f', '--', relative], env);
+    const result = commit(repo, env);
+    assert.notEqual(result.status, 0, `${relative} was accepted`);
+    assert.ok(
+      result.output.includes(`Refused file (${rule}): ${relative}`),
+      result.output,
+    );
+    unstage(repo, env);
+  }
+  for (const relative of [
+    'deploy/id_ed25519_work.pub',
+    'deploy/id_rsa.pub',
+    'apps/web/.env.example',
+    'apps/web/.env.sample',
+    'apps/web/example.env',
+    'src/environment.ts',
+  ]) {
+    write(repo, relative, 'public\n');
+  }
+  ok(repo, 'git', ['add', '-A'], env);
+  const accepted = commit(repo, env);
+  assert.equal(accepted.status, 0, accepted.output);
 });

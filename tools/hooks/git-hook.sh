@@ -41,9 +41,19 @@ case "$hook" in
         git cat-file -e "$remote_id^{commit}" 2>/dev/null; then
         check --range "$remote_id..$local_id"
       else
-        # A new ref, or a remote commit that this clone does not have: check
-        # every commit that no branch of the remote has yet.
-        check --range "$local_id" --not "--remotes=$remote"
+        # A new ref, or a remote commit that this clone does not have.
+        case "$remote" in
+          "" | *[!A-Za-z0-9._/-]*)
+            # The push names a URL or a path, not a configured remote. Git
+            # keeps no record of what such a remote has, so check every
+            # commit of the pushed ref.
+            check --range "$local_id"
+            ;;
+          *)
+            # Check every commit that no branch of the remote has yet.
+            check --range "$local_id" --not "--remotes=$remote"
+            ;;
+        esac
       fi
     done
     ;;

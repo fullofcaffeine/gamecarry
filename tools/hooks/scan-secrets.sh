@@ -8,7 +8,10 @@
 #   scan-secrets.sh --staged             the staged changes (pre-commit)
 #   scan-secrets.sh --range <revisions>  commits named by `git log` arguments,
 #                                        for example `main..HEAD` (pre-push)
-#   scan-secrets.sh --history            every commit of every local ref (CI)
+#   scan-secrets.sh --history            every commit of every ref (CI)
+#
+# --range and --history scan the changes of each commit, also of a merge
+# commit, and the commit messages.
 #
 # Rules: .gitleaks.toml next to this script's repository root. This script
 # reads the staged content or the commits. It does not read the working tree
@@ -46,27 +49,69 @@ fi
 # --redact hides every matched value. --ignore-gitleaks-allow stops a
 # `gitleaks:allow` comment in a file from hiding a finding; exceptions belong
 # in .gitleaks.toml, where a reviewer sees them.
+#
+# Gitleaks exits with 0 when the `git log` that it starts fails, and then it
+# has scanned nothing. Its log is therefore kept and an error line in it
+# counts as a failure.
+status=0
+log=$(mktemp "${TMPDIR:-/tmp}/gamecarry-scan.XXXXXX")
+trap 'rm -f "$log"' EXIT
+gitleaks_with_rules() {
+  gitleaks "$@" --redact --no-banner --no-color --verbose \
+    --ignore-gitleaks-allow --config "$policy_root/.gitleaks.toml"
+}
+# Show the log of the last scan and count an error line as a failure.
+report() {
+  cat "$log" >&2
+  if grep -Eq '^[0-9:]+[AP]M (ERR|FTL) ' "$log"; then status=1; fi
+}
 run_gitleaks() {
-  gitleaks git --redact --no-banner --no-color --verbose \
-    --ignore-gitleaks-allow --config "$policy_root/.gitleaks.toml" "$@" .
+  gitleaks_with_rules "$@" > "$log" 2>&1 || status=$?
+  report
+}
+
+# Scan the commits that the given `git log` revisions select.
+scan_commits() {
+  # Gitleaks splits its --log-opts value at each space, so an argument with a
+  # space would become other arguments.
+  for argument in "$@"; do
+    case "$argument" in
+      *[[:space:]]*)
+        echo >&2 "gamecarry-hooks: a revision argument contains a space; the scan cannot run."
+        exit 1
+        ;;
+    esac
+  done
+  # Fail closed if Git cannot read the revisions.
+  if ! git rev-list --quiet "$@" 2>/dev/null; then
+    echo >&2 "gamecarry-hooks: Git cannot read the revisions '$*'; the scan cannot run."
+    exit 1
+  fi
+  # -m makes `git log` show what a merge commit itself changed. Without it a
+  # secret that exists only in a merge commit is not scanned.
+  run_gitleaks git --log-opts="-m $*" .
+  if [ "$status" -eq 0 ]; then
+    echo >&2 "gamecarry-hooks: scanning the commit messages"
+    git log --format=%B "$@" | gitleaks_with_rules stdin > "$log" 2>&1 || status=$?
+    report
+  fi
 }
 
 cd "$(git rev-parse --show-toplevel)"
 
-status=0
 case "$mode" in
   --staged)
-    run_gitleaks --pre-commit --staged || status=$?
+    run_gitleaks git --pre-commit --staged .
     ;;
   --range)
     if [ $# -eq 0 ]; then
       echo >&2 "gamecarry-hooks: --range needs revisions, for example main..HEAD"
       exit 2
     fi
-    run_gitleaks --log-opts="$*" || status=$?
+    scan_commits "$@"
     ;;
   --history)
-    run_gitleaks --log-opts="--full-history --all HEAD" || status=$?
+    scan_commits --all
     ;;
   *)
     echo >&2 "usage: scan-secrets.sh --staged | --range <revisions> | --history"
@@ -76,7 +121,8 @@ esac
 
 if [ "$status" -ne 0 ]; then
   cat >&2 <<'MESSAGE'
-gamecarry-hooks: the secret scan found a problem (see the rule and file above).
+gamecarry-hooks: the secret scan found a problem (see the rule and file above;
+a finding without a file is in a commit message).
 Remove the value from the change. If the value was real, revoke it now.
 If it is a safe example, add a narrow exception to .gitleaks.toml.
 MESSAGE

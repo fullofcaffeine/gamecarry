@@ -15,11 +15,13 @@ regex = '''(?:^|[^A-Za-z0-9_.-])(?:/Users/|/home/|[A-Za-z]:[\\/]+Users[\\/]+)([A
 secretGroup = 1
 keywords = ["users", "home"]
 
-  # Placeholder names that the repository already uses. Add a name here only
-  # if it cannot be the account name of a real person.
+  # Placeholder names that the repository already uses, and common machine
+  # names that are nobody's account (CI runner, container user, shared
+  # folders). Add a name here only if it cannot be the account name of a real
+  # person.
   [[rules.allowlists]]
   regexTarget = "match"
-  regexes = ['''(?i)[\\/](?:alice|example|name|owner|private)$''']
+  regexes = ['''(?i)[\\/](?:alice|example|name|owner|private|runner|node|user|shared|public)$''']
 
 # The cloud RPC tests send the well-known example UUID (and copies that differ
 # only in the last two digits) as an idempotency key. It is not a credential.

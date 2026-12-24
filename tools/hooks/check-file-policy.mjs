@@ -9,8 +9,9 @@
 //   - a file above 2 MiB;
 //   - a real game save or exported world, outside the synthetic fixture
 //     folders listed in config/hooks/synthetic-fixtures.txt;
-//   - a `.env` file (only `.env.example` is allowed);
-//   - a private key file.
+//   - a `.env` file (names such as `.env.example` are allowed);
+//   - a private key file;
+//   - a `.gitleaksignore` file, which would turn off secret-scan findings.
 //
 // Usage:
 //   check-file-policy.mjs --staged             files staged for the commit
@@ -41,13 +42,19 @@ const fixtureFolders = readFileSync(
   .filter((line) => line !== '' && !line.startsWith('#'))
   .map((line) => (line.endsWith('/') ? line : `${line}/`));
 
-const saveExtensions = /\.(?:mcworld|mcpack|mctemplate|gpb|ldb)$/iu;
+// All names are compared without regard to case: Windows and macOS treat
+// `LEVEL.DAT` and `level.dat` as the same file.
+const saveExtensions =
+  /\.(?:mcworld|mcpack|mcaddon|mctemplate|mca|gpb|ldb|sst)$/iu;
 const saveNames = /^level\.dat(?:_old)?$/iu;
 // LevelDB keeps these files next to its tables. Minecraft Bedrock stores the
 // world in a folder named `db`, so the generic names count only there.
-const levelDbNames = /^(?:CURRENT|LOCK|LOG|LOG\.old|MANIFEST-\d+|\d+\.log)$/u;
+const levelDbNames = /^(?:CURRENT|LOCK|LOG|LOG\.old|MANIFEST-\d+|\d+\.log)$/iu;
 const keyExtensions = /\.(?:pem|key|p12|pfx|ppk|jks|keystore)$/iu;
-const keyNames = /^id_(?:rsa|dsa|ecdsa|ed25519)$/u;
+// `id_ed25519` and `id_ed25519_work` are private keys. The `.pub` file next
+// to each of them is the public half and is allowed.
+const keyNames = /^id_(?:rsa|dsa|ecdsa|ed25519)(?:[._-].*)?$/iu;
+const exampleName = /(?:^|[._-])(?:example|sample|template)(?:[._-]|$)/u;
 
 function git(args, input) {
   return execFileSync('git', args, {
@@ -72,15 +79,25 @@ function pathRules(path) {
   if (isSave && !fixtureFolders.some((prefix) => path.startsWith(prefix))) {
     rules.push('game-save');
   }
-  if (
-    name === '.env' ||
-    (name.startsWith('.env.') && name !== '.env.example')
-  ) {
+  const lower = name.toLowerCase();
+  const isEnvironment =
+    lower === '.envrc' ||
+    lower === '.env' ||
+    lower.startsWith('.env.') ||
+    lower.endsWith('.env');
+  // `.env.example` and similar names hold placeholders, not real values.
+  if (isEnvironment && !exampleName.test(lower)) {
     rules.push('environment-file');
   }
-  if (keyExtensions.test(name) || keyNames.test(name)) {
+  if (
+    !lower.endsWith('.pub') &&
+    (keyExtensions.test(name) || keyNames.test(name))
+  ) {
     rules.push('private-key-file');
   }
+  // This file tells Gitleaks to skip findings. Exceptions belong in
+  // .gitleaks.toml, where each one has a reason and a narrow scope.
+  if (lower === '.gitleaksignore') rules.push('scan-ignore-file');
   return rules;
 }
 
@@ -114,7 +131,7 @@ function collect(mode, revisions) {
       // -m also shows what a merge commit itself changed.
       return parseRaw(git(['log', '-m', '--format=', ...raw, ...revisions]));
     case '--history':
-      return parseRaw(git(['log', '-m', '--format=', ...raw, '--all', 'HEAD']));
+      return parseRaw(git(['log', '-m', '--format=', ...raw, '--all']));
     case '--tree':
       return git(['ls-tree', '-r', '-z', revisions[0] ?? 'HEAD'])
         .split('\0')
