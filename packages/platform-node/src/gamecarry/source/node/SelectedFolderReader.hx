@@ -41,10 +41,11 @@ enum abstract SelectedFolderProblemKind(String) {
 }
 
 /** Names the explicit limit that stopped a read. */
-@:ts.type("'entries' | 'depth' | 'fileBytes' | 'totalBytes' | 'metadataTextTotal'")
+@:ts.type("'entries' | 'depth' | 'pathBytes' | 'fileBytes' | 'totalBytes' | 'metadataTextTotal'")
 enum abstract SelectedFolderLimitKind(String) {
   final Entries = "entries";
   final Depth = "depth";
+  final PathBytes = "pathBytes";
   final FileBytes = "fileBytes";
   final TotalBytes = "totalBytes";
   final MetadataTextTotal = "metadataTextTotal";
@@ -163,9 +164,10 @@ enum abstract SelectedFolderReadStep(String) {
 }
 
 /**
- * Test seam. The reader calls it with a step and a relative path. It cannot
- * change the result directly; it only gives a test a deterministic moment to
- * change the folder on disk.
+ * Test seam, accepted only by `SelectedFolderReader.readObserved`. The reader
+ * calls it with a step and a relative path. It cannot change the result
+ * directly; it only gives a test a deterministic moment to change the folder
+ * on disk. A seam that throws ends the read as `hostFailed`.
  */
 typedef SelectedFolderReadSeam = {
   final onStep:(step:SelectedFolderReadStep, path:String) -> Void;
@@ -177,7 +179,6 @@ typedef SelectedFolderReadRequest = {
 
   final limits:SelectedFolderLimits;
   final cancellation:BundleWriteCancellation;
-  final ?seam:SelectedFolderReadSeam;
 }
 
 typedef SelectedFolderReadResult = Outcome<SelectedFolderSnapshot, SelectedFolderProblem>;
@@ -304,7 +305,7 @@ private typedef ObservedFile = {
  */
 @:allow(gamecarry.source.node.FolderWalk)
 @:allow(gamecarry.source.node.SelectedFolderSnapshot)
-@:allow(gamecarry.source.node.FolderPayloadSource)
+@:allow(gamecarry.source.node.FolderPayloadOpening)
 @:allow(gamecarry.source.node.FolderPayloadReader)
 class SelectedFolderReader {
   public static inline final MAX_ENTRIES = 100000;
@@ -312,6 +313,15 @@ class SelectedFolderReader {
   public static inline final MAX_METADATA_TEXT_BYTES = 1048576;
   public static inline final MAX_TOTAL_METADATA_TEXT_BYTES = 67108864;
   public static inline final MAX_NAME_BYTES = 255;
+
+  /**
+   * Longest path below the selected folder, in UTF-8 bytes.
+   *
+   * The Bedrock inventory refuses a whole logical path above 1024 UTF-8 bytes.
+   * A caller puts `minecraftWorlds/NAME/` in front of every path, which is at
+   * most 16 + 255 + 1 = 272 bytes. 1024 - 272 leaves 752.
+   */
+  public static inline final MAX_RELATIVE_PATH_BYTES = 752;
   static inline final CHUNK_BYTES = 1048576;
 
   static final DECIMAL = ~/^(0|[1-9][0-9]{0,38})$/;
@@ -328,7 +338,13 @@ class SelectedFolderReader {
       maxTotalMetadataTextBytes: MAX_TOTAL_METADATA_TEXT_BYTES
     };
 
-  public static function read(request:SelectedFolderReadRequest):Future<SelectedFolderReadResult> {
+  public static function read(request:SelectedFolderReadRequest):Future<SelectedFolderReadResult>
+    return readObserved(request, null);
+
+  /** The same read with a test seam. Only this package's tests may call it. */
+  @:allow(gamecarry.source.node.test)
+  static function readObserved(request:SelectedFolderReadRequest,
+      seam:Null<SelectedFolderReadSeam>):Future<SelectedFolderReadResult> {
     final trigger = new FutureTrigger<SelectedFolderReadResult>();
     final limits = request.limits;
     final selected = request.selectedFolder;
@@ -346,15 +362,17 @@ class SelectedFolderReader {
     };
     // `resolve` removes a trailing separator. With one, `lstat` would follow a
     // link in the last position and report the directory behind it.
-    new FolderWalk(FolderPath.resolve(selected), owned, request.cancellation, request.seam, trigger).start();
+    new FolderWalk(FolderPath.resolve(selected), owned, request.cancellation, seam, trigger).start();
     return trigger.asFuture();
   }
 
   /**
    * Decides whether one raw directory entry name can become a path segment.
    *
-   * The accepted set matches the Bedrock inventory's own path rules, so an
-   * accepted name is never rejected later for its spelling.
+   * These rules were copied by hand from the segment rules of the Bedrock
+   * inventory's `validateEntry`. No test compares the two rule sets, because
+   * this package does not depend on the Minecraft package. Change both
+   * together.
    */
   public static function checkName(raw:Buffer):SelectedFolderNameResult {
     if (!FolderBuffer.isUtf8(raw))
@@ -431,6 +449,18 @@ class SelectedFolderReader {
     return result;
   }
 
+  /**
+   * Asks the caller's cancellation token. A token that throws must not escape
+   * from a filesystem callback, so it becomes a typed source failure.
+   */
+  static function streamStop(cancellation:BundleWriteCancellation):Null<BundleWriteProblem> {
+    try {
+      return cancellation.isRequested() ? new BundleWriteProblem(BundleWriteProblemKind.Cancelled) : null;
+    } catch (_:haxe.Exception) {
+      return new BundleWriteProblem(BundleWriteProblemKind.SourceFailed);
+    }
+  }
+
   static function digitAt(value:String, index:Int):Int
     return "0123456789".indexOf(value.charAt(index));
 
@@ -461,25 +491,48 @@ class SelectedFolderReader {
   }
 }
 
+private typedef ObservedParent = {
+  final segments:Array<String>;
+  final identity:FolderIdentity;
+}
+
 /**
- * A finished observation plus the private facts needed to read the same files
- * again. Only `observation()` is meant to be stored or shown.
+ * A finished observation plus a way to read the same files again.
+ *
+ * The selected folder's host path and the file identities live only inside a
+ * function closure. Serializing this object, for example with
+ * `JSON.stringify`, therefore cannot expose them.
  */
 class SelectedFolderSnapshot {
-  final root:String;
   final frozen:SelectedFolderObservation;
-  final files:Map<String, ObservedFile> = [];
-  final directories:Map<String, FolderIdentity> = [];
+  final sourceFor:(path:String, archivePath:String, cancellation:BundleWriteCancellation) -> SelectedFolderSourceResult;
 
   @:allow(gamecarry.source.node.FolderWalk)
-  private function new(root:String, observation:SelectedFolderObservation, files:Array<ObservedFile>,
-      directories:Array<ObservedDirectory>) {
-    this.root = root;
+  private function new(root:String, observation:SelectedFolderObservation, observedFiles:Array<ObservedFile>,
+      observedDirectories:Array<ObservedDirectory>) {
     this.frozen = observation;
-    for (entry in files)
-      this.files[entry.file.path] = entry;
-    for (entry in directories)
-      this.directories[entry.path] = entry.identity;
+    final files:Map<String, ObservedFile> = [];
+    final directories:Map<String, FolderIdentity> = [];
+    for (entry in observedFiles)
+      files[entry.file.path] = entry;
+    for (entry in observedDirectories)
+      directories[entry.path] = entry.identity;
+    this.sourceFor = (path, archivePath, cancellation) -> {
+      final observed = files[path];
+      if (observed == null)
+        return Failure(new SelectedFolderProblem(PathNotObserved));
+      final parents:Array<ObservedParent> = [];
+      for (depth in 0...observed.segments.length) {
+        final segments = observed.segments.slice(0, depth);
+        final identity = directories[segments.join("/")];
+        if (identity == null)
+          return Failure(new SelectedFolderProblem(PathNotObserved));
+        parents.push({segments: segments, identity: identity});
+      }
+      final source:BundlePayloadSource = new FolderPayloadSource(archivePath,
+        () -> new FolderPayloadOpening(root, observed, parents, cancellation).start());
+      return Success(source);
+    };
   }
 
   public function observation():SelectedFolderObservation
@@ -492,43 +545,47 @@ class SelectedFolderSnapshot {
    * else, including a parent-relative or absolute path, is `pathNotObserved`.
    * The source fails with `sourceChanged` when the folder, the file, or one of
    * its parent directories no longer matches the observation.
+   *
+   * The match is by file identity, size, and times. It does not hash the
+   * bytes again. The bundle writer compares the SHA-256 of the streamed bytes
+   * with the planned digest, and that comparison is the byte proof.
    */
   public function payloadSource(path:String, archivePath:String,
-      cancellation:BundleWriteCancellation):SelectedFolderSourceResult {
-    final observed = files[path];
-    if (observed == null)
-      return Failure(new SelectedFolderProblem(PathNotObserved));
-    final parents:Array<{final segments:Array<String>; final identity:FolderIdentity;}> = [];
-    for (depth in 0...observed.segments.length) {
-      final segments = observed.segments.slice(0, depth);
-      final identity = directories[segments.join("/")];
-      if (identity == null)
-        return Failure(new SelectedFolderProblem(PathNotObserved));
-      parents.push({segments: segments, identity: identity});
-    }
-    return Success(new FolderPayloadSource(archivePath, root, observed, parents, cancellation));
-  }
+      cancellation:BundleWriteCancellation):SelectedFolderSourceResult
+    return sourceFor(path, archivePath, cancellation);
 }
 
+/** Holds only the archive path and a function, so it serializes without a host path. */
 private class FolderPayloadSource implements BundlePayloadSource {
   public final archivePath:String;
 
+  final opener:Void->Future<BundlePayloadOpenResult>;
+
+  public function new(archivePath:String, opener:Void->Future<BundlePayloadOpenResult>) {
+    this.archivePath = archivePath;
+    this.opener = opener;
+  }
+
+  public function open():Future<BundlePayloadOpenResult>
+    return opener();
+}
+
+/** One attempt to open an observed file again. */
+private class FolderPayloadOpening {
   final root:String;
   final observed:ObservedFile;
-  final parents:Array<{final segments:Array<String>; final identity:FolderIdentity;}>;
+  final parents:Array<ObservedParent>;
   final cancellation:BundleWriteCancellation;
 
-  public function new(archivePath:String, root:String, observed:ObservedFile,
-      parents:Array<{final segments:Array<String>; final identity:FolderIdentity;}>,
+  public function new(root:String, observed:ObservedFile, parents:Array<ObservedParent>,
       cancellation:BundleWriteCancellation) {
-    this.archivePath = archivePath;
     this.root = root;
     this.observed = observed;
     this.parents = parents;
     this.cancellation = cancellation;
   }
 
-  public function open():Future<BundlePayloadOpenResult> {
+  public function start():Future<BundlePayloadOpenResult> {
     final trigger = new FutureTrigger<BundlePayloadOpenResult>();
     checkParent(0, trigger);
     return trigger.asFuture();
@@ -536,8 +593,9 @@ private class FolderPayloadSource implements BundlePayloadSource {
 
   /** Confirms that every parent directory is still the observed directory. */
   function checkParent(index:Int, trigger:FutureTrigger<BundlePayloadOpenResult>):Void {
-    if (cancellation.isRequested()) {
-      trigger.trigger(Failure(new BundleWriteProblem(BundleWriteProblemKind.Cancelled)));
+    final stop = SelectedFolderReader.streamStop(cancellation);
+    if (stop != null) {
+      trigger.trigger(Failure(stop));
       return;
     }
     if (index >= parents.length) {
@@ -608,8 +666,9 @@ private class FolderPayloadReader implements BundlePayloadReader {
       trigger.trigger(Failure(new BundleWriteProblem(BundleWriteProblemKind.SourceFailed)));
       return trigger.asFuture();
     }
-    if (cancelled || cancellation.isRequested()) {
-      trigger.trigger(Failure(new BundleWriteProblem(BundleWriteProblemKind.Cancelled)));
+    final stop = cancelled ? new BundleWriteProblem(BundleWriteProblemKind.Cancelled) : SelectedFolderReader.streamStop(cancellation);
+    if (stop != null) {
+      trigger.trigger(Failure(stop));
       return trigger.asFuture();
     }
     if (finished) {
@@ -763,8 +822,10 @@ private class FolderWalk {
         identity: identity,
         listing: SelectedFolderReader.listingOf(rawNames)
       });
-      step(DirectoryListed, relative);
-      visitEntries(segments, names, 0, done);
+      if (step(DirectoryListed, relative))
+        visitEntries(segments, names, 0, done);
+      else
+        fail(new SelectedFolderProblem(HostFailed, relative));
     });
   }
 
@@ -780,6 +841,11 @@ private class FolderWalk {
     if (stopped())
       return;
     final relative = segments.join("/");
+    if (Buffer.byteLength(relative) > SelectedFolderReader.MAX_RELATIVE_PATH_BYTES) {
+      // `byteLength` counts UTF-8 bytes, the unit the Bedrock inventory uses.
+      fail(new SelectedFolderProblem(LimitExceeded, segments.slice(0, segments.length - 1).join("/"), PathBytes));
+      return;
+    }
     FolderFs.lstat(SelectedFolderReader.absolute(root, segments), {bigint: true}, (error, stats) -> {
       if (error != null)
         fail(hostProblem(SelectedFolderReader.codeOf(error), relative));
@@ -810,7 +876,10 @@ private class FolderWalk {
       return;
     }
     totalBytes = nextTotal;
-    step(EntryObserved, relative);
+    if (!step(EntryObserved, relative)) {
+      fail(new SelectedFolderProblem(HostFailed, relative));
+      return;
+    }
     FolderFs.open(SelectedFolderReader.absolute(root, segments), SelectedFolderReader.openFlags(), (openError, descriptor) -> {
       if (openError != null) {
         fail(hostProblem(SelectedFolderReader.codeOf(openError), relative));
@@ -821,8 +890,9 @@ private class FolderWalk {
           closeThenFail(descriptor, hostProblem(SelectedFolderReader.codeOf(statError), relative));
         else if (!opened.isFile() || !SelectedFolderReader.sameIdentity(SelectedFolderReader.identityOf(opened), identity))
           closeThenFail(descriptor, new SelectedFolderProblem(ChangedDuringRead, relative));
+        else if (!step(FileOpened, relative))
+          closeThenFail(descriptor, new SelectedFolderProblem(HostFailed, relative));
         else {
-          step(FileOpened, relative);
           final name = segments[segments.length - 1].toLowerCase();
           final metadata = StringTools.endsWith(name, ".json");
           final wantsText = metadata
@@ -844,8 +914,9 @@ private class FolderWalk {
 
   /** Reads one bounded chunk at a time from the pinned handle. */
   function hashFile(open:OpenFile, observedBytes:String):Void {
-    if (cancellation.isRequested()) {
-      closeThenFail(open.descriptor, new SelectedFolderProblem(Cancelled));
+    final stop = cancellationProblem();
+    if (stop != null) {
+      closeThenFail(open.descriptor, stop);
       return;
     }
     FolderFs.read(open.descriptor, buffer, 0, SelectedFolderReader.CHUNK_BYTES, null, (error, bytesRead, _) -> {
@@ -915,16 +986,20 @@ private class FolderWalk {
           textState: textState
         };
         files.push({segments: open.segments, identity: open.identity, file: Object.freeze(file)});
-        step(FileHashed, open.relative);
-        open.next();
+        if (step(FileHashed, open.relative))
+          open.next();
+        else
+          fail(new SelectedFolderProblem(HostFailed, open.relative));
       });
     });
   }
 
   /** Repeats every listing and observation after all bytes were hashed. */
   function finalCheck():Void {
-    step(BeforeFinalCheck, "");
-    recheckDirectory(0);
+    if (step(BeforeFinalCheck, ""))
+      recheckDirectory(0);
+    else
+      fail(new SelectedFolderProblem(HostFailed));
   }
 
   function recheckDirectory(index:Int):Void {
@@ -984,17 +1059,38 @@ private class FolderWalk {
     trigger.trigger(Success(new SelectedFolderSnapshot(root, Object.freeze(observation), files, directories)));
   }
 
-  function step(step:SelectedFolderReadStep, path:String):Void {
+  /**
+   * Calls the test seam. This runs inside a filesystem callback, where a
+   * thrown error would leave the read unsettled. `false` tells the caller to
+   * close any open handle and fail once with `hostFailed`.
+   */
+  function step(step:SelectedFolderReadStep, path:String):Bool {
     final active = seam;
-    if (active != null)
+    if (active == null)
+      return true;
+    try {
       active.onStep(step, path);
+      return true;
+    } catch (_:haxe.Exception) {
+      return false;
+    }
+  }
+
+  /** Asks the caller's token. A token that throws ends the read as `hostFailed`. */
+  function cancellationProblem():Null<SelectedFolderProblem> {
+    try {
+      return cancellation.isRequested() ? new SelectedFolderProblem(Cancelled) : null;
+    } catch (_:haxe.Exception) {
+      return new SelectedFolderProblem(HostFailed);
+    }
   }
 
   function stopped():Bool {
     if (settled)
       return true;
-    if (cancellation.isRequested()) {
-      fail(new SelectedFolderProblem(Cancelled));
+    final stop = cancellationProblem();
+    if (stop != null) {
+      fail(stop);
       return true;
     }
     return false;

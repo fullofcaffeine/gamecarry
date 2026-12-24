@@ -116,12 +116,12 @@ logical prefix, such as `minecraftWorlds/NAME/`, before it gives the entries to
 the Bedrock inventory. Text is returned only for `.json` files up to the text
 limit. `textState` says why a text is absent.
 
-The reader never follows a link and never writes. For each file it observes the
-entry with `lstat`, opens it with `O_NOFOLLOW` where Node has that flag,
-compares the opened handle with the observation, hashes 1 MiB chunks, and
-compares again. After all files, it repeats every directory listing and every
-observation. Any difference is `changedDuringRead`. The reader does not return a
-partial result.
+The reader never follows a link and never writes. Reading can still cause the
+operating system to update access times. For each file it observes the entry
+with `lstat`, opens it with `O_NOFOLLOW` where Node has that flag, compares the
+opened handle with the observation, hashes 1 MiB chunks, and compares again.
+After all files, it repeats every directory listing and every observation. Any
+difference is `changedDuringRead`. The reader does not return a partial result.
 
 `snapshot.payloadSource(path, archivePath, cancellation)` returns a
 `BundlePayloadSource` for one observed file. It accepts only an exact observed
@@ -129,6 +129,20 @@ partial result.
 directory and the opened handle against the observation, and it checks the
 handle again before it releases the last chunk. A difference is the existing
 `sourceChanged` writer problem.
+
+This second stream is tied to the observation by file identity, size, and times
+only. The reader does not hash the bytes again. `NodeBundleWriter` hashes the
+streamed bytes and compares the SHA-256 with the planned digest. That comparison
+is the byte proof.
+
+A path below the selected folder can have at most 752 UTF-8 bytes. The Bedrock
+inventory allows 1024 bytes for a whole path, and the `minecraftWorlds/NAME/`
+prefix that a caller adds can use 272 of them. A longer path is `limitExceeded`
+with the limit `pathBytes`.
+
+Tests ran on macOS only. Windows is also a target of the first release, and its
+evidence is tracked in `gc-d5s.10.6`. This package does not yet claim that the
+reader works on Windows.
 
 Every problem has a closed `kind`, a stable `code`, and a path relative to the
 selected folder. A refused name is not echoed; the problem names its directory.

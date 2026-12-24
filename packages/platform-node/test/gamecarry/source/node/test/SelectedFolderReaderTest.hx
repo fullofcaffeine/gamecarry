@@ -11,6 +11,7 @@ import gamecarry.source.node.SelectedFolderReader;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderLimitKind;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderLimits;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderProblemKind;
+import gamecarry.source.node.SelectedFolderReader.SelectedFolderReadRequest;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderReadResult;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderReadStep;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderSnapshot;
@@ -96,6 +97,9 @@ class SelectedFolderReaderTest {
       .then(_ -> verifyChangeDuringRead(base))
       .then(_ -> verifyLimits(base))
       .then(_ -> verifyExactLargeSizes(base))
+      .then(_ -> verifyPathLength(base))
+      .then(_ -> verifyNoHostPathInObjects(base))
+      .then(_ -> verifyThrowingCallbacks(base))
       .then(_ -> {
         cleanup(base);
         trace('Verified selected-folder reads. Not run on this machine: ${notRun.length == 0 ? "none" : notRun.join("; ")}.');
@@ -480,6 +484,87 @@ class SelectedFolderReaderTest {
       });
   }
 
+  /**
+   * The inventory refuses a whole path above 1024 UTF-8 bytes. The reader
+   * reserves 272 of them for the `minecraftWorlds/NAME/` prefix a caller adds.
+   */
+  public static function verifyPathLength(base:String):Promise<StorageAck> {
+    final ascii = StringTools.rpad("", "a", 250);
+    final accented = StringTools.rpad("", "\u00e9", 125);
+    final atLimit = Path.join(base, "path-at-limit");
+    put(atLimit, '$ascii/$ascii/${ascii.substr(2)}/f', LOG);
+    final tooLong = Path.join(base, "path-too-long");
+    put(tooLong, '$ascii/$ascii/$ascii/f', LOG);
+    final tooLongInBytes = Path.join(base, "path-too-long-bytes");
+    put(tooLongInBytes, '$accented/$accented/$accented/f', LOG);
+    return read(atLimit).then(result -> {
+      final files = requireSnapshot(result).observation().files;
+      assert(files.length == 1 && Buffer.byteLength(files[0].path, "utf8") == 752, "a path of exactly 752 bytes must be read");
+      return expectProblem(read(tooLong), LimitExceeded, '$ascii/$ascii/$ascii', PathBytes);
+    }).then(_ -> expectProblem(read(tooLongInBytes), LimitExceeded, '$accented/$accented/$accented', PathBytes));
+  }
+
+  /** Neither the snapshot nor a source may leak the selected folder when serialized. */
+  public static function verifyNoHostPathInObjects(base:String):Promise<StorageAck> {
+    final root = world(base, "serialize", false);
+    return read(root).then(result -> {
+      final snapshot = requireSnapshot(result);
+      final source = requireSource(snapshot, "level.dat");
+      for (text in [haxe.Json.stringify(snapshot), haxe.Json.stringify(source), Object.keys(snapshot).join("|")])
+        assert(text.indexOf(base) < 0 && text.indexOf("gc-folder-") < 0, 'a serialized object exposed the host path: $text');
+      return done();
+    });
+  }
+
+  /** A callback that throws must end the read once, as a typed failure. */
+  public static function verifyThrowingCallbacks(base:String):Promise<StorageAck> {
+    final opened = world(base, "throw-opened", false);
+    final listed = world(base, "throw-listed", false);
+    final cancelling = world(base, "throw-cancel", false);
+    final hashing = world(base, "throw-hashing", false);
+    final streaming = world(base, "throw-stream", false);
+    return expectProblem(read(opened, null, once(FileOpened, "level.dat", () -> throw "invented seam failure")),
+      HostFailed, "level.dat")
+      .then(_ -> expectProblem(read(listed, null, once(DirectoryListed, "db", () -> throw "invented seam failure")),
+        HostFailed, "db"))
+      .then(_ -> expectProblem(read(cancelling, null, null, throwingCancellation(0)), HostFailed, null))
+      .then(_ -> expectProblem(read(hashing, null, null, throwingCancellation(9)), HostFailed, null))
+      .then(_ -> read(streaming))
+      .then(result -> {
+        final snapshot = requireSnapshot(result);
+        return switch snapshot.payloadSource("level.dat", "raw/world-1/level.dat", throwingCancellation(0)) {
+          case Failure(problem): throw 'payloadSource failed with ${problem.code}';
+          case Success(source): expectOpenFailure(source, BundleWriteProblemKind.SourceFailed).then(_ ->
+              // Two checks pass while the source opens; the first pull throws.
+              switch snapshot.payloadSource("level.dat", "raw/world-1/level.dat", throwingCancellation(2)) {
+                case Failure(problem): throw 'payloadSource failed with ${problem.code}';
+                case Success(second): openReader(second).then(reader -> readOnce(reader, 4).then(pulled -> {
+                    reader.close();
+                    switch pulled {
+                      case Success(_): throw "a pull succeeded although its cancellation check threw";
+                      case Failure(problem):
+                        assert(problem.kind == BundleWriteProblemKind.SourceFailed, "a throwing check must be sourceFailed");
+                    }
+                    return done();
+                  }));
+              });
+        };
+      });
+  }
+
+  /** A token whose check throws after `after` successful calls. */
+  static function throwingCancellation(after:Int):BundleWriteCancellation {
+    var calls = 0;
+    return {
+      requestCancellation: () -> {},
+      isRequested: () -> {
+        if (calls++ >= after)
+          throw "invented cancellation failure";
+        return false;
+      }
+    };
+  }
+
   /** Builds one invented world. `reversed` only changes the creation order. */
   static function world(base:String, name:String, reversed:Bool):String {
     final root = Path.join(base, name);
@@ -551,16 +636,8 @@ class SelectedFolderReaderTest {
     return new Promise((resolve, _reject) -> {
       final ownedLimits = limits == null ? SelectedFolderReader.defaultLimits() : limits;
       final ownedCancellation = cancellation == null ? BundleWriteCancellationToken.create() : cancellation;
-      final future = onStep == null ? SelectedFolderReader.read({
-        selectedFolder: root,
-        limits: ownedLimits,
-        cancellation: ownedCancellation
-      }) : SelectedFolderReader.read({
-        selectedFolder: root,
-        limits: ownedLimits,
-        cancellation: ownedCancellation,
-        seam: {onStep: onStep}
-      });
+      final request:SelectedFolderReadRequest = {selectedFolder: root, limits: ownedLimits, cancellation: ownedCancellation};
+      final future = onStep == null ? SelectedFolderReader.read(request) : SelectedFolderReader.readObserved(request, {onStep: onStep});
       future.handle(resolve);
     });
 

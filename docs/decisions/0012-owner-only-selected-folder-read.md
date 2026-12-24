@@ -3,13 +3,13 @@
 - **Status:** Accepted
 - **Date:** 2026-12-24
 - **Decision owner:** GameCarry owner
-- **Tracked by:** `gc-d5s.10.1`
+- **Tracked by:** `gc-d5s.10.1`; Windows work in `gc-d5s.10.6`
 
 ## Context
 
 The first useful GameCarry release is a command-line tool that backs up one
 Minecraft Bedrock world. Only the project owner uses this release, on the
-owner's own computer.
+owner's own computers. Windows and macOS are both targets of this release.
 
 Existing rules say that GameCarry must not scan the disk through ambient paths.
 The [threat model](../threat-model/THREAT_MODEL.md) and
@@ -18,9 +18,9 @@ proven containment before a plugin can read game data. That containment is not
 built yet. The Node platform reports `recursiveContainmentNotProven`, and plugin
 binding returns `HostUnsupported`.
 
-Waiting for full Windows containment would delay the first real backup, and the
-main risk it controls does not exist yet. No downloaded plugin chooses the
-folder. The owner chooses it.
+Waiting for full containment on both systems would delay the first real backup,
+and the main risk it controls does not exist yet. No downloaded plugin chooses
+the folder. The owner chooses it.
 
 ## Decision
 
@@ -35,7 +35,8 @@ The exception has these limits:
    typed or selected. The reader does not search for games, expand patterns,
    read a default location, or accept a path from a plugin or a bundle.
 2. **Read only.** The reader lists, opens for reading, and reads. It does not
-   create, change, rename, or delete anything in the selected folder.
+   create, change, rename, or delete anything in the selected folder. Reading
+   can still cause the operating system to update access times.
 3. **No links, no special entries.** The selected folder and every entry below
    it must be a plain file or a plain directory. A symbolic link, a Windows
    junction that Node reports as a link, a device, a pipe, a socket, or a file
@@ -48,8 +49,8 @@ The exception has these limits:
    and times before and after it hashes each file. It then checks every listing
    and every entry again. A difference fails the whole read and tells the user
    to close Minecraft.
-6. **Explicit limits.** Entry count, depth, single-file bytes, total bytes, and
-   returned text are bounded.
+6. **Explicit limits.** Entry count, depth, path length, single-file bytes,
+   total bytes, and returned text are bounded.
 7. **No host paths in results.** Observations and problems contain only paths
    relative to the selected folder.
 
@@ -70,16 +71,25 @@ program that runs as the same user can replace a parent directory between these
 two steps. The identity checks and the final pass detect a replacement that is
 still in place, but they cannot prove that none happened for a moment.
 
+A file can be streamed a second time for the backup writer. That second stream
+is tied to the first observation by file identity, size, and times only. The
+reader does not hash the bytes again. The byte proof is the backup writer's own
+check: `NodeBundleWriter` hashes the streamed bytes and fails with
+`sourceChanged` when the SHA-256 differs from the planned digest.
+
 On Windows, Node has no `O_NOFOLLOW`. There the reader depends on the check
 before the open and on the comparison of the opened handle with that check. Node
 reports junctions and symbolic links as links. It does not report every other
 reparse point, such as a cloud-storage placeholder.
 
 Tests ran on macOS only. Windows junctions, Windows reparse points, Windows
-sharing violations, and device files were not exercised.
+sharing violations, and device files were not exercised. Windows is a target of
+the first release, so this is open work, not an accepted gap. It is tracked in
+`gc-d5s.10.6`. Until that work has evidence, this ADR does not claim that the
+reader works on Windows.
 
-These gaps are acceptable only while the owner selects the owner's own folder on
-the owner's own computer.
+The remaining gaps are acceptable only while the owner selects the owner's own
+folder on the owner's own computer.
 
 ## Removal condition
 
