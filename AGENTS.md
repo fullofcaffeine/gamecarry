@@ -339,6 +339,31 @@ an abstraction before repeated use proves it.
 The full decision, ordered proof slices, and stop criteria are in
 `docs/decisions/0007-product-local-trpc-proof.md`.
 
+## Push and merge without waiting for the owner
+
+The owner decided on 2026-12-24 that a push or merge does not wait for owner
+approval. An independent review is the gate. This section is GameCarry's
+explicit opt-in to the **Team-maintainer** profile in the Beads block below, for
+Git branches and pull requests in this repository.
+
+1. Work on a branch in a linked worktree. Do not push directly to `main`.
+2. Push the branch and open a pull request without asking.
+3. Get one independent review of the exact commit from Carbon or Fable. The
+   reviewer must not be the author. A later code change needs a new review of
+   that change.
+4. Merge your own pull request when the review accepts it and all checks are
+   green. A red, missing, or skipped required check is not green.
+5. Never force-push a shared branch, use an administrator bypass, or weaken a
+   check to make it pass.
+
+This rule does not cover a release, a publication, a deployment, spending,
+credentials, a change of who can see a repository, or deletion of work that you
+did not create. Ask the owner first for those.
+
+Cafetera has the same rule for repositories that the owner maintains, in
+`caf:agentspec:rule:dependency-integration-lifecycle`. When GameCarry inherits
+it from Cafetera, replace this section with a reference to that rule.
+
 ## Quick Reference
 
 ```bash
