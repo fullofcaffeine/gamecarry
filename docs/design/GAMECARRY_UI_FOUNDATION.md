@@ -20,11 +20,11 @@ questions without making the user decode a technical log:
 ## Selected mockups
 
 - [Desktop application reference](./mockups/gamecarry-app-desktop-v1.png)
-- [Mobile application reference](./mockups/gamecarry-app-mobile-v1.png)
 
-Both references were generated with the built-in image-generation workflow and
-then translated into semantic Haxe and CSS. They are not runtime assets and are
-not used as screenshots in the application.
+A desktop reference and a mobile reference were generated with the built-in
+image-generation workflow and then translated into semantic Haxe and CSS. They
+are not runtime assets and are not used as screenshots in the application. The
+mobile reference image is no longer in the repository.
 
 The generation brief requested a polished local-first archive utility with:
 

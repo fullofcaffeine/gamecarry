@@ -1,240 +1,147 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/gamecarry-wordmark-dark.svg">
+    <img src="assets/brand/gamecarry-wordmark-light.svg" alt="GameCarry logo: a carry case with a window that shows hills, a path, and a sun, next to the name GameCarry" width="360">
+  </picture>
+</p>
+
 # GameCarry
 
-GameCarry is a local-first, verifiable game backup and portability product. It
-starts with Minecraft: Bedrock Edition and is implemented as a downstream
-monorepo: shared semantic logic is authored in Haxe and compiled to strict
-TypeScript with Genes, while platform facts remain in narrow product adapters.
+**Carry the world. Keep the proof.**
 
-The repository is in Milestone 0 bootstrap. It does not yet read or modify game
-data.
+Years of play live in one folder, on one device. One dead disk or one lost
+tablet can take all of it. GameCarry is being built to copy your game worlds and
+saves, prove that the copy is complete, and put them back when you need them.
 
-The first product-owned application layer now lives in
-[`packages/contracts-hx`](packages/contracts-hx/README.md). It defines the
-versioned, platform-neutral values shared by future shells, plugins, storage,
-and restore code. Its JSON decoders reject malformed known fields and unknown
-major versions while accepting compatible forward-minor extensions.
+It is made for many games. Each game is added with a plugin, and Minecraft:
+Bedrock Edition is the first.
 
-The first visible application seam lives in
-[`apps/web-react-proof`](apps/web-react-proof/README.md). Its React component is
-authored in Haxe, emitted by Genes as strict TSX, bundled with Vite, and tested
-through a real Chromium interaction. It deliberately proves typed properties,
-events, hooks, null versus omitted values, and a direct Radix npm component
-without introducing Electron privileges yet.
+> **Status: early development.** There is no download, and you cannot back up or
+> restore a world with GameCarry yet. See [Where it stands](#where-it-stands).
 
-Run that renderer in development with:
+## Four rules
 
-```sh
-pnpm dev:renderer
-```
+GameCarry is built on four rules. The finished parts obey them today, and
+[the status page](docs/STATUS.md) shows which parts those are.
 
-The command starts Vite only after Genes produces a complete candidate and
-strict TypeScript accepts it. A bad edit leaves the previous accepted screen
-running until the Haxe source is fixed.
+**A backup that you can trust.** GameCarry reads the finished backup again, byte
+by byte, before it says "verified". You know that the copy is good before the
+day you need it.
 
-The first desktop composition root lives in
-[`apps/desktop`](apps/desktop/README.md). It loads the same Haxe renderer in a
-sandboxed Electron window. Haxe owns the renderer-visible status contract and
-the exact `contextBridge` call. Handwritten TypeScript owns Electron lifecycle
-and the private application protocol. This containment slice exposes no command
-or filesystem authority.
+**Nothing replaced without your decision.** GameCarry does not overwrite a
+backup or a world silently. If something is in the way, it stops and tells you.
 
-Run the desktop shell with:
+**No half-copied world.** If files change while GameCarry copies them, it stops.
+You do not get a copy that only looks complete.
 
-```sh
-pnpm dev:desktop
-```
+**No account.** GameCarry runs on your own computer, with no sign-in and no
+subscription. Your worlds stay where you put them.
 
-The Expo development-build shell lives in
-[`apps/mobile`](apps/mobile/README.md). It uses generated Android and iOS
-projects rather than committed native folders. Its first product screen is
-authored in Haxe and compiled through Genes before Expo bundles it. The screen
-explains the mobile backup handoff without claiming desktop filesystem access.
+## One tool, many games
 
-The focused [`react-native-hx`](packages/react-native-hx/README.md) and
-[`expo-hx`](packages/expo-hx/README.md) packages contain only the neutral host
-surface used by this screen. They remain private proving grounds for later
-extraction and contain no GameCarry copy, routes, identifiers, or policy.
+The steps of a safe backup are the same for every game: copy, check, keep,
+restore. What changes is where a game keeps its data and which files matter. So
+GameCarry keeps the two apart. The shared engine is not written for any one
+game. A plugin tells it about one game:
 
-Start its Metro server for an installed GameCarry development build with:
+- where the game keeps its data on each system;
+- which files are worlds or saves, and which to leave out, such as caches;
+- what must be true first, for example that the game is closed;
+- how and where the data can go back.
 
-```sh
-pnpm dev:mobile
-```
+**A plugin is a description, not a program.** It contains no code. It can only
+name actions from a fixed list, and GameCarry decides whether to allow each one.
+This makes a plugin easy to review, and safer to accept from another person.
 
-The separate public landing proof lives in
-[`apps/web-landing`](apps/web-landing/README.md). Haxe-authored React is
-rendered to useful static HTML during the build, while the browser hydrates only
-one small platform-choice island. It shares semantic tokens with the application
-shell without importing desktop navigation or privileged archive behavior.
+A few games need more than a description. For those, reviewed code ships inside
+GameCarry. Minecraft uses both.
 
-The product-local authentication contract lives in
-[`packages/cloud-auth-hx`](packages/cloud-auth-hx/README.md). It gives Haxe code
-distinct anonymous and authenticated values plus exact GameCarry permissions,
-without implementing passwords, cookies, tokens, or a provider runtime. The
-package is deliberately shaped for later `cafauth-core` extraction after a
-second real consumer proves the same boundary.
+**Today,** the plugin format, its checker, and a test kit with made-up games
+exist. You cannot install a plugin yet, and Minecraft is the only real game in
+progress. A second game is planned, to prove that the design is not tied to
+Minecraft. Read [how plugins work](docs/PLUGIN_MANIFEST.md) and see
+[an example](packages/contracts-hx/examples/plugins/minimal-synthetic.json).
 
-The first runtime proof lives in
-[`packages/cloud-auth-better-auth`](packages/cloud-auth-better-auth/README.md).
-It mounts Better Auth's official Fetch handler in Hono and converts only an
-already-verified session into the portable Haxe contract. Better Auth retains
-password, cookie, token, OAuth, revocation, origin, and CSRF authority; the
-adapter does not duplicate those security systems.
+## Where it stands
 
-The optional cloud application policy lives in
-[`packages/cloud-service-hx`](packages/cloud-service-hx/README.md). It scopes
-catalogue reads to the authenticated account and owns expected-digest,
-idempotent deletion before any concrete database or object-store adapter is
-selected. [`packages/cloud-rpc-hx`](packages/cloud-rpc-hx/README.md) adapts that
-service to the official tRPC runtime and secure Hono host. Archive bytes remain
-outside RPC and use a separate scoped transfer flow.
+- **Works today.** The backup file format (`.gpb`, a "bundle") and the code that
+  writes a bundle, checks every byte, and stores it without replacing a file. A
+  desktop app, run from source, checks a bundle that exists. Automated tests
+  cover these parts.
+- **Being built now.** A command-line tool. On Windows, it will back up, verify,
+  and restore a world of an installed game. On a Mac, it will work with a world
+  folder that you copied there, and with bundles: check, keep, and extract.
+- **Later.** Plugins that you can install, and a second game. An Android
+  assistant that hands a world file to Minecraft, because Android does not let
+  one app read the files of another app. Possibly iOS. An optional cloud storage
+  service; local use will not depend on it.
 
-The operations proving ground is split between the pure
-[`packages/gamecarry-ops-hx`](packages/gamecarry-ops-hx/README.md) package and
-the native [`apps/gamecarry-ops`](apps/gamecarry-ops/README.md) command. The
-pure package owns deterministic schemas, plans, and generated artifact
-candidates; the app owns machine-local inspection and the `cafops` lifecycle.
-The current devbox flow can set up a pseudonymous local binding, inspect, plan,
-and verify, but it deliberately cannot apply changes yet.
+[The status page](docs/STATUS.md) has the details and the limits for each
+platform.
 
-Run the operator command in development with:
+## Build and test
 
-```sh
-pnpm dev:ops -- --help
-pnpm dev:ops -- dev setup
-pnpm dev:ops -- dev plan
-```
-
-This product-local split is the test bed for a later Cafetera module. Only a
-product-neutral seam proven by a second real consumer moves to Cafetera;
-GameCarry topology, versions, paths, effects, and operator policy stay here. The
-[backend and extraction contract](docs/architecture/CAFOPS_BACKENDS_AND_EXTRACTION.md)
-explains why Ansible is the first host backend, when Pulumi is appropriate, and
-why Cafops must verify backend results independently.
-
-## Project authority
-
-[The implementation PRD](gamecarry-implementation-prd.md) is the design
-baseline. Once initialized, **Beads is the live task authority**; Markdown
-checkboxes and private agent plans do not replace Beads state.
-
-Read the planning package in this order:
-
-1. [Implementation PRD](gamecarry-implementation-prd.md)
-2. [Beads seed plan](gamecarry-beads-seed-plan.md)
-3. [Machine-readable Beads graph](gamecarry-beads-seed.json)
-4. [Codex bootstrap prompt](gamecarry-codex-bootstrap-prompt.md)
-
-Generated Beads IDs are recorded in
-[the planning-handle map](docs/beads-handle-map.md).
-
-## Bootstrap
-
-Use Node 22.22.0, pnpm 10.13.1, and Rust 1.96.0, then install the pinned
-workspace. Rust is needed only for the disabled native tree-helper proving
-ground. The project-local Lix package downloads the exact Haxe version and every
-descriptor under `haxe_libraries/`:
+GameCarry is a [pnpm](https://pnpm.io) workspace. Most code is written in
+[Haxe](https://haxe.org) and compiled to strict TypeScript. You need Node
+22.22.0 and pnpm 10.13.1.
 
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
-bd prime
-bd ready --json
+pnpm ci:verify       # all checks, slow
+pnpm dev:desktop     # start the desktop app
 ```
 
-Codex users can see messages such as `UserPromptSubmit hook (completed)` while
-working here. [The Beads context-hook guide](docs/BEADS_CODEX_HOOKS.md) explains
-what runs, why `bd prime` context is injected, and why a successful refresh is
-not itself a task-database write.
+<!-- PRIVATE-DEPENDENCIES-NOTE: remove this block when the dependencies are public. -->
 
-Print and validate the complete compiler/tool provenance with:
+> **Current limit.** Two Haxe dependencies, `electron-hx` and `react-native-hx`,
+> are in private repositories at the moment. `pnpm install` downloads them, so
+> it stops for a person who has no access. `pnpm test` and `pnpm ci:verify` also
+> need a private development dependency. You can read all of the code, but you
+> cannot build all of it yet.
 
-```sh
-pnpm toolchain:check
-```
+<!-- END PRIVATE-DEPENDENCIES-NOTE -->
 
-The strict interoperability fixture must compile with no TypeScript diagnostics.
-Regenerate it through the pinned Genes compiler and verify strict TypeScript
-with:
+[The development guide](docs/DEVELOPMENT.md) has the full setup and a tour of
+each package.
 
-```sh
-pnpm test:strict-diagnostics
-pnpm test:contracts
-pnpm test:auth
-pnpm test:auth:better-auth
-pnpm test:cloud-service
-pnpm test:rpc
-pnpm test:native-tree-helper
-```
+## Project layout
 
-Before proposing a change, run the same clean-build contract used by hosted CI:
+- `apps/`: the command-line tool, desktop app, mobile app, and web page.
+- `packages/`: shared libraries for the bundle format, the engine, the Minecraft
+  Bedrock rules, and storage.
+- `docs/`: [the index](docs/README.md), the design decisions, and
+  [the threat model](docs/threat-model/THREAT_MODEL.md).
+- `tools/`: scripts for the checks.
 
-```sh
-pnpm ci:verify
-```
+The tests use made-up data. The repository contains no real worlds.
 
-The stable verification topology is authored in
-[`caf/workflows/GameCarryVerification.hx`](caf/workflows/GameCarryVerification.hx)
-with Cafetera's Test Strategy CML. It names each lane, its dependency, its
-selection, and its bounded effect ceiling. `pnpm ci:verify` remains the native
-compatibility entrypoint while GameCarry develops an action-backed Caf runner.
+## Security
 
-The current entrypoint validates the frozen lock and toolchain, regenerates all
-Haxe output twice, compares deterministic file hashes, runs contract and CLI
-tests, scans for secrets, checks formatting, and audits production dependencies.
-The exact gates, authority split, and safe cleanup scope are documented in
-[docs/CI.md](docs/CI.md).
+Do not report a security problem in a public issue. Use GitHub private
+vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
 
-Genes is pinned to the authoritative merge of
-[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136). That release
-uses one typed compiler plan for strict TypeScript array reads and indexed
-updates, including nullable receivers, without changing classic JavaScript
-behavior. It also retains the compiler-owned Haxe 4.3.7 JavaScript `Bytes`
-typing correction from
-[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110) and
-[PR #108](https://github.com/fullofcaffeine/genes-ts/pull/108), including normal
-field-level dead-code elimination when that module is packaged inside Genes. The
-override is selected automatically by `-lib genes-ts`; GameCarry does not patch
-standard-library files or fork the Haxe compiler.
+## Contributing
 
-### Maintained dependency forks
+Issues, documentation feedback, and design ideas are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-GameCarry consumes reviewed compatibility fixes from forks under the
-`fullofcaffeine` account. A fork is a copy of an external repository that we can
-review and release on our own schedule; it does not mean the change has been
-proposed to or accepted by the original project.
+## License
 
-The dependency flow is:
+Copyright (C) 2026 GameCarry contributors.
 
-1. fix and test the issue on a focused fork branch;
-2. open a newcomer-friendly pull request against the maintained fork;
-3. merge only after checking the exact dependency release GameCarry uses;
-4. pin the merge commit through the package's native lock mechanism;
-5. regenerate strict TypeScript and run the relevant runtime checks.
+GameCarry is free software under the GNU General Public License, version 3 only
+(`GPL-3.0-only`). The full text is in [LICENSE](LICENSE). GameCarry comes with
+no warranty.
 
-The current forks retain the published package versions while adding one focused
-compatibility change to each exact release line:
+Third-party code keeps its own license. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-| Package            | Maintained PR                                                                                                                                                             | Pinned merge                               | Purpose                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `hxnodejs 12.1.0`  | [#2](https://github.com/fullofcaffeine/hxnodejs/pull/2), [#3](https://github.com/fullofcaffeine/hxnodejs/pull/3), [#4](https://github.com/fullofcaffeine/hxnodejs/pull/4) | `fa1521f6268d37667beb54f7b1e2299c87af142a` | Preserve EOF and model exact Node method/callback forms.      |
-| `image-size 1.2.1` | [compatible security backport #3](https://github.com/fullofcaffeine/image-size/pull/3)                                                                                    | `ec7466da94622bcc4b11235a21b8c6d7e32ce7ae` | Keep Metro's file-path API and stop parser loops.             |
-| `tink_chunk 0.4.0` | [#2](https://github.com/fullofcaffeine/tink_chunk/pull/2), [#3](https://github.com/fullofcaffeine/tink_chunk/pull/3)                                                      | `cf756d57df1fd92734edfda7989324b3d6cf5bd1` | Provide typed zero-copy Node buffers and byte storage.        |
-| `tink_core 2.1.1`  | [#1](https://github.com/fullofcaffeine/tink_core/pull/1), [#2](https://github.com/fullofcaffeine/tink_core/pull/2)                                                        | `b22c10614d0450b16b30bdc2727f268cfbd527af` | Give the dead Signal singleton one compatible API owner.      |
-| `tink_io 0.9.0`    | [#2](https://github.com/fullofcaffeine/tink_io/pull/2), [#3](https://github.com/fullofcaffeine/tink_io/pull/3)                                                            | `6004cfe12d0f66d28487c1264732af5b52a1f981` | Use typed buffers and validate browser `ArrayBuffer` results. |
-| `tink_cli 0.5.1`   | [fullofcaffeine/tink_cli#2](https://github.com/fullofcaffeine/tink_cli/pull/2)                                                                                            | `fde3159ce0a3e8f2d5f2cb24ca0a4fab61960dcc` | Use the typed Node standard-input stream.                     |
+## Trademarks
 
-`config/toolchain.json` and `pnpm toolchain:check` verify the Haxe repositories,
-versions, and merge commits. The Lix descriptors under `haxe_libraries/` are the
-actual compiler inputs. The root pnpm override and frozen `pnpm-lock.yaml` pin
-the exact `image-size` fork commit for Metro.
+GameCarry is NOT AN OFFICIAL MINECRAFT PRODUCT. It is NOT APPROVED BY OR
+ASSOCIATED WITH MOJANG OR MICROSOFT.
 
-Do not re-run `bd init` in an existing clone. The `.beads/issues.jsonl` file is
-an optional export, not the operational database or a sufficient backup.
-
-## Architecture boundary
-
-GameCarry remains separate from the Genes compiler repository. Product-specific
-Electron, Expo, Minecraft, backup, cloud, and restore policy stays here.
-Compiler changes require a reduced package-neutral downstream fixture and an
-issue in the Genes repository.
+Minecraft is a trademark of the Microsoft group of companies. Other product
+names are the property of their owners. GameCarry contains no Minecraft code,
+art, or game files.

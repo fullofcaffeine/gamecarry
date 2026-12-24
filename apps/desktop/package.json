@@ -2,6 +2,7 @@
   "name": "@gamecarry/desktop",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "main": "dist-electron/main.mjs",
   "scripts": {

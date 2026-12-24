@@ -1,5 +1,9 @@
 # GameCarry documentation
 
+- [Project status](STATUS.md) — what works today, what is being built, and what
+  comes later.
+- [Development guide](DEVELOPMENT.md) — tools, setup, checks, maintained
+  dependency forks, and a tour of each package.
 - [Application UI foundation](design/GAMECARRY_UI_FOUNDATION.md)
 - [Architecture decision records](decisions/README.md) — durable choices and
   their tradeoffs.
