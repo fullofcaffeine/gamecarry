@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/gamecarry-wordmark-dark.svg">
+    <img src="assets/brand/gamecarry-wordmark-light.svg" alt="GameCarry logo: a carry case with a window that shows hills, a path, and a sun, next to the name GameCarry" width="360">
+  </picture>
+</p>
+
 # GameCarry
 
 **Carry the world. Keep the proof.**
