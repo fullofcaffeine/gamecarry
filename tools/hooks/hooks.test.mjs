@@ -663,13 +663,67 @@ test('a public clone without Beads can commit, and the scan still runs', () => {
   const refused = commit(repo, publicEnv);
   assert.notEqual(refused.status, 0, 'a secret was accepted without Beads');
   assert.ok(!refused.output.includes(fakeToken), 'the secret was shown');
+  unstage(repo, publicEnv);
+
+  const remote = path.join(scratch, `public-remote-${counter}.git`);
+  ok(repo, 'git', ['init', '--quiet', '--bare', remote], publicEnv);
+  ok(repo, 'git', ['push', '--quiet', remote, 'topic'], publicEnv);
+  write(repo, 'config.txt', `token = "${fakeToken}"\n`);
+  ok(repo, 'git', ['add', 'config.txt'], publicEnv);
+  const skipped = commit(repo, publicEnv, 'test: skip', ['--no-verify']);
+  assert.equal(skipped.status, 0, skipped.output);
+  const push = run(repo, 'git', ['push', remote, 'topic'], publicEnv);
+  assert.notEqual(push.status, 0, 'a secret was pushed without Beads');
+  assert.match(push.output, /github-pat/u);
+});
+
+test('coding assistants start in a public clone without Beads', () => {
+  const { repo, env } = newRepo();
+  const publicEnv = useRealWrapper(repo, env);
+  const wrapper = (...args) =>
+    run(repo, 'sh', ['scripts/beads/bd.sh', ...args], publicEnv);
+  const codex = wrapper('codex-hook', 'UserPromptSubmit');
+  assert.deepEqual(codex, { status: 0, output: '' });
+  const claude = wrapper('prime', '--hook-json');
+  assert.equal(claude.status, 0, claude.output);
+  assert.equal(
+    JSON.parse(claude.output).hookSpecificOutput.hookEventName,
+    'SessionStart',
+  );
+  // A command that a person types must not look successful.
+  for (const typed of [['prime'], ['ready'], ['check'], ['hooks', 'list']])
+    assert.equal(wrapper(...typed).status, 2, typed.join(' '));
+
+  mkdirSync(path.join(repo, '.beads/embeddeddolt'), { recursive: true });
+  assert.equal(wrapper('codex-hook', 'UserPromptSubmit').status, 2);
+  assert.equal(wrapper('prime', '--hook-json').status, 2);
+});
+
+test('a linked worktree uses the database of the primary checkout', () => {
+  const { repo, env } = newRepo();
+  const noClient = useRealWrapper(repo, env);
+  ok(repo, 'git', ['add', '-A'], noClient);
+  assert.equal(commit(repo, noClient).status, 0);
+  const linked = path.join(scratch, `database-linked-${counter}`);
+  ok(
+    repo,
+    'git',
+    ['worktree', 'add', '--quiet', '-b', 'side', linked],
+    noClient,
+  );
+  assert.equal(stageAndCommit(linked, noClient, 'a.txt', 'a\n').status, 0);
+  mkdirSync(path.join(repo, '.beads/embeddeddolt'), { recursive: true });
+  const refused = stageAndCommit(linked, noClient, 'b.txt', 'b\n');
+  assert.notEqual(refused.status, 0, 'the primary database was ignored');
 });
 
 test('a checkout with a Beads database still needs the reviewed client', () => {
-  for (const database of ['.beads/dolt', '.beads/embeddeddolt']) {
+  for (const database of ['dolt', 'embeddeddolt', 'dangling link']) {
     const { repo, env } = newRepo();
     const noClient = useRealWrapper(repo, env);
-    mkdirSync(path.join(repo, database), { recursive: true });
+    if (database === 'dangling link')
+      symlinkSync('missing', path.join(repo, '.beads/beads.db'));
+    else mkdirSync(path.join(repo, '.beads', database), { recursive: true });
     write(repo, 'notes.txt', 'ordinary text\n');
     ok(repo, 'git', ['add', 'notes.txt'], noClient);
     const result = commit(repo, noClient);

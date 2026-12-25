@@ -17,14 +17,30 @@ esac
 PRIMARY_ROOT=$(CDPATH= cd -- "$COMMON_DIR/.." && pwd)
 BD_BIN=${GAMECARRY_BD_BIN:-}
 
-# A public clone has no Beads database, and its owner does not need Beads. The
-# Git hooks skip their Beads part on exit code 3. The secret scan and the file
-# policy run before this part, so they are not skipped. A checkout that has a
-# database still needs the reviewed client.
-if [ "${1:-}" = hooks ] && [ "${2:-}" = run ] &&
-  [ ! -d "$PRIMARY_ROOT/.beads/dolt" ] &&
-  [ ! -d "$PRIMARY_ROOT/.beads/embeddeddolt" ]; then
-  exit 3
+has_beads_database() {
+  for database in dolt embeddeddolt proxieddb beads.db bd.db; do
+    # A dangling link counts as a database, so that it is not skipped silently.
+    if [ -e "$PRIMARY_ROOT/.beads/$database" ] || [ -L "$PRIMARY_ROOT/.beads/$database" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# A public clone has no Beads database, and its owner does not need Beads. Only
+# the automatic calls are skipped: the Git hooks and the session hooks of coding
+# assistants. The secret scan and the file policy run before the Beads part of a
+# Git hook, so they are not skipped. A command that a person types, and each
+# checkout that has a database, still need the reviewed client.
+if ! has_beads_database; then
+  case "${1:-} ${2:-}" in
+    'hooks run') exit 3 ;; # The Git hooks read 3 as "no database, continue".
+    'codex-hook '*) exit 0 ;;
+    'prime --hook-json')
+      printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":""}}'
+      exit 0
+      ;;
+  esac
 fi
 
 require_route() {
@@ -54,7 +70,7 @@ fi
 
 # Read only standard output. Beads writes advice, such as a second `bd` on PATH,
 # to standard error, and that text is not part of the version.
-ACTUAL_VERSION=$("$BD_BIN" -C "$PRIMARY_ROOT" version) || {
+ACTUAL_VERSION=$("$BD_BIN" -C "$PRIMARY_ROOT" version 2>/dev/null) || {
   echo "gamecarry-beads: unable to inspect $BD_BIN" >&2
   exit 2
 }
