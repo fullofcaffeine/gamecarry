@@ -16,6 +16,10 @@ successful `close()` also syncs before closing, so a caller cannot make a
 partial eligible for finalization while its writes are still only buffered by
 the operating system.
 
+If that sync fails, `close()` returns the problem and still releases the file
+handle. The store then refuses to publish the partial, and `deletePartial` can
+remove it.
+
 ## Why finalization uses a hard link
 
 Checking that a final name is absent and then calling `rename` is unsafe on
