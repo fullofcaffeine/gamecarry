@@ -54,7 +54,7 @@ class BedrockWorldBackupProblem extends Register.inherits() {
 				tmp = "The folder observation is invalid.";
 				break
 			case "pathCollision":
-				tmp = "Two files have names that differ only in letter case. Some systems cannot store both.";
+				tmp = "Two files or folders have names that differ only in letter case. Some systems cannot store both.";
 				break
 			case "requestInvalid":
 				tmp = "The world backup request is invalid.";
@@ -153,80 +153,70 @@ class BedrockWorldBackupPlanner_Fields_ {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentUnknown");
 		};
 		const group = coherence.worldGroups[0];
-		const needed = new StringMap();
-		let _g7 = 0;
-		const _g8 = group.warnings;
-		while (_g7 < _g8.length) {
-			const warning = _g8[_g7];
-			++_g7;
-			if (warning.kind == "contentExcluded" && warning.sourcePath != null) {
-				needed.set(warning.sourcePath, true);
+		const _g7 = [];
+		let _g8 = 0;
+		const _g9 = inventory.excluded;
+		while (_g8 < _g9.length) {
+			const entry = _g9[_g8];
+			++_g8;
+			if (!BedrockWorldBackupPlanner_Fields_.isWorldLock(entry)) {
+				_g7.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": entry.reason});
 			};
 		};
-		const _g9 = [];
-		let _g10 = 0;
-		const _g11 = inventory.excluded;
-		while (_g10 < _g11.length) {
-			const entry = _g11[_g10];
-			++_g10;
-			if (needed.exists(entry.path)) {
-				_g9.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": entry.reason});
-			};
-		};
-		const blocked = _g9;
+		const blocked = _g7;
 		if (blocked.length > 0) {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentNotAllowed", blocked);
 		};
-		const _g12 = new StringMap();
-		let _g13 = 0;
-		const _g14 = group.sourceOwnership;
-		while (_g13 < _g14.length) {
-			const owned = _g14[_g13];
-			++_g13;
-			_g12.set(owned.path, true);
+		const _g10 = new StringMap();
+		let _g11 = 0;
+		const _g12 = group.sourceOwnership;
+		while (_g11 < _g12.length) {
+			const owned = _g12[_g11];
+			++_g11;
+			_g10.set(owned.path, true);
 		};
-		const accounted = _g12;
-		let _g15 = 0;
-		const _g16 = inventory.excluded;
-		while (_g15 < _g16.length) {
-			const entry = _g16[_g15];
-			++_g15;
+		const accounted = _g10;
+		let _g13 = 0;
+		const _g14 = inventory.excluded;
+		while (_g13 < _g14.length) {
+			const entry = _g14[_g13];
+			++_g13;
 			accounted.set(entry.path, true);
 		};
-		const _g17 = [];
-		let _g18 = 0;
-		while (_g18 < entries.length) {
-			const entry = entries[_g18];
-			++_g18;
+		const _g15 = [];
+		let _g16 = 0;
+		while (_g16 < entries.length) {
+			const entry = entries[_g16];
+			++_g16;
 			if (!accounted.exists(entry.path)) {
-				_g17.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": null});
+				_g15.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": null});
 			};
 		};
-		const unknown = _g17;
+		const unknown = _g15;
 		if (unknown.length > 0) {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentUnknown", unknown);
 		};
 		const request1 = request.creation;
-		const _g19 = {"installationId": "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
-		const _g20 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + Sha256.encode(ContractCodec.encodePluginManifest(plugin))};
-		const _g21 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": "selected-folder"};
+		const _g17 = {"installationId": "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
+		const _g18 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + Sha256.encode(ContractCodec.encodePluginManifest(plugin))};
+		const _g19 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": "selected-folder"};
 		const request2 = request.observation.directories;
-		const _g22 = [];
-		let _g23 = 0;
-		const _g24 = inventory.excluded;
-		while (_g23 < _g24.length) {
-			const entry = _g24[_g23];
-			++_g23;
-			_g22.push(BedrockWorldBackupPlanner_Fields_.lockOmission(BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path)));
+		const _g20 = [];
+		let _g21 = 0;
+		const _g22 = inventory.excluded;
+		while (_g21 < _g22.length) {
+			const entry = _g22[_g21];
+			++_g21;
+			_g20.push(BedrockWorldBackupPlanner_Fields_.lockOmission(BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path)));
 		};
-		const _g25 = RawBundlePlanner.plan({"creation": request1, "source": _g19, "plugin": _g20, "backupMode": "selected", "artifact": _g21, "files": files, "directories": request2, "omissions": _g22, "warnings": BedrockWorldBackupPlanner_Fields_.backupWarnings(group, inventory)});
-		switch (_g25._hx_index) {
+		const _g23 = RawBundlePlanner.plan({"creation": request1, "source": _g17, "plugin": _g18, "backupMode": "selected", "artifact": _g19, "files": files, "directories": request2, "omissions": _g20, "warnings": BedrockWorldBackupPlanner_Fields_.backupWarnings(group, inventory)});
+		switch (_g23._hx_index) {
 			case 0:
-				const plan = _g25.data;
+				const plan = _g23.data;
 				return Outcome.Success(plan);
 				break
 			case 1:
-				const problem = _g25.failure;
+				const problem = _g23.failure;
 				const path = problem.path;
 				let tmp;
 				switch (problem.kind) {
@@ -263,6 +253,18 @@ class BedrockWorldBackupPlanner_Fields_ {
 	}
 	static refuse(kind, entries) {
 		return Outcome.Failure(new BedrockWorldBackupProblem(kind, (entries == null) ? [] : entries));
+	}
+
+	/**
+	 * Only the lock file of the world itself holds no world data. Each other
+	 * excluded file is a refusal, also when it is a lock inside a pack.
+	 */
+	static isWorldLock(entry) {
+		if (entry.reason == "lock") {
+			return BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path).toLowerCase() == "world.lock";
+		} else {
+			return false;
+		};
 	}
 	static lockOmission(path) {
 		return {"path": path, "reason": "policyExcluded", "message": "This file is the lock of an open world. It contains no world data."};

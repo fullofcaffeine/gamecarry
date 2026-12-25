@@ -41,7 +41,7 @@ class RawBundlePlanProblem extends Register.inherits() {
 				tmp = "The folder observation is invalid.";
 				break
 			case "pathCollision":
-				tmp = "Two files have names that differ only in letter case. Some systems cannot store both.";
+				tmp = "Two files or folders have names that differ only in letter case. Some systems cannot store both.";
 				break
 			case "requestInvalid":
 				tmp = "The bundle plan request is invalid.";
@@ -94,24 +94,16 @@ class RawBundlePlanner {
 		});
 		const directories = request.directories.slice();
 		directories.sort(ContractOrdering_Fields_.compareStrings);
-		const _g3 = [];
-		let _g4 = 0;
-		while (_g4 < files.length) {
-			const file = files[_g4];
-			++_g4;
-			_g3.push(file.path);
-		};
-		const tmp = RawBundlePlanner.pathProblem(_g3, true);
-		const problem = (tmp != null) ? tmp : RawBundlePlanner.pathProblem(directories, false);
+		const problem = RawBundlePlanner.observationProblem(files, directories);
 		if (problem != null) {
 			return Outcome.Failure(problem);
 		};
 		const omitted = new StringMap();
-		let _g5 = 0;
-		const _g6 = request.omissions;
-		while (_g5 < _g6.length) {
-			const omission = _g6[_g5];
-			++_g5;
+		let _g3 = 0;
+		const _g4 = request.omissions;
+		while (_g3 < _g4.length) {
+			const omission = _g4[_g3];
+			++_g3;
 			if (omitted.exists(omission.path)) {
 				return Outcome.Failure(new RawBundlePlanProblem("requestInvalid"));
 			};
@@ -121,10 +113,10 @@ class RawBundlePlanner {
 		const exclusions = [];
 		const included = [];
 		const occupied = new StringMap();
-		let _g7 = 0;
-		while (_g7 < files.length) {
-			const file = files[_g7];
-			++_g7;
+		let _g5 = 0;
+		while (_g5 < files.length) {
+			const file = files[_g5];
+			++_g5;
 			const omission = omitted.get(file.path);
 			if (omission == null) {
 				included.push(file);
@@ -137,29 +129,29 @@ class RawBundlePlanner {
 			return Outcome.Failure(new RawBundlePlanProblem("requestInvalid"));
 		};
 		let emptyFolders = 0;
-		let _g8 = 0;
-		while (_g8 < directories.length) {
-			const directory = directories[_g8];
-			++_g8;
+		let _g6 = 0;
+		while (_g6 < directories.length) {
+			const directory = directories[_g6];
+			++_g6;
 			if (!occupied.exists(directory)) {
 				exclusions.push({"exclusionId": "folder-" + ++emptyFolders, "artifactId": artifactId, "relativePath": directory, "reason": "unsupported", "message": "This folder has no file in the backup, and the bundle format stores files only."});
 			};
 		};
-		const _g9 = [];
-		let _g10 = 0;
-		while (_g10 < included.length) {
-			const file = included[_g10];
-			++_g10;
-			_g9.push(file.sizeBytes);
+		const _g7 = [];
+		let _g8 = 0;
+		while (_g8 < included.length) {
+			const file = included[_g8];
+			++_g8;
+			_g7.push(file.sizeBytes);
 		};
-		const _g11 = BundleManifestCodec.totalPayloadBytes(_g9);
-		switch (_g11._hx_index) {
+		const _g9 = BundleManifestCodec.totalPayloadBytes(_g7);
+		switch (_g9._hx_index) {
 			case 0:
-				const totalBytes = _g11.value;
+				const totalBytes = _g9.value;
 				return RawBundlePlanner.assemble(request, files, directories, included, exclusions, totalBytes);
 				break
 			case 1:
-				const _g12 = _g11.error;
+				const _g10 = _g9.error;
 				return Outcome.Failure(new RawBundlePlanProblem("observationInvalid"));
 				break
 		};
@@ -234,32 +226,41 @@ class RawBundlePlanner {
 	}
 
 	/**
-	 * Finds the first invalid, repeated, or colliding path in a sorted list.
+	 * Finds the first entry that no real, portable folder can have.
 	 */
-	static pathProblem(paths, checkAliases) {
-		const seen = new StringMap();
-		const aliases = new StringMap();
+	static observationProblem(files, directories) {
+		const names = new ObservedNames();
 		let _g = 0;
-		while (_g < paths.length) {
-			const path = paths[_g];
+		while (_g < files.length) {
+			const file = files[_g];
 			++_g;
-			const _g1 = BundleManifestCodec.archivePathAlias(path);
-			switch (_g1._hx_index) {
-				case 0:
-					const alias = _g1.value;
-					if (seen.exists(path)) {
-						return new RawBundlePlanProblem("observationInvalid", path);
-					};
-					if (checkAliases && aliases.exists(alias)) {
-						return new RawBundlePlanProblem("pathCollision", path);
-					};
-					seen.set(path, true);
-					aliases.set(alias, true);
-					break
-				case 1:
-					const _g2 = _g1.error;
-					return new RawBundlePlanProblem("observationInvalid");
-					break
+			const problem = names.addFile(file.path);
+			if (problem != null) {
+				return problem;
+			};
+			const _g1 = BundleManifestCodec.totalPayloadBytes([file.sizeBytes]);
+			const _g2 = BundleManifestCodec.payloadDigest(file.sha256);
+			if (_g1._hx_index == 0) {
+				const _g = _g1.value;
+				if (_g2._hx_index == 0) {
+					const _g = _g2.value;
+				} else {
+					return new RawBundlePlanProblem("observationInvalid", file.path);
+				};
+			} else {
+				return new RawBundlePlanProblem("observationInvalid", file.path);
+			};
+		};
+		let _g1 = 0;
+		const _g2 = directories.length;
+		while (_g1 < _g2) {
+			const index = _g1++;
+			const problem = names.addFolder(directories[index]);
+			if (problem != null) {
+				return problem;
+			};
+			if (index > 0 && directories[index] == directories[index - 1]) {
+				return new RawBundlePlanProblem("observationInvalid", directories[index]);
 			};
 		};
 		return null;
@@ -289,6 +290,12 @@ class RawBundlePlanner {
 			const byCode = ContractOrdering_Fields_.compareStrings(left.code, right.code);
 			if (byCode != 0) {
 				return byCode;
+			};
+			const tmp = left.artifactId;
+			const tmp1 = right.artifactId;
+			const byArtifact = ContractOrdering_Fields_.compareStrings((tmp != null) ? tmp : "", (tmp1 != null) ? tmp1 : "");
+			if (byArtifact != 0) {
+				return byArtifact;
 			} else {
 				return ContractOrdering_Fields_.compareStrings(left.message, right.message);
 			};
@@ -309,4 +316,66 @@ class RawBundlePlanner {
 
 RawBundlePlanner.OBSERVATION_FORMAT = "gamecarry.raw-bundle-observation@1"
 RawBundlePlanner.PLAN_FORMAT = "gamecarry.raw-bundle-plan@1"
+/**
+ * Every name in one folder, in one map.
+ *
+ * Some systems treat `Save` and `save` as one name. A bundle that has both can
+ * lose data on such a system, for two files, two folders, or one of each. A
+ * file also names its parent folders, so the map contains them too.
+ */
+export const ObservedNames = Register.hxClasses()["gamecarry.engine.bundle._RawBundlePlanner.ObservedNames"] =
+class ObservedNames extends Register.inherits() {
+	[Register.new]() {
+		this.owners = new StringMap();
+	}
+	addFile(path) {
+		return this.add(path, false);
+	}
+
+	/**
+	 * The same folder can come from the folder list and from each of its files.
+	 */
+	addFolder(path) {
+		return this.add(path, true);
+	}
+	add(path, isFolder) {
+		const _g = BundleManifestCodec.archivePathAlias(path);
+		switch (_g._hx_index) {
+			case 0:
+				const alias = _g.value;
+				const owner = this.owners.get(alias);
+				if (owner != null && owner.path == path) {
+					if (isFolder && owner.isFolder) {
+						return null;
+					} else {
+						return new RawBundlePlanProblem("observationInvalid", path);
+					};
+				};
+				const end = path.lastIndexOf("/");
+				const parentProblem = (end < 0) ? null : this.addFolder(HxOverrides.substr(path, 0, end));
+				if (parentProblem != null) {
+					return parentProblem;
+				};
+				if (owner != null) {
+					return new RawBundlePlanProblem("pathCollision", path);
+				};
+				const v = {"path": path, "isFolder": isFolder};
+				this.owners.set(alias, v);
+				return null;
+				break
+			case 1:
+				const _g1 = _g.error;
+				return new RawBundlePlanProblem("observationInvalid");
+				break
+		};
+	}
+	static get __name__() {
+		return "gamecarry.engine.bundle._RawBundlePlanner.ObservedNames"
+	}
+	get __class__() {
+		return ObservedNames
+	}
+}
+ObservedNames.prototype.owners = null;
+
 //# sourceMappingURL=RawBundlePlanner.js.map

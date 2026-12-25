@@ -182,15 +182,15 @@ no effect. The world and the packs inside it become one artifact.
 
 Each entry of the folder has one of these results:
 
-| Entry                                                | Result                                  |
-| ---------------------------------------------------- | --------------------------------------- |
-| World file or pack file                              | Payload, copied exactly                 |
-| The world's own `world.lock`                         | Stated exclusion; it has no world data  |
-| Folder without a payload file                        | Stated exclusion; a bundle stores files |
-| Other file that the inventory excludes, with reason  | Refusal `contentNotAllowed`             |
-| File that no rule recognizes                         | Refusal `contentUnknown`                |
-| `level.dat` or `db/CURRENT` is not in the folder     | Refusal `worldIncomplete`               |
-| Two files whose names differ only in the letter case | Refusal `pathCollision`                 |
+| Entry                                               | Result                                  |
+| --------------------------------------------------- | --------------------------------------- |
+| World file or pack file                             | Payload, copied exactly                 |
+| The world's own `world.lock`                        | Stated exclusion; it has no world data  |
+| Folder without a payload file                       | Stated exclusion; a bundle stores files |
+| Other file that the inventory excludes, with reason | Refusal `contentNotAllowed`             |
+| File that no rule recognizes                        | Refusal `contentUnknown`                |
+| `level.dat` or `db/CURRENT` is not in the folder    | Refusal `worldIncomplete`               |
+| Files or folders whose names differ only in case    | Refusal `pathCollision`                 |
 
 A pack that is missing, damaged, unused, or not recognized does not stop the
 backup, because the world files are still copied exactly. The manifest has a

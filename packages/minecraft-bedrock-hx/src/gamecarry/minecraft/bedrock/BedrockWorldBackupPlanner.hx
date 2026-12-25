@@ -15,6 +15,7 @@ import gamecarry.engine.bundle.RawBundlePlanner.RawBundleOmission;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlanProblemKind;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockArtifactInventory;
+import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockExcludedEntry;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockExclusionReason;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockInventoryEntry;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.inventoryBedrockArtifacts;
@@ -98,7 +99,7 @@ class BedrockWorldBackupProblem {
       case ContentNotAllowed:
         "The selected folder contains files that GameCarry must not copy. The world would not be complete without them.";
       case ContentUnknown: "The selected folder contains files that GameCarry does not recognize.";
-      case PathCollision: "Two files have names that differ only in letter case. Some systems cannot store both.";
+      case PathCollision: "Two files or folders have names that differ only in letter case. Some systems cannot store both.";
     };
   }
 }
@@ -167,15 +168,9 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
     return refuse(ContentUnknown);
   final group = coherence.worldGroups[0];
 
-  // The coherence rules decide which excluded files the world can lose. Today
-  // that is only its own lock file.
-  final needed:Map<String, Bool> = [];
-  for (warning in group.warnings)
-    if (warning.kind == ContentExcluded && warning.sourcePath != null)
-      needed[warning.sourcePath] = true;
   final blocked = [
     for (entry in inventory.excluded)
-      if (needed.exists(entry.path)) {path: selectedPath(entry.path), reason: entry.reason}
+      if (!isWorldLock(entry)) {path: selectedPath(entry.path), reason: entry.reason}
   ];
   if (blocked.length > 0)
     return refuse(ContentNotAllowed, blocked);
@@ -248,6 +243,13 @@ private function pluginManifest():Null<PluginManifest> {
 private function refuse(kind:BedrockWorldBackupProblemKind,
     ?entries:Array<BedrockWorldBackupProblemEntry>):BedrockWorldBackupResult
   return Failure(new BedrockWorldBackupProblem(kind, entries == null ? [] : entries));
+
+/**
+ * Only the lock file of the world itself holds no world data. Each other
+ * excluded file is a refusal, also when it is a lock inside a pack.
+ */
+private function isWorldLock(entry:BedrockExcludedEntry):Bool
+  return entry.reason == Lock && selectedPath(entry.path).toLowerCase() == "world.lock";
 
 private function lockOmission(path:String):RawBundleOmission
   return {

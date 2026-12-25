@@ -107,6 +107,13 @@ class BedrockWorldBackupPlannerTest {
       "debug.log:log",
       "tools/helper.exe:binary"
     ].join("|"));
+
+    // Only the lock of the world itself has no world data.
+    for (path in ["db/world.lock", "behavior_packs/sample/world.lock", "other.lock"])
+      expectProblem(plain().concat([file(path, "x")]), [], ContentNotAllowed, '$path:lock');
+    expectProblem(plain().concat([file("cache/world.lock", "x")]), [], ContentNotAllowed, "cache/world.lock:cache");
+    // LevelDB writes and reads `.log` only, so another spelling is not a journal.
+    expectProblem(plain().concat([file("db/000006.LOG", "x")]), [], ContentNotAllowed, "db/000006.LOG:log");
   }
 
   static function verifyLockAndEmptyFolders():Void {
@@ -156,6 +163,8 @@ class BedrockWorldBackupPlannerTest {
     // "e" plus a combining accent is not the canonical NFC form.
     expectProblem(plain().concat([file("e\u0301.png", "x")]), [], ObservationInvalid, "");
     expectProblem(plain().concat([file("icon.png", "x"), file("Icon.png", "y")]), [], PathCollision, "icon.png:null");
+    expectProblem(plain().concat([file("DB/extra.bin", "x")]), [], PathCollision, "db:null");
+    expectProblem(plain(), ["Empty", "empty"], PathCollision, "empty:null");
   }
 
   static function verifyStableOutput():Void {
@@ -178,6 +187,8 @@ class BedrockWorldBackupPlannerTest {
     for (path in ["/srv/invented/world/level.dat", "C:\\sample\\level.dat", "../level.dat", "a//b"])
       expectProblem(plain().concat([file(path, "x")]), [], ObservationInvalid, "");
     expectProblem(plain().concat([file("level.dat", "x")]), [], ObservationInvalid, "");
+    expectProblem(plain().concat([{path: "x.bin", sizeBytes: "1", sha256: "invented", contentUtf8: null}]), [],
+      ObservationInvalid, "x.bin:null");
     expectProblem(plain(), ["/srv/invented/world/db"], ObservationInvalid, "");
     switch plan(plain(), [], "not an identifier") {
       case Success(_): throw "an invalid bundle identity was accepted";

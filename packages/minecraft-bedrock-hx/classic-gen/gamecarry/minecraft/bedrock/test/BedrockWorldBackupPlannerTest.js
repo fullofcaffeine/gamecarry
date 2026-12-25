@@ -116,6 +116,14 @@ class BedrockWorldBackupPlannerTest {
 	static verifyContentThatMustNotBeCopied() {
 		const files = BedrockWorldBackupPlannerTest.withPacks().concat([BedrockWorldBackupPlannerTest.file("behavior_packs/local-behavior/api_token.txt", "invented"), BedrockWorldBackupPlannerTest.file("cache/tile.bin", "invented"), BedrockWorldBackupPlannerTest.file("tools/helper.exe", "invented"), BedrockWorldBackupPlannerTest.file("debug.log", "invented"), BedrockWorldBackupPlannerTest.file("world.lock", "")]);
 		BedrockWorldBackupPlannerTest.expectProblem(files, [], "contentNotAllowed", ["behavior_packs/local-behavior/api_token.txt:credentialShaped", "cache/tile.bin:cache", "debug.log:log", "tools/helper.exe:binary"].join("|"));
+		const path = "db/world.lock";
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file(path, "x")]), [], "contentNotAllowed", "" + path + ":lock");
+		const path1 = "behavior_packs/sample/world.lock";
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file(path1, "x")]), [], "contentNotAllowed", "" + path1 + ":lock");
+		const path2 = "other.lock";
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file(path2, "x")]), [], "contentNotAllowed", "" + path2 + ":lock");
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("cache/world.lock", "x")]), [], "contentNotAllowed", "cache/world.lock:cache");
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("db/000006.LOG", "x")]), [], "contentNotAllowed", "db/000006.LOG:log");
 	}
 	static verifyLockAndEmptyFolders() {
 		const plan = BedrockWorldBackupPlannerTest.requirePlan(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("world.lock", "")]), ["db", "db/lost", "resource_packs"]);
@@ -158,6 +166,8 @@ class BedrockWorldBackupPlannerTest {
 		BedrockWorldBackupPlannerTest.assert(_g.indexOf("raw/world/resource_packs/Größe 世界/textures/🧱.png") >= 0, "a Unicode name must stay exact");
 		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("é.png", "x")]), [], "observationInvalid", "");
 		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("icon.png", "x"), BedrockWorldBackupPlannerTest.file("Icon.png", "y")]), [], "pathCollision", "icon.png:null");
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("DB/extra.bin", "x")]), [], "pathCollision", "db:null");
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain(), ["Empty", "empty"], "pathCollision", "empty:null");
 	}
 	static verifyStableOutput() {
 		const files = BedrockWorldBackupPlannerTest.withPacks().concat([BedrockWorldBackupPlannerTest.file("world.lock", ""), BedrockWorldBackupPlannerTest.file("behavior_packs/unused/manifest.json", "[]"), BedrockWorldBackupPlannerTest.file("resource_packs/unused/manifest.json", "[]")]);
@@ -179,6 +189,7 @@ class BedrockWorldBackupPlannerTest {
 		const path3 = "a//b";
 		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file(path3, "x")]), [], "observationInvalid", "");
 		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("level.dat", "x")]), [], "observationInvalid", "");
+		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain().concat([{"path": "x.bin", "sizeBytes": "1", "sha256": "invented", "contentUtf8": null}]), [], "observationInvalid", "x.bin:null");
 		BedrockWorldBackupPlannerTest.expectProblem(BedrockWorldBackupPlannerTest.plain(), ["/srv/invented/world/db"], "observationInvalid", "");
 		const _g = BedrockWorldBackupPlannerTest.plan(BedrockWorldBackupPlannerTest.plain(), [], "not an identifier");
 		switch (_g._hx_index) {

@@ -90,6 +90,24 @@ class BundleManifestCodec {
 	}
 
 	/**
+	 * Validates one payload digest with the same rules as the manifest.
+	 */
+	static payloadDigest(value) {
+		try {
+			BundleManifestCodec.validateDigest(value, "$");
+			return ContractDecodeResult.Decoded(value);
+		}catch (_g) {
+			const _g1 = Exception.caught(_g).unwrap();
+			if (((_g1) instanceof BundleDecodeAbort)) {
+				const abort = _g1;
+				return ContractDecodeResult.Rejected(abort.error);
+			} else {
+				throw _g;
+			};
+		};
+	}
+
+	/**
 	 * Compares two validated canonical UTC timestamps without target date APIs.
 	 */
 	static timestampNotBefore(value, baseline) {
@@ -1389,10 +1407,13 @@ class BundleManifestCodec {
 	}
 	static digestField(object, name, path) {
 		const value = BundleManifestCodec.nonEmptyField(object, name, path);
-		if (!BundleManifestCodec.DIGEST.match(value)) {
-			BundleManifestCodec.reject("field.digest", "" + path + "." + name, "Expected a lowercase sha256:<64 hex digits> digest.");
-		};
+		BundleManifestCodec.validateDigest(value, "" + path + "." + name);
 		return value;
+	}
+	static validateDigest(value, path) {
+		if (!BundleManifestCodec.DIGEST.match(value)) {
+			BundleManifestCodec.reject("field.digest", path, "Expected a lowercase sha256:<64 hex digits> digest.");
+		};
 	}
 	static nullableDigestField(object, name, path) {
 		let value = BundleManifestCodec.required(object, name, path);
