@@ -84,12 +84,13 @@ and native composition. The visible product screen is authored in
 `src-hx/gamecarry/mobile/App.hx`. Genes emits the TypeScript entry under
 `src-gen`. Contributors must change the Haxe source instead of generated files.
 
-The mobile build pins the independent private `react-native-hx` 0.1.0 release
-through `haxe_libraries/react-native-hx.hxml`. That library owns the exact
-`View`, `Text`, `Pressable`, event, accessibility, and style surface used here.
-GameCarry owns navigation, copy, handoff policy, and application state. The
-mobile build no longer compiles React Native types through a relative path into
-the GameCarry incubator.
+The mobile build pins the independent, MIT-licensed
+[`react-native-hx`](https://github.com/fullofcaffeine/react-native-hx) 0.6.1
+release through `haxe_libraries/react-native-hx.hxml`. That library owns the
+exact `View`, `Text`, `Pressable`, event, accessibility, and style surface used
+here. GameCarry owns navigation, copy, handoff policy, and application state.
+The mobile build no longer compiles React Native types through a relative path
+into the GameCarry incubator.
 
 The original `packages/react-native-hx` incubator remains in this repository
 until both GameCarry and Caffeine pin the accepted replacement. Keep extending

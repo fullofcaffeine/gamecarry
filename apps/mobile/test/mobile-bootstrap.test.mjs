@@ -162,7 +162,7 @@ assert.match(haxeBuild, /^-lib react-native-hx$/m);
 assert.doesNotMatch(haxeBuild, /packages\/react-native-hx/);
 assert.match(
   reactNativeHxLibrary,
-  /react-native-hx#2ee41f1a1a3513cabf713019ef7ab0bde427d88f/,
+  /react-native-hx#a664dbe9e40660ba532984a725a8e4d73e6194bf/,
 );
 assert.equal(
   mobilePackage.devDependencies['@gamecarry/react-native-hx'],

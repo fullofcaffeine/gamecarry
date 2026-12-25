@@ -1,4 +1,4 @@
-# @install: lix --silent download "git:git@github.com:/fullofcaffeine/electron-hx#cd73f4290984838b66fe624fbd7feeecdee01536" into electron-hx/0.1.1/git/cd73f4290984838b66fe624fbd7feeecdee01536
+# @install: lix --silent download "gh://github.com/fullofcaffeine/electron-hx#c1b6e0d505e16dffdbd96253be82db6def448795" into electron-hx/0.4.1/github/c1b6e0d505e16dffdbd96253be82db6def448795
 -lib genes-ts
--cp ${HAXE_LIBCACHE}/electron-hx/0.1.1/git/cd73f4290984838b66fe624fbd7feeecdee01536/src
--D electron-hx=0.1.1
+-cp ${HAXE_LIBCACHE}/electron-hx/0.4.1/github/c1b6e0d505e16dffdbd96253be82db6def448795/src
+-D electron-hx=0.4.1
