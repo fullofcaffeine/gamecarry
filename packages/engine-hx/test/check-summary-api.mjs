@@ -3,6 +3,12 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// Node starts the compiler's own file. The `.bin/tsc` wrapper is a shell script,
+// and Windows cannot start it.
+const typeScriptCompiler = fileURLToPath(
+  new URL('../../../node_modules/typescript/bin/tsc', import.meta.url),
+);
+
 const declarations = readFileSync(
   new URL(
     '../dist/gamecarry/engine/bundle/BundleInspectionTypes.d.ts',
@@ -66,8 +72,9 @@ assert.doesNotMatch(
 );
 
 const result = spawnSync(
-  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  process.execPath,
   [
+    typeScriptCompiler,
     '--strict',
     '--noEmit',
     '--target',
@@ -108,8 +115,9 @@ console.log(
 );
 
 const verificationResult = spawnSync(
-  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  process.execPath,
   [
+    typeScriptCompiler,
     '--strict',
     '--noEmit',
     '--target',
@@ -161,8 +169,9 @@ assert.doesNotMatch(
 );
 
 const operationTimelineResult = spawnSync(
-  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  process.execPath,
   [
+    typeScriptCompiler,
     '--strict',
     '--noEmit',
     '--target',
@@ -214,8 +223,9 @@ assert.doesNotMatch(
 );
 
 const operationSummaryResult = spawnSync(
-  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  process.execPath,
   [
+    typeScriptCompiler,
     '--strict',
     '--noEmit',
     '--target',
@@ -273,8 +283,9 @@ assert.match(
 );
 
 const pluginFixtureResult = spawnSync(
-  fileURLToPath(new URL('../../../node_modules/.bin/tsc', import.meta.url)),
+  process.execPath,
   [
+    typeScriptCompiler,
     '--strict',
     '--noEmit',
     '--target',

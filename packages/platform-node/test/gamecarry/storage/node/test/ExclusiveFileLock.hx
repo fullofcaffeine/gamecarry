@@ -17,12 +17,13 @@ private extern class LockOutput {
 
 @:ts.type("import('node:stream').Writable")
 private extern class LockInput {
+  function write(text:String):Bool;
   function end(text:String):Void;
 }
 
 @:jsRequire("node:child_process")
 private extern class LockChildProcess {
-  static function spawn(command:String, args:Array<String>, options:{env:haxe.DynamicAccess<String>}):LockProcess;
+  static function spawn(command:String, args:Array<String>):LockProcess;
 }
 
 /**
@@ -51,12 +52,11 @@ class ExclusiveFileLock {
 
   static function hold(path:String):Promise<LockProcess>
     return new Promise((resolve, reject) -> {
-      // The path travels in the environment, so it is never PowerShell code.
-      final environment = js.Node.process.env.copy();
-      environment["GAMECARRY_TEST_LOCK"] = path;
+      // The path travels through standard input, so it is never PowerShell code.
       final holder = LockChildProcess.spawn("powershell", ["-NoProfile", "-NonInteractive", "-Command",
-        "$f=[IO.File]::Open($env:GAMECARRY_TEST_LOCK,'Open','ReadWrite','None');"
-        + "'LOCKED';[Console]::In.ReadLine()|Out-Null;$f.Close()"], {env: environment});
+        "$p=[Console]::In.ReadLine();$f=[IO.File]::Open($p,'Open','ReadWrite','None');"
+        + "'LOCKED';[Console]::In.ReadLine()|Out-Null;$f.Close()"]);
+      holder.stdin.write(path + "\n");
       var text = "";
       holder.stdout.onData("data", data -> {
         text += data.toString();
