@@ -1,6 +1,6 @@
 import {BedrockDiscoveryPlan_Fields_} from "./BedrockDiscoveryPlan.js"
 import {TreeObservationCodec} from "../../contracts/TreeObservationCodec.js"
-import {Sha256} from "../../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
 import {HxOverrides} from "../../../HxOverrides.js"
 import {Exception} from "../../../haxe/Exception.js"
 import {Std} from "../../../Std.js"
@@ -202,7 +202,7 @@ class BedrockInstallationDiscovery_Fields_ {
 		};
 		const exact = _g.join("/");
 		const profileKind = (path.segments.length > 1 && path.segments[1] == BedrockInstallationDiscovery_Fields_.SHARED) ? "shared" : "userProfile";
-		return {"candidateId": "sha256:" + Sha256.encode("gamecarry.minecraft-bedrock.installation@1\n" + exact), "profileKind": profileKind};
+		return {"candidateId": "sha256:" + TextDigest_Fields_.sha256Hex("gamecarry.minecraft-bedrock.installation@1\n" + exact), "profileKind": profileKind};
 	}
 	static lastHex(path) {
 		if (path.segments.length == 0) {

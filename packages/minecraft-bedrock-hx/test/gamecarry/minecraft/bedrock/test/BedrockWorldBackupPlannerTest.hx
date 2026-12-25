@@ -10,7 +10,7 @@ import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupP
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupProblemKind;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.planBedrockWorldBackup;
 import gamecarry.minecraft.bedrock.BedrockWorldCoherence.analyzeBedrockWorldCoherence;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import tink.core.Outcome;
 
 /** Plans invented worlds. No test reads a real game save. */
@@ -222,7 +222,7 @@ class BedrockWorldBackupPlannerTest {
     return {
       path: path,
       sizeBytes: Std.string(haxe.io.Bytes.ofString(content).length),
-      sha256: 'sha256:${Sha256.encode(content)}',
+      sha256: 'sha256:${sha256Hex(content)}',
       contentUtf8: StringTools.endsWith(path, ".json") && withoutText != true ? content : null
     };
 

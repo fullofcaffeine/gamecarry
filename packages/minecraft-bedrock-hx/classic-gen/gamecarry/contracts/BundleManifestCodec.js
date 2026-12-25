@@ -1,7 +1,7 @@
 import {EReg} from "../../EReg.js"
 import {ContractDecodeResult} from "./ContractDecodeResult.js"
 import {Exception} from "../../haxe/Exception.js"
-import {Sha256} from "../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "./TextDigest.js"
 import {ContractDecodeError} from "./ContractDecodeError.js"
 import {StringMap} from "../../haxe/ds/StringMap.js"
 import {ContractOrdering_Fields_} from "./ContractOrdering.js"
@@ -221,28 +221,28 @@ class BundleManifestCodec {
 	 * Digest stored in `gamecarry/manifest.sha256`, outside `manifest.json`.
 	 */
 	static manifestDigest(value) {
-		return "sha256:" + Sha256.encode(BundleManifestCodec.encodeManifest(value));
+		return "sha256:" + TextDigest_Fields_.sha256Hex(BundleManifestCodec.encodeManifest(value));
 	}
 
 	/**
 	 * Canonical identity referenced by the manifest before the archive closes.
 	 */
 	static creationReceiptDigest(value) {
-		return "sha256:" + Sha256.encode(BundleManifestCodec.encodeCreationReceipt(value));
+		return "sha256:" + TextDigest_Fields_.sha256Hex(BundleManifestCodec.encodeCreationReceipt(value));
 	}
 
 	/**
 	 * Canonical identity referenced by a later publication receipt.
 	 */
 	static verificationReceiptDigest(value) {
-		return "sha256:" + Sha256.encode(BundleManifestCodec.encodeVerificationReceipt(value));
+		return "sha256:" + TextDigest_Fields_.sha256Hex(BundleManifestCodec.encodeVerificationReceipt(value));
 	}
 
 	/**
 	 * Canonical identity for storage or audit systems that retain publication evidence.
 	 */
 	static publicationReceiptDigest(value) {
-		return "sha256:" + Sha256.encode(BundleManifestCodec.encodePublicationReceipt(value));
+		return "sha256:" + TextDigest_Fields_.sha256Hex(BundleManifestCodec.encodePublicationReceipt(value));
 	}
 
 	/**
@@ -284,7 +284,7 @@ class BundleManifestCodec {
 		};
 	}
 	static digestText(value) {
-		return "sha256:" + Sha256.encode(value);
+		return "sha256:" + TextDigest_Fields_.sha256Hex(value);
 	}
 	static decode(json, reader) {
 		let parsed;

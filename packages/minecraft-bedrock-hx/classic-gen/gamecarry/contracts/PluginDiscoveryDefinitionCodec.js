@@ -3,7 +3,7 @@ import {ContractDecodeResult} from "./ContractDecodeResult.js"
 import {Exception} from "../../haxe/Exception.js"
 import {PluginAuthorityPlanCodec} from "./PluginAuthorityPlanCodec.js"
 import {ContractDecodeError} from "./ContractDecodeError.js"
-import {Sha256} from "../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "./TextDigest.js"
 import {StringMap} from "../../haxe/ds/StringMap.js"
 import {UnknownNarrow} from "../../genes/ts/UnknownNarrow.js"
 import {Register} from "../../genes/Register.js"
@@ -136,7 +136,7 @@ class PluginDiscoveryDefinitionCodec {
 		return JSON.stringify(wire3);
 	}
 	static digest(definition) {
-		const this1 = "sha256:" + Sha256.encode(PluginDiscoveryDefinitionCodec.encode(definition));
+		const this1 = "sha256:" + TextDigest_Fields_.sha256Hex(PluginDiscoveryDefinitionCodec.encode(definition));
 		return this1;
 	}
 	static encodeRule(rule) {

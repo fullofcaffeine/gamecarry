@@ -38,8 +38,7 @@ import gamecarry.contracts.Common.SensitivityClass;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
-import haxe.crypto.Sha256 as Sha256Digest;
-import haxe.io.Bytes;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 
 private typedef SourceWire = {
@@ -427,12 +426,8 @@ class BundleManifestCodec {
     }
   }
 
-  /**
-   * Hashes the UTF-8 bytes. `Sha256.encode` in Haxe 4.3.7 counts characters
-   * instead of bytes, so its result is wrong for a text such as `Größe`.
-   */
   static inline function digestText(value:String):String
-    return 'sha256:${Sha256Digest.make(Bytes.ofString(value)).toHex()}';
+    return 'sha256:${sha256Hex(value)}';
 
   static function decode<T>(json:String, reader:Unknown->String->T):ContractDecodeResult<T> {
     var parsed:Unknown;

@@ -16,7 +16,7 @@ import gamecarry.contracts.Common.PortabilityClass;
 import gamecarry.contracts.Common.SensitivityClass;
 import gamecarry.contracts.ContractDecodeResult;
 import gamecarry.contracts.ContractOrdering.compareStrings;
-import haxe.crypto.Sha256 as Sha256Digest;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 import tink.core.Outcome;
 
@@ -388,7 +388,7 @@ class RawBundlePlanner {
   }
 
   static inline function digest(text:String):String
-    return 'sha256:${Sha256Digest.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 }
 
 /**

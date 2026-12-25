@@ -39,7 +39,7 @@ import genes.ts.Unknown;
 import genes.ts.UnknownArray;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
-import haxe.crypto.Sha256 as Sha256Digest;
+import gamecarry.contracts.TextDigest.sha256Hex;
 
 private typedef LocatorWire = {
   final kind:String;
@@ -177,10 +177,10 @@ class PluginAuthorityPlanCodec {
   }
 
   public static function backupPlanDigest(plan:BackupPlanV2):PlanDigest
-    return PlanDigest.validated('sha256:${Sha256Digest.encode(encodeBackupPlan(plan))}');
+    return PlanDigest.validated('sha256:${sha256Hex(encodeBackupPlan(plan))}');
 
   public static function restorePlanDigest(plan:RestorePlanV2):PlanDigest
-    return PlanDigest.validated('sha256:${Sha256Digest.encode(encodeRestorePlan(plan))}');
+    return PlanDigest.validated('sha256:${sha256Hex(encodeRestorePlan(plan))}');
 
   static function decode<T>(json:String, reader:Unknown->String->T):ContractDecodeResult<T> {
     var parsed:Unknown;

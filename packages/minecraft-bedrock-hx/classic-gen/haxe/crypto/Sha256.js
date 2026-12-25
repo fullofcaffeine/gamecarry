@@ -1,4 +1,3 @@
-import {StringTools} from "../../StringTools.js"
 import {Bytes} from "../io/Bytes.js"
 import {Register} from "../../genes/Register.js"
 
@@ -130,29 +129,22 @@ class Sha256 extends Register.inherits() {
 		};
 		return HASH;
 	}
-	hex(a) {
-		let str = "";
+	static make(b) {
+		const h = new Sha256().doEncode(Sha256.bytes2blks(b), b.length * 8);
+		const out = new Bytes(new ArrayBuffer(32));
+		let p = 0;
 		let _g = 0;
-		while (_g < a.length) {
-			const num = a[_g];
-			++_g;
-			str += StringTools.hex(num, 8);
+		while (_g < 8) {
+			const i = _g++;
+			out.b[p++] = h[i] >>> 24;
+			out.b[p++] = h[i] >> 16 & 255;
+			out.b[p++] = h[i] >> 8 & 255;
+			out.b[p++] = h[i] & 255;
 		};
-		return str.toLowerCase();
+		return out;
 	}
-	static encode(s) {
-		const sh = new Sha256();
-		const h = sh.doEncode(Sha256.str2blks(s), s.length * 8);
-		return sh.hex(h);
-	}
-
-	/**
-	 * Convert a string to a sequence of 16-word blocks, stored as an array.
-	 * Append padding bits and the length, as described in the SHA1 standard.
-	 */
-	static str2blks(s) {
-		const s1 = Bytes.ofString(s);
-		const nblk = (s1.length + 8 >> 6) + 1;
+	static bytes2blks(b) {
+		const nblk = (b.length + 8 >> 6) + 1;
 		const blks = new Array();
 		let _g = 0;
 		const _g1 = nblk * 16;
@@ -161,16 +153,16 @@ class Sha256 extends Register.inherits() {
 			blks[i] = 0;
 		};
 		let _g2 = 0;
-		const _g3 = s1.length;
+		const _g3 = b.length;
 		while (_g2 < _g3) {
 			const i = _g2++;
 			const p = i >> 2;
-			blks[p] |= s1.b[i] << 24 - ((i & 3) << 3);
+			blks[p] |= b.b[i] << 24 - ((i & 3) << 3);
 		};
-		const i = s1.length;
+		const i = b.length;
 		const p = i >> 2;
 		blks[p] |= 128 << 24 - ((i & 3) << 3);
-		blks[nblk * 16 - 1] = s1.length * 8;
+		blks[nblk * 16 - 1] = b.length * 8;
 		return blks;
 	}
 	static get __name__() {

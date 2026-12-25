@@ -27,7 +27,7 @@ import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningProblem;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningProblemKind;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningResult;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.planDiscovery;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 
 @:ts.type('"directory" | "regularFile"')
@@ -516,7 +516,7 @@ private function createArtifact(canonicalManifest:String, planned:PlannedDiscove
     },
     platform: planned.definition.definition.platform,
     installationId: planned.definition.definition.installationId.value(),
-    manifestDigest: 'sha256:${Sha256.encode(canonicalManifest)}',
+    manifestDigest: 'sha256:${sha256Hex(canonicalManifest)}',
     authorityPlanDigest: planned.authorityPlan.planDigest.value(),
     discoveryDefinitionDigest: planned.definition.definitionDigest.value(),
     candidateSetDigest: candidateSet.candidateSetDigest.value(),
@@ -529,7 +529,7 @@ private function createArtifact(canonicalManifest:String, planned:PlannedDiscove
   return {
     report: report,
     canonicalReport: canonicalReport,
-    reportDigest: 'sha256:${Sha256.encode(canonicalReport)}',
+    reportDigest: 'sha256:${sha256Hex(canonicalReport)}',
     canonicalManifest: canonicalManifest,
     canonicalAuthorityPlan: PluginAuthorityPlanCodec.encodeBackupPlan(
       planned.authorityPlan.plan),

@@ -2,7 +2,7 @@ import {ContractOrdering_Fields_} from "../../contracts/ContractOrdering.js"
 import {Outcome} from "../../../tink/core/Outcome.js"
 import {StringMap} from "../../../haxe/ds/StringMap.js"
 import {BundleManifestCodec} from "../../contracts/BundleManifestCodec.js"
-import {Sha256} from "../../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
 import {HxOverrides} from "../../../HxOverrides.js"
 import {Register} from "../../../genes/Register.js"
 
@@ -177,8 +177,8 @@ class RawBundlePlanner {
 		const source = {"installationId": request.source.installationId, "gameId": request.source.gameId, "edition": request.source.edition, "gameVersion": request.source.gameVersion, "channel": request.source.channel, "platform": request.source.platform};
 		const plugin = {"id": request.plugin.id, "version": request.plugin.version, "digest": request.plugin.digest};
 		const warnings = RawBundlePlanner.orderedWarnings(request.warnings);
-		const observationDigest = "sha256:" + Sha256.encode(JSON.stringify({"format": "gamecarry.raw-bundle-observation@1", "files": files, "directories": directories}));
-		const planDigest = "sha256:" + Sha256.encode(JSON.stringify({"format": "gamecarry.raw-bundle-plan@1", "sourceObservationDigest": observationDigest, "implementationDigest": creation.implementationDigest, "engineVersion": creation.engineVersion, "source": source, "plugin": plugin, "backupMode": request.backupMode, "artifact": artifact1, "exclusions": exclusions, "warnings": warnings}));
+		const observationDigest = "sha256:" + TextDigest_Fields_.sha256Hex(JSON.stringify({"format": "gamecarry.raw-bundle-observation@1", "files": files, "directories": directories}));
+		const planDigest = "sha256:" + TextDigest_Fields_.sha256Hex(JSON.stringify({"format": "gamecarry.raw-bundle-plan@1", "sourceObservationDigest": observationDigest, "implementationDigest": creation.implementationDigest, "engineVersion": creation.engineVersion, "source": source, "plugin": plugin, "backupMode": request.backupMode, "artifact": artifact1, "exclusions": exclusions, "warnings": warnings}));
 		const _g2 = BundleManifestCodec.checkedCreationReceipt({"formatVersion": "gamecarry.bundle-creation-receipt@1", "receiptId": creation.creationReceiptId, "operationId": creation.operationId, "bundleId": creation.bundleId, "planDigest": planDigest, "startedAt": creation.createdAt, "finishedAt": creation.createdAt, "outcome": "emitted", "emittedEntryCount": entryCount, "emittedPayloadBytes": totalBytes, "warnings": []});
 		switch (_g2._hx_index) {
 			case 0:
@@ -303,7 +303,7 @@ class RawBundlePlanner {
 		return result;
 	}
 	static digest(text) {
-		return "sha256:" + Sha256.encode(text);
+		return "sha256:" + TextDigest_Fields_.sha256Hex(text);
 	}
 	static get __name__() {
 		return "gamecarry.engine.bundle.RawBundlePlanner"

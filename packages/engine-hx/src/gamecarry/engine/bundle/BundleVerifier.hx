@@ -25,7 +25,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationRequest
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummary;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummaryWire;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.io.Bytes;
 import js.lib.Object;
 import tink.core.Future;
@@ -307,17 +307,14 @@ class BundleVerifier {
     return result;
   }
 
-  static function textExpectation(path:String, text:String):VerificationExpectation {
-    // Hash the bytes: `Sha256.encode` is wrong for text outside ASCII.
-    final bytes = Bytes.ofString(text);
+  static function textExpectation(path:String, text:String):VerificationExpectation
     return {
       archivePath: path,
       artifactId: null,
-      sizeBytes: Std.string(bytes.length),
-      sha256: 'sha256:${Sha256.make(bytes).toHex()}',
+      sizeBytes: Std.string(Bytes.ofString(text).length),
+      sha256: 'sha256:${sha256Hex(text)}',
       payload: false
     };
-  }
 
   /** Returns null for malformed native facts and issues for honest mismatches. */
   static function compareEntries(expected:Array<VerificationExpectation>,

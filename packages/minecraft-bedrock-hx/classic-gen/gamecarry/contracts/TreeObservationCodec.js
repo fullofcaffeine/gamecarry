@@ -2,7 +2,7 @@ import {EReg} from "../../EReg.js"
 import {ContractDecodeResult} from "./ContractDecodeResult.js"
 import {ContractDecodeError} from "./ContractDecodeError.js"
 import {Exception} from "../../haxe/Exception.js"
-import {Sha256} from "../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "./TextDigest.js"
 import {TreeObservationEntryV1} from "./TreeObservation.js"
 import {StringMap} from "../../haxe/ds/StringMap.js"
 import {HxOverrides} from "../../HxOverrides.js"
@@ -92,7 +92,7 @@ class TreeObservationCodec {
 		return JSON.stringify(wire1);
 	}
 	static digest(observation) {
-		const this1 = "sha256:" + Sha256.encode(TreeObservationCodec.encode(observation));
+		const this1 = "sha256:" + TextDigest_Fields_.sha256Hex(TreeObservationCodec.encode(observation));
 		return this1;
 	}
 	static decode(json) {

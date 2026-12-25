@@ -116,27 +116,6 @@ class StringTools {
 	static replace(s, sub, by) {
 		return s.split(sub).join(by);
 	}
-
-	/**
-	 * Encodes `n` into a hexadecimal representation.
-	 *
-	 * If `digits` is specified, the resulting String is padded with "0" until
-	 * its `length` equals `digits`.
-	 */
-	static hex(n, digits) {
-		let s = "";
-		const hexChars = "0123456789ABCDEF";
-		do {
-			{
-				s = hexChars.charAt(n & 15) + s;
-				n >>>= 4;
-			}
-		} while (n > 0);
-		if (digits != null) {
-			while (s.length < digits) s = "0" + s;
-		};
-		return s;
-	}
 	static get __name__() {
 		return "StringTools"
 	}

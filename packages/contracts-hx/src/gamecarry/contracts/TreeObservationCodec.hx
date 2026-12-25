@@ -25,7 +25,7 @@ import gamecarry.contracts.TreeObservation.TreePathPolicy;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
-import haxe.crypto.Sha256 as Sha256Digest;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 
 private typedef PluginRefWire = {
@@ -142,7 +142,7 @@ class TreeObservationCodec {
   }
 
   public static function digest(observation:TreeObservationV1):TreeObservationDigest
-    return TreeObservationDigest.validated('sha256:${Sha256Digest.encode(encode(observation))}');
+    return TreeObservationDigest.validated('sha256:${sha256Hex(encode(observation))}');
 
   static function decode(json:String):ContractDecodeResult<TreeObservationV1> {
     var parsed:Unknown;

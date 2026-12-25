@@ -40,7 +40,7 @@ import gamecarry.engine.operation.OperationTypes.OperationEventPublisher;
 import gamecarry.contracts.OperationEvent;
 import gamecarry.contracts.OperationEvent.OperationPhase;
 import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.io.Bytes;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
@@ -493,7 +493,7 @@ class BundleVerifierTest {
     return digest("closed-bundle");
 
   static function digest(text:String):String
-    return 'sha256:${Sha256.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 
   static function copySource(value:BundleInspectionSource):BundleInspectionSource
     return {providerId: value.providerId, objectId: value.objectId};
@@ -703,7 +703,7 @@ private class FakeVerificationPublisher implements BundleVerificationReceiptPubl
   }
 
   static function digest(text:String):String
-    return 'sha256:${Sha256.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 }
 
 private class DelayedVerificationPublisher implements BundleVerificationReceiptPublisher {
@@ -744,5 +744,5 @@ private class DelayedVerificationPublisher implements BundleVerificationReceiptP
   }
 
   static function digest(text:String):String
-    return 'sha256:${Sha256.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 }

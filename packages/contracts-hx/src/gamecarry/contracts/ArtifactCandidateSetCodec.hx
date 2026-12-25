@@ -39,7 +39,7 @@ import gamecarry.contracts.ProcessObservationCodec;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
-import haxe.crypto.Sha256 as Sha256Digest;
+import gamecarry.contracts.TextDigest.sha256Hex;
 
 private typedef PluginRefWire = {
   final id:String;
@@ -203,7 +203,7 @@ class ArtifactCandidateSetCodec {
   }
 
   public static function digest(candidateSet:ArtifactCandidateSetV1):ArtifactCandidateSetDigest
-    return ArtifactCandidateSetDigest.validated('sha256:${Sha256Digest.encode(encode(candidateSet))}');
+    return ArtifactCandidateSetDigest.validated('sha256:${sha256Hex(encode(candidateSet))}');
 
   /** Computes the scoped identity that the strict decoder later verifies. */
   public static function candidateId(definitionDigest:DiscoveryDefinitionDigest, authorityPlanDigest:PlanDigest, executionId:String, ruleId:ArtifactRuleId,
@@ -219,7 +219,7 @@ class ArtifactCandidateSetCodec {
       selectionRoot: selectionRoot.segments.map(segment -> segment.hex()),
       entryKind: entryKind.value()
     });
-    return ArtifactCandidateId.validated('sha256:${Sha256Digest.encode(material)}');
+    return ArtifactCandidateId.validated('sha256:${sha256Hex(material)}');
   }
 
   static function projectSnapshot(planned:PlannedDiscoveryV1, expectedExecutionId:String,

@@ -1,6 +1,7 @@
 package gamecarry.contracts.test;
 
 import gamecarry.contracts.ContractCodec;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import gamecarry.contracts.ContractDecodeResult;
 import gamecarry.contracts.OperationEventBoundary;
 import gamecarry.contracts.cloud.CatalogArchive;
@@ -129,6 +130,7 @@ class Main {
     assert(canonicalEvent != null && canonicalEvent.event.operationId == "operation-1",
       "the focused operation-event boundary must retain canonical typed data");
 
+    validateTextDigest();
     validatePluginExamples();
     validateOperationContractControls();
     PluginAuthorityPlanTest.run();
@@ -204,6 +206,18 @@ class Main {
     assert(request.limit == 25, "catalogue input retains its typed limit");
     assert(page.items[0].archiveId == receipt.archiveId, "catalogue and receipt share the archive identity");
     assert(failure.code == RpcErrorCode.ArchiveNotFound, "RPC errors retain a stable product code");
+  }
+
+  /** The expected values come from another program, `shasum -a 256`. */
+  static function validateTextDigest():Void {
+    final known = [
+      "abc" => "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "Größe" => "aedc3f80989a6546962705852b2f4a481dbd1e490760693525c3724bacab3f50",
+      "世界" => "33650a369521ec29f2e26c43d25967535bcb26436755f536735d1ef6e84a1ec5",
+      "🧱" => "905989c9fa502d4dfbb7067c988c408165e40088d66b227c9a8f90457891b2b0"
+    ];
+    for (text => expected in known)
+      assert(sha256Hex(text) == expected, 'The digest of "$text" must hash its UTF-8 bytes.');
   }
 
   static function validatePluginExamples():Void {
