@@ -17,6 +17,16 @@ esac
 PRIMARY_ROOT=$(CDPATH= cd -- "$COMMON_DIR/.." && pwd)
 BD_BIN=${GAMECARRY_BD_BIN:-}
 
+# A public clone has no Beads database, and its owner does not need Beads. The
+# Git hooks skip their Beads part on exit code 3. The secret scan and the file
+# policy run before this part, so they are not skipped. A checkout that has a
+# database still needs the reviewed client.
+if [ "${1:-}" = hooks ] && [ "${2:-}" = run ] &&
+  [ ! -d "$PRIMARY_ROOT/.beads/dolt" ] &&
+  [ ! -d "$PRIMARY_ROOT/.beads/embeddeddolt" ]; then
+  exit 3
+fi
+
 require_route() {
   route_file=$1
   route_text=$2
@@ -42,7 +52,9 @@ if [ -z "$BD_BIN" ] || [ ! -x "$BD_BIN" ]; then
   exit 2
 fi
 
-ACTUAL_VERSION=$($BD_BIN -C "$PRIMARY_ROOT" version 2>&1) || {
+# Read only standard output. Beads writes advice, such as a second `bd` on PATH,
+# to standard error, and that text is not part of the version.
+ACTUAL_VERSION=$("$BD_BIN" -C "$PRIMARY_ROOT" version) || {
   echo "gamecarry-beads: unable to inspect $BD_BIN" >&2
   exit 2
 }

@@ -617,3 +617,87 @@ test('the file policy ignores case and refuses scan-ignore files', () => {
   const accepted = commit(repo, env);
   assert.equal(accepted.status, 0, accepted.output);
 });
+
+/** The real Beads wrapper in place of the stub, and a PATH without `bd`. */
+function useRealWrapper(repo, env) {
+  for (const item of [
+    'scripts/beads/bd.sh',
+    '.codex/hooks.json',
+    '.claude/settings.json',
+  ]) {
+    cpSync(path.join(source, item), path.join(repo, item), { recursive: true });
+  }
+  const directories = process.env.PATH.split(path.delimiter);
+  const tools = path.join(repo, '..', `${path.basename(repo)}-tools`);
+  mkdirSync(tools);
+  for (const tool of ['gitleaks', 'node', 'git']) {
+    const found = directories.find((directory) =>
+      existsSync(path.join(directory, tool)),
+    );
+    if (found) symlinkSync(path.join(found, tool), path.join(tools, tool));
+  }
+  return {
+    ...env,
+    PATH: [
+      tools,
+      ...directories.filter(
+        (directory) => !existsSync(path.join(directory, 'bd')),
+      ),
+    ].join(path.delimiter),
+  };
+}
+
+test('a public clone without Beads can commit, and the scan still runs', () => {
+  const { repo, env } = newRepo();
+  const publicEnv = useRealWrapper(repo, env);
+  assert.notEqual(run(repo, 'bd', ['version'], publicEnv).status, 0);
+
+  write(repo, 'notes.txt', 'ordinary text\n');
+  ok(repo, 'git', ['add', 'notes.txt'], publicEnv);
+  const accepted = commit(repo, publicEnv);
+  assert.equal(accepted.status, 0, accepted.output);
+  ok(repo, 'git', ['checkout', '-b', 'topic'], publicEnv);
+
+  write(repo, 'config.txt', `token = "${fakeToken}"\n`);
+  ok(repo, 'git', ['add', 'config.txt'], publicEnv);
+  const refused = commit(repo, publicEnv);
+  assert.notEqual(refused.status, 0, 'a secret was accepted without Beads');
+  assert.ok(!refused.output.includes(fakeToken), 'the secret was shown');
+});
+
+test('a checkout with a Beads database still needs the reviewed client', () => {
+  for (const database of ['.beads/dolt', '.beads/embeddeddolt']) {
+    const { repo, env } = newRepo();
+    const noClient = useRealWrapper(repo, env);
+    mkdirSync(path.join(repo, database), { recursive: true });
+    write(repo, 'notes.txt', 'ordinary text\n');
+    ok(repo, 'git', ['add', 'notes.txt'], noClient);
+    const result = commit(repo, noClient);
+    assert.notEqual(result.status, 0, `${database} was ignored`);
+    assert.match(result.output, /reviewed bd executable is unavailable/u);
+  }
+});
+
+test('Beads advice on standard error does not change the version check', () => {
+  const { repo, env } = newRepo();
+  const wrapperEnv = useRealWrapper(repo, env);
+  const expected = readFileSync(
+    path.join(repo, 'scripts/beads/bd.sh'),
+    'utf8',
+  ).match(/^EXPECTED_VERSION='([^']+)'$/mu)[1];
+  const client = path.join(scratch, `client-${counter}`);
+  const check = (version) => {
+    writeFileSync(
+      client,
+      `#!/bin/sh\necho "advice: several clients" >&2\ncase "$*" in *version*) echo "${version}";; esac\n`,
+    );
+    chmodSync(client, 0o755);
+    return run(repo, 'sh', ['scripts/beads/bd.sh', 'check'], {
+      ...wrapperEnv,
+      GAMECARRY_BD_BIN: client,
+    });
+  };
+  const accepted = check(expected);
+  assert.equal(accepted.status, 0, accepted.output);
+  assert.equal(check('bd version 0.0.0 (other)').status, 2);
+});

@@ -61,8 +61,9 @@ to install it.
   `fix(engine): reject duplicate archive names`.
 
 The maintainers track tasks with a tool named Beads. You do not need it to open
-an issue. If you use an AI coding agent, make it read [`AGENTS.md`](AGENTS.md)
-first.
+an issue, commit, or push. Without it, the Git hooks print that they skip Beads
+and still run the secret scan and the file policy. If you use an AI coding
+agent, make it read [`AGENTS.md`](AGENTS.md) first.
 
 ## License
 
