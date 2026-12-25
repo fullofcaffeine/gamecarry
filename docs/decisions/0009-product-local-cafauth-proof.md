@@ -93,8 +93,8 @@ move into the neutral core.
 
 ## First runtime adapter
 
-GameCarry uses Better Auth 1.6.25 as the first web authentication runtime and
-Hono 4.12.33 as its HTTP host. Better Auth remains responsible for passwords,
+GameCarry uses Better Auth 1.7.30 as the first web authentication runtime and
+Hono 4.13.26 as its HTTP host. Better Auth remains responsible for passwords,
 session storage and revocation, cookies, bearer-token verification, OAuth,
 origin and CSRF checks, callback validation, and authentication-route policy.
 The product-local adapter mounts Better Auth's official Fetch handler and asks

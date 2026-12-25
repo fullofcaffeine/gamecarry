@@ -16,8 +16,8 @@
   },
   "dependencies": {
     "@gamecarry/cloud-auth-hx": "workspace:*",
-    "better-auth": "1.6.25",
-    "hono": "4.12.33"
+    "better-auth": "1.7.30",
+    "hono": "4.13.26"
   },
   "devDependencies": {
     "typescript": "catalog:auth-runtime",

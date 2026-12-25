@@ -295,7 +295,7 @@ expiry, authorization, and finalization checks—not as JSON RPC payloads.
 
 The accepted RPC experiment is a bounded product-local proof in
 `packages/cloud-rpc-hx`, not a reusable `hxrpc` framework. It uses the exact
-official tRPC 11.18.0 server/client runtimes and Hono 4.12.33, defines only the
+official tRPC 11.18.0 server/client runtimes and Hono 4.13.26, defines only the
 authenticated `archive.catalog` query and `archive.delete` mutation, and keeps
 archive bytes in the separate scoped object-storage flow. Do not create a
 standalone haxelib/repository, neutral manifest, macro DSL, private protocol,

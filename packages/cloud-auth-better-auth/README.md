@@ -1,6 +1,6 @@
 # GameCarry Better Auth adapter proof
 
-This product-local package adapts Better Auth 1.6.25 and Hono 4.12.33 to the
+This product-local package adapts Better Auth 1.7.30 and Hono 4.13.26 to the
 portable contracts in `@gamecarry/cloud-auth-hx`. Better Auth is the runtime
 security oracle. This package does not implement passwords, sessions, cookies,
 OAuth, token cryptography, or revocation.
@@ -76,7 +76,7 @@ explicitly turns origin and CSRF checks back on so the hostile-origin,
 cross-site navigation, and redirect fixtures exercise production security
 behavior rather than the provider's test convenience mode.
 
-Better Auth 1.6.25's declarations do not compile with TypeScript's
+Better Auth 1.7.30's declarations do not compile with TypeScript's
 `exactOptionalPropertyTypes` enabled. The provider-facing compilation therefore
 keeps normal strict mode but disables that one option; it never uses
 `skipLibCheck`. A second consumer compilation imports only this adapter's
@@ -88,11 +88,12 @@ The provider-facing adapter/test lane deliberately uses the isolated
 `auth-runtime` catalog (`typescript` 5.9.3). The repository's default generated
 Haxe lane remains on TypeScript 5.5.4; this PR does not silently upgrade it.
 
-The workspace also overrides transitive `nanoid` 3.3.16 with 3.3.17. Better
-Auth's test dependency reaches the older release through Vitest, Vite, and
-PostCSS; 3.3.17 is the compatible patched release for the published
-high-severity predictable-ID advisory. `pnpm audit --prod --audit-level high` is
-part of the repository gate.
+The workspace also has exact overrides in the root `package.json` for packages
+that other packages bring in. Each one covers only the versions with a published
+advisory and selects a patched release that the parent's own version range
+already accepts. For example, Vitest reaches `nanoid` through Vite and PostCSS,
+and the override replaces any `nanoid` release before 3.3.18. The command
+`pnpm audit --prod --audit-level high` is part of the repository gate.
 
 Better Auth's shared options mention optional Bun SQLite and Cloudflare D1 types
 even in a Node-only consumer. A local declaration file supplies only those two
