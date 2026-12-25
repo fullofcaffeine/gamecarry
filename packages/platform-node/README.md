@@ -130,6 +130,10 @@ directory and the opened handle against the observation, and it checks the
 handle again before it releases the last chunk. A difference is the existing
 `sourceChanged` writer problem.
 
+`snapshot.payloadSources(payloads, cancellation)` does the same for the complete
+payload list of a backup plan. It returns no source if one path was not
+observed.
+
 This second stream is tied to the observation by file identity, size, and times
 only. The reader does not hash the bytes again. `NodeBundleWriter` hashes the
 streamed bytes and compares the SHA-256 with the planned digest. That comparison

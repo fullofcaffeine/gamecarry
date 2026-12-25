@@ -134,6 +134,25 @@ whole-segment wildcard, but no matcher can select the complete granted root.
 
 This planner still produces requests, not host evidence.
 
+## Raw bundle planning
+
+`RawBundlePlanner.plan` turns one observed folder into the finished input of
+`BundleWriterPlanner.prepare`. It owns the rules that are the same for each
+game:
+
+- each file is one raw payload entry or one stated exclusion;
+- a folder without a payload file is a stated exclusion, because the bundle
+  format stores files only;
+- archive paths, totals, and digests are derived, not supplied; and
+- the input order has no effect on the result.
+
+A game package supplies the meaning: the artifact, the files that must stay out,
+and the warnings. The calling operation supplies the identities, the time, and
+the digest of the running build.
+
+The plan digest names the decisions. It does not include the bundle identity or
+the time, so two plans of one unchanged folder have the same plan digest.
+
 ## Synthetic plugin fixtures
 
 `PluginFixtureHarness.runPluginFixture` tests one plugin without reading a

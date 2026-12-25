@@ -8,6 +8,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundlePayloadSource;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteCancellation;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblem;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblemKind;
+import gamecarry.engine.bundle.RawBundlePlanner.BundlePayloadLocation;
 import gamecarry.storage.node.HostIdentity;
 import gamecarry.storage.node.NodeJsError;
 import haxe.ds.ReadOnlyArray;
@@ -191,6 +192,7 @@ typedef SelectedFolderReadRequest = {
 
 typedef SelectedFolderReadResult = Outcome<SelectedFolderSnapshot, SelectedFolderProblem>;
 typedef SelectedFolderSourceResult = Outcome<BundlePayloadSource, SelectedFolderProblem>;
+typedef SelectedFolderSourcesResult = Outcome<Array<BundlePayloadSource>, SelectedFolderProblem>;
 
 enum SelectedFolderNameResult {
   NameAccepted(name:String);
@@ -566,6 +568,18 @@ class SelectedFolderSnapshot {
   public function payloadSource(path:String, archivePath:String,
       cancellation:BundleWriteCancellation):SelectedFolderSourceResult
     return sourceFor(path, archivePath, cancellation);
+
+  /** Binds every payload of one plan, or reports the first path that was not observed. */
+  public function payloadSources(payloads:ReadOnlyArray<BundlePayloadLocation>,
+      cancellation:BundleWriteCancellation):SelectedFolderSourcesResult {
+    final sources:Array<BundlePayloadSource> = [];
+    for (payload in payloads)
+      switch sourceFor(payload.sourcePath, payload.archivePath, cancellation) {
+        case Success(source): sources.push(source);
+        case Failure(problem): return Failure(problem);
+      }
+    return Success(sources);
+  }
 }
 
 /** Holds only the archive path and a function, so it serializes without a host path. */

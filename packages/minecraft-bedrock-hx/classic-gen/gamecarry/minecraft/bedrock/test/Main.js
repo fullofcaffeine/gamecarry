@@ -1,3 +1,4 @@
+import {BedrockWorldBackupPlannerTest} from "./BedrockWorldBackupPlannerTest.js"
 import {BedrockWorldCoherence_Fields_} from "../BedrockWorldCoherence.js"
 import {Std} from "../../../../Std.js"
 import {HxOverrides} from "../../../../HxOverrides.js"
@@ -29,7 +30,8 @@ class Main {
 		Main.verifySyntheticInventoryCorpus();
 		Main.verifyInventoryPolicyControls();
 		Main.verifyWorldCoherence();
-		console.log("test/gamecarry/minecraft/bedrock/test/Main.hx:65:","Verified bounded Bedrock discovery, inventory, and world coherence.");
+		BedrockWorldBackupPlannerTest.run();
+		console.log("test/gamecarry/minecraft/bedrock/test/Main.hx:66:","Verified bounded Bedrock discovery, inventory, world coherence, and backup planning.");
 	}
 	static verifyWorldCoherence() {
 		const behaviorUuid = "11111111-1111-4111-8111-111111111111";

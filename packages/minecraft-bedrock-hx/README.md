@@ -144,9 +144,8 @@ write permission. TypeScript receives readonly types, but a caller can forge a
 similar structural object. A trusted operation must use validated evidence and
 its own authority contract.
 
-This slice does not create a backup plan or archive. It gives a later planner
-one owner for each grouped source path. That planner must still bind fresh host
-evidence and approved effects.
+The analyzer does not create a backup plan or archive. It gives the backup
+planner one owner for each grouped source path.
 
 Script-runtime dependencies, such as `@minecraft/server`, do not name local pack
 files. The analyzer validates their basic metadata shape, but it does not turn
@@ -160,9 +159,54 @@ and
 It accepts manifest version 1 for skin packs and version 2 for behavior and
 resource packs. Manifest version 3 remains outside this slice.
 
+## How a world backup is planned
+
+`planBedrockWorldBackup` plans the backup of one world folder that the user
+selected. It is a pure function. It gives the manifest, the creation receipt,
+and the payload list that the bundle writer needs, or one typed refusal.
+
+```haxe
+switch planBedrockWorldBackup({
+  observation: snapshot.observation(),
+  platform: BundlePlatform.Windows,
+  creation: creationFacts
+}) {
+  case Success(plan): // plan.manifest, plan.creationReceipt, plan.payloads
+  case Failure(problem): // problem.code, problem.message, problem.entries
+}
+```
+
+The planner analyzes the selected folder alone. A pack inside the world is the
+only match for its own reference, so a copy of the world in another folder has
+no effect. The world and the packs inside it become one artifact.
+
+Each entry of the folder has one of these results:
+
+| Entry                                               | Result                                  |
+| --------------------------------------------------- | --------------------------------------- |
+| World file or pack file                             | Payload, copied exactly                 |
+| The world's own `world.lock`                        | Stated exclusion; it has no world data  |
+| Folder without a payload file                       | Stated exclusion; a bundle stores files |
+| Other file that the inventory excludes, with reason | Refusal `contentNotAllowed`             |
+| File that no rule recognizes                        | Refusal `contentUnknown`                |
+| `level.dat` or `db/CURRENT` is not in the folder    | Refusal `worldIncomplete`               |
+| Files or folders whose names differ only in case    | Refusal `pathCollision`                 |
+
+A pack that is missing, damaged, unused, or not recognized does not stop the
+backup, because the world files are still copied exactly. The manifest has a
+warning, and the portability of the world becomes `unknown`.
+
+The plan does not contain the folder name or the world name. The folder name is
+part of a host path. The player's name for the world stays in `levelname.txt`,
+which the bundle contains, so the manifest uses a general name.
+
+The creation receipt uses the plan time for its start and its finish. The
+manifest must cite that receipt before the writer starts, so no later time is
+known. A plan is not a backup, and it does not say that one is verified.
+
 ## Why this does not scan a real machine yet
 
-The package only creates a plan and interprets canonical evidence. It has no
+The package only creates plans and interprets canonical evidence. It has no
 Node, Electron, Rust, Windows, or filesystem API.
 
 Live tree access stays disabled until `gc-d5s.2.3` proves native

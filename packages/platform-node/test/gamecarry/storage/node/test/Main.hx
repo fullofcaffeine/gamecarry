@@ -33,6 +33,7 @@ import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
 import gamecarry.bundle.node.test.NodeBundleWriterTest;
 import gamecarry.bundle.node.test.NodeBundleVerifierTest;
 import gamecarry.source.node.test.SelectedFolderReaderTest;
+import gamecarry.source.node.test.SelectedWorldBackupPlanTest;
 
 class Main {
   static function main():Void {
@@ -101,7 +102,8 @@ class Main {
       .then(_ -> verifyExternalCollision(store, root))
       .then(_ -> verifyClosedPartialRecovery(store, root))
       .then(_ -> verifyContainedTreeTransport())
-      .then(_ -> SelectedFolderReaderTest.run());
+      .then(_ -> SelectedFolderReaderTest.run())
+      .then(_ -> SelectedWorldBackupPlanTest.run());
   }
 
   static function verifyContainedTreeTransport():Promise<StorageAck>

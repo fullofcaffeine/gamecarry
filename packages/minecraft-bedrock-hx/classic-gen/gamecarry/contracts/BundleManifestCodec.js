@@ -90,6 +90,24 @@ class BundleManifestCodec {
 	}
 
 	/**
+	 * Validates one payload digest with the same rules as the manifest.
+	 */
+	static payloadDigest(value) {
+		try {
+			BundleManifestCodec.validateDigest(value, "$");
+			return ContractDecodeResult.Decoded(value);
+		}catch (_g) {
+			const _g1 = Exception.caught(_g).unwrap();
+			if (((_g1) instanceof BundleDecodeAbort)) {
+				const abort = _g1;
+				return ContractDecodeResult.Rejected(abort.error);
+			} else {
+				throw _g;
+			};
+		};
+	}
+
+	/**
 	 * Compares two validated canonical UTC timestamps without target date APIs.
 	 */
 	static timestampNotBefore(value, baseline) {
@@ -114,6 +132,51 @@ class BundleManifestCodec {
 				const error1 = _g.error;
 				return ContractDecodeResult.Rejected(error1);
 				break
+		};
+	}
+
+	/**
+	 * Copies one typed creation receipt through its strict reader.
+	 *
+	 * A planner needs the receipt digest before a manifest exists. This call
+	 * reports an invalid value as data, so the digest call cannot throw.
+	 */
+	static checkedCreationReceipt(value) {
+		try {
+			return ContractDecodeResult.Decoded(BundleManifestCodec.readCreationReceipt(BundleManifestCodec.creationReceiptWire(BundleManifestCodec.normalizeCreationReceipt(value)), "$"));
+		}catch (_g) {
+			const _g1 = Exception.caught(_g).unwrap();
+			if (((_g1) instanceof BundleDecodeAbort)) {
+				const abort = _g1;
+				return ContractDecodeResult.Rejected(abort.error);
+			} else {
+				throw _g;
+			};
+		};
+	}
+
+	/**
+	 * Adds payload sizes with the same exact rules as the manifest totals.
+	 */
+	static totalPayloadBytes(sizes) {
+		try {
+			let total = "0";
+			let _g = 0;
+			const _g1 = sizes.length;
+			while (_g < _g1) {
+				const index = _g++;
+				BundleManifestCodec.validateDecimal(sizes[index], "$[" + index + "]");
+				total = BundleManifestCodec.addDecimal(total, sizes[index]);
+			};
+			return ContractDecodeResult.Decoded(total);
+		}catch (_g) {
+			const _g1 = Exception.caught(_g).unwrap();
+			if (((_g1) instanceof BundleDecodeAbort)) {
+				const abort = _g1;
+				return ContractDecodeResult.Rejected(abort.error);
+			} else {
+				throw _g;
+			};
 		};
 	}
 
@@ -1344,10 +1407,13 @@ class BundleManifestCodec {
 	}
 	static digestField(object, name, path) {
 		const value = BundleManifestCodec.nonEmptyField(object, name, path);
-		if (!BundleManifestCodec.DIGEST.match(value)) {
-			BundleManifestCodec.reject("field.digest", "" + path + "." + name, "Expected a lowercase sha256:<64 hex digits> digest.");
-		};
+		BundleManifestCodec.validateDigest(value, "" + path + "." + name);
 		return value;
+	}
+	static validateDigest(value, path) {
+		if (!BundleManifestCodec.DIGEST.match(value)) {
+			BundleManifestCodec.reject("field.digest", path, "Expected a lowercase sha256:<64 hex digits> digest.");
+		};
 	}
 	static nullableDigestField(object, name, path) {
 		let value = BundleManifestCodec.required(object, name, path);
@@ -1362,10 +1428,13 @@ class BundleManifestCodec {
 	}
 	static decimalField(object, name, path) {
 		const value = BundleManifestCodec.nonEmptyField(object, name, path);
-		if (!BundleManifestCodec.canonicalDigits(value) || BundleManifestCodec.compareDecimal(value, "18446744073709551615") > 0) {
-			BundleManifestCodec.reject("field.decimal-string", "" + path + "." + name, "Expected canonical unsigned 64-bit base-10 text.");
-		};
+		BundleManifestCodec.validateDecimal(value, "" + path + "." + name);
 		return value;
+	}
+	static validateDecimal(value, path) {
+		if (!BundleManifestCodec.canonicalDigits(value) || BundleManifestCodec.compareDecimal(value, "18446744073709551615") > 0) {
+			BundleManifestCodec.reject("field.decimal-string", path, "Expected canonical unsigned 64-bit base-10 text.");
+		};
 	}
 	static nullableDecimalField(object, name, path) {
 		let value = BundleManifestCodec.required(object, name, path);
