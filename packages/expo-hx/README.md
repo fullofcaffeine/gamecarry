@@ -84,7 +84,7 @@ The Expo modules still own native user interaction and operating-system file
 access. This package owns admission, bounded reading, and typed outcomes.
 
 Expo's declarations import `@react-native/assets-registry/registry`, but React
-Native 0.86.2 publishes that module as JavaScript plus Flow types. The local
+Native 0.86.3 publishes that module as JavaScript plus Flow types. The local
 declaration in `types/` mirrors the exact `PackagerAsset` record so strict
 TypeScript can check Expo without `skipLibCheck`, `any`, or a broad shim.
 

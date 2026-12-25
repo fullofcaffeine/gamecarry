@@ -61,7 +61,7 @@ not call a missing native toolchain a successful device build.
 
 ## Supported baseline
 
-- Expo SDK 57 and React Native 0.86.2.
+- Expo SDK 57 and React Native 0.86.3.
 - Android 7.0 or newer (`minSdkVersion` 24). The app compiles and targets
   API 36.
 - iOS and iPadOS 16.4 or newer.
