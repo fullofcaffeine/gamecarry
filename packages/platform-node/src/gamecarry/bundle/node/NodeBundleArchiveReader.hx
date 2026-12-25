@@ -12,6 +12,7 @@ import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspector;
 import gamecarry.storage.node.NodeJsError;
 import gamecarry.storage.node.PinnedOpen;
+import gamecarry.storage.node.StorageObjectNames;
 import js.lib.Error;
 import js.node.Buffer;
 import tink.core.Future;
@@ -142,7 +143,6 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
   static inline final MAX_ZIP_NAME_BYTES = 0xffff;
   static inline final CENTRAL_ENTRY_FIXED_BYTES = 46;
   static inline final INFO_ZIP_UNICODE_PATH_ID = 0x7075;
-  static final OBJECT_ID = ~/^[^\/\\\x00-\x1f\x7f]+$/;
 
   final providerId:String;
   final root:String;
@@ -155,7 +155,7 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
 
   public function observe(requestedSource:BundleInspectionSource):Future<BundleArchiveObservationResult> {
     final trigger = new FutureTrigger<BundleArchiveObservationResult>();
-    if (requestedSource.providerId != providerId || !validObjectId(requestedSource.objectId)) {
+    if (requestedSource.providerId != providerId || !StorageObjectNames.validObjectId(requestedSource.objectId)) {
       trigger.trigger(Failure(new BundleInspectionProblem(SourceInvalid)));
       return trigger.asFuture();
     }
@@ -465,9 +465,6 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
         return true;
     return false;
   }
-
-  static function validObjectId(value:String):Bool
-    return value.length > 0 && value.length <= 255 && value != "." && value != ".." && OBJECT_ID.match(value);
 
   static function safeNumber(value:Float):Bool
     return Math.isFinite(value) && value >= 0 && Math.floor(value) == value && value <= 9007199254740991.0;

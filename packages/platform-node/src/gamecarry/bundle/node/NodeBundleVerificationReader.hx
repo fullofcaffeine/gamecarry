@@ -17,6 +17,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.storage.node.NodeJsError;
 import gamecarry.storage.node.PinnedOpen;
+import gamecarry.storage.node.StorageObjectNames;
 import js.lib.Error;
 import js.node.Buffer;
 import tink.core.Future;
@@ -181,7 +182,8 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       cancellation:BundleVerificationCancellation,
       ?progress:BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
     final trigger = new FutureTrigger<BundleVerificationObservationResult>();
-    if (source.providerId != providerId || !gamecarry.engine.bundle.BundleInspector.sourceIsValid(source)) {
+    if (source.providerId != providerId || !gamecarry.engine.bundle.BundleInspector.sourceIsValid(source)
+      || !StorageObjectNames.validObjectId(source.objectId)) {
       trigger.trigger(Failure(problem(BundleVerificationProblemKind.RequestInvalid)));
       return trigger.asFuture();
     }

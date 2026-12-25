@@ -39,6 +39,9 @@ enum PinnedOpenProblem {
   /** The entry is a link, a junction, or another kind than the caller asked for. */
   WrongKind;
 
+  /** The disk gives no usable file number, and Node has no `O_NOFOLLOW` here. */
+  IdentityUnavailable;
+
   /** The opened object is not the object that was checked before the open. */
   Replaced;
 }
@@ -81,15 +84,22 @@ class PinnedOpen {
    * Opens one directory so that `fsync` can make its entries durable.
    *
    * Windows refuses `fsync` with `EPERM` on a handle that has no write access,
-   * so a platform without `O_DIRECTORY` opens the directory for reading and
-   * writing. POSIX systems refuse write access to a directory and accept
-   * `fsync` on a read-only handle.
+   * so Windows opens the directory for reading and writing. POSIX systems refuse
+   * write access to a directory and accept `fsync` on a read-only handle.
+   *
+   * A successful `fsync` means that Windows accepted the flush. How long the
+   * entry survives a power failure depends on the filesystem and the disk.
    */
   public static function directoryForSync(path:String, done:Outcome<Int, PinnedOpenProblem>->Void):Void {
+    openChecked(path, Directory, directoryAccess(), PinnedFs.constants.O_NOFOLLOW, null, done);
+  }
+
+  static function directoryAccess():Int {
     final constants = PinnedFs.constants;
+    if (js.Node.process.platform == "win32")
+      return constants.O_RDWR;
     final directory = constants.O_DIRECTORY;
-    final access = directory == null ? constants.O_RDWR : constants.O_RDONLY | directory;
-    openChecked(path, Directory, access, constants.O_NOFOLLOW, null, done);
+    return directory == null ? constants.O_RDONLY : constants.O_RDONLY | directory;
   }
 
   /**
@@ -101,6 +111,12 @@ class PinnedOpen {
       done:Outcome<Int, PinnedOpenProblem>->Void):Void
     openChecked(path, RegularFile, PinnedFs.constants.O_RDONLY, null, afterCheck, done);
 
+  /** The directory form of `fileWithoutNoFollow`. */
+  @:allow(gamecarry.storage.node.test)
+  private static function directoryWithoutNoFollow(path:String, afterCheck:()->Void,
+      done:Outcome<Int, PinnedOpenProblem>->Void):Void
+    openChecked(path, Directory, directoryAccess(), null, afterCheck, done);
+
   static function openChecked(path:String, kind:PinnedKind, access:Int, noFollow:Null<Int>,
       afterCheck:Null<()->Void>, done:Outcome<Int, PinnedOpenProblem>->Void):Void {
     PinnedFs.lstat(path, {bigint: true}, (checkError, checked) -> {
@@ -110,6 +126,10 @@ class PinnedOpen {
       }
       if (!isKind(checked, kind)) {
         done(Failure(WrongKind));
+        return;
+      }
+      if (noFollow == null && !HostIdentity.usable(checked.dev.toString(), checked.ino.toString())) {
+        done(Failure(IdentityUnavailable));
         return;
       }
       if (afterCheck != null)
@@ -142,5 +162,5 @@ class PinnedOpen {
     };
 
   static function sameObject(left:PinnedStats, right:PinnedStats):Bool
-    return left.dev.toString() == right.dev.toString() && left.ino.toString() == right.ino.toString();
+    return HostIdentity.same(left.dev.toString(), left.ino.toString(), right.dev.toString(), right.ino.toString());
 }

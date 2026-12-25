@@ -38,7 +38,7 @@ private extern class TestFs {
   static function appendFileSync(path:String, data:Buffer):Void;
   static function unlinkSync(path:String):Void;
   static function renameSync(from:String, to:String):Void;
-  static function symlinkSync(target:String, path:String):Void;
+  static function symlinkSync(target:String, path:String, ?type:String):Void;
   static function linkSync(existing:String, path:String):Void;
   static function chmodSync(path:String, mode:Int):Void;
   static function rmSync(path:String, options:{recursive:Bool, force:Bool}):Void;
@@ -280,6 +280,9 @@ class SelectedFolderReaderTest {
     TestFs.symlinkSync(base, Path.join(directoryLink, "resource_packs"));
     final dangling = world(base, "dangling-link", false);
     TestFs.symlinkSync(Path.join(base, "does-not-exist"), Path.join(dangling, "db", "000007.log"));
+    // Only Windows has junctions. Other systems make a symbolic link here.
+    final junction = world(base, "junction", false);
+    TestFs.symlinkSync(base, Path.join(junction, "resource_packs"), "junction");
     final hardLink = world(base, "hard-link", false);
     TestFs.linkSync(outside, Path.join(hardLink, "db", "000008.log"));
 
@@ -292,6 +295,7 @@ class SelectedFolderReaderTest {
 
     return expectProblem(read(fileLink), LinkEntry, "db/000006.log")
       .then(_ -> expectProblem(read(directoryLink), LinkEntry, "resource_packs"))
+      .then(_ -> expectProblem(read(junction), LinkEntry, "resource_packs"))
       .then(_ -> expectProblem(read(dangling), LinkEntry, "db/000007.log"))
       .then(_ -> expectProblem(read(hardLink), HardLinkedFile, "db/000008.log"))
       .then(_ -> fifoMade ? expectProblem(read(fifo), SpecialEntry, "db/pipe") : done())
@@ -332,10 +336,8 @@ class SelectedFolderReaderTest {
   }
 
   static function verifyUnreadable(base:String):Promise<StorageAck> {
-    if (js.Node.process.platform == "win32") {
-      notRun.push("unreadable file and directory (Windows ignores POSIX modes)");
-      return done();
-    }
+    if (js.Node.process.platform == "win32")
+      return verifyUnreadableOnWindows(base);
     if (TestOs.userInfo().uid == 0) {
       notRun.push("unreadable file and directory (the tests run as root)");
       return done();
@@ -350,6 +352,29 @@ class SelectedFolderReaderTest {
         TestFs.chmodSync(Path.join(fileCase, "db", "CURRENT"), 420);
         TestFs.chmodSync(Path.join(directoryCase, "db"), 493);
         return done();
+      });
+  }
+
+  /** Windows permissions: `S-1-1-0` is everyone and `RD` is reading the data. */
+  static function verifyUnreadableOnWindows(base:String):Promise<StorageAck> {
+    final fileCase = world(base, "unreadable-file", false);
+    final file = Path.join(fileCase, "db", "CURRENT");
+    final directoryCase = world(base, "unreadable-directory", false);
+    final directory = Path.join(directoryCase, "db");
+    final change = (path:String, args:Array<String>) ->
+      assert(TestProcess.spawnSync("icacls", [path].concat(args)).status == 0, "icacls must change a temporary entry");
+    final restore = () -> for (path in [file, directory])
+      change(path, ["/remove:d", "*S-1-1-0"]);
+    for (path in [file, directory])
+      change(path, ["/deny", "*S-1-1-0:(RD)"]);
+    return expectProblem(read(fileCase), Unreadable, "db/CURRENT")
+      .then(_ -> expectProblem(read(directoryCase), Unreadable, "db"))
+      .then(_ -> {
+        restore();
+        return done();
+      }, problem -> {
+        restore();
+        throw problem;
       });
   }
 

@@ -53,7 +53,8 @@ earlier result.
 ### 1. The Node reader reports facts
 
 `NodeBundleVerificationReader` uses the existing strict metadata reader first.
-It then opens the logical storage object with `O_NOFOLLOW`.
+It then opens the logical storage object with `PinnedOpen`, which refuses links
+on every system.
 
 The reader keeps the second file descriptor open for the complete data pass. It
 calculates the digest of the raw ZIP bytes with positional 1 MiB reads.
@@ -116,7 +117,8 @@ The publisher writes a closed partial and flushes it. Then the local storage
 adapter creates the final object atomically.
 
 The publisher syncs the storage directory after it creates the final name. This
-step makes the directory entry durable after a process or power loss.
+step asks the system to make the directory entry durable. On Windows, how much
+this protects after a power loss depends on the filesystem and the disk.
 
 The publisher then reopens the final sidecar. It compares every byte with the
 canonical receipt. A matching existing sidecar is an idempotent success.
@@ -169,7 +171,7 @@ time before and after its data pass. A change produces `archiveChanged`.
 The local adapter trusts the user-granted storage root after `open()`. It does
 not pin that root with a native directory handle.
 
-The selected bundle leaf uses `O_NOFOLLOW` and a pinned descriptor. Code with
+The selected bundle leaf uses `PinnedOpen` and keeps its descriptor. Code with
 the same user identity can still attack the trusted storage directory itself.
 
 The second data pass validates and hashes all semantic entry bytes. If the

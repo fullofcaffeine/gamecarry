@@ -144,16 +144,23 @@ The same tests run on macOS and on Windows in the hosted workflow. The Windows
 run also uses real junctions and a real second program that locks a file. A
 locked file gives `inUse`, with advice to close the game.
 
+Every problem has a closed `kind`, a stable `code`, and a path relative to the
+selected folder. A refused name is not echoed; the problem names its directory.
+
 ## Opening a stored bundle
 
 `PinnedOpen` is the one place that opens a stored bundle or a storage folder. It
 checks the entry, opens it, and compares the opened object with the checked one.
 It refuses links and junctions. Windows has no `O_NOFOLLOW`, so this comparison
-is the protection there. To make a new file name durable, Windows needs a folder
-handle with write access, and `PinnedOpen` selects it.
+is the protection there. A disk that gives no usable file number is refused.
 
-Every problem has a closed `kind`, a stable `code`, and a path relative to the
-selected folder. A refused name is not echoed; the problem names its directory.
+Windows accepts a folder flush only on a handle with write access, and
+`PinnedOpen` selects it. How much that flush protects after a power loss depends
+on the filesystem and the disk.
+
+`StorageObjectNames` is the one rule for a stored name. It refuses names with a
+second meaning on Windows, such as `bundle.gpb:notes`, `bundle.gpb.`, and
+`NUL.gpb`.
 
 ## Disabled contained-tree transport
 

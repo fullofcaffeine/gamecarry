@@ -83,17 +83,18 @@ reports junctions and symbolic links as links. It does not report every other
 reparse point, such as a cloud-storage placeholder.
 
 The hosted Windows job runs the reader and storage tests on Windows Server. It
-covers symbolic links, junctions, a file that another program locks, and a file
-that another program replaces between the check and the open. These cases have
-no Windows evidence yet:
+covers symbolic links, junctions, a file that Windows permissions make
+unreadable, a file that another program locks, and a file that another program
+replaces between the check and the open. The reader refuses a disk that gives no
+usable file number. These cases have no Windows evidence yet:
 
 - a real Minecraft installation, and a world that the game has open;
 - other reparse points, such as a cloud-storage placeholder;
 - device files, network folders, and FAT or exFAT disks;
 - alternate data streams, which are extra data that NTFS can attach to a file:
   the reader does not see them, so a backup does not contain them;
-- a file or folder that Windows permissions make unreadable, because the tests
-  use POSIX modes and skip this case on Windows.
+- a disk that is mounted as a folder. The reader refuses an entry on another
+  disk, but no test mounts one, because a failed cleanup could delete its files.
 
 The remaining gaps are acceptable only while the owner selects the owner's own
 folder on the owner's own computer.

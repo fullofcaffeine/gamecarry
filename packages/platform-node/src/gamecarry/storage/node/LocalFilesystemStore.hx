@@ -110,12 +110,6 @@ private extern class ExactNodePath {
  * crosses the StorageProvider interface; callers receive logical references.
  */
 class LocalFilesystemStore implements StorageProvider {
-  static final PARTIAL = ~/^\.gamecarry-[0-9a-f]{24}-(.+)\.partial$/;
-  static final INVALID_FILENAME = ~/[<>:"\/\\|?*\x00-\x1f]/;
-  static final WINDOWS_DEVICE = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
-  // Leaves room under common 255-byte filesystem limits for the partial-file
-  // prefix, 96-bit nonce, and suffix added during create().
-  static inline final MAX_NAME_BYTES = 180;
   static inline final MAX_READ_CHUNK = 8 * 1024 * 1024;
 
   final providerId:String;
@@ -437,8 +431,8 @@ class LocalFilesystemStore implements StorageProvider {
   }
 
   function referenceFromName(name:String, options:StorageListOptions):Null<StorageObjectRef> {
-    if (PARTIAL.match(name)) {
-      final finalName = PARTIAL.matched(1);
+    final finalName = StorageObjectNames.finalNameOfPartial(name);
+    if (finalName != null) {
       return options.includePartial && validFinalName(finalName)
         ? {providerId: providerId, objectId: name, displayName: finalName, state: Partial}
         : null;
@@ -461,9 +455,9 @@ class LocalFilesystemStore implements StorageProvider {
   }
 
   function validatePartial(partial:StorageObjectRef, operation:StorageOperation):Null<StorageError> {
-    if (partial.providerId != providerId || partial.state != Partial || !PARTIAL.match(partial.objectId))
+    final embeddedFinalName = StorageObjectNames.finalNameOfPartial(partial.objectId);
+    if (partial.providerId != providerId || partial.state != Partial || embeddedFinalName == null)
       return error(InvalidReference, operation, Never, "The partial reference is malformed.", partial.objectId);
-    final embeddedFinalName = PARTIAL.matched(1);
     if (embeddedFinalName != partial.displayName || !validFinalName(embeddedFinalName))
       return error(InvalidReference, operation, Never, "The partial reference does not match its final name.", partial.objectId);
     return null;
@@ -474,16 +468,8 @@ class LocalFilesystemStore implements StorageProvider {
       ? null
       : error(InvalidRequest, operation, Never, "The object name is not a safe logical filename.");
 
-  function validFinalName(name:String):Bool {
-    if (name == "" || Buffer.byteLength(name, "utf8") > MAX_NAME_BYTES || name == "." || name == "..")
-      return false;
-    if (StringTools.startsWith(name, ".gamecarry-")
-      || INVALID_FILENAME.match(name)
-      || StringTools.endsWith(name, ".")
-      || StringTools.endsWith(name, " "))
-      return false;
-    return !WINDOWS_DEVICE.match(name);
-  }
+  function validFinalName(name:String):Bool
+    return StorageObjectNames.validFinalName(name);
 
   function pathForName(name:String):String
     return ExactNodePath.join(root, name);
@@ -493,6 +479,9 @@ class LocalFilesystemStore implements StorageProvider {
       case HostRefused(native): NodeStorageErrors.fromNode(native, operation, providerId, objectId);
       case WrongKind:
         error(InvalidReference, operation, Never, "The entry is a link or has an unexpected kind.", objectId);
+      case IdentityUnavailable:
+        error(Unsupported, operation, Never,
+          "This disk does not identify its files, so a safe open cannot be proven.", objectId);
       case Replaced:
         error(Io, operation, Backoff, "The entry changed while it was opened.", objectId);
     };
