@@ -314,7 +314,16 @@ class NodeBundleVerifierTest {
           BundleVerificationCancellationToken.create());
       }).then(result -> {
         assertProblem(result, RequestInvalid, "strict-inspection source rejection");
-        return Done;
+        // The rule must hold in this reader, not only in the inspection reader.
+        final open = new NodeBundleVerificationReader("local-conformance", ".", new FailingArchiveReader(HostFailed));
+        var checks = Promise.resolve(Done);
+        for (alias in ["bundle.gpb:hidden", "bundle.gpb.", "bundle.gpb ", "NUL.gpb", "folder/bundle.gpb"])
+          checks = checks.then(_ -> observe(open, {providerId: "local-conformance", objectId: alias},
+            BundleVerificationCancellationToken.create())).then(refused -> {
+              assertProblem(refused, RequestInvalid, 'the alias $alias');
+              return Done;
+            });
+        return checks;
       });
   }
 

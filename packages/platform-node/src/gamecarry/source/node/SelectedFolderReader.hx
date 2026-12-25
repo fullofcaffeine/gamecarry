@@ -8,6 +8,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundlePayloadSource;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteCancellation;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblem;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblemKind;
+import gamecarry.storage.node.HostIdentity;
 import gamecarry.storage.node.NodeJsError;
 import haxe.ds.ReadOnlyArray;
 import js.lib.Object;
@@ -17,7 +18,7 @@ import tink.core.Future.FutureTrigger;
 import tink.core.Outcome;
 
 /** Closed, redacted reasons why a selected folder could not be read. */
-@:ts.type("'requestInvalid' | 'rootMissing' | 'rootIsLink' | 'rootNotDirectory' | 'linkEntry' | 'specialEntry' | 'hardLinkedFile' | 'nameNotUnicode' | 'nameNotNfc' | 'nameNotPortable' | 'unreadable' | 'changedDuringRead' | 'limitExceeded' | 'pathNotObserved' | 'cancelled' | 'hostFailed'")
+@:ts.type("'requestInvalid' | 'rootMissing' | 'rootIsLink' | 'rootNotDirectory' | 'linkEntry' | 'specialEntry' | 'hardLinkedFile' | 'otherDisk' | 'identityUnavailable' | 'nameNotUnicode' | 'nameNotNfc' | 'nameNotPortable' | 'unreadable' | 'inUse' | 'changedDuringRead' | 'limitExceeded' | 'pathNotObserved' | 'cancelled' | 'hostFailed'")
 enum abstract SelectedFolderProblemKind(String) {
   final RequestInvalid = "requestInvalid";
   final RootMissing = "rootMissing";
@@ -26,10 +27,13 @@ enum abstract SelectedFolderProblemKind(String) {
   final LinkEntry = "linkEntry";
   final SpecialEntry = "specialEntry";
   final HardLinkedFile = "hardLinkedFile";
+  final OtherDisk = "otherDisk";
+  final IdentityUnavailable = "identityUnavailable";
   final NameNotUnicode = "nameNotUnicode";
   final NameNotNfc = "nameNotNfc";
   final NameNotPortable = "nameNotPortable";
   final Unreadable = "unreadable";
+  final InUse = "inUse";
   final ChangedDuringRead = "changedDuringRead";
   final LimitExceeded = "limitExceeded";
   final PathNotObserved = "pathNotObserved";
@@ -80,10 +84,14 @@ class SelectedFolderProblem {
       case LinkEntry: "The selected folder contains a link. GameCarry does not follow links.";
       case SpecialEntry: "The selected folder contains an entry that is not a plain file or folder.";
       case HardLinkedFile: "The selected folder contains a file that has more than one name on this disk.";
+      case OtherDisk: "The selected folder contains a folder that belongs to another disk.";
+      case IdentityUnavailable: "This disk does not identify its files, so GameCarry cannot read the folder safely.";
       case NameNotUnicode: "The selected folder contains a name that is not valid Unicode.";
       case NameNotNfc: "The selected folder contains a name that is not in canonical Unicode form (NFC).";
       case NameNotPortable: "The selected folder contains a name that cannot be stored portably.";
       case Unreadable: "The operating system did not allow GameCarry to read part of the selected folder.";
+      case InUse:
+        "Another program is using a file in the selected folder. Close Minecraft, wait for it to finish saving, and try again.";
       case ChangedDuringRead:
         "The selected folder changed while GameCarry was reading it. Close Minecraft, wait for it to finish saving, and try again.";
       case LimitExceeded: "The selected folder is larger than an explicit read limit.";
@@ -407,6 +415,11 @@ class SelectedFolderReader {
     final nonBlocking = constants.O_NONBLOCK;
     return constants.O_RDONLY | (noFollow == null ? 0 : noFollow) | (nonBlocking == null ? 0 : nonBlocking);
   }
+
+  /** Without `O_NOFOLLOW`, only a usable file number can show a replaced entry. */
+  static function provable(stats:FolderStats):Bool
+    return FolderFs.constants.O_NOFOLLOW != null
+      || HostIdentity.usable(stats.dev.toString(), stats.ino.toString());
 
   static function identityOf(stats:FolderStats):FolderIdentity
     return {
@@ -755,6 +768,7 @@ private class FolderWalk {
   final files:Array<ObservedFile> = [];
   final buffer:Buffer = Buffer.alloc(SelectedFolderReader.CHUNK_BYTES);
   var entryCount = 0;
+  var rootDevice = "";
   var totalBytes = "0";
   var textBytes = 0;
   var settled = false;
@@ -782,8 +796,12 @@ private class FolderWalk {
         fail(new SelectedFolderProblem(RootIsLink));
       else if (!stats.isDirectory())
         fail(new SelectedFolderProblem(RootNotDirectory));
-      else
+      else if (!SelectedFolderReader.provable(stats))
+        fail(new SelectedFolderProblem(IdentityUnavailable));
+      else {
+        rootDevice = stats.dev.toString();
         visitDirectory([], SelectedFolderReader.identityOf(stats), finalCheck);
+      }
     });
   }
 
@@ -851,6 +869,11 @@ private class FolderWalk {
         fail(hostProblem(SelectedFolderReader.codeOf(error), relative));
       else if (stats.isSymbolicLink())
         fail(new SelectedFolderProblem(LinkEntry, relative));
+      else if (stats.dev.toString() != rootDevice)
+        // A Windows volume mount point is not reported as a link.
+        fail(new SelectedFolderProblem(OtherDisk, relative));
+      else if (!SelectedFolderReader.provable(stats))
+        fail(new SelectedFolderProblem(IdentityUnavailable, relative));
       else if (stats.isDirectory())
         visitDirectory(segments, SelectedFolderReader.identityOf(stats), next);
       else if (!stats.isFile())
@@ -1113,7 +1136,9 @@ private class FolderWalk {
   static function hostProblem(code:Null<String>, relative:String):SelectedFolderProblem
     return new SelectedFolderProblem(switch code {
       case "ENOENT" | "ENOTDIR" | "ELOOP" | "EMLINK": ChangedDuringRead;
-      case "EACCES" | "EPERM" | "EBUSY": Unreadable;
+      case "EACCES" | "EPERM": Unreadable;
+      // Windows reports a file that another program does not share as `EBUSY`.
+      case "EBUSY": InUse;
       case _: HostFailed;
     }, relative);
 }

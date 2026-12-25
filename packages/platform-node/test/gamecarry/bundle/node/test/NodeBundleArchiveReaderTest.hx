@@ -56,6 +56,12 @@ class NodeBundleArchiveReaderTest {
       Fs.symlinkSync(path(root, validName), path(root, linkName), SymlinkType.File);
       return inspectFailure(store, linkName, HostFailed);
     }).then(_ -> {
+      // Windows would open the valid bundle, its hidden data, or a device.
+      var checks = Promise.resolve(Done);
+      for (alias in ['$validName:hidden', '$validName::$$DATA', '$validName.', '$validName ', "NUL.gpb", "COM1"])
+        checks = checks.then(_ -> inspectFailure(store, alias, SourceInvalid));
+      return checks;
+    }).then(_ -> {
       final zip64Name = "bundle-inspection-zip64.gpb";
       return writeBundle(root, zip64Name, {extraPath: null, comment: "", forceZip64Format: true, compress: true})
         .then(_ -> inspectSuccess(store, zip64Name));

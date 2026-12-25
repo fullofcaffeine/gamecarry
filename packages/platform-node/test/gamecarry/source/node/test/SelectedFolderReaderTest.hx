@@ -25,6 +25,7 @@ import js.lib.Promise;
 import js.node.Buffer;
 import js.node.Os;
 import js.node.Path;
+import gamecarry.storage.node.test.ExclusiveFileLock;
 import tink.core.Outcome;
 
 /** Narrow test-only filesystem calls. Every path is below one temporary folder. */
@@ -37,7 +38,7 @@ private extern class TestFs {
   static function appendFileSync(path:String, data:Buffer):Void;
   static function unlinkSync(path:String):Void;
   static function renameSync(from:String, to:String):Void;
-  static function symlinkSync(target:String, path:String):Void;
+  static function symlinkSync(target:String, path:String, ?type:String):Void;
   static function linkSync(existing:String, path:String):Void;
   static function chmodSync(path:String, mode:Int):Void;
   static function rmSync(path:String, options:{recursive:Bool, force:Bool}):Void;
@@ -92,6 +93,7 @@ class SelectedFolderReaderTest {
       .then(_ -> verifyStreamingChange(base))
       .then(_ -> verifyRequestAndRootRefusals(base))
       .then(_ -> verifyLinkAndSpecialRefusals(base))
+      .then(_ -> verifyInUse(base))
       .then(_ -> verifyUnreadable(base))
       .then(_ -> verifyNames(base))
       .then(_ -> verifyChangeDuringRead(base))
@@ -278,16 +280,22 @@ class SelectedFolderReaderTest {
     TestFs.symlinkSync(base, Path.join(directoryLink, "resource_packs"));
     final dangling = world(base, "dangling-link", false);
     TestFs.symlinkSync(Path.join(base, "does-not-exist"), Path.join(dangling, "db", "000007.log"));
+    // Only Windows has junctions. Other systems make a symbolic link here.
+    final junction = world(base, "junction", false);
+    TestFs.symlinkSync(base, Path.join(junction, "resource_packs"), "junction");
     final hardLink = world(base, "hard-link", false);
     TestFs.linkSync(outside, Path.join(hardLink, "db", "000008.log"));
 
     final fifo = world(base, "fifo", false);
-    final fifoMade = TestProcess.spawnSync("mkfifo", [Path.join(fifo, "db", "pipe")]).status == 0;
+    // Git for Windows has a `mkfifo`, but it makes an ordinary file there.
+    final fifoMade = js.Node.process.platform != "win32"
+      && TestProcess.spawnSync("mkfifo", [Path.join(fifo, "db", "pipe")]).status == 0;
     if (!fifoMade)
-      notRun.push("named pipe (mkfifo is not available)");
+      notRun.push("named pipe (this system has none in a folder, or mkfifo is not available)");
 
     return expectProblem(read(fileLink), LinkEntry, "db/000006.log")
       .then(_ -> expectProblem(read(directoryLink), LinkEntry, "resource_packs"))
+      .then(_ -> expectProblem(read(junction), LinkEntry, "resource_packs"))
       .then(_ -> expectProblem(read(dangling), LinkEntry, "db/000007.log"))
       .then(_ -> expectProblem(read(hardLink), HardLinkedFile, "db/000008.log"))
       .then(_ -> fifoMade ? expectProblem(read(fifo), SpecialEntry, "db/pipe") : done())
@@ -312,7 +320,24 @@ class SelectedFolderReaderTest {
     });
   }
 
+  /** A running game can hold a world file so that no other program can read it. */
+  static function verifyInUse(base:String):Promise<StorageAck> {
+    if (!ExclusiveFileLock.available()) {
+      notRun.push("a file that another program locks (Windows only)");
+      return done();
+    }
+    final root = world(base, "in-use", false);
+    return ExclusiveFileLock.during(Path.join(root, "db", "CURRENT"),
+      () -> expectProblem(read(root), InUse, "db/CURRENT"))
+      .then(_ -> read(root)).then(result -> {
+        requireSnapshot(result);
+        return done();
+      });
+  }
+
   static function verifyUnreadable(base:String):Promise<StorageAck> {
+    if (js.Node.process.platform == "win32")
+      return verifyUnreadableOnWindows(base);
     if (TestOs.userInfo().uid == 0) {
       notRun.push("unreadable file and directory (the tests run as root)");
       return done();
@@ -327,6 +352,29 @@ class SelectedFolderReaderTest {
         TestFs.chmodSync(Path.join(fileCase, "db", "CURRENT"), 420);
         TestFs.chmodSync(Path.join(directoryCase, "db"), 493);
         return done();
+      });
+  }
+
+  /** Windows permissions: `S-1-1-0` is everyone and `RD` is reading the data. */
+  static function verifyUnreadableOnWindows(base:String):Promise<StorageAck> {
+    final fileCase = world(base, "unreadable-file", false);
+    final file = Path.join(fileCase, "db", "CURRENT");
+    final directoryCase = world(base, "unreadable-directory", false);
+    final directory = Path.join(directoryCase, "db");
+    final change = (path:String, args:Array<String>) ->
+      assert(TestProcess.spawnSync("icacls", [path].concat(args)).status == 0, "icacls must change a temporary entry");
+    final restore = () -> for (path in [file, directory])
+      change(path, ["/remove:d", "*S-1-1-0"]);
+    for (path in [file, directory])
+      change(path, ["/deny", "*S-1-1-0:(RD)"]);
+    return expectProblem(read(fileCase), Unreadable, "db/CURRENT")
+      .then(_ -> expectProblem(read(directoryCase), Unreadable, "db"))
+      .then(_ -> {
+        restore();
+        return done();
+      }, problem -> {
+        restore();
+        throw problem;
       });
   }
 
@@ -353,8 +401,11 @@ class SelectedFolderReaderTest {
     put(trailingSpace, "note ", LOG);
 
     final invalid = world(base, "name-invalid", false);
-    var invalidOnDisk = true;
-    try {
+    // Windows stores UTF-16 names, so Node replaces the invalid byte.
+    var invalidOnDisk = js.Node.process.platform != "win32";
+    if (!invalidOnDisk)
+      notRun.push("a name that is not valid Unicode on disk (Windows replaces the byte; the name check itself ran)");
+    else try {
       TestFs.writeFileAtRawPathSync(Buffer.concat([Buffer.from(Path.join(invalid, "db") + Path.sep, "utf8"),
         Buffer.from([0xff, 0x2e, 0x6c, 0x6f, 0x67])]), Buffer.from("x", "utf8"));
     } catch (_:Error) {
@@ -364,9 +415,17 @@ class SelectedFolderReaderTest {
 
     // The refused name is not echoed: the problem names its directory.
     return expectProblem(read(decomposed), NameNotNfc, "db")
-      .then(_ -> expectProblem(read(colon), NameNotPortable, "db"))
-      .then(_ -> expectProblem(read(trailingSpace), NameNotPortable, null))
+      .then(_ -> onDisk(Path.join(colon, "db"), "a:b.log") ? expectProblem(read(colon), NameNotPortable, "db") : done())
+      .then(_ -> onDisk(trailingSpace, "note ") ? expectProblem(read(trailingSpace), NameNotPortable, null) : done())
       .then(_ -> invalidOnDisk ? expectProblem(read(invalid), NameNotUnicode, "db") : done());
+  }
+
+  /** Says if the filesystem kept a name exactly, and records the case if not. */
+  static function onDisk(directory:String, name:String):Bool {
+    final kept = TestFs.readdirSync(directory, {encoding: Utf8, recursive: false}).indexOf(name) >= 0;
+    if (!kept)
+      notRun.push('the name "$name" on disk (this filesystem did not keep it; the name check itself ran)');
+    return kept;
   }
 
   static function verifyChangeDuringRead(base:String):Promise<StorageAck> {

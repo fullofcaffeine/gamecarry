@@ -46,6 +46,55 @@ jobs:
       - name: Run every check that needs only public code
         run: pnpm ci:verify:public
 
+  windows-storage:
+    name: Windows storage
+    # Windows has other rules for links, folder flushes, and locked files.
+    # This job runs the packages that read, store, and check a backup.
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+
+      - name: Enable the pinned pnpm release
+        run: corepack enable
+
+      - name: Select the pinned Rust release
+        run: |
+          $release = node -p "require('./config/toolchain.json').rust.release"
+          rustup toolchain install $release --profile minimal --component rustfmt
+          rustup default $release
+
+      - name: Install the exact workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Test the contracts
+        run: pnpm --filter @gamecarry/contracts-hx test
+
+      - name: Test the backup engine
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @gamecarry/engine-hx test
+
+      - name: Test the Minecraft Bedrock rules
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @gamecarry/minecraft-bedrock-hx test
+
+      # The platform tests start this helper and check that it stays disabled.
+      - name: Build and test the native helper
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @gamecarry/native-tree-helper test
+
+      - name: Test storage, links, and locked files
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @gamecarry/platform-node test
+
   secret-scan:
     name: Secret scan and file policy
     runs-on: ubuntu-latest

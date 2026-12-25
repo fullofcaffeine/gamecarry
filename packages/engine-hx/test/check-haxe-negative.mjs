@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { haxeCommand } from '../../../tools/haxe-command.mjs';
+
 const fixtures = [
   ['ConstructExecution', /Cannot access private constructor/],
   ['ForgeExecutionId', /Cannot access private constructor/],
@@ -28,8 +30,7 @@ const fixtures = [
 for (const [name, expected] of fixtures) {
   const output = join(tmpdir(), `gamecarry-engine-negative-${name}.js`);
   const result = spawnSync(
-    'haxe',
-    [
+    ...haxeCommand([
       '-lib',
       'genes-ts',
       '-lib',
@@ -46,10 +47,11 @@ for (const [name, expected] of fixtures) {
       output,
       '-D',
       'genes.ts',
-    ],
+    ]),
     { cwd: new URL('../', import.meta.url), encoding: 'utf8' },
   );
 
+  assert.ifError(result.error);
   assert.notEqual(result.status, 0, `${name} unexpectedly compiled`);
   assert.match(
     result.stderr,

@@ -1,0 +1,3 @@
+# Keep one line ending on every system. Tests and digests compare exact bytes,
+# and Git for Windows otherwise converts text files at checkout.
+* text=auto eol=lf

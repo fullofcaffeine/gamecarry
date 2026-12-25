@@ -11,6 +11,8 @@ import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblem;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspector;
 import gamecarry.storage.node.NodeJsError;
+import gamecarry.storage.node.PinnedOpen;
+import gamecarry.storage.node.StorageObjectNames;
 import js.lib.Error;
 import js.node.Buffer;
 import tink.core.Future;
@@ -28,15 +30,8 @@ private extern class NodeBigIntStats {
   function isFile():Bool;
 }
 
-private typedef NodeFsConstants = {
-  final O_RDONLY:Int;
-  final ?O_NOFOLLOW:Int;
-}
-
 @:jsRequire("node:fs")
 private extern class ExactNodeFs {
-  static final constants:NodeFsConstants;
-  static function open(path:String, flags:Int, callback:Null<NodeJsError>->Int->Void):Void;
   static function fstat(descriptor:Int, options:{bigint:Bool}, callback:Null<NodeJsError>->NodeBigIntStats->Void):Void;
   static function close(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
 }
@@ -134,7 +129,7 @@ private typedef NativeEntry = {
 /**
  * Node ZIP reader for one already validated local storage root.
  *
- * It pins the bundle with `O_NOFOLLOW`, iterates central metadata lazily, and
+ * It pins the bundle with `PinnedOpen`, iterates central metadata lazily, and
  * reads only the three bounded semantic entries. It never extracts a path and
  * never labels payload bytes verified.
  */
@@ -148,7 +143,6 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
   static inline final MAX_ZIP_NAME_BYTES = 0xffff;
   static inline final CENTRAL_ENTRY_FIXED_BYTES = 46;
   static inline final INFO_ZIP_UNICODE_PATH_ID = 0x7075;
-  static final OBJECT_ID = ~/^[^\/\\\x00-\x1f\x7f]+$/;
 
   final providerId:String;
   final root:String;
@@ -161,22 +155,18 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
 
   public function observe(requestedSource:BundleInspectionSource):Future<BundleArchiveObservationResult> {
     final trigger = new FutureTrigger<BundleArchiveObservationResult>();
-    if (requestedSource.providerId != providerId || !validObjectId(requestedSource.objectId)) {
+    if (requestedSource.providerId != providerId || !StorageObjectNames.validObjectId(requestedSource.objectId)) {
       trigger.trigger(Failure(new BundleInspectionProblem(SourceInvalid)));
       return trigger.asFuture();
     }
 
-    final noFollow = ExactNodeFs.constants.O_NOFOLLOW;
-    if (noFollow == null) {
-      trigger.trigger(Failure(new BundleInspectionProblem(HostFailed)));
-      return trigger.asFuture();
-    }
-    final flags = ExactNodeFs.constants.O_RDONLY | noFollow;
-    ExactNodeFs.open(ExactNodePath.join(root, requestedSource.objectId), flags, (openError, descriptor) -> {
-      if (openError != null) {
-        trigger.trigger(Failure(new BundleInspectionProblem(HostFailed)));
-        return;
-      }
+    PinnedOpen.file(ExactNodePath.join(root, requestedSource.objectId), opened -> {
+      final descriptor = switch opened {
+        case Success(value): value;
+        case Failure(_):
+          trigger.trigger(Failure(new BundleInspectionProblem(HostFailed)));
+          return;
+      };
       ExactNodeFs.fstat(descriptor, {bigint: true}, (statError, stats) -> {
         if (statError != null || !stats.isFile()) {
           closeDescriptor(descriptor, _ -> trigger.trigger(Failure(new BundleInspectionProblem(HostFailed))));
@@ -475,9 +465,6 @@ class NodeBundleArchiveReader implements BundleArchiveReader {
         return true;
     return false;
   }
-
-  static function validObjectId(value:String):Bool
-    return value.length > 0 && value.length <= 255 && value != "." && value != ".." && OBJECT_ID.match(value);
 
   static function safeNumber(value:Float):Bool
     return Math.isFinite(value) && value >= 0 && Math.floor(value) == value && value <= 9007199254740991.0;

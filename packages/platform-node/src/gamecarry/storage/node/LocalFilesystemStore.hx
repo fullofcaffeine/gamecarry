@@ -21,6 +21,7 @@ import gamecarry.storage.StorageTypes.StorageProviderCapabilities;
 import gamecarry.storage.StorageTypes.StorageReadChunk;
 import gamecarry.storage.StorageTypes.StorageResult;
 import gamecarry.storage.StorageWriteSession;
+import gamecarry.storage.node.PinnedOpen.PinnedOpenProblem;
 import js.lib.Promise;
 import js.node.Buffer;
 import tink.Chunk;
@@ -54,18 +55,11 @@ private extern class NodeBigIntStats {
   function isDirectory():Bool;
 }
 
-@:ts.type("import('node:fs').Stats")
-private extern class NodeStats {
-  function isFile():Bool;
-}
-
 private typedef NodeFsConstants = {
-  final O_RDONLY:Int;
   final O_WRONLY:Int;
   final O_CREAT:Int;
   final O_EXCL:Int;
-  final O_NOFOLLOW:Int;
-  final ?O_DIRECTORY:Int;
+  final ?O_NOFOLLOW:Int;
 }
 
 /**
@@ -79,9 +73,7 @@ private extern class ExactNodeFs {
   static function lstat(path:String, options:{bigint:Bool}, callback:Null<NodeJsError>->NodeBigIntStats->Void):Void;
   static function realpath(path:String, callback:Null<NodeJsError>->String->Void):Void;
   @:native("open") static function openWithMode(path:String, flags:Int, mode:Int, callback:Null<NodeJsError>->Int->Void):Void;
-  @:native("open") static function openRead(path:String, flags:Int, callback:Null<NodeJsError>->Int->Void):Void;
   static function close(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
-  static function fstat(descriptor:Int, callback:Null<NodeJsError>->NodeStats->Void):Void;
   static function readdir(path:String, callback:Null<NodeJsError>->Array<String>->Void):Void;
   static function unlink(path:String, callback:Null<NodeJsError>->Void):Void;
   static function link(source:String, target:String, callback:Null<NodeJsError>->Void):Void;
@@ -118,12 +110,6 @@ private extern class ExactNodePath {
  * crosses the StorageProvider interface; callers receive logical references.
  */
 class LocalFilesystemStore implements StorageProvider {
-  static final PARTIAL = ~/^\.gamecarry-[0-9a-f]{24}-(.+)\.partial$/;
-  static final INVALID_FILENAME = ~/[<>:"\/\\|?*\x00-\x1f]/;
-  static final WINDOWS_DEVICE = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
-  // Leaves room under common 255-byte filesystem limits for the partial-file
-  // prefix, 96-bit nonce, and suffix added during create().
-  static inline final MAX_NAME_BYTES = 180;
   static inline final MAX_READ_CHUNK = 8 * 1024 * 1024;
 
   final providerId:String;
@@ -234,10 +220,13 @@ class LocalFilesystemStore implements StorageProvider {
         displayName: request.finalName,
         state: Partial
       };
+      // `O_EXCL` with `O_CREAT` already refuses every existing entry, also a
+      // link. `O_NOFOLLOW` repeats that rule where the platform has the flag.
+      final noFollow = ExactNodeFs.constants.O_NOFOLLOW;
       final flags = ExactNodeFs.constants.O_WRONLY
         | ExactNodeFs.constants.O_CREAT
         | ExactNodeFs.constants.O_EXCL
-        | ExactNodeFs.constants.O_NOFOLLOW;
+        | (noFollow == null ? 0 : noFollow);
       ExactNodeFs.openWithMode(pathForName(partialName), flags, 384, (openError, descriptor) -> {
         if (openError != null)
           resolve(Failure(NodeStorageErrors.fromNode(openError, Create, providerId, partial.objectId)));
@@ -258,22 +247,11 @@ class LocalFilesystemStore implements StorageProvider {
     final validation = validateReference(object, Read);
     if (validation != null)
       return StorageResults.failure(validation);
-    final flags = ExactNodeFs.constants.O_RDONLY | ExactNodeFs.constants.O_NOFOLLOW;
-    return new Promise((resolve, _reject) -> ExactNodeFs.openRead(pathForName(object.objectId), flags, (openError, descriptor) -> {
-      if (openError != null) {
-        resolve(Failure(NodeStorageErrors.fromNode(openError, Read, providerId, object.objectId)));
-        return;
-      }
-      ExactNodeFs.fstat(descriptor, (statError, stats) -> {
-        if (statError != null) {
-          ExactNodeFs.close(descriptor, _ -> {});
-          resolve(Failure(NodeStorageErrors.fromNode(statError, Read, providerId, object.objectId)));
-        } else if (!stats.isFile()) {
-          ExactNodeFs.close(descriptor, _ -> {});
-          resolve(Failure(error(InvalidReference, Read, Never, "Only regular storage objects can be read.", object.objectId)));
-        } else
-          resolve(Success((new LocalReadSession(providerId, descriptor, object, MAX_READ_CHUNK) : StorageReadSession)));
-      });
+    return new Promise((resolve, _reject) -> PinnedOpen.file(pathForName(object.objectId), opened -> switch opened {
+      case Success(descriptor):
+        resolve(Success((new LocalReadSession(providerId, descriptor, object, MAX_READ_CHUNK) : StorageReadSession)));
+      case Failure(problem):
+        resolve(Failure(openFailure(problem, Read, object.objectId)));
     }));
   }
 
@@ -389,16 +367,13 @@ class LocalFilesystemStore implements StorageProvider {
   @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
   @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
   private function syncPublicationDirectory():StoragePromise<StorageAck> {
-    final directory = ExactNodeFs.constants.O_DIRECTORY;
-    if (directory == null)
-      return StorageResults.failure(new StorageError(Unsupported, SyncDirectory, Never,
-        "Directory syncing is unavailable on this host.", providerId));
-    final flags = ExactNodeFs.constants.O_RDONLY | ExactNodeFs.constants.O_NOFOLLOW | directory;
-    return new Promise((resolve, _reject) -> ExactNodeFs.openRead(root, flags, (openError, descriptor) -> {
-      if (openError != null) {
-        resolve(Failure(NodeStorageErrors.fromNode(openError, SyncDirectory, providerId)));
-        return;
-      }
+    return new Promise((resolve, _reject) -> PinnedOpen.directoryForSync(root, opened -> {
+      final descriptor = switch opened {
+        case Success(value): value;
+        case Failure(problem):
+          resolve(Failure(openFailure(problem, SyncDirectory)));
+          return;
+      };
       ExactNodeFs.fsync(descriptor, syncError -> ExactNodeFs.close(descriptor, closeError -> {
         if (syncError != null)
           resolve(Failure(NodeStorageErrors.fromNode(syncError, SyncDirectory, providerId)));
@@ -456,8 +431,8 @@ class LocalFilesystemStore implements StorageProvider {
   }
 
   function referenceFromName(name:String, options:StorageListOptions):Null<StorageObjectRef> {
-    if (PARTIAL.match(name)) {
-      final finalName = PARTIAL.matched(1);
+    final finalName = StorageObjectNames.finalNameOfPartial(name);
+    if (finalName != null) {
       return options.includePartial && validFinalName(finalName)
         ? {providerId: providerId, objectId: name, displayName: finalName, state: Partial}
         : null;
@@ -480,9 +455,9 @@ class LocalFilesystemStore implements StorageProvider {
   }
 
   function validatePartial(partial:StorageObjectRef, operation:StorageOperation):Null<StorageError> {
-    if (partial.providerId != providerId || partial.state != Partial || !PARTIAL.match(partial.objectId))
+    final embeddedFinalName = StorageObjectNames.finalNameOfPartial(partial.objectId);
+    if (partial.providerId != providerId || partial.state != Partial || embeddedFinalName == null)
       return error(InvalidReference, operation, Never, "The partial reference is malformed.", partial.objectId);
-    final embeddedFinalName = PARTIAL.matched(1);
     if (embeddedFinalName != partial.displayName || !validFinalName(embeddedFinalName))
       return error(InvalidReference, operation, Never, "The partial reference does not match its final name.", partial.objectId);
     return null;
@@ -493,19 +468,23 @@ class LocalFilesystemStore implements StorageProvider {
       ? null
       : error(InvalidRequest, operation, Never, "The object name is not a safe logical filename.");
 
-  function validFinalName(name:String):Bool {
-    if (name == "" || Buffer.byteLength(name, "utf8") > MAX_NAME_BYTES || name == "." || name == "..")
-      return false;
-    if (StringTools.startsWith(name, ".gamecarry-")
-      || INVALID_FILENAME.match(name)
-      || StringTools.endsWith(name, ".")
-      || StringTools.endsWith(name, " "))
-      return false;
-    return !WINDOWS_DEVICE.match(name);
-  }
+  function validFinalName(name:String):Bool
+    return StorageObjectNames.validFinalName(name);
 
   function pathForName(name:String):String
     return ExactNodePath.join(root, name);
+
+  function openFailure(problem:PinnedOpenProblem, operation:StorageOperation, ?objectId:String):StorageError
+    return switch problem {
+      case HostRefused(native): NodeStorageErrors.fromNode(native, operation, providerId, objectId);
+      case WrongKind:
+        error(InvalidReference, operation, Never, "The entry is a link or has an unexpected kind.", objectId);
+      case IdentityUnavailable:
+        error(Unsupported, operation, Never,
+          "This disk does not identify its files, so a safe open cannot be proven.", objectId);
+      case Replaced:
+        error(Io, operation, Backoff, "The entry changed while it was opened.", objectId);
+    };
 
   function error(
     code:StorageErrorCode,

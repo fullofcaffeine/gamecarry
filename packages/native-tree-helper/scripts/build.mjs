@@ -3,6 +3,8 @@ import { chmod, copyFile, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { haxeCommand } from '../../../tools/haxe-command.mjs';
+
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const targetDirectory = path.join(packageRoot, '.cargo-target');
@@ -49,7 +51,7 @@ if (mismatches.length > 0) {
   );
 }
 
-execFileSync('haxe', ['compile.hxml'], {
+execFileSync(...haxeCommand(['compile.hxml']), {
   cwd: packageRoot,
   stdio: 'inherit',
 });

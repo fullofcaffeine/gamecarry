@@ -57,6 +57,7 @@ class LocalBundleVerificationReceiptPublisher implements BundleVerificationRecei
     };
     if (bundleSource.providerId != providerId
       || !gamecarry.engine.bundle.BundleInspector.sourceIsValid(bundleSource)
+      || !gamecarry.storage.node.StorageObjectNames.validObjectId(bundleSource.objectId)
       || !~/^sha256:[0-9a-f]{64}$/.match(digest)
       || Buffer.byteLength(canonical, "utf8") > MAX_RECEIPT_BYTES || decoded == null
       || ContractCodec.encodeBundleVerificationReceipt(decoded) != canonical
