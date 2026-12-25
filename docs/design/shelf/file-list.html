@@ -1,0 +1,2440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GameCarry redesign, direction B: Manifest</title>
+    <style>
+      /* ---------- Tokens. Role names map 1:1 to a React Native theme object. ---------- */
+      .gc {
+        --bg: #dfe5e9;
+        --surface: #ffffff;
+        --raised: #f2f5f7;
+        --line: #b4c0c8;
+        --border-strong: #10202b;
+        --text: #10202b;
+        --muted: #45555f;
+        --accent: #10202b;
+        --on-accent: #ffffff;
+        --select: #f0b24a;
+        --on-select: #10202b;
+        --proof: #0f6a43;
+        --proof-surface: #d9f2e4;
+        --pending: #7a4a00;
+        --pending-surface: #fbe9c8;
+        --danger: #a8201a;
+        --danger-surface: #fde2de;
+        --focus: #1d4ed8;
+        --r-sm: 4px;
+        --r-md: 8px;
+        --r-tag: 22px;
+        --s1: 4px;
+        --s2: 8px;
+        --s3: 12px;
+        --s4: 16px;
+        --s5: 24px;
+        --s6: 32px;
+        --display:
+          Bahnschrift, 'DIN Alternate', 'Avenir Next Condensed', 'Arial Narrow',
+          sans-serif;
+        --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 14.5px;
+        line-height: 1.45;
+      }
+      .gc[data-theme='dark'] {
+        --bg: #0f1d26;
+        --surface: #182a35;
+        --raised: #213744;
+        --line: #3a5261;
+        --border-strong: #7d97a4;
+        --text: #eef4f6;
+        --muted: #a9bbc4;
+        --accent: #eef4f6;
+        --on-accent: #0f1d26;
+        --select: #f0b24a;
+        --on-select: #10202b;
+        --proof: #6fdaa5;
+        --proof-surface: #143a30;
+        --pending: #f5bd6b;
+        --pending-surface: #3d2f17;
+        --danger: #ff9a8f;
+        --danger-surface: #4a2024;
+        --focus: #f0b24a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: #0a1217;
+        font-family: system-ui, sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      .gc :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .gc [aria-selected='true']:focus-visible {
+        outline-color: var(--text);
+      }
+      .d {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        letter-spacing: 0.005em;
+      }
+
+      /* ---------- Mockup chrome (not part of the product) ---------- */
+      .mock {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 10px 20px;
+        background: #0a1217;
+        color: #e3eaee;
+        font-size: 13px;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid #2b3d48;
+      }
+      .mock b {
+        font-size: 14px;
+      }
+      .mock .seg {
+        display: flex;
+        border: 1px solid #56707e;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .mock .seg button {
+        background: none;
+        border: 0;
+        padding: 7px 12px;
+        color: #c5d2d9;
+        min-height: 32px;
+      }
+      .mock .seg button[aria-pressed='true'] {
+        background: #c5d2d9;
+        color: #0a1217;
+      }
+      .mock button:focus-visible {
+        outline: 3px solid #f0b24a;
+        outline-offset: -3px;
+      }
+      .mock .note {
+        color: #a9bbc4;
+        margin-left: auto;
+        max-width: 520px;
+      }
+      .stage {
+        padding: 24px 20px 60px;
+        display: flex;
+        justify-content: center;
+        min-width: 1320px;
+      }
+      .view {
+        display: none;
+      }
+      .view.on {
+        display: block;
+      }
+
+      /* ---------- Shared components ---------- */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: var(--r-sm);
+        border: 2px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 650;
+        white-space: nowrap;
+        text-decoration: none;
+      }
+      .btn:hover {
+        background: var(--raised);
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      .btn.primary:hover {
+        opacity: 0.88;
+      }
+      .btn[disabled] {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .btn svg,
+      .ico {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: square;
+        stroke-linejoin: miter;
+      }
+      .prev {
+        display: inline-block;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 18px;
+        padding: 0 6px;
+        border: 1.5px dashed currentColor;
+        border-radius: 3px;
+        white-space: nowrap;
+        color: var(--muted);
+      }
+      .btn .prev,
+      .sel .prev,
+      [aria-selected='true'] .prev {
+        color: inherit;
+      }
+      .st {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 3px;
+        white-space: nowrap;
+        background: var(--raised);
+        color: var(--muted);
+      }
+      .st .ico {
+        width: 13px;
+        height: 13px;
+        stroke-width: 2.6;
+      }
+      .st.proof {
+        background: var(--proof-surface);
+        color: var(--proof);
+      }
+      .st.pending {
+        background: var(--pending-surface);
+        color: var(--pending);
+      }
+      .st.danger {
+        background: var(--danger-surface);
+        color: var(--danger);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .swatch {
+        position: relative;
+        overflow: hidden;
+        border-radius: 50% 50% 6px 6px/40% 40% 6px 6px;
+        border: 2px solid var(--border-strong);
+        background: var(--raised);
+        flex: none;
+      }
+      .swatch svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .swatch.mute {
+        filter: grayscale(1);
+      }
+      .stamp {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 21px;
+        line-height: 1;
+        padding: 8px 14px 7px;
+        border: 3px solid currentColor;
+        border-radius: 6px;
+        transform: rotate(-5deg);
+        display: inline-block;
+        white-space: nowrap;
+      }
+      .stamp.proof {
+        color: var(--proof);
+      }
+      .stamp.danger {
+        color: var(--danger);
+      }
+      .stamp.pending {
+        color: var(--pending);
+      }
+
+      /* ---------- Desktop window ---------- */
+      .win {
+        width: 1280px;
+        height: 800px;
+        background: var(--bg);
+        border-radius: 8px;
+        overflow: hidden;
+        display: grid;
+        grid-template: 52px 1fr 30px/272px 356px 1fr;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+        position: relative;
+      }
+      .top {
+        grid-column: 1/4;
+        display: flex;
+        align-items: stretch;
+        background: var(--surface);
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 18px 0 14px;
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 19px;
+      }
+      .brand svg {
+        width: 22px;
+        height: 22px;
+      }
+      .tabs {
+        display: flex;
+      }
+      .tabs button {
+        border: 0;
+        background: none;
+        padding: 0 16px;
+        font-weight: 650;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 4px solid transparent;
+        border-top: 4px solid transparent;
+      }
+      .tabs button:hover {
+        color: var(--text);
+      }
+      .tabs button[aria-current='page'] {
+        color: var(--text);
+        border-bottom-color: var(--select);
+      }
+      .top .right {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .top .btn {
+        min-height: 44px;
+      }
+      .wc {
+        display: flex;
+        height: 100%;
+        margin-left: 6px;
+      }
+      .wc span {
+        width: 46px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+      }
+      .wc svg {
+        width: 10px;
+        height: 10px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.2;
+      }
+      .skip {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        position: absolute;
+        left: 12px;
+        top: -60px;
+        z-index: 5;
+        background: var(--select);
+        color: var(--on-select);
+        padding: 8px 14px;
+        font-weight: 700;
+      }
+      .skip:focus {
+        top: 54px;
+      }
+      .pane {
+        overflow: auto;
+        min-height: 0;
+      }
+      .pane h2.ph {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 15px;
+        color: var(--muted);
+        padding: 16px 16px 8px;
+      }
+      .games {
+        border-right: 2px solid var(--border-strong);
+        display: flex;
+        flex-direction: column;
+      }
+      .glist {
+        display: grid;
+        gap: 2px;
+        padding: 0 8px;
+      }
+      .g {
+        display: grid;
+        grid-template-columns: 36px 1fr;
+        gap: 0 12px;
+        align-items: center;
+        width: 100%;
+        min-height: 56px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: var(--r-sm);
+        background: none;
+        text-align: left;
+      }
+      .g .swatch {
+        width: 36px;
+        height: 42px;
+        grid-row: 1/3;
+      }
+      .g b {
+        font-weight: 650;
+        align-self: end;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .g span.m {
+        font-size: 12.5px;
+        color: var(--muted);
+        align-self: start;
+      }
+      .g:hover {
+        background: var(--raised);
+      }
+      .g[aria-selected='true'] {
+        background: var(--select);
+        color: var(--on-select);
+      }
+      .g[aria-selected='true'] span.m {
+        color: var(--on-select);
+      }
+      .g[aria-selected='true'] .swatch {
+        border-color: var(--on-select);
+      }
+      .games .foot {
+        margin-top: auto;
+        padding: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .games .foot .btn {
+        width: 100%;
+      }
+      .mid {
+        background: var(--raised);
+        border-right: 2px solid var(--border-strong);
+        padding-bottom: 16px;
+      }
+      .ghead {
+        padding: 18px 16px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .ghead h1 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 30px;
+        line-height: 1.05;
+      }
+      .ghead p {
+        color: var(--muted);
+        margin: 4px 0 12px;
+      }
+      .ghead .acts {
+        display: flex;
+        gap: 8px;
+      }
+      .tags {
+        display: grid;
+        gap: 10px;
+        padding: 0 16px;
+      }
+      .tag {
+        position: relative;
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 12px 14px 12px 46px;
+        min-height: 78px;
+        background: var(--surface);
+        border: 2px solid var(--border-strong);
+        border-radius: var(--r-tag) var(--r-sm) var(--r-sm) var(--r-tag);
+      }
+      .tag::before {
+        content: '';
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        width: 14px;
+        height: 14px;
+        margin-top: -9px;
+        border-radius: 50%;
+        border: 2px solid var(--border-strong);
+        background: var(--raised);
+      }
+      .tag b {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 19px;
+        display: block;
+        line-height: 1.15;
+      }
+      .tag span.m {
+        display: block;
+        font-size: 12.5px;
+        color: var(--muted);
+        margin: 2px 0 6px;
+      }
+      .tag:hover {
+        background: var(--bg);
+      }
+      .tag[aria-selected='true'] {
+        background: var(--select);
+        color: var(--on-select);
+        border-color: var(--on-select);
+      }
+      .tag[aria-selected='true'] span.m {
+        color: var(--on-select);
+      }
+      .tag[aria-selected='true']::before {
+        border-color: var(--on-select);
+        background: var(--raised);
+      }
+      .det {
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .dhead {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 18px 24px 0;
+      }
+      .dhead h2 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 30px;
+        line-height: 1.05;
+      }
+      .dhead .stampbox {
+        margin-left: auto;
+        flex: none;
+        overflow: visible;
+        padding-right: 8px;
+        min-height: 44px;
+        padding-top: 2px;
+      }
+      .dtabs {
+        display: flex;
+        gap: 0;
+        padding: 12px 24px 0;
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .dtabs button {
+        border: 2px solid transparent;
+        border-bottom: 0;
+        background: none;
+        padding: 0 16px;
+        min-height: 44px;
+        font-weight: 650;
+        color: var(--muted);
+        border-radius: var(--r-sm) var(--r-sm) 0 0;
+        margin-bottom: -2px;
+      }
+      .dtabs button[aria-selected='true'] {
+        color: var(--text);
+        border-color: var(--border-strong);
+        background: var(--surface);
+      }
+      .dbody {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 22px 24px;
+      }
+      .dbody[hidden] {
+        display: none;
+      }
+      .route {
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 0 0 26px;
+        padding: 0;
+      }
+      .route li {
+        position: relative;
+        padding: 34px 12px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .route li b {
+        display: block;
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-size: 18px;
+        color: var(--text);
+        line-height: 1.15;
+        margin-bottom: 2px;
+      }
+      .route li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 2px;
+        width: 20px;
+        height: 20px;
+        border: 3px solid var(--border-strong);
+        background: var(--surface);
+        z-index: 1;
+      }
+      .route li::after {
+        content: '';
+        position: absolute;
+        left: 20px;
+        right: 0;
+        top: 10px;
+        height: 4px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--line) 0 8px,
+          transparent 8px 14px
+        );
+      }
+      .route li:last-child::after {
+        display: none;
+      }
+      .route li.done::before {
+        background: var(--proof);
+        border-color: var(--proof);
+      }
+      .route li.done::after {
+        background: var(--proof);
+      }
+      .route li.wait::before {
+        border-color: var(--pending);
+        background: var(--pending-surface);
+        border-radius: 50%;
+      }
+      .route li.bad::before {
+        background: var(--danger);
+        border-color: var(--danger);
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        border-top: 2px solid var(--border-strong);
+        margin-bottom: 22px;
+      }
+      .kv > * {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .kv .h {
+        font-weight: 700;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .acts {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .callout {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 12px;
+        padding: 12px 14px;
+        border-left: 6px solid var(--danger);
+        background: var(--danger-surface);
+        color: var(--danger);
+        margin-bottom: 16px;
+      }
+      .callout b {
+        font-size: 15px;
+      }
+      .callout .fp {
+        grid-column: 2;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--text);
+      }
+      .chk {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .chk .msg {
+        flex: 1;
+      }
+      .chk .msg b {
+        display: block;
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-size: 21px;
+        line-height: 1.15;
+      }
+      .segbar {
+        display: grid;
+        grid-template-columns: repeat(32, 1fr);
+        gap: 2px;
+        height: 10px;
+        margin-bottom: 14px;
+      }
+      .segbar i {
+        background: var(--line);
+      }
+      .segbar i.ok {
+        background: var(--proof);
+      }
+      .segbar i.bad {
+        background: var(--danger);
+      }
+      .segbar i.now {
+        background: var(--text);
+      }
+      .ledger {
+        border: 2px solid var(--border-strong);
+        height: 330px;
+        overflow: auto;
+        font-size: 13px;
+      }
+      .ledger .row {
+        display: grid;
+        grid-template-columns: 1fr 64px 116px 124px;
+        gap: 12px;
+        align-items: center;
+        padding: 0 12px;
+        min-height: 32px;
+        border-bottom: 1px solid var(--line);
+      }
+      .ledger .row.hd {
+        position: sticky;
+        top: 0;
+        background: var(--raised);
+        font-weight: 700;
+        color: var(--muted);
+        border-bottom: 2px solid var(--border-strong);
+        z-index: 1;
+      }
+      .ledger .row .f {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ledger .row .fp {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .ledger .row .n {
+        text-align: right;
+        color: var(--muted);
+      }
+      .ledger .row.now {
+        background: var(--select);
+        color: var(--on-select);
+      }
+      .ledger .row.now .fp,
+      .ledger .row.now .n {
+        color: var(--on-select);
+      }
+      .ledger .row.bad {
+        background: var(--danger-surface);
+      }
+      .ledger .row .r {
+        font-weight: 700;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .ledger .row .r.ok {
+        color: var(--proof);
+      }
+      .ledger .row .r.badr {
+        color: var(--danger);
+      }
+      .ledger .row.now .r {
+        color: var(--on-select);
+      }
+      .sbar {
+        grid-column: 1/4;
+        display: flex;
+        gap: 22px;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 12.5px;
+        color: var(--muted);
+        background: var(--surface);
+        border-top: 2px solid var(--border-strong);
+      }
+      .sbar .r {
+        margin-left: auto;
+      }
+      .note {
+        max-width: 54ch;
+        color: var(--muted);
+      }
+      .blank {
+        padding: 20px 16px;
+        color: var(--muted);
+      }
+      .wide {
+        grid-column: 2/4;
+        background: var(--surface);
+        display: grid;
+        place-items: center;
+        padding: 40px;
+      }
+      .wide .in {
+        max-width: 560px;
+      }
+      .wide h1 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 40px;
+        line-height: 1.05;
+        margin: 20px 0 10px;
+      }
+      .wide p {
+        color: var(--muted);
+        margin-bottom: 10px;
+        font-size: 15.5px;
+      }
+      .wide .acts {
+        margin-top: 20px;
+      }
+      .blanktag {
+        width: 230px;
+        height: 92px;
+        border: 3px dashed var(--border-strong);
+        border-radius: 46px 8px 8px 46px;
+        position: relative;
+        opacity: 0.75;
+      }
+      .blanktag::before {
+        content: '';
+        position: absolute;
+        left: 26px;
+        top: 50%;
+        margin-top: -11px;
+        width: 16px;
+        height: 16px;
+        border: 3px solid var(--border-strong);
+        border-radius: 50%;
+      }
+      .blanktag::after {
+        content: '';
+        position: absolute;
+        left: 66px;
+        right: 26px;
+        top: 30px;
+        height: 28px;
+        background: repeating-linear-gradient(
+          180deg,
+          var(--line) 0 6px,
+          transparent 6px 22px
+        );
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ---------- Mobile ---------- */
+      .phones {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+      }
+      .phone-wrap {
+        display: grid;
+        gap: 10px;
+        color: #c5d2d9;
+        font-size: 13px;
+      }
+      .phone {
+        color: var(--text);
+        width: 390px;
+        height: 844px;
+        background: var(--bg);
+        border-radius: 28px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      }
+      .sb {
+        height: 32px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 22px;
+        font-size: 12.5px;
+        font-weight: 600;
+        flex: none;
+        background: var(--surface);
+      }
+      .appbar {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px 0 16px;
+        flex: none;
+        background: var(--surface);
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .appbar h1 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 25px;
+        flex: 1;
+      }
+      .appbar.sub {
+        padding-left: 4px;
+      }
+      .iconbtn {
+        width: 48px;
+        height: 48px;
+        border: 0;
+        background: none;
+        display: grid;
+        place-items: center;
+        color: var(--text);
+        border-radius: var(--r-sm);
+      }
+      .iconbtn .ico {
+        width: 22px;
+        height: 22px;
+      }
+      .pbody {
+        flex: 1;
+        overflow: auto;
+        padding: 14px 16px 20px;
+      }
+      .pnote {
+        border-left: 5px solid var(--border-strong);
+        background: var(--surface);
+        padding: 10px 12px;
+        font-size: 13.5px;
+        color: var(--muted);
+        margin-bottom: 14px;
+      }
+      .pg {
+        display: grid;
+        grid-template-columns: 44px 1fr auto;
+        gap: 0 14px;
+        align-items: center;
+        width: 100%;
+        min-height: 72px;
+        padding: 10px 12px;
+        border: 2px solid var(--border-strong);
+        border-radius: var(--r-sm);
+        background: var(--surface);
+        text-align: left;
+        margin-bottom: 8px;
+      }
+      .pg .swatch {
+        width: 44px;
+        height: 50px;
+        grid-row: 1/3;
+      }
+      .pg b {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-size: 20px;
+        line-height: 1.1;
+        align-self: end;
+      }
+      .pg span.m {
+        font-size: 13px;
+        color: var(--muted);
+        grid-column: 2;
+        align-self: start;
+      }
+      .pg .prev {
+        grid-row: 1/3;
+        grid-column: 3;
+      }
+      .botnav {
+        height: 80px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        background: var(--surface);
+        border-top: 2px solid var(--border-strong);
+        flex: none;
+      }
+      .botnav button {
+        border: 0;
+        background: none;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 650;
+        color: var(--muted);
+      }
+      .botnav button span.pill {
+        width: 64px;
+        height: 32px;
+        border-radius: 4px;
+        display: grid;
+        place-items: center;
+      }
+      .botnav button[aria-current='page'] {
+        color: var(--text);
+      }
+      .botnav button[aria-current='page'] .pill {
+        background: var(--select);
+        color: var(--on-select);
+      }
+      .botnav .ico {
+        width: 22px;
+        height: 22px;
+      }
+      .gest {
+        height: 20px;
+        background: var(--surface);
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .gest i {
+        width: 108px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--muted);
+        opacity: 0.6;
+      }
+      .ptag {
+        position: relative;
+        background: var(--surface);
+        border: 2px solid var(--border-strong);
+        border-radius: 30px 6px 6px 30px;
+        padding: 16px 16px 16px 56px;
+        margin-bottom: 18px;
+      }
+      .ptag::before {
+        content: '';
+        position: absolute;
+        left: 18px;
+        top: 26px;
+        width: 16px;
+        height: 16px;
+        border: 2px solid var(--border-strong);
+        border-radius: 50%;
+        background: var(--bg);
+      }
+      .ptag h2 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-size: 27px;
+        line-height: 1.05;
+      }
+      .ptag .stamp {
+        font-size: 17px;
+        margin-top: 12px;
+      }
+      .vroute {
+        list-style: none;
+        margin: 0 0 16px;
+        padding: 0;
+      }
+      .vroute li {
+        position: relative;
+        padding: 0 0 20px 40px;
+      }
+      .vroute li::before {
+        content: '';
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 20px;
+        height: 20px;
+        border: 3px solid var(--border-strong);
+        background: var(--bg);
+      }
+      .vroute li::after {
+        content: '';
+        position: absolute;
+        left: 10px;
+        top: 26px;
+        bottom: 0;
+        width: 4px;
+        background: repeating-linear-gradient(
+          180deg,
+          var(--line) 0 8px,
+          transparent 8px 14px
+        );
+      }
+      .vroute li:last-child::after {
+        display: none;
+      }
+      .vroute li.done::before {
+        background: var(--proof);
+        border-color: var(--proof);
+      }
+      .vroute li.done::after {
+        background: var(--proof);
+      }
+      .vroute li.wait::before {
+        border-color: var(--pending);
+        background: var(--pending-surface);
+        border-radius: 50%;
+      }
+      .vroute b {
+        display: block;
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-size: 19px;
+        line-height: 1.2;
+      }
+      .vroute span {
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .dock {
+        flex: none;
+        padding: 12px 16px;
+        background: var(--surface);
+        border-top: 2px solid var(--border-strong);
+        display: grid;
+        gap: 8px;
+      }
+      .dock .btn {
+        width: 100%;
+        min-height: 52px;
+      }
+      .sheet {
+        flex: none;
+        background: var(--surface);
+        border-top: 2px solid var(--border-strong);
+        border-radius: 20px 20px 0 0;
+        padding: 10px 16px 16px;
+        display: grid;
+        gap: 10px;
+        box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.18);
+      }
+      .sheet .grab {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line);
+        justify-self: center;
+      }
+      .sheet h3 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-size: 22px;
+        line-height: 1.1;
+      }
+      .sheet p {
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .sheet .btn {
+        width: 100%;
+        min-height: 52px;
+      }
+
+      /* ---------- Web landing ---------- */
+      .web {
+        width: 1280px;
+        height: 800px;
+        background: var(--bg);
+        border-radius: 8px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+      }
+      .wnav {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        padding: 0 48px;
+        height: 68px;
+        background: var(--surface);
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .wnav .brand {
+        padding: 0;
+        font-size: 23px;
+        margin-right: auto;
+      }
+      .wnav .brand svg {
+        width: 28px;
+        height: 28px;
+      }
+      .wnav a {
+        color: var(--text);
+        text-decoration: none;
+        font-weight: 650;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .wnav a:hover {
+        text-decoration: underline;
+      }
+      .whero {
+        display: grid;
+        grid-template-columns: 1fr 400px;
+        gap: 48px;
+        padding: 30px 48px 0;
+        align-items: start;
+      }
+      .whero h1 {
+        font-family: var(--display);
+        font-stretch: condensed;
+        font-weight: 700;
+        font-size: 98px;
+        line-height: 0.92;
+        letter-spacing: -0.01em;
+      }
+      .whero .side p {
+        font-size: 17px;
+        color: var(--muted);
+        margin-bottom: 18px;
+      }
+      .whero .side .acts {
+        margin-bottom: 34px;
+      }
+      .wstamp {
+        color: var(--pending);
+        font-size: 19px;
+        transform: rotate(-3deg);
+        margin-bottom: 20px;
+      }
+      .shot {
+        position: absolute;
+        left: 48px;
+        top: 372px;
+        width: 1280px;
+        height: 800px;
+        transform: scale(0.925);
+        transform-origin: 0 0;
+        border: 2px solid var(--border-strong);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .shot .win {
+        box-shadow: none;
+        border-radius: 0;
+      }
+      .shot-cap {
+        position: absolute;
+        left: 48px;
+        top: 340px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .gc *,
+        .gc *::before,
+        .gc *::after {
+          transition: none !important;
+          animation: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-games" viewBox="0 0 24 24">
+        <path d="M4 5h16M4 12h16M4 19h16" />
+      </symbol>
+      <symbol id="i-dev" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="13" height="10" />
+        <path d="M5 19h7" />
+        <rect x="17" y="8" width="5" height="11" />
+      </symbol>
+      <symbol id="i-store" viewBox="0 0 24 24">
+        <path d="M4 7h16v11H4zM8 14h3" />
+      </symbol>
+      <symbol id="i-set" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" />
+        <path d="M8.5 12l2.5 2.5 4.5-5" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </symbol>
+      <symbol id="i-back" viewBox="0 0 24 24">
+        <path d="M15 5l-7 7 7 7" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M4 12h13M12 6l6 6-6 6" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path d="M6 3h8l4 4v14H6z" />
+        <path d="M14 3v4h4" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-mark" viewBox="0 0 64 64">
+        <circle cx="38.2" cy="37.4" r="3.7" fill="#e3a23c" stroke="none" />
+        <path
+          fill="currentColor"
+          stroke="none"
+          fill-rule="evenodd"
+          d="M14 20h36a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6zM17 41V31.5a3 3 0 0 1 3-3h24a3 3 0 0 1 3 3v9Q41 38.4 35.4 40.8Q30.9 43.4 28.4 47.6h-4.2Q28.2 42.6 32.8 40Q25 35.4 17 41z"
+        />
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="butt"
+          d="M24 20v-6a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v6"
+        />
+      </symbol>
+    </svg>
+
+    <div
+      class="mock"
+      role="region"
+      aria-label="Mockup controls (not part of the product)"
+    >
+      <b>Direction B: Manifest</b>
+      <div class="seg" id="segView">
+        <button data-v="desktop">Desktop 1280</button
+        ><button data-v="mobile">Mobile 390</button
+        ><button data-v="web">Web landing</button>
+      </div>
+      <div class="seg" id="segTheme">
+        <button data-t="light">Light</button><button data-t="dark">Dark</button>
+      </div>
+      <div class="seg" id="segRoute">
+        <button data-r="library">Games and backups</button
+        ><button data-r="check">File check</button
+        ><button data-r="empty">First-time</button
+        ><button data-r="noplugin">No plugin</button>
+      </div>
+      <span class="note" style="max-width: 520px"
+        >Design mockup with made-up data. Today the desktop app can only check a
+        backup file that you select. Everything marked Preview is not
+        built.</span
+      >
+    </div>
+
+    <div class="stage">
+      <div class="gc" id="gc" data-theme="light">
+        <!-- ================= DESKTOP ================= -->
+        <div class="view" data-view="desktop">
+          <div class="win" id="win">
+            <a class="skip" href="#detail">Skip to the selected backup</a>
+            <header class="top">
+              <span class="brand"
+                ><svg><use href="#i-mark" /></svg>GameCarry</span
+              >
+              <nav class="tabs" aria-label="Application">
+                <button aria-current="page" data-r="library">Games</button>
+                <button data-soon="Devices">
+                  Devices <span class="prev">Preview</span>
+                </button>
+                <button data-soon="Storage">
+                  Storage <span class="prev">Preview</span>
+                </button>
+                <button data-soon="Settings">
+                  Settings <span class="prev">Preview</span>
+                </button>
+              </nav>
+              <div class="right">
+                <button class="btn primary" data-act="pick">
+                  <svg><use href="#i-shield" /></svg>Check a backup file
+                </button>
+                <div class="wc" aria-hidden="true">
+                  <span
+                    ><svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg></span
+                  ><span
+                    ><svg viewBox="0 0 10 10">
+                      <rect x=".5" y=".5" width="9" height="9" /></svg></span
+                  ><span
+                    ><svg viewBox="0 0 10 10">
+                      <path d="M0 0l10 10M10 0L0 10" /></svg
+                  ></span>
+                </div>
+              </div>
+            </header>
+
+            <section class="pane games" aria-labelledby="h-games">
+              <h2 class="ph" id="h-games">Games</h2>
+              <div
+                class="glist"
+                role="listbox"
+                aria-labelledby="h-games"
+                id="glist"
+              ></div>
+              <p class="blank" id="gempty" hidden>No games yet.</p>
+              <div class="foot">
+                <button class="btn" data-soon="Add a game">
+                  <svg><use href="#i-plus" /></svg>Add a game
+                  <span class="prev">Preview</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="pane mid" id="mid" aria-labelledby="h-game">
+              <div class="ghead">
+                <h1 id="h-game">Minecraft Bedrock</h1>
+                <p id="gfacts">
+                  3 worlds, 1.8 GB. Plugin built in, for Windows.
+                </p>
+                <div class="acts">
+                  <button class="btn" data-soon="Back up now" id="bkbtn">
+                    Back up now <span class="prev">Preview</span>
+                  </button>
+                </div>
+              </div>
+              <h2 class="ph" id="h-bk">
+                Backups
+                <span class="prev" style="margin-left: 6px">Preview list</span>
+              </h2>
+              <div
+                class="tags"
+                role="listbox"
+                aria-labelledby="h-bk"
+                id="bklist"
+              ></div>
+              <p class="blank" id="midnote" hidden></p>
+            </section>
+
+            <section
+              class="det"
+              id="detail"
+              tabindex="-1"
+              aria-labelledby="h-det"
+            >
+              <div class="dhead">
+                <div>
+                  <h2 id="h-det"></h2>
+                  <p class="muted" id="dmeta"></p>
+                </div>
+                <div
+                  class="stampbox"
+                  id="stampbox"
+                  role="status"
+                  aria-live="polite"
+                ></div>
+              </div>
+              <div
+                class="dtabs"
+                role="tablist"
+                aria-label="Backup detail"
+                id="dtabs"
+              >
+                <button
+                  role="tab"
+                  id="tab-o"
+                  aria-controls="p-o"
+                  data-tab="overview"
+                >
+                  Overview
+                </button>
+                <button
+                  role="tab"
+                  id="tab-f"
+                  aria-controls="p-f"
+                  data-tab="files"
+                >
+                  File check
+                </button>
+              </div>
+              <div
+                class="dbody"
+                role="tabpanel"
+                id="p-o"
+                aria-labelledby="tab-o"
+              ></div>
+              <div
+                class="dbody"
+                role="tabpanel"
+                id="p-f"
+                aria-labelledby="tab-f"
+              >
+                <div id="chktop"></div>
+                <div class="segbar" id="segbar" aria-hidden="true"></div>
+                <div
+                  class="ledger"
+                  id="ledger"
+                  tabindex="0"
+                  role="group"
+                  aria-label="Files in this backup"
+                ></div>
+                <p class="muted" style="font-size: 12.5px; margin-top: 10px">
+                  The check runs in a separate process and reads every byte. The
+                  per-file list is a design proposal; today the app reports
+                  three stages and the result.
+                </p>
+              </div>
+            </section>
+
+            <section class="wide" id="wide" hidden aria-live="polite"></section>
+
+            <footer class="sbar">
+              <span>Local only. No account.</span
+              ><span id="sbmsg">3 games, 1 with a plugin</span
+              ><span class="r"
+                >Arrow keys move between games, backups and tabs</span
+              >
+            </footer>
+          </div>
+        </div>
+
+        <!-- ================= MOBILE ================= -->
+        <div class="view" data-view="mobile">
+          <div class="phones">
+            <div class="phone-wrap">
+              <span>1. Games (Android). Whole mobile app is a preview.</span>
+              <div class="phone">
+                <div class="sb"><span>10:31</span><span>5G 84%</span></div>
+                <div class="appbar">
+                  <h1>Games</h1>
+                  <button class="iconbtn" aria-label="Open a backup file">
+                    <svg class="ico"><use href="#i-file" /></svg>
+                  </button>
+                </div>
+                <div class="pbody">
+                  <div class="pnote">
+                    Android does not let GameCarry see the games on this phone.
+                    This list shows the backups that you opened or received
+                    here. <b>Preview.</b>
+                  </div>
+                  <button class="pg">
+                    <span class="swatch" data-cover="mc"></span
+                    ><b>Minecraft Bedrock</b
+                    ><span class="m">2 backups on this phone</span>
+                  </button>
+                  <button class="pg">
+                    <span class="swatch" data-cover="lh"></span
+                    ><b>Lantern Hollow</b
+                    ><span class="m">1 backup on this phone</span
+                    ><span class="prev">Example game</span>
+                  </button>
+                  <button class="pg">
+                    <span class="swatch" data-cover="tf"></span
+                    ><b>Tidewater Farm</b
+                    ><span class="m">1 backup on this phone</span
+                    ><span class="prev">Example game</span>
+                  </button>
+                  <button class="pg">
+                    <span class="swatch mute" data-cover="mt"></span
+                    ><b>Mossback Trail</b
+                    ><span class="m">No plugin yet. Cannot be opened.</span
+                    ><span class="prev">Example game</span>
+                  </button>
+                </div>
+                <nav class="botnav" aria-label="Phone navigation">
+                  <button aria-current="page">
+                    <span class="pill"
+                      ><svg class="ico"><use href="#i-games" /></svg></span
+                    >Games</button
+                  ><button>
+                    <span class="pill"
+                      ><svg class="ico"><use href="#i-dev" /></svg></span
+                    >Devices</button
+                  ><button>
+                    <span class="pill"
+                      ><svg class="ico"><use href="#i-set" /></svg></span
+                    >Settings
+                  </button>
+                </nav>
+                <div class="gest"><i></i></div>
+              </div>
+            </div>
+
+            <div class="phone-wrap">
+              <span>2. Backup detail</span>
+              <div class="phone">
+                <div class="sb"><span>10:31</span><span>5G 84%</span></div>
+                <div class="appbar sub">
+                  <button class="iconbtn" aria-label="Back to Games">
+                    <svg class="ico"><use href="#i-back" /></svg>
+                  </button>
+                  <h1>Minecraft Bedrock</h1>
+                </div>
+                <div class="pbody">
+                  <div class="ptag">
+                    <h2>Today, 10:24</h2>
+                    <p class="muted">3 worlds, 1.8 GB, 128 files</p>
+                    <span class="stamp proof">Verified locally</span>
+                  </div>
+                  <div class="kv" style="margin-bottom: 16px">
+                    <span class="h">World</span><span class="h">Size</span
+                    ><span>Hillside Base</span><span>1.1 GB</span
+                    ><span>Skyblock with Ana</span><span>520 MB</span
+                    ><span>Test world</span><span>180 MB</span>
+                  </div>
+                  <p class="muted" style="font-size: 13.5px">
+                    Checked on this phone today at 10:29. Every file matches its
+                    fingerprint. This does not say that it was restored.
+                  </p>
+                </div>
+                <div class="dock">
+                  <button class="btn primary">
+                    <svg><use href="#i-send" /></svg>Hand off to a device</button
+                  ><button class="btn">
+                    <svg><use href="#i-shield" /></svg>Check again
+                  </button>
+                </div>
+                <nav class="botnav" aria-label="Phone navigation">
+                  <button aria-current="page">
+                    <span class="pill"
+                      ><svg class="ico"><use href="#i-games" /></svg></span
+                    >Games</button
+                  ><button>
+                    <span class="pill"
+                      ><svg class="ico"><use href="#i-dev" /></svg></span
+                    >Devices</button
+                  ><button>
+                    <span class="pill"
+                      ><svg class="ico"><use href="#i-set" /></svg></span
+                    >Settings
+                  </button>
+                </nav>
+                <div class="gest"><i></i></div>
+              </div>
+            </div>
+
+            <div class="phone-wrap">
+              <span>3. Handoff to another device</span>
+              <div class="phone">
+                <div class="sb"><span>10:33</span><span>5G 83%</span></div>
+                <div class="appbar sub">
+                  <button class="iconbtn" aria-label="Back to backup">
+                    <svg class="ico"><use href="#i-back" /></svg>
+                  </button>
+                  <h1>Hand off</h1>
+                  <span class="prev" style="margin-right: 10px">Preview</span>
+                </div>
+                <div class="pbody">
+                  <p style="margin-bottom: 16px">
+                    <b>Minecraft Bedrock, today 10:24</b><br /><span
+                      class="muted"
+                      >From Mara's PC to Living-room tablet</span
+                    >
+                  </p>
+                  <ol class="vroute">
+                    <li class="done">
+                      <b>Created</b><span>On Mara's PC at 10:24</span>
+                    </li>
+                    <li class="done">
+                      <b>Verified locally</b><span>128 of 128 files match</span>
+                    </li>
+                    <li class="done">
+                      <b>Sent</b
+                      ><span>The whole backup reached the tablet at 10:27</span>
+                    </li>
+                    <li class="wait">
+                      <b>Waiting for confirmation</b
+                      ><span>Not confirmed on the tablet yet</span>
+                    </li>
+                  </ol>
+                </div>
+                <div
+                  class="sheet"
+                  role="dialog"
+                  aria-label="Confirm on the tablet"
+                >
+                  <span class="grab"></span>
+                  <h3>Finish on the tablet</h3>
+                  <p>
+                    Open Minecraft on the tablet and accept the import.
+                    GameCarry cannot do this step for you. Sent is not the same
+                    as restored.
+                  </p>
+                  <button class="btn primary">
+                    I confirmed it on the tablet</button
+                  ><button class="btn">Send again</button>
+                </div>
+                <div class="gest"><i></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= WEB ================= -->
+        <div class="view" data-view="web">
+          <div class="web">
+            <header class="wnav">
+              <span class="brand"
+                ><svg><use href="#i-mark" /></svg>GameCarry</span
+              ><a href="#">How it works</a><a href="#">Plugins</a
+              ><a href="#">Project status</a><a href="#">Source code</a>
+            </header>
+            <div class="whero">
+              <h1>Carry the world.<br />Keep the proof.</h1>
+              <div class="side">
+                <span class="stamp wstamp"
+                  >Early development. No download yet.</span
+                >
+                <p>
+                  GameCarry copies your game worlds and saves, checks the copy
+                  file by file, and carries it to another device. It runs on
+                  your own computer, with no account.
+                </p>
+                <div class="acts">
+                  <a class="btn primary" href="#">See what works today</a
+                  ><a class="btn" href="#">Read the source</a>
+                </div>
+              </div>
+            </div>
+            <span class="shot-cap"
+              >The desktop app, checking a backup. Games and backups are a
+              design preview with made-up data.</span
+            >
+            <div class="shot" id="shot" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var $ = function (s, r) {
+            return (r || document).querySelector(s);
+          },
+          $$ = function (s, r) {
+            return [].slice.call((r || document).querySelectorAll(s));
+          };
+        var gc = $('#gc');
+        /* Original abstract emblems, one per game. Solid shapes on a CSS gradient. */
+        var COVERS = {
+          mc: [
+            'linear-gradient(#7cc4e8,#d9f0c8)',
+            '<circle cx="80" cy="50" r="15" fill="#f6c453"/><path d="M0 104Q30 70 62 96T120 84V160H0z" fill="#4c9a63"/><path d="M0 128Q40 100 78 122T120 116V160H0z" fill="#2f6f4a"/>',
+          ],
+          lh: [
+            'linear-gradient(#1c1b4a,#5a3a7a)',
+            '<circle cx="36" cy="44" r="13" fill="#f3e9c4"/><path d="M10 160L30 86l20 74zM40 160l22-92 22 92zM78 160l18-66 18 66z" fill="#141433"/>',
+          ],
+          tf: [
+            'linear-gradient(#ffd6a8,#f08a6b)',
+            '<circle cx="60" cy="72" r="20" fill="#fff1c9"/><path d="M0 96q15-8 30 0t30 0 30 0 30 0V160H0z" fill="#2f7f8f"/><path d="M0 126q15-8 30 0t30 0 30 0 30 0V160H0z" fill="#16475a"/>',
+          ],
+          mt: [
+            'linear-gradient(#8fa3a0,#cfd8c9)',
+            '<path d="M0 110L34 60l26 34 22-26 38 50V160H0z" fill="#5c6f68"/>',
+          ],
+        };
+        function paint(root) {
+          $$('[data-cover]', root).forEach(function (el) {
+            var c = COVERS[el.dataset.cover];
+            if (!c || el.firstChild) return;
+            el.style.background = c[0];
+            el.innerHTML =
+              '<svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+              c[1] +
+              '</svg>';
+          });
+        }
+        var GAMES = [
+          {
+            id: 'mc',
+            name: 'Minecraft Bedrock',
+            m: '3 backups',
+            facts: '3 worlds, 1.8 GB. Plugin built in, for Windows.',
+          },
+          {
+            id: 'lh',
+            name: 'Lantern Hollow',
+            m: 'Example game, 2 backups',
+            preview: 1,
+            facts: 'Example game. It shows how a second game will look.',
+          },
+          {
+            id: 'tf',
+            name: 'Tidewater Farm',
+            m: 'Example game, 5 backups',
+            preview: 1,
+            facts: 'Example game. It shows how a second game will look.',
+          },
+          {
+            id: 'mt',
+            name: 'Mossback Trail',
+            m: 'Example game, no plugin yet',
+            preview: 1,
+            noplugin: 1,
+            facts: 'No plugin for this game yet.',
+          },
+        ];
+        var BK = [
+          {
+            name: 'Today, 10:24',
+            meta: '3 worlds, 1.8 GB, 128 files',
+            outcome: 'passed',
+            status: 'passed',
+            sent: true,
+          },
+          {
+            name: '18 December, 21:02',
+            meta: '3 worlds, 1.7 GB, 128 files',
+            outcome: 'passed',
+            status: 'idle',
+          },
+          {
+            name: 'Sample: damaged copy',
+            meta: 'Copy of 18 December with one changed byte',
+            outcome: 'damaged',
+            status: 'idle',
+          },
+        ];
+        var N = 128,
+          BAD = 86,
+          FILES = [];
+        (function () {
+          var w = ['Hillside Base', 'Skyblock with Ana', 'Test world'],
+            seed = 7;
+          function rnd() {
+            seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+            return seed;
+          }
+          function hex(n) {
+            var s = '';
+            while (s.length < n) s += ((rnd() >> 9) % 16).toString(16);
+            return s;
+          }
+          for (var i = 0; i < N; i++) {
+            var wi = i < 70 ? 0 : i < 108 ? 1 : 2,
+              k = i - (wi === 0 ? 0 : wi === 1 ? 70 : 108);
+            var f =
+              k === 0
+                ? 'level.dat'
+                : k === 1
+                  ? 'levelname.txt'
+                  : k === 2
+                    ? 'db/MANIFEST-000004'
+                    : 'db/' + ('000000' + (300 + i)).slice(-6) + '.ldb';
+            FILES.push({
+              f: w[wi] + '/' + f,
+              n:
+                k < 3
+                  ? 1 + (rnd() % 40) + ' KB'
+                  : 2 + (rnd() % 28) + '.' + (rnd() % 10) + ' MB',
+              fp: hex(8) + '\u2026' + hex(4),
+              alt: hex(8) + '\u2026' + hex(4),
+            });
+          }
+        })();
+        var st = {
+            v: 'desktop',
+            t: 'light',
+            r: 'library',
+            s: 'idle',
+            bk: 0,
+            g: 'mc',
+            p: 0,
+            soon: '',
+          },
+          timer = null;
+
+        function stHtml(b) {
+          return b.status === 'passed'
+            ? '<span class="st proof"><svg class="ico"><use href="#i-check"/></svg>Verified locally</span>'
+            : b.status === 'damaged'
+              ? '<span class="st danger"><svg class="ico"><use href="#i-x"/></svg>Not valid</span>'
+              : '<span class="st">Created, not checked</span>';
+        }
+        function renderLists() {
+          var gl = $('#glist');
+          gl.innerHTML = GAMES.map(function (g) {
+            return (
+              '<button class="g" role="option" data-g="' +
+              g.id +
+              '" aria-selected="' +
+              (g.id === st.g) +
+              '" tabindex="' +
+              (g.id === st.g ? 0 : -1) +
+              '"><span class="swatch' +
+              (g.noplugin ? ' mute' : '') +
+              '" data-cover="' +
+              g.id +
+              '"></span><b>' +
+              g.name +
+              (g.preview ? ' <span class="prev">Preview</span>' : '') +
+              '</b><span class="m">' +
+              g.m +
+              '</span></button>'
+            );
+          }).join('');
+          paint(gl);
+          $('#bklist').innerHTML = BK.map(function (b, i) {
+            return (
+              '<button class="tag" role="option" data-bk="' +
+              i +
+              '" aria-selected="' +
+              (i === st.bk) +
+              '" tabindex="' +
+              (i === st.bk ? 0 : -1) +
+              '"><b>' +
+              b.name +
+              '</b><span class="m">' +
+              b.meta +
+              '</span>' +
+              stHtml(b) +
+              '</button>'
+            );
+          }).join('');
+        }
+        function renderOverview() {
+          var b = BK[st.bk],
+            ok = b.status === 'passed',
+            bad = b.status === 'damaged',
+            h = '';
+          if (bad)
+            h +=
+              '<div class="callout"><svg class="ico"><use href="#i-x"/></svg><b>This backup is not valid. Do not rely on this copy.</b><span class="fp">1 of 128 files does not match its fingerprint. Open File check for the file.</span></div>';
+          h +=
+            '<ol class="route" aria-label="Where this backup has been">' +
+            '<li class="done"><b>Created</b>On this PC</li>' +
+            '<li class="' +
+            (ok ? 'done' : bad ? 'bad' : '') +
+            '"><b>' +
+            (ok
+              ? 'Verified locally'
+              : bad
+                ? 'Check failed'
+                : 'Not checked yet') +
+            '</b>' +
+            (ok
+              ? '128 of 128 files match'
+              : bad
+                ? '1 of 128 files does not match'
+                : 'Run a file check when ready') +
+            '</li>' +
+            '<li class="' +
+            (b.sent ? 'done' : '') +
+            '"><b>' +
+            (b.sent ? 'Sent' : 'Not sent') +
+            '</b>' +
+            (b.sent ? 'Living-room tablet, 10:27 ' : '') +
+            '<span class="prev">Preview</span></li>' +
+            '<li class="' +
+            (b.sent ? 'wait' : '') +
+            '"><b>' +
+            (b.sent ? 'Waiting for confirmation' : 'Not confirmed') +
+            '</b>' +
+            (b.sent ? 'The tablet has not confirmed yet ' : '') +
+            '<span class="prev">Preview</span></li></ol>';
+          h +=
+            '<div class="kv"><span class="h">World</span><span class="h">Size</span><span>Hillside Base</span><span>1.1 GB</span><span>Skyblock with Ana</span><span>520 MB</span><span>Test world</span><span>180 MB</span></div>';
+          h +=
+            '<div class="acts"><button class="btn primary" data-act="tofiles"><svg><use href="#i-shield"/></svg>' +
+            (b.status === 'idle' ? 'Check this backup' : 'Open file check') +
+            '</button><button class="btn" data-soon="Send to a device"' +
+            (bad ? ' disabled' : '') +
+            '><svg><use href="#i-send"/></svg>Send to a device <span class="prev">Preview</span></button><button class="btn" data-soon="Restore"' +
+            (bad ? ' disabled' : '') +
+            '>Restore <span class="prev">Preview</span></button></div>';
+          $('#p-o').innerHTML = h;
+        }
+        function renderCheck(full) {
+          var b = BK[st.bk],
+            s = st.s,
+            done = s === 'passed' || s === 'damaged',
+            upto = done ? N : s === 'running' ? st.p : 0,
+            dmg = b.outcome === 'damaged';
+          var sb = $('#stampbox'),
+            stamp =
+              s === 'passed'
+                ? '<span class="stamp proof">Verified locally</span>'
+                : s === 'damaged'
+                  ? '<span class="stamp danger">Not valid</span>'
+                  : '';
+          if (sb.dataset.h !== stamp) {
+            sb.innerHTML = stamp;
+            sb.dataset.h = stamp;
+          }
+          var top = $('#chktop'),
+            key = s + (s === 'running' ? '' : st.bk),
+            h = '';
+          if (top.dataset.h !== key) {
+            if (s === 'idle')
+              h =
+                '<div class="chk"><div class="msg"><b>Not checked yet</b><span class="muted">GameCarry reads the backup again, byte by byte, and compares every file with the list inside it.</span></div><button class="btn primary" data-act="start"><svg><use href="#i-shield"/></svg>Check this backup</button></div>';
+            if (s === 'running')
+              h =
+                '<div class="chk"><div class="msg"><b id="runmsg"></b><span class="muted">You can keep using the app.</span></div><button class="btn" data-act="cancel">Cancel safely</button></div>';
+            if (s === 'passed')
+              h =
+                '<div class="chk"><div class="msg"><b>Backup verified</b><span class="muted">All 128 files have the recorded size and fingerprint. This does not say that it was sent or restored. Receipt desktop-verification-11680bb1\u202607ebc8ab6</span></div><button class="btn" data-act="start">Check again</button></div>';
+            if (s === 'damaged')
+              h =
+                '<div class="callout"><svg class="ico"><use href="#i-x"/></svg><b>Backup is not valid. Do not rely on this copy.</b><span class="fp">' +
+                FILES[BAD].f +
+                '<br>recorded ' +
+                FILES[BAD].fp +
+                ', found ' +
+                FILES[BAD].alt +
+                '<br>bundle.verification.digest-mismatch</span></div><div class="chk"><div class="msg"><span class="muted">Use another backup, or make a new one from the original world.</span></div><button class="btn" data-act="start">Check again</button></div>';
+            top.innerHTML = h;
+            top.dataset.h = key;
+          }
+          if (s === 'running') {
+            var stage =
+              upto < 8
+                ? 'Reading the archive'
+                : upto < N - 6
+                  ? 'Fingerprinting every file'
+                  : 'Comparing with the list and writing a receipt';
+            $('#runmsg').textContent =
+              stage + ', file ' + Math.min(upto + 1, N) + ' of 128';
+          }
+          var seg = $('#segbar');
+          if (!seg.children.length)
+            for (var i = 0; i < 32; i++)
+              seg.appendChild(document.createElement('i'));
+          $$('i', seg).forEach(function (el, i) {
+            var a = i * 4;
+            el.className =
+              a < upto
+                ? dmg && BAD >= a && BAD < a + 4 && BAD < upto
+                  ? 'bad'
+                  : 'ok'
+                : s === 'running' && upto >= a && upto < a + 4
+                  ? 'now'
+                  : '';
+          });
+          var L = $('#ledger');
+          if (!L.children.length) {
+            L.innerHTML =
+              '<div class="row hd"><span>File</span><span class="n">Size</span><span>Fingerprint</span><span>Result</span></div>' +
+              FILES.map(function (f) {
+                return (
+                  '<div class="row"><span class="f">' +
+                  f.f +
+                  '</span><span class="n">' +
+                  f.n +
+                  '</span><span class="fp">' +
+                  f.fp +
+                  '</span><span class="r"></span></div>'
+                );
+              }).join('');
+          }
+          var rows = $$('.row', L).slice(1);
+          rows.forEach(function (el, i) {
+            var c = 'row',
+              r =
+                '<span class="muted" style="font-weight:400">Not read yet</span>',
+              rc = 'r';
+            if (i < upto) {
+              if (dmg && i === BAD) {
+                c += ' bad';
+                rc += ' badr';
+                r = '<svg class="ico"><use href="#i-x"/></svg>Does not match';
+              } else {
+                rc += ' ok';
+                r = '<svg class="ico"><use href="#i-check"/></svg>Matches';
+              }
+            } else if (s === 'running' && i === upto) {
+              c += ' now';
+              r = 'Reading';
+            }
+            var key = c + rc;
+            if (el.dataset.k !== key) {
+              el.dataset.k = key;
+              el.className = c;
+              el.lastChild.className = rc;
+              el.lastChild.innerHTML = r;
+            }
+          });
+          var target = s === 'running' ? upto : s === 'damaged' ? BAD : 0;
+          L.scrollTop = Math.max(0, (target - 4) * 33);
+        }
+        function stop() {
+          if (timer) {
+            clearInterval(timer);
+            timer = null;
+          }
+        }
+        function start() {
+          stop();
+          st.r = 'check';
+          st.s = 'running';
+          st.p = 0;
+          apply();
+          var c = $('[data-act=cancel]');
+          if (c) c.focus();
+          var reduce = matchMedia('(prefers-reduced-motion:reduce)').matches,
+            step = reduce ? 32 : 2;
+          timer = setInterval(
+            function () {
+              st.p += step;
+              if (st.p >= N) {
+                stop();
+                var b = BK[st.bk];
+                b.status = b.outcome;
+                st.s = b.outcome;
+                apply();
+                var f = $('#chktop .btn');
+                if (f) f.focus();
+                return;
+              }
+              renderCheck();
+            },
+            reduce ? 500 : 55,
+          );
+        }
+        function wide(kind) {
+          var h = '';
+          if (kind === 'empty')
+            h =
+              '<div class="in"><div class="blanktag" aria-hidden="true"></div><h1>Nothing to carry yet</h1><p>Each backup gets a tag here, with a record of every check and every place it went. You can start with a backup file you already have.</p><p>Nothing leaves this computer. No account is needed.</p><div class="acts"><button class="btn primary" data-act="pick"><svg><use href="#i-shield"/></svg>Check a backup file</button><button class="btn" data-soon="Find games on this PC">Find games on this PC <span class="prev">Preview</span></button></div></div>';
+          if (kind === 'noplugin')
+            h =
+              '<div class="in"><span class="stamp pending">No plugin yet</span><h1>Mossback Trail <span class="prev" style="font-family:var(--font);vertical-align:middle">Preview, example game</span></h1><p>GameCarry does not know where Mossback Trail keeps its saves, so it cannot back up this game. A plugin tells GameCarry where the saves are and which files matter. A plugin is a description, not a program.</p><p>You can still check any GameCarry backup file that you already have.</p><div class="acts"><button class="btn primary" data-act="pick"><svg><use href="#i-shield"/></svg>Check a backup file</button><button class="btn" data-soon="Install a plugin">Install a plugin <span class="prev">Preview</span></button><button class="btn" data-soon="How plugins work">How plugins work</button></div></div>';
+          if (kind === 'soon')
+            h =
+              '<div class="in"><span class="stamp pending">Preview</span><h1>' +
+              st.soon +
+              '</h1><p>This screen is not designed in this mockup and the feature is not built. It is listed so that the navigation shows where it will live.</p><div class="acts"><button class="btn" data-r="library">Back to Games</button></div></div>';
+          if (kind === 'example')
+            h =
+              '<div class="in"><span class="stamp pending">Preview</span><h1>' +
+              st.soon +
+              '</h1><p>This is an example game with a made-up name. It shows how a second game will sit beside Minecraft Bedrock when more plugins exist.</p><div class="acts"><button class="btn" data-r="library">Back to Minecraft Bedrock</button></div></div>';
+          $('#wide').innerHTML = h;
+        }
+        function apply() {
+          gc.dataset.theme = st.t;
+          $$('.view').forEach(function (v) {
+            v.classList.toggle('on', v.dataset.view === st.v);
+          });
+          var empty = st.r === 'empty',
+            g = GAMES.filter(function (x) {
+              return x.id === st.g;
+            })[0];
+          var kind = empty
+            ? 'empty'
+            : st.r === 'soon'
+              ? 'soon'
+              : g.noplugin
+                ? 'noplugin'
+                : g.preview
+                  ? 'example'
+                  : '';
+          if (kind === 'example') st.soon = g.name;
+          $('#glist').hidden = empty;
+          $('#gempty').hidden = !empty;
+          $('#mid').hidden = !!kind;
+          $('#detail').hidden = !!kind;
+          $('#wide').hidden = !kind;
+          $('#sbmsg').textContent = empty
+            ? 'No games'
+            : '4 games, 1 with a plugin. Others are examples.';
+          renderLists();
+          if (kind) wide(kind);
+          else {
+            var b = BK[st.bk];
+            $('#h-det').textContent = b.name;
+            $('#dmeta').textContent = 'Minecraft Bedrock. ' + b.meta;
+            var files = st.r === 'check';
+            $('#tab-o').setAttribute('aria-selected', !files);
+            $('#tab-f').setAttribute('aria-selected', files);
+            $('#tab-o').tabIndex = files ? -1 : 0;
+            $('#tab-f').tabIndex = files ? 0 : -1;
+            $('#p-o').hidden = files;
+            $('#p-f').hidden = !files;
+            renderOverview();
+            renderCheck();
+          }
+          $$('#win .tabs button').forEach(function (b) {
+            var cur =
+              st.r === 'soon' ? b.dataset.soon === st.soon : !!b.dataset.r;
+            if (cur) b.setAttribute('aria-current', 'page');
+            else b.removeAttribute('aria-current');
+          });
+          $$('#segView button').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.dataset.v === st.v);
+          });
+          $$('#segTheme button').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.dataset.t === st.t);
+          });
+          $$('#segRoute button').forEach(function (b) {
+            b.setAttribute(
+              'aria-pressed',
+              b.dataset.r === st.r ||
+                (b.dataset.r === 'library' && st.r === 'game') ||
+                (b.dataset.r === 'noplugin' &&
+                  st.g === 'mt' &&
+                  st.r !== 'empty'),
+            );
+          });
+          $('#segRoute').style.display = st.v === 'desktop' ? '' : 'none';
+          if (st.v === 'web') buildShot();
+        }
+        function setRoute(r) {
+          stop();
+          if (st.s === 'running') st.s = BK[st.bk].status;
+          if (r === 'noplugin') {
+            st.g = 'mt';
+            st.r = 'library';
+          } else {
+            st.r = r;
+            if (r !== 'soon' && r !== 'empty') st.g = 'mc';
+          }
+          if (st.r === 'check') st.s = BK[st.bk].status;
+          apply();
+        }
+        function buildShot() {
+          var keep = { r: st.r, s: st.s, g: st.g, bk: st.bk, p: st.p, v: st.v };
+          st.v = 'x';
+          st.r = 'check';
+          st.g = 'mc';
+          st.bk = 1;
+          st.s = 'running';
+          st.p = 46;
+          gc.dataset.theme = st.t;
+          (function () {
+            var b = BK[1];
+            $('#mid').hidden = false;
+            $('#detail').hidden = false;
+            $('#wide').hidden = true;
+            $('#glist').hidden = false;
+            $('#gempty').hidden = true;
+            renderLists();
+            $('#h-det').textContent = b.name;
+            $('#dmeta').textContent = 'Minecraft Bedrock. ' + b.meta;
+            $('#tab-o').setAttribute('aria-selected', false);
+            $('#tab-f').setAttribute('aria-selected', true);
+            $('#p-o').hidden = true;
+            $('#p-f').hidden = false;
+            $('#chktop').dataset.h = '';
+            renderCheck();
+          })();
+          var live = $('#ledger').scrollTop;
+          var c = $('#win').cloneNode(true);
+          c.removeAttribute('id');
+          $$('[id]', c).forEach(function (e) {
+            if (e.id === 'ledgerX') return;
+            e.dataset.was = e.id;
+            e.removeAttribute('id');
+          });
+          c.inert = true;
+          var s = $('#shot');
+          s.innerHTML = '';
+          s.appendChild(c);
+          var cl = $('[data-was=ledger]', c);
+          if (cl) cl.scrollTop = live;
+          st.r = keep.r;
+          st.s = keep.s;
+          st.g = keep.g;
+          st.bk = keep.bk;
+          st.p = keep.p;
+          st.v = keep.v;
+          $('#chktop').dataset.h = '';
+        }
+        document.addEventListener('click', function (e) {
+          var t = e.target.closest(
+            '[data-g],[data-bk],[data-act],[data-tab],[data-soon],[data-v],[data-t],[data-r]',
+          );
+          if (!t || t.disabled || t.closest('#shot')) return;
+          var d = t.dataset;
+          if (d.v) {
+            st.v = d.v;
+            apply();
+          } else if (d.t) {
+            st.t = d.t;
+            apply();
+          } else if (d.r) {
+            setRoute(d.r);
+            if (t.closest('#win')) {
+              var f = $('#glist [aria-selected=true]');
+              if (f) f.focus();
+            }
+          } else if (d.g) {
+            stop();
+            st.g = d.g;
+            if (st.r === 'soon' || st.r === 'empty') st.r = 'library';
+            apply();
+            $('#glist [data-g=' + d.g + ']').focus();
+          } else if (d.bk !== undefined) {
+            stop();
+            st.bk = +d.bk;
+            st.s = BK[st.bk].status;
+            apply();
+            $$('#bklist .tag')[st.bk].focus();
+          } else if (d.tab) {
+            stop();
+            st.r = d.tab === 'files' ? 'check' : 'library';
+            st.s = BK[st.bk].status;
+            apply();
+            $(d.tab === 'files' ? '#tab-f' : '#tab-o').focus();
+          } else if (d.soon) {
+            stop();
+            st.soon = d.soon;
+            st.r = 'soon';
+            apply();
+            $('#wide').querySelector('.btn').focus();
+          } else if (d.act === 'tofiles') {
+            st.r = 'check';
+            st.g = 'mc';
+            st.s = BK[st.bk].status;
+            apply();
+            if (st.s === 'idle') start();
+            else $('#tab-f').focus();
+          } else if (d.act === 'start') {
+            start();
+          } else if (d.act === 'cancel') {
+            stop();
+            st.s = 'idle';
+            apply();
+            $('[data-act=start]').focus();
+          } else if (d.act === 'pick') {
+            stop();
+            st.g = 'mc';
+            st.r = 'check';
+            st.bk = st.r === 'check' && st.bk === 2 ? 1 : 2;
+            st.s = BK[st.bk].status;
+            apply();
+            var x = $('[data-act=start]');
+            if (x) x.focus();
+          }
+        });
+        /* Arrow keys: up and down inside a list, left and right between panes and tabs. */
+        $('#win').addEventListener('keydown', function (e) {
+          var k = e.key,
+            a = document.activeElement;
+          if (!a) return;
+          if (a.closest('#glist')) {
+            var ids = GAMES.map(function (g) {
+                return g.id;
+              }),
+              i = ids.indexOf(st.g);
+            if (k === 'ArrowDown' || k === 'ArrowUp') {
+              e.preventDefault();
+              st.g =
+                ids[
+                  (i + (k === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length
+                ];
+              if (st.r === 'soon') st.r = 'library';
+              stop();
+              apply();
+              $('#glist [data-g=' + st.g + ']').focus();
+            } else if (k === 'ArrowRight') {
+              var t = $('#bklist [aria-selected=true]');
+              if (t && !$('#mid').hidden) {
+                e.preventDefault();
+                t.focus();
+              }
+            }
+          } else if (a.closest('#bklist')) {
+            if (k === 'ArrowDown' || k === 'ArrowUp') {
+              e.preventDefault();
+              stop();
+              st.bk =
+                (st.bk + (k === 'ArrowDown' ? 1 : -1) + BK.length) % BK.length;
+              st.s = BK[st.bk].status;
+              apply();
+              $$('#bklist .tag')[st.bk].focus();
+            } else if (k === 'ArrowLeft') {
+              e.preventDefault();
+              $('#glist [aria-selected=true]').focus();
+            } else if (k === 'ArrowRight') {
+              e.preventDefault();
+              $('#dtabs [aria-selected=true]').focus();
+            }
+          } else if (a.closest('#dtabs')) {
+            if (k === 'ArrowRight' && a.id === 'tab-o') {
+              e.preventDefault();
+              $('#tab-f').click();
+            } else if (k === 'ArrowLeft' && a.id === 'tab-f') {
+              e.preventDefault();
+              $('#tab-o').click();
+            } else if (k === 'ArrowLeft') {
+              e.preventDefault();
+              $('#bklist [aria-selected=true]').focus();
+            }
+          }
+        });
+        /* Hash: #v=desktop&t=dark&r=check&s=damaged&bk=2 (used for screenshots) */
+        location.hash
+          .slice(1)
+          .split('&')
+          .forEach(function (kv) {
+            var p = kv.split('=');
+            if (p[0] && p[1] !== undefined)
+              st[p[0]] =
+                p[0] === 'bk' || p[0] === 'p'
+                  ? +p[1]
+                  : decodeURIComponent(p[1]);
+          });
+        if (st.r === 'noplugin') {
+          st.g = 'mt';
+          st.r = 'library';
+        }
+        if (st.r === 'game') {
+          st.r = 'library';
+          if (!/bk=/.test(location.hash)) st.bk = 1;
+        }
+        if (st.s === 'passed' || st.s === 'damaged') {
+          BK[st.bk].status = st.s;
+          BK[st.bk].outcome = st.s;
+        }
+        if (st.r !== 'check') st.s = BK[st.bk].status;
+        if (st.s === 'running' && !st.p) st.p = 58;
+        paint(document);
+        apply();
+      })();
+    </script>
+  </body>
+</html>
