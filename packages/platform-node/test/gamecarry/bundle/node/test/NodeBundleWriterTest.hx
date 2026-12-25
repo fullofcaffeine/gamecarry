@@ -60,8 +60,29 @@ class NodeBundleWriterTest {
       .then(_ -> verifySourceSnapshot(store))
       .then(_ -> verifyOversizedChunk(store))
       .then(_ -> verifyChangedSource(store)).then(_ -> verifyCancellation(store))
-      .then(_ -> verifyActiveCancellation(store));
+      .then(_ -> verifyActiveCancellation(store))
+      .then(_ -> verifyLateSourceIsClosed(store));
   }
+
+  /** A source that opens after the attempt failed must not keep its handle. */
+  static function verifyLateSourceIsClosed(store:LocalFilesystemStore):Promise<StorageAck>
+    return expect(store.create({finalName: "late-source.gpb", expectedSizeBytes: null})).then(destination -> {
+      final source = new DelayedMemoryPayloadSource("portable/world-1/world.mcworld", PORTABLE);
+      final inputs:Array<BundlePayloadSource> = [source, new MemoryPayloadSource("raw/world-1/level.dat", RAW)];
+      return expect(destination.close()).then(_ ->
+        write(validPlan(), inputs, destination, BundleWriteCancellationToken.create())
+      ).then(result -> {
+        switch result {
+          case Success(_): throw "a closed destination produced a candidate";
+          case Failure(problem): assert(problem.kind == BundleWriteProblemKind.DestinationFailed,
+              'a closed destination returned ${problem.code}');
+        }
+        assert(source.opened, "the writer must ask for the source before the destination refuses its header");
+        source.release();
+        assert(source.reader.closed, "a source that opens after a failure must be closed");
+        return expect(store.deletePartial(destination.partial));
+      });
+    });
 
   /** Creates one real closed partial for a later independent verifier test. */
   public static function createValidCandidate(store:LocalFilesystemStore,
@@ -317,7 +338,7 @@ private class MemoryPayloadSource implements BundlePayloadSource {
 private class MemoryPayloadReader implements BundlePayloadReader {
   final bytes:Bytes;
   var offset = 0;
-  var closed = false;
+  public var closed(default, null) = false;
 
   public function new(bytes:Bytes)
     this.bytes = bytes;
@@ -340,19 +361,22 @@ private class MemoryPayloadReader implements BundlePayloadReader {
 
 private class DelayedMemoryPayloadSource implements BundlePayloadSource {
   public final archivePath:String;
-  final bytes:Bytes;
   final trigger = new FutureTrigger<BundlePayloadOpenResult>();
+  public final reader:MemoryPayloadReader;
+  public var opened(default, null) = false;
 
   public function new(archivePath:String, bytes:Bytes) {
     this.archivePath = archivePath;
-    this.bytes = bytes;
+    this.reader = new MemoryPayloadReader(bytes);
   }
 
-  public function open():Future<BundlePayloadOpenResult>
+  public function open():Future<BundlePayloadOpenResult> {
+    opened = true;
     return trigger.asFuture();
+  }
 
   public function release():Void
-    trigger.trigger(Success((new MemoryPayloadReader(bytes) : BundlePayloadReader)));
+    trigger.trigger(Success((reader : BundlePayloadReader)));
 }
 
 private class OversizedChunkSource implements BundlePayloadSource {

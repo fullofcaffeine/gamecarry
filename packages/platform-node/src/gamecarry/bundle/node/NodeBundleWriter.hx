@@ -276,6 +276,11 @@ private class NodeBundleWriteState {
         case Failure(problem):
           pendingProblem = problem;
           callback(new Error("bundle payload source failed"), stream);
+        case Success(reader) if (settled || pendingTerminalProblem != null):
+          // The attempt failed while this source was opening. `fail` could not
+          // see the reader, so its handle must be released here.
+          reader.requestCancellation();
+          reader.close();
         case Success(reader):
           activeReader = reader;
           activeStream = stream;
