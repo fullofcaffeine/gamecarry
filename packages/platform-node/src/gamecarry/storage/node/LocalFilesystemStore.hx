@@ -365,6 +365,7 @@ class LocalFilesystemStore implements StorageProvider {
    * treated as published. Atomic finalization alone proves only visibility.
    */
   @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
+  @:allow(gamecarry.bundle.node.SelectedFolderBackup)
   @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
   private function syncPublicationDirectory():StoragePromise<StorageAck> {
     return new Promise((resolve, _reject) -> PinnedOpen.directoryForSync(root, opened -> {

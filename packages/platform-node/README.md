@@ -151,6 +151,30 @@ locked file gives `inUse`, with advice to close the game.
 Every problem has a closed `kind`, a stable `code`, and a path relative to the
 selected folder. A refused name is not echoed; the problem names its directory.
 
+## Backing up one selected folder
+
+`SelectedFolderBackup` connects the reader, `NodeBundleWriter`, the verifier,
+the receipt publisher, and `LocalFilesystemStore`:
+
+```haxe
+SelectedFolderBackup.run(store, {
+  snapshot: snapshot,
+  plan: plan,
+  compression: BundleCompression.Deflate,
+  finalName: "my-world.gpb",
+  verificationReceiptId: "verification-1",
+  cancellation: cancellation
+}).then(result -> switch result {
+  case Success(backup): // backup.bundle and backup.evidence.receipt
+  case Failure(problem): // problem.step, problem.code, problem.remains
+});
+```
+
+The file gets its final name only after verification succeeds and the receipt is
+durable.
+[The complete backup](../../docs/BUNDLE_CREATION.md#the-complete-backup) gives
+the order of the steps and what a stopped backup leaves on the disk.
+
 ## Opening a stored bundle
 
 `PinnedOpen` is the one place that opens a stored bundle or a storage folder. It

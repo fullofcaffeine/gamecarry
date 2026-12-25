@@ -5,6 +5,7 @@ file, or the complete archive, in memory.
 
 This is the first creation step. It does not publish or independently verify a
 backup. Those later steps need separate readers, decisions, and receipts.
+[The complete backup](#the-complete-backup) connects the steps.
 
 ## The practical problem
 
@@ -143,12 +144,75 @@ On an error or cancellation, the result has no candidate. The caller must close
 the destination session and call `StorageProvider.deletePartial`.
 
 This explicit cleanup rule prevents an incomplete archive from receiving a final
-`.gpb` name. A later workflow task will own retry and retained-partial policy.
+`.gpb` name. `SelectedFolderBackup` applies the rule. See
+[the complete backup](#the-complete-backup).
+
+## The complete backup
+
+`SelectedFolderBackup` in `packages/platform-node` connects the parts. It takes
+the observation of one selected folder, its backup plan, and a local storage
+folder. It adds no second writer, verifier, or path rule.
+
+The steps run in this order:
+
+1. **Prepare.** Check the plan, the sources, and the cancellation request.
+   Create the partial file. A final name that exists stops the backup here.
+2. **Write.** `NodeBundleWriter` copies each file and compares its size and
+   digest with the plan.
+3. **Verify.** `BundleVerifier` reads the closed partial file again. The
+   manifest digest must also be the digest that the writer reported.
+4. **Publish the receipt.** The receipt becomes a durable file.
+5. **Make visible.** The store gives the same file its final name, and never
+   replaces a file. Then it syncs the folder.
+
+Verification comes before the final name because people treat a `.gpb` file as a
+backup. The final name is a second link to the verified file, so no byte is
+copied after the check. A receipt contains the digest of the bundle and no file
+name, so it stays correct when the name changes.
+
+The caller gets a `VerifiedBackup` only after step 5. A stopped backup gives a
+`BackupProblem` with the step, the cause, and what remains:
+
+| Stopped in          | `remains`                            | Files in the storage folder                     |
+| ------------------- | ------------------------------------ | ----------------------------------------------- |
+| Prepare             | `Nothing`                            | No new file                                     |
+| Write               | `Nothing`                            | The incomplete partial is deleted               |
+| Write, delete fails | `IncompletePartial`                  | An incomplete partial                           |
+| Verify, no result   | `UnverifiedPartial`                  | A closed partial, no receipt                    |
+| Verify, refused     | `RefusedPartial`                     | A closed partial and its receipt                |
+| Publish the receipt | `UnverifiedPartial`                  | A closed partial; a receipt file can also exist |
+| Make visible        | `VerifiedPartial` or `VerifiedFinal` | The verified file and its receipt               |
+
+`VerifiedFinal` means that only the last folder sync failed. The file has its
+final name, but a power loss can still remove that name.
+
+GameCarry deletes only the incomplete partial of its own attempt. It keeps a
+closed file, also after a cancellation, and tells the caller its name. The
+caller can delete it with `StorageProvider.deletePartial`.
+
+Cancellation works until step 4 starts. After that only the name is missing, and
+the backup finishes.
+
+If the process stops without a result, the folder shows how far it came:
+
+- Only a `.gamecarry-….partial` file: the file is not a backup. It can be
+  incomplete, or closed and not verified.
+- A partial and a receipt with the digest of that file: the receipt tells the
+  result. If it says `verified`, only the final name is missing.
+- A final name and a partial of the same file: the backup is good. The partial
+  is a second name that can be deleted.
+
+This operation makes the receipt durable before the final name exists. So it
+does not leave a final name without a receipt. A partial never blocks a new
+backup. GameCarry does not clean up or continue an old partial yet.
+
+A change in the world after its file was copied does not stop the backup. The
+bundle still contains exactly the state that the plan describes.
 
 ## What remains separate
 
-This change does not read a live game directory. A later composition step must
-bind reviewed plugin entries to contained source capabilities.
+The writer does not read a live game directory. `SelectedFolderReader` supplies
+the payload sources for one folder that the user selected.
 
 This change does not prove payload bytes by reading the closed archive. The
 independent bundle verifier owns that work.

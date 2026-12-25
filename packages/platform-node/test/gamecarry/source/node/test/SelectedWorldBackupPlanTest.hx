@@ -112,12 +112,12 @@ class SelectedWorldBackupPlanTest {
     }
   }
 
-  static function planWorld(snapshot:SelectedFolderSnapshot):BedrockWorldBackupResult
+  public static function planWorld(snapshot:SelectedFolderSnapshot, bundleId = "bundle-1"):BedrockWorldBackupResult
     return planBedrockWorldBackup({
       observation: snapshot.observation(),
       platform: BundlePlatform.Windows,
       creation: {
-        bundleId: "bundle-1",
+        bundleId: bundleId,
         operationId: "operation-1",
         creationReceiptId: "creation-1",
         createdAt: "2026-01-02T03:04:05Z",
@@ -126,7 +126,7 @@ class SelectedWorldBackupPlanTest {
       }
     });
 
-  static function writeWorld(root:String):Void {
+  public static function writeWorld(root:String):Void {
     WorldFs.mkdirSync(Path.join(root, "db", "lost"), {recursive: true});
     WorldFs.mkdirSync(Path.join(root, "behavior_packs", "Größe 世界"), {recursive: true});
     write(root, ["level.dat"], LEVEL);
@@ -144,7 +144,7 @@ class SelectedWorldBackupPlanTest {
   static function write(root:String, segments:Array<String>, bytes:Bytes):Void
     Fs.writeFileSync(Path.join(root, segments.join(Path.sep)), js.node.Buffer.hxFromBytes(bytes));
 
-  static function read(root:String):Promise<SelectedFolderSnapshot>
+  public static function read(root:String):Promise<SelectedFolderSnapshot>
     return new Promise((resolve, reject) -> SelectedFolderReader.read({
       selectedFolder: root,
       limits: SelectedFolderReader.defaultLimits(),
@@ -154,7 +154,7 @@ class SelectedWorldBackupPlanTest {
       case Failure(problem): reject('the invented world was refused with ${problem.code}');
     }));
 
-  static function requirePlan(result:BedrockWorldBackupResult):RawBundlePlan
+  public static function requirePlan(result:BedrockWorldBackupResult):RawBundlePlan
     return switch result {
       case Success(plan): plan;
       case Failure(problem): throw 'expected a plan, got ${problem.code}';
