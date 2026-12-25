@@ -113,6 +113,7 @@ class BundleManifestCodecTest {
     validateManifestRejections(manifestJson);
     validateReceiptRejections(creationJson, verificationJson, publicationJson);
     validateEncoderRejection(manifestJson);
+    verifyPlanningHelpers(creation);
   }
 
   static function validateArchivePathSurface():Void {
@@ -582,6 +583,35 @@ class BundleManifestCodecTest {
     final fixture = parseMutableFixture(json);
     mutate(fixture);
     assertRejectedCode(BundleManifestCodec.decodeManifest(haxe.Json.stringify(fixture)), code, label);
+  }
+
+  /** A planner uses these two calls before a complete manifest exists. */
+  static function verifyPlanningHelpers(receipt:BundleCreationReceipt):Void {
+    assert(decoded(BundleManifestCodec.totalPayloadBytes([]), "empty total") == "0", "no payload has zero bytes");
+    assert(decoded(BundleManifestCodec.totalPayloadBytes(["9007199254740993", "7"]), "large total") == "9007199254741000",
+      "a payload total must stay exact above 2^53");
+    for (size in ["", "-1", "01", "1.0", "1e3", "x"])
+      assertRejectedCode(BundleManifestCodec.totalPayloadBytes(["1", size]), "field.decimal-string", 'payload size "$size"');
+    assertRejectedCode(BundleManifestCodec.totalPayloadBytes(["18446744073709551615", "1"]), "bundle.integrity.overflow",
+      "payload total overflow");
+
+    final copy = decoded(BundleManifestCodec.checkedCreationReceipt(receipt), "checked creation receipt");
+    assert(copy != receipt
+      && BundleManifestCodec.creationReceiptDigest(copy) == BundleManifestCodec.creationReceiptDigest(receipt),
+      "a checked receipt must be an equal, owned copy");
+    assertRejectedCode(BundleManifestCodec.checkedCreationReceipt({
+      formatVersion: receipt.formatVersion,
+      receiptId: "not an identifier",
+      operationId: receipt.operationId,
+      bundleId: receipt.bundleId,
+      planDigest: receipt.planDigest,
+      startedAt: receipt.startedAt,
+      finishedAt: receipt.finishedAt,
+      outcome: receipt.outcome,
+      emittedEntryCount: receipt.emittedEntryCount,
+      emittedPayloadBytes: receipt.emittedPayloadBytes,
+      warnings: receipt.warnings
+    }), "field.identifier", "typed creation receipt");
   }
 
   static function copyRawEntry(source:MutableRawEntryFixture, archivePath:String):MutableRawEntryFixture

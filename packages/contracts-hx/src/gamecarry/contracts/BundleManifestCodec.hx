@@ -39,6 +39,7 @@ import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
 import haxe.crypto.Sha256 as Sha256Digest;
+import haxe.ds.ReadOnlyArray;
 
 private typedef SourceWire = {
   final installationId:String;
@@ -298,6 +299,35 @@ class BundleManifestCodec {
       case [Rejected(error), _]: Rejected(error);
       case [_, Rejected(error)]: Rejected(error);
     };
+  }
+
+  /**
+   * Copies one typed creation receipt through its strict reader.
+   *
+   * A planner needs the receipt digest before a manifest exists. This call
+   * reports an invalid value as data, so the digest call cannot throw.
+   */
+  public static function checkedCreationReceipt(value:BundleCreationReceipt):ContractDecodeResult<BundleCreationReceipt> {
+    try {
+      return Decoded(readCreationReceipt(
+        genes.ts.Unknown.fromBoundary(creationReceiptWire(normalizeCreationReceipt(value))), "$"));
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
+  }
+
+  /** Adds payload sizes with the same exact rules as the manifest totals. */
+  public static function totalPayloadBytes(sizes:ReadOnlyArray<String>):ContractDecodeResult<String> {
+    try {
+      var total = "0";
+      for (index in 0...sizes.length) {
+        validateDecimal(sizes[index], '$[$index]');
+        total = addDecimal(total, sizes[index]);
+      }
+      return Decoded(total);
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
   }
 
   /** Returns the portable NFC-plus-lowercase collision key for a valid path. */
@@ -1547,9 +1577,13 @@ class BundleManifestCodec {
 
   static function decimalField(object:UnknownRecord, name:String, path:String):String {
     final value = nonEmptyField(object, name, path);
-    if (!canonicalDigits(value) || compareDecimal(value, MAX_UNSIGNED_64) > 0)
-      reject("field.decimal-string", '$path.$name', "Expected canonical unsigned 64-bit base-10 text.");
+    validateDecimal(value, '$path.$name');
     return value;
+  }
+
+  static function validateDecimal(value:String, path:String):Void {
+    if (!canonicalDigits(value) || compareDecimal(value, MAX_UNSIGNED_64) > 0)
+      reject("field.decimal-string", path, "Expected canonical unsigned 64-bit base-10 text.");
   }
 
   static function nullableDecimalField(object:UnknownRecord, name:String, path:String):Null<String> {
