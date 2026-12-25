@@ -1,5 +1,9 @@
 # GameCarry application UI foundation
 
+> **The visual direction changed.** [The Shelf design](shelf/README.md) replaces
+> the colors, layout, and mockups on this page. The product status language
+> still applies. The current application still uses the older look.
+
 ## Why this exists
 
 The first React proof looked like an editorial product page. That was useful for
