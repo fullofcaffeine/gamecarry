@@ -90,6 +90,8 @@ no Windows evidence yet:
 - a real Minecraft installation, and a world that the game has open;
 - other reparse points, such as a cloud-storage placeholder;
 - device files, network folders, and FAT or exFAT disks;
+- alternate data streams, which are extra data that NTFS can attach to a file:
+  the reader does not see them, so a backup does not contain them;
 - a file or folder that Windows permissions make unreadable, because the tests
   use POSIX modes and skip this case on Windows.
 

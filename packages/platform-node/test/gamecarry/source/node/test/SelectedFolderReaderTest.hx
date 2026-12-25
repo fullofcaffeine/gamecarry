@@ -284,9 +284,11 @@ class SelectedFolderReaderTest {
     TestFs.linkSync(outside, Path.join(hardLink, "db", "000008.log"));
 
     final fifo = world(base, "fifo", false);
-    final fifoMade = TestProcess.spawnSync("mkfifo", [Path.join(fifo, "db", "pipe")]).status == 0;
+    // Git for Windows has a `mkfifo`, but it makes an ordinary file there.
+    final fifoMade = js.Node.process.platform != "win32"
+      && TestProcess.spawnSync("mkfifo", [Path.join(fifo, "db", "pipe")]).status == 0;
     if (!fifoMade)
-      notRun.push("named pipe (mkfifo is not available)");
+      notRun.push("named pipe (this system has none in a folder, or mkfifo is not available)");
 
     return expectProblem(read(fileLink), LinkEntry, "db/000006.log")
       .then(_ -> expectProblem(read(directoryLink), LinkEntry, "resource_packs"))
@@ -374,8 +376,11 @@ class SelectedFolderReaderTest {
     put(trailingSpace, "note ", LOG);
 
     final invalid = world(base, "name-invalid", false);
-    var invalidOnDisk = true;
-    try {
+    // Windows stores UTF-16 names, so Node replaces the invalid byte.
+    var invalidOnDisk = js.Node.process.platform != "win32";
+    if (!invalidOnDisk)
+      notRun.push("a name that is not valid Unicode on disk (Windows replaces the byte; the name check itself ran)");
+    else try {
       TestFs.writeFileAtRawPathSync(Buffer.concat([Buffer.from(Path.join(invalid, "db") + Path.sep, "utf8"),
         Buffer.from([0xff, 0x2e, 0x6c, 0x6f, 0x67])]), Buffer.from("x", "utf8"));
     } catch (_:Error) {
@@ -385,9 +390,17 @@ class SelectedFolderReaderTest {
 
     // The refused name is not echoed: the problem names its directory.
     return expectProblem(read(decomposed), NameNotNfc, "db")
-      .then(_ -> expectProblem(read(colon), NameNotPortable, "db"))
-      .then(_ -> expectProblem(read(trailingSpace), NameNotPortable, null))
+      .then(_ -> onDisk(Path.join(colon, "db"), "a:b.log") ? expectProblem(read(colon), NameNotPortable, "db") : done())
+      .then(_ -> onDisk(trailingSpace, "note ") ? expectProblem(read(trailingSpace), NameNotPortable, null) : done())
       .then(_ -> invalidOnDisk ? expectProblem(read(invalid), NameNotUnicode, "db") : done());
+  }
+
+  /** Says if the filesystem kept a name exactly, and records the case if not. */
+  static function onDisk(directory:String, name:String):Bool {
+    final kept = TestFs.readdirSync(directory, {encoding: Utf8, recursive: false}).indexOf(name) >= 0;
+    if (!kept)
+      notRun.push('the name "$name" on disk (this filesystem did not keep it; the name check itself ran)');
+    return kept;
   }
 
   static function verifyChangeDuringRead(base:String):Promise<StorageAck> {
