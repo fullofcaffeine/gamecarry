@@ -5,6 +5,12 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/fullofcaffeine/gamecarry/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/fullofcaffeine/gamecarry/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue" /></a>
+  <a href=".haxerc"><img alt="Built with Haxe 4.3.7" src="https://img.shields.io/badge/Haxe-4.3.7-ea8220" /></a>
+</p>
+
 # GameCarry
 
 **Carry the world. Keep the proof.**
@@ -97,24 +103,24 @@ platform.
 
 GameCarry is a [pnpm](https://pnpm.io) workspace. Most code is written in
 [Haxe](https://haxe.org) and compiled to strict TypeScript. You need Node
-22.22.0 and pnpm 10.13.1.
+22.22.0, pnpm 10.13.1, and Rust 1.96.0 with `rustfmt`.
 
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
-pnpm ci:verify       # all checks, slow
-pnpm dev:desktop     # start the desktop app
+
+# Build the shared packages once, then start the desktop app.
+pnpm --filter @gamecarry/desktop build:dependencies
+pnpm dev:desktop
+
+# Run all checks that need only public code. This is slow.
+pnpm --filter @gamecarry/web-react-proof exec playwright install chromium
+pnpm ci:verify:public
 ```
 
-<!-- PRIVATE-DEPENDENCIES-NOTE: remove this block when the dependencies are public. -->
-
-> **Current limit.** Two Haxe dependencies, `electron-hx` and `react-native-hx`,
-> are in private repositories at the moment. `pnpm install` downloads them, so
-> it stops for a person who has no access. `pnpm test` and `pnpm ci:verify` also
-> need a private development dependency. You can read all of the code, but you
-> cannot build all of it yet.
-
-<!-- END PRIVATE-DEPENDENCIES-NOTE -->
+Some checks compile against a private development source, so `pnpm build`,
+`pnpm test`, `pnpm test:determinism`, `pnpm ci:verify`, and everything for
+`gamecarry-ops` work only for the maintainers.
 
 [The development guide](docs/DEVELOPMENT.md) has the full setup and a tour of
 each package.
