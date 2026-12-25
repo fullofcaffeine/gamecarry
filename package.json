@@ -34,6 +34,7 @@
     "audit:dependencies": "pnpm audit --prod --audit-level high",
     "build": "pnpm --filter @gamecarry/contracts-hx build && pnpm --filter @gamecarry/engine-hx build && pnpm --filter @gamecarry/minecraft-bedrock-hx build && pnpm --filter @gamecarry/native-tree-helper build && pnpm --filter @gamecarry/cloud-core-hx build && pnpm --filter @gamecarry/storage-dropbox-hx build && pnpm --filter @gamecarry/electron-hx build && pnpm --filter @gamecarry/react-native-hx build && pnpm --filter @gamecarry/expo-hx build && pnpm --filter @gamecarry/gamecarry-ops-hx build && pnpm --filter @gamecarry/gamecarry-ops build && pnpm --filter @gamecarry/platform-node build && pnpm --filter @gamecarry/cloud-auth-hx build && pnpm --filter @gamecarry/cloud-auth-better-auth build && pnpm --filter @gamecarry/cloud-service-hx build && pnpm --filter @gamecarry/cloud-rpc-hx build && pnpm --filter @gamecarry/cli build && pnpm --filter @gamecarry/web-react-proof build && pnpm --filter @gamecarry/desktop build && pnpm --filter @gamecarry/mobile build && pnpm --filter @gamecarry/web-landing build",
     "ci:verify": "pnpm verify:checksums && pnpm verify:genes-tooling && pnpm verify:lock && pnpm toolchain:check && pnpm test:determinism && pnpm test && pnpm test:secrets && pnpm format:check && pnpm audit:dependencies",
+    "ci:verify:public": "node tools/verify-public.mjs",
     "dev:renderer": "pnpm --filter @gamecarry/web-react-proof dev",
     "dev:desktop": "pnpm --filter @gamecarry/desktop start",
     "dev:mobile": "pnpm --filter @gamecarry/mobile start",

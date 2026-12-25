@@ -14,9 +14,21 @@ pnpm install --frozen-lockfile
 pnpm ci:verify
 ```
 
-The hosted GitHub workflow runs this command for each pull request and for each
-push to `main`. Before you propose a change, run the complete contract locally
-and record the exact command and result.
+A few of its checks compile against a private development source that is not on
+GitHub. The hosted workflow, forks, and outside contributors use this command:
+
+```sh
+pnpm ci:verify:public
+```
+
+It reads the same script chains from `package.json` and removes only the checks
+that need the private source. It builds the public packages once, so it does not
+compare two clean builds. A green hosted run therefore does not replace the
+complete local contract. Before a merge, a maintainer runs `pnpm ci:verify` and
+records the exact command and result.
+
+The hosted job uses a macOS runner because the desktop tests start a real
+Electron application, which needs a display session.
 
 ## Where the workflow meaning lives
 
@@ -161,7 +173,8 @@ silence or skip a reported high-severity production advisory.
 
 ## Individual commands
 
-Use focused commands while developing, then finish with `pnpm ci:verify`:
+Use focused commands while developing, then finish with `pnpm ci:verify`, or
+with `pnpm ci:verify:public` if you do not have the private source:
 
 ```sh
 pnpm build

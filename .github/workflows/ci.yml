@@ -10,9 +10,11 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Clean build, contracts, and determinism
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Build and public checks
+    # The desktop tests start a real Electron application. macOS runners have a
+    # display session, and the maintainers run the same tests on macOS.
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - name: Check out the exact revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -25,16 +27,24 @@ jobs:
       - name: Enable the pinned pnpm release
         run: corepack enable
 
+      - name: Select the pinned Rust release
+        run: |
+          release=$(node -p "require('./config/toolchain.json').rust.release")
+          rustup toolchain install "$release" --profile minimal --component rustfmt
+          rustup default "$release"
+
       - name: Install the exact workspace
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright's pinned Chromium
         run:
           pnpm --filter @gamecarry/web-react-proof exec playwright install
-          --with-deps chromium
+          chromium
 
-      - name: Run the local/CI verification contract
-        run: pnpm ci:verify
+      # A few checks need a private source that GitHub does not have. This
+      # command runs all the others. Maintainers run `pnpm ci:verify` locally.
+      - name: Run every check that needs only public code
+        run: pnpm ci:verify:public
 
   secret-scan:
     name: Secret scan and file policy

@@ -40,9 +40,11 @@ the exact `contextBridge` call. Handwritten TypeScript owns Electron lifecycle
 and the private application protocol. This containment slice exposes no command
 or filesystem authority.
 
-Run the desktop shell with:
+Run the desktop shell with these commands. The first one builds the shared
+packages; repeat it after you change one of them:
 
 ```sh
+pnpm --filter @gamecarry/desktop build:dependencies
 pnpm dev:desktop
 ```
 
@@ -130,9 +132,10 @@ Generated Beads IDs are recorded in
 ## Set up the tools
 
 Use Node 22.22.0, pnpm 10.13.1, and Rust 1.96.0, then install the pinned
-workspace. Rust is needed only for the disabled native tree-helper proving
-ground. The project-local Lix package downloads the exact Haxe version and every
-descriptor under `haxe_libraries/`:
+workspace. Rust, with its `rustfmt` component, builds the native tree helper.
+That helper is disabled in the product, but the desktop packages and the
+complete checks build it. The project-local Lix package downloads the exact Haxe
+version and every descriptor under `haxe_libraries/`:
 
 ```sh
 corepack enable
@@ -166,7 +169,13 @@ pnpm test:rpc
 pnpm test:native-tree-helper
 ```
 
-Before proposing a change, run the same clean-build contract used by hosted CI:
+Before proposing a change, run the same checks as hosted CI:
+
+```sh
+pnpm ci:verify:public
+```
+
+Maintainers run the complete contract:
 
 ```sh
 pnpm ci:verify
@@ -177,8 +186,18 @@ The stable verification topology is authored in
 It names each lane, its dependency, its selection, and its bounded effect
 ceiling. `pnpm ci:verify` is the entrypoint.
 
-`pnpm test:cafetera-contract` needs a private development dependency.
-`pnpm test` and `pnpm ci:verify` include that check, so they need it too.
+Some checks compile against a private development source. Without it, these
+commands stop with an error:
+
+- `pnpm test:cafetera-contract`, `pnpm test:cafops`, `pnpm test:cafops-cml`, and
+  `pnpm dev:ops`, which use the source directly;
+- `pnpm build`, `pnpm test`, `pnpm test:determinism`, and `pnpm ci:verify`,
+  which include one of them.
+
+`pnpm ci:verify:public` leaves out only those checks. It builds the public
+packages once, so it does not compare two clean builds. The focused commands
+above and `pnpm --filter <package> test` for every other package work without
+the private source.
 
 The current entrypoint validates the frozen lock and toolchain, regenerates all
 Haxe output twice, compares deterministic file hashes, runs contract and CLI

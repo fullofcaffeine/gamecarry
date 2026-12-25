@@ -15,29 +15,33 @@ wait until the project has a contributor agreement.
   saves.
 - For a security problem, do not open an issue. Obey [SECURITY.md](SECURITY.md).
 
-## Build limit at the moment
-
-A person outside the project cannot complete `pnpm install` yet. The
-[README](README.md#build-and-test) gives the reason and the current state.
-
 ## Set up and check
 
 [The development guide](docs/DEVELOPMENT.md) gives the tools and the commands.
-The maintainers run this command before each pull request:
+Run this command before you propose a change:
 
 ```sh
-pnpm ci:verify
+pnpm ci:verify:public
 ```
 
-If the complete command is too slow for a small change, run these checks and the
-tests of the package that you changed. Say in the pull request which commands
-you ran.
+It runs every check that needs only public code. Install the browser from
+[the README](README.md#build-and-test) first. The hosted CI runs the same
+command. The maintainers also run `pnpm ci:verify`, which contains a few more
+checks. Those checks compile against a private development source, so they stop
+with an error on your machine. `pnpm build` and `pnpm test` have the same limit.
+
+If the command is too slow for a small change, run these checks and the tests of
+the package that you changed. Say in the pull request which commands you ran.
 
 ```sh
 pnpm format:check
 pnpm test:secrets
 pnpm verify:checksums
 ```
+
+`pnpm install` also turns on Git hooks for this clone. They need Gitleaks to
+scan each commit for secrets. [The Git hooks guide](docs/GIT_HOOKS.md) says how
+to install it.
 
 ## Rules for a change
 
