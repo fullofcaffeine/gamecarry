@@ -50,6 +50,42 @@ assert.match(
   /export type BedrockInventoryEntry = Readonly/,
 );
 assert.match(inventoryDeclarations, /readonly BedrockInventoryArtifact\[\]/);
+assert.match(inventoryDeclarations, /rootPath: string/);
 assert.match(inventoryDeclarations, /readonly BedrockExcludedEntry\[\]/);
 assert.match(inventoryDeclarations, /readonly BedrockUnknownEntry\[\]/);
 assert.doesNotMatch(inventoryDeclarations, /Dynamic|\bany\b/);
+
+const coherenceDeclarations = await readFile(
+  new URL(
+    '../dist/gamecarry/minecraft/bedrock/BedrockWorldCoherence.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+assert.match(
+  coherenceDeclarations,
+  /export type BedrockWorldCoherence = Readonly/,
+);
+assert.match(coherenceDeclarations, /readonly BedrockWorldGroup\[\]/);
+assert.match(coherenceDeclarations, /readonly BedrockSourceOwnership\[\]/);
+assert.match(
+  coherenceDeclarations,
+  /readonly BedrockPackDependencyEvidence\[\]/,
+);
+assert.match(coherenceDeclarations, /readonly BedrockCoherenceWarning\[\]/);
+assert.doesNotMatch(coherenceDeclarations, /Dynamic|\bany\b/);
+const coherenceResultStart = coherenceDeclarations.indexOf(
+  'export type BedrockWorldCoherence',
+);
+const coherenceResultEnd = coherenceDeclarations.indexOf(
+  '>;',
+  coherenceResultStart,
+);
+assert.ok(
+  coherenceResultStart >= 0 && coherenceResultEnd > coherenceResultStart,
+);
+assert.doesNotMatch(
+  coherenceDeclarations.slice(coherenceResultStart, coherenceResultEnd + 2),
+  /unknown/,
+  'the shared world-coherence result must not expose an unvalidated value',
+);

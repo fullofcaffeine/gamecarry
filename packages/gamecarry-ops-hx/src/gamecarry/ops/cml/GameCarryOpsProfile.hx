@@ -12,6 +12,11 @@ import caf.protocol.SourceRef;
 	modules. This profile only explains how GameCarry composes them for one
 	environment; it cannot claim provider availability, permission, execution,
 	health, rollback, installed tools, observations, or receipts.
+
+	Version 2 selects the system, the environment, the devbox profile, and the
+	effect policy. Version 1 also selected infra-profile, provider-binding,
+	build, deploy, health-check, and rollback declarations. Cafetera removed
+	those schemas, so the fields were removed here.
 **/
 typedef GameCarryOpsProfile = {
 	final id:CafId;
@@ -21,12 +26,6 @@ typedef GameCarryOpsProfile = {
 	final provenance:Array<ProvenanceRef>;
 	final systemRef:CafId;
 	final environmentRef:CafId;
-	final infraProfileRefs:Array<CafId>;
-	final providerBindingCandidateRefs:Array<CafId>;
-	final buildProfileRefs:Array<CafId>;
-	final deployIntentRefs:Array<CafId>;
-	final healthCheckIntentRefs:Array<CafId>;
-	final rollbackIntentRefs:Array<CafId>;
 	final devboxProfileRefs:Array<CafId>;
 	final effectPolicyRefs:Array<CafId>;
 	final authorityBoundary:String;

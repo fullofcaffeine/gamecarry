@@ -202,7 +202,8 @@ The renderer uses these Electron settings:
 The application allows one exact top-level URL:
 `gamecarry-app://shell/index.html`.
 
-The desktop build pins the independent private `electron-hx` 0.1.1 release
+The desktop build pins the independent, MIT-licensed
+[`electron-hx`](https://github.com/fullofcaffeine/electron-hx) 0.4.1 release
 through `haxe_libraries/electron-hx.hxml`. That library owns only the exact APIs
 for `contextBridge`, IPC, `utilityProcess`, and `process.parentPort`. GameCarry
 owns all command names, schemas, paths, source bindings, authorization, recovery

@@ -42,6 +42,11 @@ function VerificationApp():Element {
   final activeOperationId = useState((null : Null<String>));
   final hostUnavailable = useState(false);
   final unexpectedProblem = useState(false);
+  // Stage that the verifier last reported: 0 none, 1 read, 2 hash, 3 verify,
+  // 4 finished. `runActive` stops a late event from a finished check.
+  final stage = useState(0);
+  final stageReached = useRef(0);
+  final runActive = useRef(false);
   final requestSequence = useRef(0);
   final rendererSessionId = useRef((null : Null<String>));
 
@@ -68,9 +73,15 @@ function VerificationApp():Element {
     try {
       final pendingStatus = DesktopHost.status();
       stop = DesktopHost.onOperationEvent(event -> {
-        if (mounted)
+        if (mounted && runActive.current == true)
           receiveEvent(event, value -> phase.set(value),
-            value -> activeOperationId.set(value));
+            value -> activeOperationId.set(value), value -> {
+              final reached = stageReached.current == null ? 0 : stageReached.current;
+              if (value > reached) {
+                stageReached.current = value;
+                stage.set(value);
+              }
+            });
       });
       pendingStatus.then(status -> {
         if (mounted) {
@@ -129,6 +140,7 @@ function VerificationApp():Element {
               sourceId: result.sourceId
             });
             response.set(null);
+            stage.set(0);
             phase.set("Ready to inspect the selected backup");
             viewState.set(VerificationViewState.Ready);
           }
@@ -165,6 +177,9 @@ function VerificationApp():Element {
     response.set(null);
     unexpectedProblem.set(false);
     activeOperationId.set(null);
+    runActive.current = true;
+    stageReached.current = 0;
+    stage.set(0);
     phase.set("Starting the isolated verifier");
     viewState.set(VerificationViewState.Running);
     DesktopHost.verifyBundle({
@@ -172,11 +187,17 @@ function VerificationApp():Element {
       requestId: requestIdentity("ui", next),
       sourceId: status.sourceId
     }).then(result -> {
+      runActive.current = false;
+      // A completed check read, hashed, and verified the backup. A cancelled
+      // or failed check claims no stage.
+      stage.set(result.outcome == DesktopVerifyOutcome.Completed ? 4 : 0);
       response.set(result);
       activeOperationId.set(null);
       phase.set(resultMessage(result));
       viewState.set(VerificationViewState.Complete);
     }).catchError(_problem -> {
+      runActive.current = false;
+      stage.set(0);
       unexpectedProblem.set(true);
       activeOperationId.set(null);
       phase.set("The desktop host did not return a terminal result");
@@ -223,6 +244,10 @@ function VerificationApp():Element {
     : outcomeTone(result);
   final sourceLabel = status == null || status.sourceId == null
     ? "No backup selected" : "Selected .gpb backup";
+  final receiptId = result == null || result.verificationReceipt == null
+    ? null : result.verificationReceipt.receiptId;
+  final receiptText:String = receiptId == null ? "" : receiptId;
+  final reason = result == null ? null : refusalReason(result.issueCodes);
   final hostLabel = loading ? "Connecting" : hostUnavailable.value
     ? "Host unavailable" : configured ? "Workspace ready" : "Host connected";
 
@@ -230,7 +255,7 @@ function VerificationApp():Element {
     <a className="skip-link" href="#main">Skip to main content</a>
     <header className="topbar">
       <a className="brand" href="#main" aria-label="GameCarry home">
-        <span className="brand-mark" aria-hidden="true">GC</span>
+        <span className="brand-mark" aria-hidden="true"></span>
         <span><strong>GameCarry</strong><small>Desktop</small></span>
       </a>
       <div className="topbar-actions">
@@ -318,7 +343,12 @@ function VerificationApp():Element {
 
           <section className="workspace-summary" aria-label="Selected backup summary">
             <article><small>SELECTED BACKUP</small><strong>{sourceLabel}</strong><span>Private path retained by Electron main</span></article>
-            <article><small>LAST VERIFIED</small><strong>{result == null ? "Not verified yet" : resultMessage(result)}</strong><span>{result == null ? "Run a local check when ready" : resultDetail(result)}</span></article>
+            <article><small>LAST VERIFIED</small><strong>{result == null ? "Not verified yet" : resultMessage(result)}</strong>
+              <span hidden={receiptId != null}>{result == null ? "Run a local check when ready" : resultDetail(result)}</span>
+              <span className="receipt-id" hidden={receiptId == null} title={receiptText}>
+                <span aria-hidden="true">{"Receipt " + shortIdentifier(receiptText)}</span>
+                <span className="visually-hidden">{"Receipt " + receiptText}</span>
+              </span></article>
             <article><small>ACCOUNT</small><strong>Local profile</strong><span>Works without sign-in or subscription</span></article>
           </section>
 
@@ -329,15 +359,20 @@ function VerificationApp():Element {
               <span className="source-id">{sourceLabel}</span>
             </div>
 
-            <div className="proof-route" aria-label="Verification stages">
-              <span className="route-node is-active"><b>1</b>Read</span><i aria-hidden="true"></i>
-              <span className="route-node"><b>2</b>Hash</span><i aria-hidden="true"></i>
-              <span className="route-node"><b>3</b>Verify</span>
-            </div>
+            <ol className="proof-route" aria-label="Verification stages">
+              <li className="route-node" data-state={stageState(1, stage.value)} aria-current={stageCurrent(1, stage.value)}><b aria-hidden="true">1</b>Read<span className="visually-hidden">{stageSpoken(1, stage.value)}</span></li>
+              <li className="route-line" aria-hidden="true"></li>
+              <li className="route-node" data-state={stageState(2, stage.value)} aria-current={stageCurrent(2, stage.value)}><b aria-hidden="true">2</b>Hash<span className="visually-hidden">{stageSpoken(2, stage.value)}</span></li>
+              <li className="route-line" aria-hidden="true"></li>
+              <li className="route-node" data-state={stageState(3, stage.value)} aria-current={stageCurrent(3, stage.value)}><b aria-hidden="true">3</b>Verify<span className="visually-hidden">{stageSpoken(3, stage.value)}</span></li>
+            </ol>
 
             <div className={'result-panel is-$resultTone'} aria-live="polite">
               <span className="result-glyph" aria-hidden="true">{resultGlyph(result)}</span>
-              <div><small>CURRENT STATE</small><strong>{phase.value}</strong><p>{resultDetail(result)}</p></div>
+              <div><small>CURRENT STATE</small><strong>{phase.value}</strong>
+                <p className="result-reason" hidden={reason == null}>{reason}</p>
+                <p hidden={reason == null}><code className="issue-code">{result == null ? "" : result.issueCodes.join(", ")}</code></p>
+                <p>{resultDetail(result)}</p></div>
             </div>
 
             <div className="actions">
@@ -366,8 +401,15 @@ function VerificationApp():Element {
 }
 
 private function receiveEvent(event:DesktopSharedOperationEvent,
-    updatePhase:String->Void, updateOperation:Null<String>->Void):Void {
+    updatePhase:String->Void, updateOperation:Null<String>->Void,
+    updateStage:Int->Void):Void {
   updateOperation(event.event.operationId);
+  switch event.event.phase {
+    case Reading: updateStage(1);
+    case Hashing: updateStage(2);
+    case Verifying: updateStage(3);
+    case _:
+  }
   final nextPhase = switch event.event.phase {
     case Started: "Verifier started";
     case Reading: "Reading the bounded archive";
@@ -421,4 +463,59 @@ private function resultDetail(result:Null<DesktopVerifyResponse>):String {
   if (result.problemCode != null)
     return 'The verifier reported ${result.problemCode}.';
   return "No verified receipt was published.";
+}
+
+/**
+  State of one stage of the indicator: `waiting`, `active`, or `done`.
+
+  `reached` is the stage that the verifier last reported, or 4 when the check
+  is complete. The renderer does not guess a stage that no event named.
+**/
+private function stageState(index:Int, reached:Int):String
+  return reached > index ? "done" : reached == index ? "active" : "waiting";
+
+/** `aria-current` value: true only for the stage that is in progress. */
+private function stageCurrent(index:Int, reached:Int):Bool
+  return reached == index;
+
+private function stageSpoken(index:Int, reached:Int):String
+  return switch stageState(index, reached) {
+    case "done": ", done";
+    case "active": ", in progress";
+    case _: ", not started";
+  };
+
+/**
+  Shortens a long identifier in the middle for a narrow card.
+
+  Example: `desktop-verification-2b6b2095...b23a70059` (85 characters) becomes
+  `desktop-verification-2b6b…0059`. The complete value stays in the result
+  panel, where a person can select and copy it.
+**/
+private function shortIdentifier(value:String):String {
+  return value.length <= 34 ? value
+    : value.substr(0, 25) + "…" + value.substr(value.length - 4);
+}
+
+/**
+  One plain sentence for a refused backup, or null if nothing was refused.
+
+  The renderer knows the stable code only. It does not know which file is
+  damaged, so the sentence does not name one.
+**/
+private function refusalReason(codes:Array<String>):Null<String> {
+  if (codes.length == 0)
+    return null;
+  final advice = " Do not rely on this copy.";
+  if (codes.length > 1)
+    return "This backup did not pass the check." + advice;
+  return switch codes[0] {
+    case "bundle.verification.digest-mismatch":
+      "A file in this backup does not match its fingerprint." + advice;
+    case "bundle.verification.size-mismatch":
+      "A file in this backup does not have its recorded size." + advice;
+    case "bundle.verification.entry-set":
+      "The files in this backup are not the files that its list names." + advice;
+    case _: "This backup did not pass the check." + advice;
+  };
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-labelledby="t">
+  <title id="t">GameCarry</title>
+  <circle cx="19.5" cy="19.5" r="3" fill="#f0b24a"/>
+  <path fill="#f4f1e8" fill-rule="evenodd" d="M6 10h20a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4zM7 24v-7.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V23Q15 17.5 7 24z"/>
+  <path fill="none" stroke="#f4f1e8" stroke-width="3" d="M11.5 10V7a2.5 2.5 0 0 1 2.5-2.5h4A2.5 2.5 0 0 1 20.5 7v3"/>
+</svg>

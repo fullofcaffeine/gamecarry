@@ -10,9 +10,11 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Clean build, contracts, and determinism
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Build and public checks
+    # The desktop tests start a real Electron application. macOS runners have a
+    # display session, and the maintainers run the same tests on macOS.
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - name: Check out the exact revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -25,31 +27,68 @@ jobs:
       - name: Enable the pinned pnpm release
         run: corepack enable
 
+      - name: Select the pinned Rust release
+        run: |
+          release=$(node -p "require('./config/toolchain.json').rust.release")
+          rustup toolchain install "$release" --profile minimal --component rustfmt
+          rustup default "$release"
+
       - name: Install the exact workspace
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright's pinned Chromium
         run:
           pnpm --filter @gamecarry/web-react-proof exec playwright install
-          --with-deps chromium
+          chromium
 
-      - name: Run the local/CI verification contract
-        run: pnpm ci:verify
+      # A few checks need a private source that GitHub does not have. This
+      # command runs all the others. Maintainers run `pnpm ci:verify` locally.
+      - name: Run every check that needs only public code
+        run: pnpm ci:verify:public
 
   secret-scan:
-    name: Full-history secret scan
+    name: Secret scan and file policy
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # This job needs no secret and no write access. For a pull request from a
+    # fork, GitHub gives the same read-only token and no repository secrets.
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - name: Check out complete history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Scan committed history
-        uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+
+      # The hooks and CI read the same version file. The archive must match
+      # the SHA-256 that the official Gitleaks release publishes; the value is
+      # reviewed and stored in config/hooks/gitleaks.sha256.
+      - name: Install the pinned Gitleaks release
+        run: |
+          version=$(tr -d '[:space:]' < config/hooks/gitleaks.version)
+          asset="gitleaks_${version}_linux_x64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --output "$asset" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${asset}"
+          grep -F "  ${asset}" "$GITHUB_WORKSPACE/config/hooks/gitleaks.sha256" |
+            sha256sum --check --strict
+          mkdir gitleaks-bin
+          tar -xzf "$asset" -C gitleaks-bin gitleaks
+          echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
+
+      - name: Scan every commit for secrets
+        run: sh tools/hooks/scan-secrets.sh --history
+
+      - name: Check every commit and the current tree against the file policy
+        run: |
+          node tools/hooks/check-file-policy.mjs --history
+          node tools/hooks/check-file-policy.mjs --tree
+
+      - name: Test the Git hooks
+        run: node --test tools/hooks/hooks.test.mjs

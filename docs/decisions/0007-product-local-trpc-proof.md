@@ -39,7 +39,7 @@ The proof uses exact pinned dependencies:
 
 - `@trpc/server` 11.18.0;
 - `@trpc/client` 11.18.0; and
-- Hono 4.12.33.
+- Hono 4.13.26 (raised from 4.12.33 for published security fixes).
 
 It defines exactly two metadata-only operations:
 

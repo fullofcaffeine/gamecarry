@@ -4,7 +4,6 @@ import caf.GameCarryCmlSupport.id;
 import caf.GameCarryCmlSupport.projectScope;
 import caf.GameCarryCmlSupport.provenance;
 import caf.GameCarryCmlSupport.source;
-import caf.infra.GameCarryProduction;
 import caf.policies.GameCarryEffectPolicy;
 import caf.protocol.CafId;
 import caf.system.tool_plan.DevboxProfile;
@@ -38,7 +37,7 @@ class GameCarryDevbox {
 			receiptExpectationRefs: [id("caf:gamecarry:receipt-expectation:devbox-terminal")],
 			nativeOwnerExpectationRefs: [id("caf:gamecarry:native-owner:gamecarry-ops")],
 			nativeDebugExpectationRefs: [id("caf:gamecarry:native-debug:devbox-runbook")],
-			readinessLabelRefs: GameCarryProduction.readiness(),
+			readinessLabelRefs: readiness(),
 			authorityBoundary: "Devbox intent only; no installed-tool, host-path, provider, package-install, workstation-apply, mutation, or receipt truth.",
 			forbiddenClaims: ["installed-tools", "host-path", "provider-available", "workstation-applied", "receipt-status"],
 			nonGoals: ["No package installation", "No sudo or global installation by default", "No host mutation without a later approved action"],
@@ -49,6 +48,15 @@ class GameCarryDevbox {
 
 	public static function profileRef():CafId {
 		return GameCarryDevboxSelections.profileRef();
+	}
+
+	static function readiness():Array<CafId> {
+		return [
+			id("caf:readiness:surface:candidate"),
+			id("caf:readiness:surface:expected"),
+			id("caf:readiness:surface:evidence-required"),
+			id("caf:readiness:surface:requires-terminal-receipt")
+		];
 	}
 
 	public static function effectPolicyRef():CafId {

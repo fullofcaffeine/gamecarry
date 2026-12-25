@@ -2,6 +2,7 @@
   "name": "@gamecarry/cloud-rpc-hx",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "build:haxe:ts": "haxe build-ts.hxml",
@@ -23,6 +24,6 @@
     "@types/node": "catalog:",
     "@types/ws": "8.5.10",
     "typescript": "5.9.3",
-    "ws": "8.21.0"
+    "ws": "8.23.1"
   }
 }

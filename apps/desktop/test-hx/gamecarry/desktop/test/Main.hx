@@ -37,6 +37,7 @@ class Main {
     acceptsTheExactVerificationRequest();
     rejectsUnknownVersionsAndFields();
     rejectsObjectsWithRuntimeBehavior();
+    sendsOnlyStableIssueCodesForAnInvalidBackup();
     projectsSharedOperationEventsWithoutChangingMeaning();
     validatesThePrivateWorkerProtocol();
     testSupervisorCrashCancellationAndRestart();
@@ -163,6 +164,118 @@ class Main {
       sourceId: "selected-bundle",
       archiveBytes: "AAAA"
     }), "field.object");
+  }
+
+  static function completedResponse(bundleOutcome:String,
+      issueCodes:Array<String>) {
+    return {
+      formatVersion: "gamecarry.desktop.verify-response@1",
+      requestId: "desktop-test-issues",
+      operationId: "desktop-operation-issues",
+      outcome: "completed",
+      operationReceipt: {receiptId: "operation-receipt", receiptDigest: digest("a")},
+      verificationReceipt: {receiptId: "verification-receipt", receiptDigest: digest("b")},
+      bundleOutcome: bundleOutcome,
+      issueCodes: issueCodes,
+      problemCode: null,
+      recovery: null,
+      issue: null
+    };
+  }
+
+  /**
+    The renderer explains a refused backup from stable codes only.
+
+    The receipt also holds an artifact name and a message. Those stay in main.
+  **/
+  static function sendsOnlyStableIssueCodesForAnInvalidBackup():Void {
+    switch DesktopIpcCodec.verifyResponse(raw(completedResponse("invalid",
+      ["bundle.verification.digest-mismatch"]))) {
+      case Decoded(response):
+        assert(response.issueCodes.length == 1
+          && response.issueCodes[0] == "bundle.verification.digest-mismatch",
+          "the stable issue code must survive validation");
+      case Rejected(problem): fail('the invalid-backup response was rejected as ${problem.code}');
+    }
+    switch DesktopIpcCodec.verifyResponse(raw(completedResponse("verified", []))) {
+      case Decoded(response):
+        assert(response.issueCodes.length == 0,
+          "a verified backup has no issue code");
+      case Rejected(problem): fail('the verified response was rejected as ${problem.code}');
+    }
+
+    expectVerifyResponseRejection(raw(completedResponse("invalid",
+      ["/Users/private/save.gpb"])), "field.diagnostic-code");
+    expectVerifyResponseRejection(raw(completedResponse("invalid",
+      ["Observed bundle bytes do not match."])), "field.diagnostic-code");
+    expectVerifyResponseRejection(raw(completedResponse("invalid", [])),
+      "response.shape");
+    expectVerifyResponseRejection(raw(completedResponse("verified",
+      ["bundle.verification.digest-mismatch"])), "response.shape");
+    expectVerifyResponseRejection(raw(completedResponse("invalid", [
+      "bundle.verification.digest-mismatch",
+      "bundle.verification.digest-mismatch"
+    ])), "field.issue-codes");
+    expectVerifyResponseRejection(raw(completedResponse("invalid",
+      [for (index in 0...9) 'bundle.verification.code-$index'])),
+      "field.issue-codes");
+    expectVerifyResponseRejection(raw({
+      formatVersion: "gamecarry.desktop.verify-response@1",
+      requestId: "desktop-test-issues",
+      operationId: "desktop-operation-issues",
+      outcome: "completed",
+      operationReceipt: {receiptId: "operation-receipt", receiptDigest: digest("a")},
+      verificationReceipt: {receiptId: "verification-receipt", receiptDigest: digest("b")},
+      bundleOutcome: "invalid",
+      issueCodes: "bundle.verification.digest-mismatch",
+      problemCode: null,
+      recovery: null,
+      issue: null
+    }), "field.issue-codes");
+    expectVerifyResponseRejection(raw({
+      formatVersion: "gamecarry.desktop.verify-response@1",
+      requestId: "desktop-test-issues",
+      operationId: "desktop-operation-issues",
+      outcome: "completed",
+      operationReceipt: {receiptId: "operation-receipt", receiptDigest: digest("a")},
+      verificationReceipt: {receiptId: "verification-receipt", receiptDigest: digest("b")},
+      bundleOutcome: "invalid",
+      problemCode: null,
+      recovery: null,
+      issue: null
+    }), "field.object");
+
+    final receipt = verificationReceipt("verification-receipt");
+    final refused:BundleVerificationReceipt = {
+      formatVersion: receipt.formatVersion,
+      receiptId: receipt.receiptId,
+      bundleId: receipt.bundleId,
+      bundleDigest: receipt.bundleDigest,
+      manifestDigest: receipt.manifestDigest,
+      verifiedAt: receipt.verifiedAt,
+      outcome: BundleVerificationOutcome.Invalid,
+      observedEntryCount: receipt.observedEntryCount,
+      observedPayloadBytes: receipt.observedPayloadBytes,
+      issues: [
+        {code: "bundle.verification.digest-mismatch", artifactId: "world-1",
+          message: "private text /Users/private/save.gpb"},
+        {code: "bundle.verification.digest-mismatch", artifactId: "world-2",
+          message: "the same code again"},
+        {code: "/Users/private/save.gpb", artifactId: null, message: "unsafe"}
+      ]
+    };
+    final codes = DesktopIpcCodec.issueCodes(refused);
+    assert(codes.length == 2 && codes[0] == "bundle.verification.digest-mismatch"
+      && codes[1] == DesktopIpcCodec.WITHHELD_ISSUE_CODE,
+      "main must send each stable code once and withhold any other text");
+    switch DesktopIpcCodec.verifyResponse(raw(completedResponse("invalid", codes))) {
+      case Decoded(_):
+      case Rejected(problem): fail('the projected codes were rejected as ${problem.code}');
+    }
+    assert(DesktopIpcCodec.issueCodes(receipt).length == 0,
+      "a verified receipt must not produce an issue code");
+    assert(DesktopIpcCodec.issueCodes(null).length == 0,
+      "a missing receipt must not produce an issue code");
   }
 
   static function rejectsObjectsWithRuntimeBehavior():Void {
@@ -311,6 +424,7 @@ class Main {
       operationReceipt: null,
       verificationReceipt: null,
       bundleOutcome: null,
+      issueCodes: [],
       problemCode: null,
       recovery: {
         kind: "worker-failed",

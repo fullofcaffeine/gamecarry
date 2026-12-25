@@ -61,7 +61,7 @@ not call a missing native toolchain a successful device build.
 
 ## Supported baseline
 
-- Expo SDK 57 and React Native 0.86.2.
+- Expo SDK 57 and React Native 0.86.3.
 - Android 7.0 or newer (`minSdkVersion` 24). The app compiles and targets
   API 36.
 - iOS and iPadOS 16.4 or newer.
@@ -84,12 +84,13 @@ and native composition. The visible product screen is authored in
 `src-hx/gamecarry/mobile/App.hx`. Genes emits the TypeScript entry under
 `src-gen`. Contributors must change the Haxe source instead of generated files.
 
-The mobile build pins the independent private `react-native-hx` 0.1.0 release
-through `haxe_libraries/react-native-hx.hxml`. That library owns the exact
-`View`, `Text`, `Pressable`, event, accessibility, and style surface used here.
-GameCarry owns navigation, copy, handoff policy, and application state. The
-mobile build no longer compiles React Native types through a relative path into
-the GameCarry incubator.
+The mobile build pins the independent, MIT-licensed
+[`react-native-hx`](https://github.com/fullofcaffeine/react-native-hx) 0.6.1
+release through `haxe_libraries/react-native-hx.hxml`. That library owns the
+exact `View`, `Text`, `Pressable`, event, accessibility, and style surface used
+here. GameCarry owns navigation, copy, handoff policy, and application state.
+The mobile build no longer compiles React Native types through a relative path
+into the GameCarry incubator.
 
 The original `packages/react-native-hx` incubator remains in this repository
 until both GameCarry and Caffeine pin the accepted replacement. Keep extending

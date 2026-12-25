@@ -19,6 +19,28 @@ if [ ! -x "$BD_WRAPPER" ]; then
   echo >&2 "gamecarry-beads: reviewed wrapper is unavailable in both the linked and primary worktrees"
   exit 2
 fi
+# --- BEGIN GAMECARRY CHECKS ---
+# GameCarry's own checks (secret scan and file policy). This block is outside
+# the Beads markers below, so Beads does not manage it. See docs/GIT_HOOKS.md.
+# It uses the checks of this worktree. A worktree of an older branch has none,
+# so it uses the checks of the primary checkout.
+GC_HOOK="$ROOT_DIR/tools/hooks/git-hook.sh"
+if [ ! -f "$GC_HOOK" ]; then
+  _gc_common_dir=$(git rev-parse --git-common-dir 2>/dev/null || true)
+  case "$_gc_common_dir" in
+    /* | "") ;;
+    *) _gc_common_dir="$ROOT_DIR/$_gc_common_dir" ;;
+  esac
+  if [ -n "$_gc_common_dir" ]; then
+    GC_HOOK="$(CDPATH= cd -- "$_gc_common_dir/.." 2>/dev/null && pwd)/tools/hooks/git-hook.sh"
+  fi
+fi
+if [ ! -f "$GC_HOOK" ]; then
+  echo >&2 "gamecarry-hooks: tools/hooks/git-hook.sh is missing in both the linked and primary worktrees"
+  exit 1
+fi
+sh "$GC_HOOK" pre-commit "$@" || exit $?
+# --- END GAMECARRY CHECKS ---
 # --- BEGIN BEADS INTEGRATION v1.1.0 ---
 # This section is managed by beads. Do not remove these markers.
 if [ -x "$BD_WRAPPER" ]; then

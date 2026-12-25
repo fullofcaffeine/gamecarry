@@ -32,6 +32,7 @@ import tink.core.Outcome;
 import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
 import gamecarry.bundle.node.test.NodeBundleWriterTest;
 import gamecarry.bundle.node.test.NodeBundleVerifierTest;
+import gamecarry.source.node.test.SelectedFolderReaderTest;
 
 class Main {
   static function main():Void {
@@ -96,7 +97,8 @@ class Main {
       .then(_ -> NodeBundleArchiveReaderTest.run(store, root))
       .then(_ -> verifyExternalCollision(store, root))
       .then(_ -> verifyClosedPartialRecovery(store, root))
-      .then(_ -> verifyContainedTreeTransport());
+      .then(_ -> verifyContainedTreeTransport())
+      .then(_ -> SelectedFolderReaderTest.run());
   }
 
   static function verifyContainedTreeTransport():Promise<StorageAck>

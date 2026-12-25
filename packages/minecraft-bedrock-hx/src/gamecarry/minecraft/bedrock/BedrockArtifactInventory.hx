@@ -45,9 +45,11 @@ typedef BedrockPackIdentity = {
   @:ts.type("readonly number[]") final version:ReadOnlyArray<Int>;
 }
 
-@:ts.type("Readonly<{ id: string; kind: 'world' | 'worldBehaviorPack' | 'worldResourcePack' | 'globalBehaviorPack' | 'globalResourcePack' | 'skinPack' | 'developmentBehaviorPack' | 'developmentResourcePack'; portability: 'sameGameFamily' | 'unknown'; status: 'supported' | 'reviewRequired' | 'ambiguousIdentity' | 'malformed' | 'partial'; evidencePaths: readonly string[]; sizeBytes: string; identity: BedrockPackIdentity | null }>")
+@:ts.type("Readonly<{ id: string; rootPath: string; kind: 'world' | 'worldBehaviorPack' | 'worldResourcePack' | 'globalBehaviorPack' | 'globalResourcePack' | 'skinPack' | 'developmentBehaviorPack' | 'developmentResourcePack'; portability: 'sameGameFamily' | 'unknown'; status: 'supported' | 'reviewRequired' | 'ambiguousIdentity' | 'malformed' | 'partial'; evidencePaths: readonly string[]; sizeBytes: string; identity: BedrockPackIdentity | null }>")
 typedef BedrockInventoryArtifact = {
   final id:String;
+  /** Canonical logical root from which exact artifact sentinels are resolved. */
+  final rootPath:String;
   final kind:BedrockArtifactKind;
   final portability:BedrockPortability;
   final status:BedrockArtifactStatus;
@@ -138,6 +140,8 @@ function inventoryBedrockArtifacts(source:ReadOnlyArray<BedrockInventoryEntry>):
     artifact.entries.push(entry);
   }
 
+  for (artifact in artifacts)
+    artifact.entries.sort((left, right) -> compareText(left.path, right.path));
   final result = artifacts.map(finalizeArtifact);
   markDuplicateIdentities(result);
   excluded.sort((left, right) -> compareText(left.path, right.path));
@@ -191,7 +195,8 @@ private function exclusionFor(segments:Array<String>):Null<BedrockExclusionReaso
   final root = segments[0];
   final leaf = segments[segments.length - 1].toLowerCase();
   if (hasSegment(segments, ["cache", "caches", "premium_cache", "temp"])) return Cache;
-  if (hasSegment(segments, ["logs"]) || StringTools.endsWith(leaf, ".log")) return Log;
+  if (hasSegment(segments, ["logs"])
+    || (StringTools.endsWith(leaf, ".log") && !isDatabaseJournal(segments))) return Log;
   if (root == "minecraftpe" || leaf == "clientid.txt" || leaf.indexOf("credential") >= 0 || leaf.indexOf("token") >= 0) return CredentialShaped;
   if (leaf == "world.lock" || StringTools.endsWith(leaf, ".lock")) return Lock;
   if (StringTools.endsWith(leaf, ".exe") || StringTools.endsWith(leaf, ".dll")
@@ -199,6 +204,14 @@ private function exclusionFor(segments:Array<String>):Null<BedrockExclusionReaso
   if (hasSegment(segments, ["marketplace", "premium_world_templates"])) return ProtectedOrAccountContent;
   return null;
 }
+
+/**
+ * LevelDB, the world database, keeps its newest writes in `db/<number>.log`.
+ * That file is world data, not a text log. A backup without it loses progress.
+ */
+private function isDatabaseJournal(segments:Array<String>):Bool
+  return segments.length == 4 && segments[0] == "minecraftWorlds"
+    && segments[2] == "db" && DATABASE_JOURNAL.match(segments[3]);
 
 private function hasSegment(segments:Array<String>, values:Array<String>):Bool {
   for (segment in segments)
@@ -229,6 +242,7 @@ private function finalizeArtifact(source:MutableArtifact):BedrockInventoryArtifa
   }
   return {
     id: source.id,
+    rootPath: source.rootPath,
     kind: source.kind,
     portability: portability,
     status: status,
@@ -255,7 +269,8 @@ private function manifestIdentity(entries:Array<BedrockInventoryEntry>,
       || !root.hasOwn("modules"))
       return null;
     final formatVersion = UnknownNarrow.int32(root.get("format_version"));
-    if (formatVersion == null || (formatVersion != 1 && formatVersion != 2))
+    if (formatVersion == null
+      || (kind == SkinPack ? formatVersion != 1 : formatVersion != 2))
       return null;
     final header = UnknownNarrow.record(root.get("header"));
     if (header == null || !nonEmptyString(header, "name") || !header.hasOwn("uuid")
@@ -328,6 +343,7 @@ private function moduleType(kind:BedrockArtifactKind):String {
 }
 
 private final UUID = ~/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+private final DATABASE_JOURNAL = ~/^[0-9]+\.log$/;
 private final DECIMAL = ~/^(0|[1-9][0-9]*)$/;
 private final WINDOWS_RESERVED_NAME = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 private inline final MAX_UNSIGNED_64 = "18446744073709551615";
@@ -444,7 +460,7 @@ private function markDuplicateIdentities(artifacts:Array<BedrockInventoryArtifac
       for (index in indexes) {
         final current = artifacts[index];
         artifacts[index] = {
-          id: current.id, kind: current.kind, portability: Unknown,
+          id: current.id, rootPath: current.rootPath, kind: current.kind, portability: Unknown,
           status: AmbiguousIdentity, evidencePaths: current.evidencePaths,
           sizeBytes: current.sizeBytes, identity: current.identity
         };

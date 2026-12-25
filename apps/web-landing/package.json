@@ -2,6 +2,7 @@
   "name": "@gamecarry/web-landing",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "build:haxe": "haxe build-server.hxml && haxe build-client.hxml",

@@ -57,12 +57,20 @@ class BedrockArtifactInventory_Fields_ {
 			};
 			artifact.entries.push(entry);
 		};
+		let _g2 = 0;
+		while (_g2 < artifacts.length) {
+			const artifact = artifacts[_g2];
+			++_g2;
+			artifact.entries.sort(function (left, right) {
+				return BedrockArtifactInventory_Fields_.compareText(left.path, right.path);
+			});
+		};
 		const f = BedrockArtifactInventory_Fields_.finalizeArtifact;
 		const result = new Array(artifacts.length);
-		let _g2 = 0;
-		const _g3 = artifacts.length;
-		while (_g2 < _g3) {
-			const i = _g2++;
+		let _g3 = 0;
+		const _g4 = artifacts.length;
+		while (_g3 < _g4) {
+			const i = _g3++;
 			result[i] = f(artifacts[i]);
 		};
 		const result1 = result;
@@ -117,7 +125,7 @@ class BedrockArtifactInventory_Fields_ {
 		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["cache", "caches", "premium_cache", "temp"])) {
 			return "cache";
 		};
-		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["logs"]) || leaf.endsWith(".log")) {
+		if (BedrockArtifactInventory_Fields_.hasSegment(segments, ["logs"]) || leaf.endsWith(".log") && !BedrockArtifactInventory_Fields_.isDatabaseJournal(segments)) {
 			return "log";
 		};
 		if (root == "minecraftpe" || leaf == "clientid.txt" || leaf.indexOf("credential") >= 0 || leaf.indexOf("token") >= 0) {
@@ -133,6 +141,18 @@ class BedrockArtifactInventory_Fields_ {
 			return "protectedOrAccountContent";
 		};
 		return null;
+	}
+
+	/**
+	 * LevelDB, the world database, keeps its newest writes in `db/<number>.log`.
+	 * That file is world data, not a text log. A backup without it loses progress.
+	 */
+	static isDatabaseJournal(segments) {
+		if (segments.length == 4 && segments[0] == "minecraftWorlds" && segments[2] == "db") {
+			return BedrockArtifactInventory_Fields_.DATABASE_JOURNAL.match(segments[3]);
+		} else {
+			return false;
+		};
 	}
 	static hasSegment(segments, values) {
 		let _g = 0;
@@ -179,7 +199,7 @@ class BedrockArtifactInventory_Fields_ {
 			status = "reviewRequired";
 			portability = "unknown";
 		};
-		return {"id": source.id, "kind": source.kind, "portability": portability, "status": status, "evidencePaths": paths, "sizeBytes": BedrockArtifactInventory_Fields_.sumSizes(source.entries), "identity": identity};
+		return {"id": source.id, "rootPath": source.rootPath, "kind": source.kind, "portability": portability, "status": status, "evidencePaths": paths, "sizeBytes": BedrockArtifactInventory_Fields_.sumSizes(source.entries), "identity": identity};
 	}
 	static manifestIdentity(entries, kind, rootPath) {
 		let manifest = null;
@@ -202,7 +222,7 @@ class BedrockArtifactInventory_Fields_ {
 				return null;
 			};
 			const formatVersion = UnknownNarrow.int32(Object.prototype.hasOwnProperty.call(root, "format_version") ? root["format_version"] : undefined);
-			if (formatVersion == null || formatVersion != 1 && formatVersion != 2) {
+			if (formatVersion == null || ((kind == "skinPack") ? formatVersion != 1 : formatVersion != 2)) {
 				return null;
 			};
 			let header = UnknownNarrow.record(Object.prototype.hasOwnProperty.call(root, "header") ? root["header"] : undefined);
@@ -458,7 +478,7 @@ class BedrockArtifactInventory_Fields_ {
 					const index = indexes1[_g];
 					++_g;
 					const current = artifacts[index];
-					artifacts[index] = {"id": current.id, "kind": current.kind, "portability": "unknown", "status": "ambiguousIdentity", "evidencePaths": current.evidencePaths, "sizeBytes": current.sizeBytes, "identity": current.identity};
+					artifacts[index] = {"id": current.id, "rootPath": current.rootPath, "kind": current.kind, "portability": "unknown", "status": "ambiguousIdentity", "evidencePaths": current.evidencePaths, "sizeBytes": current.sizeBytes, "identity": current.identity};
 				};
 			};
 		};
@@ -473,6 +493,7 @@ class BedrockArtifactInventory_Fields_ {
 
 
 BedrockArtifactInventory_Fields_.UUID = new EReg("^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", "")
+BedrockArtifactInventory_Fields_.DATABASE_JOURNAL = new EReg("^[0-9]+\\.log$", "")
 BedrockArtifactInventory_Fields_.DECIMAL = new EReg("^(0|[1-9][0-9]*)$", "")
 BedrockArtifactInventory_Fields_.WINDOWS_RESERVED_NAME = new EReg("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\.|$)", "i")
 BedrockArtifactInventory_Fields_.MAX_UNSIGNED_64 = "18446744073709551615"

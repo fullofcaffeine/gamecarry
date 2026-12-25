@@ -75,6 +75,10 @@ The classifier recognizes the reviewed development-pack roots. It does not
 enable them by a wildcard. Caches, logs, lock files, credential-shaped files,
 and protected account content stay outside the inventory.
 
+One file looks like a log but is world data. LevelDB, the world database, keeps
+its newest writes in `db/<number>.log`. The inventory keeps that file with the
+world, because a backup without it loses recent progress.
+
 The synthetic corpus is the independent expected result. It contains invented
 world and pack records, exclusions, Unicode names, malformed cases, and
 duplicate identities. Both generated TypeScript and classic JavaScript must
@@ -82,6 +86,79 @@ produce the same decisions from that corpus.
 
 Inventory is still not backup permission. A later approved operation must bind
 fresh native evidence before it reads payload bytes or writes a bundle.
+
+## How world coherence works
+
+A Bedrock world can contain behavior packs and resource packs. The world also
+has JSON files that name the packs it needs.
+
+The coherence analyzer reads these files:
+
+- `world_behavior_packs.json`;
+- `world_resource_packs.json`; and
+- the `dependencies` array in each nested pack manifest.
+
+Each pack reference contains a UUID and a version. The analyzer keeps that
+reference, its source file, and its original array position.
+
+The analyzer then creates one group for each complete world. The group owns the
+world and only the packs that are inside that world directory.
+
+For example:
+
+```text
+minecraftWorlds/example/
+├── level.dat
+├── db/...
+├── behavior_packs/local-behavior/manifest.json
+└── resource_packs/local-resource/manifest.json
+```
+
+This layout produces one group with three members. Every logical source path has
+one member owner.
+
+A world can reference a pack in a global pack directory. The analyzer records
+that external link, but it does not add the global pack to the world group.
+Thus, two worlds cannot claim the same global source bytes.
+
+The group becomes `reviewRequired` in these cases:
+
+- dependency metadata is malformed;
+- a dependency is missing;
+- two packs match one dependency;
+- a dependency exists only outside the world;
+- the world does not use a nested pack, directly or through another pack;
+- a member did not pass inventory classification; or
+- the inventory excluded a file inside the world, other than its own
+  `world.lock`.
+
+An excluded file has no owner in the group. The `contentExcluded` warning gives
+its path, so the world does not look complete without it. A pack that only names
+itself does not count as used.
+
+`reviewRequired` is not a backup or portability claim. It means that the graph
+needs a later product decision.
+
+The graph is pure data. It has no file handle, native path, read permission, or
+write permission. TypeScript receives readonly types, but a caller can forge a
+similar structural object. A trusted operation must use validated evidence and
+its own authority contract.
+
+This slice does not create a backup plan or archive. It gives a later planner
+one owner for each grouped source path. That planner must still bind fresh host
+evidence and approved effects.
+
+Script-runtime dependencies, such as `@minecraft/server`, do not name local pack
+files. The analyzer validates their basic metadata shape, but it does not turn
+them into local pack edges.
+
+The parser follows Microsoft's documented UUID, version, and pack-format shapes
+for
+[world pack lists](https://learn.microsoft.com/en-us/minecraft/creator/documents/createaworldtemplate?view=minecraft-bedrock-stable)
+and
+[pack manifest dependencies](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/addonsreference/packmanifest?view=minecraft-bedrock-stable).
+It accepts manifest version 1 for skin packs and version 2 for behavior and
+resource packs. Manifest version 3 remains outside this slice.
 
 ## Why this does not scan a real machine yet
 

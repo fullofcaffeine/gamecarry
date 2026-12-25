@@ -39,14 +39,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     '-cp',
     path.join(cafeteraRoot, 'modules/system/application_surface/src'),
     '-cp',
-    path.join(cafeteraRoot, 'modules/system/craft_convention_profile/src'),
-    '-cp',
-    path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
-    '-cp',
-    path.join(cafeteraRoot, 'modules/system/ops_intent/src'),
-    '-cp',
-    path.join(cafeteraRoot, 'modules/system/process_adapter_runtime/src'),
-    '-cp',
     path.join(cafeteraRoot, 'modules/system/tool_plan/src'),
     '-cp',
     path.join(cafeteraRoot, 'modules/system/test_strategy/src'),
@@ -282,40 +274,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     generationNegativeSecond,
     generationNegativeFirst,
     'Cold GameCarry Ops generation negative-fixture output changed.',
-  );
-  const previewFirst = runMain('gamecarry.ops.test.PreviewCompileMain');
-  const previewSecond = runMain('gamecarry.ops.test.PreviewCompileMain');
-  assert.equal(
-    previewSecond,
-    previewFirst,
-    'Cold GameCarry preview Action plan changed.',
-  );
-  const previewGolden = JSON.stringify(
-    JSON.parse(
-      await readFile(
-        path.join(
-          projectRoot,
-          'packages/gamecarry-ops-hx/test/preview-golden.json',
-        ),
-        'utf8',
-      ),
-    ),
-  );
-  assert.equal(
-    previewFirst,
-    previewGolden,
-    'GameCarry preview Action plan golden changed.',
-  );
-  const previewNegativeFirst = runMain(
-    'gamecarry.ops.test.PreviewNegativeMain',
-  );
-  const previewNegativeSecond = runMain(
-    'gamecarry.ops.test.PreviewNegativeMain',
-  );
-  assert.equal(
-    previewNegativeSecond,
-    previewNegativeFirst,
-    'Cold GameCarry preview negative fixtures changed.',
   );
   const actionFirst = runMain('gamecarry.ops.test.ActionCompileMain');
   const actionSecond = runMain('gamecarry.ops.test.ActionCompileMain');

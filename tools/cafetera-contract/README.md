@@ -55,16 +55,23 @@ The fixture covers:
 
 - Caf action, artifact, and receipt envelopes;
 - workspace/source locks and local source bindings;
-- infra profile and provider-binding schemas;
-- action-host descriptors and the pure effect-policy evaluator;
+- the pure effect-policy evaluator;
 - bounded CML-HX inline markup for schema-owned tags;
-- deploy, health, rollback, build, tool, and devbox schemas;
+- tool and devbox schemas;
+- Cafops toolset-intent, authority, and plan-bundle contracts;
+- the bounded process runtime port;
+- AgentSpec, Test Strategy, and test-run contracts;
 - generated-artifact lineage; and
 - repository-relative materialization plans.
 
 The test intentionally does not reuse Cafetera's application-public-action
 planner for deployment. GameCarry needs a product-local operations planner whose
 input is the future typed GameCarry change plan.
+
+On 2026-12-24 the fixture stopped covering infra profile, provider binding,
+action-host, operations-intent, Craft convention profile, and Cafops preview
+contracts. Those modules were removed upstream in current Cafetera, and
+GameCarry no longer uses them. The locked revision did not change.
 
 This is API compatibility evidence. Cafetera's own tests remain authoritative
 for codec, planner, evaluator, and conformance behavior; GameCarry does not copy

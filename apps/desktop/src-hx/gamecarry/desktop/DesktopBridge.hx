@@ -164,6 +164,7 @@ private function invalidVerifyResponse(requestId:String,
     operationReceipt: null,
     verificationReceipt: null,
     bundleOutcome: null,
+    issueCodes: [],
     problemCode: null,
     recovery: null,
     issue: {

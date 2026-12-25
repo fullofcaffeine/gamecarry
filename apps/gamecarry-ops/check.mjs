@@ -481,60 +481,6 @@ await withSelectedCafetera(async (cafeteraRoot) => {
   }
 });
 
-await withSelectedCafetera(async (cafeteraRoot) => {
-  const proofRoot = await mkdtemp(
-    path.join(os.tmpdir(), 'gamecarry-cafops-native-preview-compile-'),
-  );
-  const output = path.join(proofRoot, 'preview-runner.js');
-  try {
-    const classPaths = [
-      path.join(cafeteraRoot, 'src'),
-      path.join(cafeteraRoot, 'modules/system/action_evidence/src'),
-      path.join(cafeteraRoot, 'modules/system/actionflow/src'),
-      path.join(cafeteraRoot, 'modules/system/artifact_store/src'),
-      path.join(cafeteraRoot, 'modules/system/cafops/src'),
-      path.join(cafeteraRoot, 'modules/system/cafops/native-src'),
-      path.join(cafeteraRoot, 'modules/system/cml_authoring/src'),
-      path.join(cafeteraRoot, 'modules/system/effect_policy/src'),
-      path.join(cafeteraRoot, 'modules/system/evidence_store/src'),
-      path.join(cafeteraRoot, 'modules/system/generated_artifact_lineage/src'),
-      path.join(cafeteraRoot, 'modules/system/infra_profile/src'),
-      path.join(cafeteraRoot, 'modules/system/ops_intent/src'),
-      path.join(cafeteraRoot, 'modules/system/process_adapter_runtime/src'),
-      path.join(
-        cafeteraRoot,
-        'modules/system/process_adapter_runtime/native-src',
-      ),
-      path.join(cafeteraRoot, 'modules/system/tool_plan/src'),
-      projectRoot,
-      path.join(projectRoot, 'packages/gamecarry-ops-hx/src'),
-      path.join(projectRoot, 'packages/gamecarry-ops-hx/test'),
-      path.join(appRoot, 'src'),
-      path.join(appRoot, 'test'),
-    ];
-    const arguments_ = ['-lib', 'hxnodejs', '-lib', 'tink_hxx'];
-    for (const classPath of classPaths) arguments_.push('-cp', classPath);
-    arguments_.push(
-      '--main',
-      'gamecarry.ops.cli.test.PreviewRunnerMain',
-      '--macro',
-      'nullSafety("caf", Strict)',
-      '--macro',
-      'nullSafety("gamecarry", Strict)',
-      '-D',
-      `gamecarry.ops.implementation_digest=${report.implementationDigest}`,
-      '-D',
-      `gamecarry.ops.cafetera_revision=${report.cafeteriaRevision}`,
-      '-js',
-      output,
-    );
-    runChecked('haxe', arguments_);
-    runChecked(process.execPath, ['--check', output]);
-  } finally {
-    await rm(proofRoot, { force: true, recursive: true });
-  }
-});
-
 async function generatedProductSources(root) {
   const files = [];
   for (const entry of await readdir(root, { withFileTypes: true })) {

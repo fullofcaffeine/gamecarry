@@ -179,6 +179,7 @@ private function response(request:DesktopVerifyRequest,
         operationReceipt: null,
         verificationReceipt: null,
         bundleOutcome: null,
+        issueCodes: [],
         problemCode: null,
         recovery: {
           kind: desktopRecoveryKind(recovery.kind),
@@ -204,6 +205,7 @@ private function response(request:DesktopVerifyRequest,
           receiptDigest: ContractCodec.bundleVerificationReceiptDigest(verification)
         },
         bundleOutcome: verification == null ? null : verification.outcome,
+        issueCodes: DesktopIpcCodec.issueCodes(verification),
         problemCode: problem,
         recovery: null,
         issue: null
@@ -253,6 +255,7 @@ private function rejectedVerify(problem:DesktopValidationIssue,
     operationReceipt: null,
     verificationReceipt: null,
     bundleOutcome: null,
+    issueCodes: [],
     problemCode: null,
     recovery: null,
     issue: problem
