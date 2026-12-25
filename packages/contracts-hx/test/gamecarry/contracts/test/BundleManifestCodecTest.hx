@@ -8,6 +8,8 @@ import gamecarry.contracts.BundleReceipt.BundlePublicationReceipt;
 import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.ContractDecodeResult;
+import js.node.Crypto;
+import js.node.Crypto.CryptoAlgorithm;
 import js.node.Fs;
 
 /** Writable views used only to construct rejected JSON fixtures. */
@@ -106,6 +108,7 @@ class BundleManifestCodecTest {
       "The ContractCodec facade must delegate publication receipt bytes.");
 
     validateCanonicalManifest(manifest);
+    validateUnicodeDigest(manifestJson);
     validateArchivePathSurface();
     validateCanonicalReceipts(creation, verification, publication);
     validateLifecycleChain(manifest, creation, verification, publication, creationJson, verificationJson, publicationJson);
@@ -150,6 +153,16 @@ class BundleManifestCodecTest {
     reordered.warnings.reverse();
     assert(BundleManifestCodec.encodeManifest(reordered) == canonical,
       "Authored array order must not change canonical manifest bytes.");
+  }
+
+  /** Compares with Node, because a second Haxe call could repeat the same error. */
+  static function validateUnicodeDigest(manifestJson:String):Void {
+    final manifest = decoded(BundleManifestCodec.decodeManifest(
+      replaceOnce(manifestJson, "Synthetic world", "Größe 世界 🧱")), "manifest with a Unicode name");
+    final expected = Crypto.createHash(CryptoAlgorithm.SHA256)
+      .update(BundleManifestCodec.encodeManifest(manifest), "utf8").digest("hex");
+    assert(BundleManifestCodec.manifestDigest(manifest) == 'sha256:$expected',
+      "The manifest digest must be the SHA-256 of the UTF-8 bytes.");
   }
 
   static function validateCanonicalReceipts(

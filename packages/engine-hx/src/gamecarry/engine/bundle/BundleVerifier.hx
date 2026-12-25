@@ -307,14 +307,17 @@ class BundleVerifier {
     return result;
   }
 
-  static function textExpectation(path:String, text:String):VerificationExpectation
+  static function textExpectation(path:String, text:String):VerificationExpectation {
+    // Hash the bytes: `Sha256.encode` is wrong for text outside ASCII.
+    final bytes = Bytes.ofString(text);
     return {
       archivePath: path,
       artifactId: null,
-      sizeBytes: Std.string(Bytes.ofString(text).length),
-      sha256: 'sha256:${Sha256.encode(text)}',
+      sizeBytes: Std.string(bytes.length),
+      sha256: 'sha256:${Sha256.make(bytes).toHex()}',
       payload: false
     };
+  }
 
   /** Returns null for malformed native facts and issues for honest mismatches. */
   static function compareEntries(expected:Array<VerificationExpectation>,
