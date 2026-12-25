@@ -26,13 +26,12 @@ command opens the app window for about 20 seconds and replaces the pictures.
 6. It takes each picture with `capturePage()` of Electron. A picture shows the
    content of the app window and nothing else on the screen.
 
-The script writes three files:
+The script writes two files:
 
-| File                         | Content                                 |
-| ---------------------------- | --------------------------------------- |
-| `desktop-verify.gif`         | The full window during the two checks.  |
-| `desktop-check-verified.png` | The "Backup check" card, intact sample. |
-| `desktop-check-damaged.png`  | The "Backup check" card, damaged copy.  |
+| File                        | Content                                |
+| --------------------------- | -------------------------------------- |
+| `desktop-verify.gif`        | The full window during the two checks. |
+| `desktop-check-damaged.png` | The "Backup check" card, damaged copy. |
 
 The two bundle names are invented. The app does not show a file name or a path,
 so the names are not in the pictures. The script stops if the window shows one.

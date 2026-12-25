@@ -197,7 +197,6 @@ try {
   await verifySelected();
   await waitFor(result.getByText('Backup verified'));
   await sleep(LONGEST_HOLD_MS);
-  await still('desktop-check-verified.png');
 
   await window.getByRole('button', { name: 'Choose another bundle' }).click();
   await waitFor(result.getByText('Ready to inspect the selected backup'));
