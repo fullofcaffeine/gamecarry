@@ -19,6 +19,15 @@ Bedrock Edition is the first.
 > **Status: early development.** There is no download, and you cannot back up or
 > restore a world with GameCarry yet. See [Where it stands](#where-it-stands).
 
+<p align="center">
+  <img src="assets/screenshots/desktop-verify.gif" alt="Animation of the GameCarry desktop app. A person selects a sample backup and presses the button Verify selected backup. The app shows its progress and then the text Backup verified with a receipt number. The person selects a damaged copy and checks it. The app shows the text Backup is not valid." width="800">
+</p>
+
+This is the desktop app, run from source, with two sample backups. It reads
+every byte of the first backup and reports "Backup verified". The second backup
+is a copy with one changed byte, and the app reports "Backup is not valid". The
+sample holds made-up data, not a game world.
+
 ## Four rules
 
 GameCarry is built on four rules. The finished parts obey them today, and
@@ -27,6 +36,16 @@ GameCarry is built on four rules. The finished parts obey them today, and
 **A backup that you can trust.** GameCarry reads the finished backup again, byte
 by byte, before it says "verified". You know that the copy is good before the
 day you need it.
+
+<p align="center">
+  <img src="assets/screenshots/desktop-check-verified.png" alt="The Backup check card of the desktop app after a check of the intact sample. A green panel shows a check mark, the text Backup verified, and a receipt number." width="640">
+  <br>
+  <img src="assets/screenshots/desktop-check-damaged.png" alt="The same card after a check of the damaged copy. An orange panel shows an exclamation mark, the text Backup is not valid, and a receipt number." width="640">
+</p>
+
+These are the two results on the screen. The app does not show the reason for a
+refusal yet. The receipt file that it writes next to the backup has the reason,
+here `bundle.verification.digest-mismatch`.
 
 **Nothing replaced without your decision.** GameCarry does not overwrite a
 backup or a world silently. If something is in the way, it stops and tells you.
