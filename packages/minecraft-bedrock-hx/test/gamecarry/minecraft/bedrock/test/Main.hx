@@ -62,7 +62,8 @@ class Main {
     verifySyntheticInventoryCorpus();
     verifyInventoryPolicyControls();
     verifyWorldCoherence();
-    trace("Verified bounded Bedrock discovery, inventory, and world coherence.");
+    BedrockWorldBackupPlannerTest.run();
+    trace("Verified bounded Bedrock discovery, inventory, world coherence, and backup planning.");
   }
 
   static function verifyWorldCoherence():Void {

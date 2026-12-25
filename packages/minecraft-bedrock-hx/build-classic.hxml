@@ -1,4 +1,5 @@
 -lib genes-ts
+-lib tink_core
 -cp ../contracts-hx/src
 -cp ../engine-hx/src
 -cp src

@@ -89,3 +89,18 @@ assert.doesNotMatch(
   /unknown/,
   'the shared world-coherence result must not expose an unvalidated value',
 );
+
+const backupPlannerDeclarations = await readFile(
+  new URL(
+    '../dist/gamecarry/minecraft/bedrock/BedrockWorldBackupPlanner.d.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+assert.match(
+  backupPlannerDeclarations,
+  /files: readonly BedrockObservedFile\[\]/,
+  'the planner must accept the read-only list that a folder reader returns',
+);
+assert.match(backupPlannerDeclarations, /directories: readonly string\[\]/);
+assert.doesNotMatch(backupPlannerDeclarations, /Dynamic|\bany\b/);

@@ -1,0 +1,305 @@
+package gamecarry.minecraft.bedrock;
+
+import gamecarry.contracts.BundleManifest.BundleBackupMode;
+import gamecarry.contracts.BundleManifest.BundleExclusionReason;
+import gamecarry.contracts.BundleManifest.BundlePlatform;
+import gamecarry.contracts.BundleManifest.BundleWarning;
+import gamecarry.contracts.Common.PortabilityClass;
+import gamecarry.contracts.Common.SensitivityClass;
+import gamecarry.contracts.ContractCodec;
+import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.PluginManifest.PluginManifest;
+import gamecarry.engine.bundle.RawBundlePlanner;
+import gamecarry.engine.bundle.RawBundlePlanner.BundleCreationFacts;
+import gamecarry.engine.bundle.RawBundlePlanner.RawBundleOmission;
+import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
+import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlanProblemKind;
+import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockArtifactInventory;
+import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockExclusionReason;
+import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockInventoryEntry;
+import gamecarry.minecraft.bedrock.BedrockArtifactInventory.inventoryBedrockArtifacts;
+import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockCoherenceWarning;
+import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockCoherenceWarningKind;
+import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldCoherence;
+import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldGroup;
+import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldGroupStatus;
+import gamecarry.minecraft.bedrock.BedrockWorldCoherence.analyzeBedrockWorldCoherence;
+import haxe.crypto.Sha256;
+import haxe.ds.ReadOnlyArray;
+import tink.core.Outcome;
+
+/**
+ * One file in the selected world folder. `path` is relative to that folder.
+ * `contentUtf8` is the text of a small `.json` file, or `null`.
+ */
+typedef BedrockObservedFile = {
+  final path:String;
+  final sizeBytes:String;
+  final sha256:String;
+  final contentUtf8:Null<String>;
+}
+
+/** Every file and every directory below the selected world folder. */
+typedef BedrockWorldObservation = {
+  @:ts.type("readonly BedrockObservedFile[]")
+  final files:ReadOnlyArray<BedrockObservedFile>;
+
+  @:ts.type("readonly string[]")
+  final directories:ReadOnlyArray<String>;
+}
+
+typedef BedrockWorldBackupRequest = {
+  final observation:BedrockWorldObservation;
+  /** The system on which the folder was read. */
+  final platform:BundlePlatform;
+  final creation:BundleCreationFacts;
+}
+
+/** Closed, redacted reasons why a world could not be planned. */
+@:ts.type("'requestInvalid' | 'observationInvalid' | 'worldIncomplete' | 'contentNotAllowed' | 'contentUnknown' | 'pathCollision'")
+enum abstract BedrockWorldBackupProblemKind(String) {
+  final RequestInvalid = "requestInvalid";
+  final ObservationInvalid = "observationInvalid";
+  final WorldIncomplete = "worldIncomplete";
+  final ContentNotAllowed = "contentNotAllowed";
+  final ContentUnknown = "contentUnknown";
+  final PathCollision = "pathCollision";
+
+  public inline function value():String
+    return this;
+}
+
+/** One path that caused a refusal, relative to the selected folder. */
+typedef BedrockWorldBackupProblemEntry = {
+  final path:String;
+  /** The privacy or content rule that matched, when there is one. */
+  final reason:Null<BedrockExclusionReason>;
+}
+
+/**
+ * One typed refusal. `entries` names each path that caused it. The list is
+ * empty when no path can be named safely.
+ */
+class BedrockWorldBackupProblem {
+  public final kind:BedrockWorldBackupProblemKind;
+  public final code:String;
+  public final message:String;
+  public final entries:ReadOnlyArray<BedrockWorldBackupProblemEntry>;
+
+  public function new(kind:BedrockWorldBackupProblemKind, entries:ReadOnlyArray<BedrockWorldBackupProblemEntry>) {
+    this.kind = kind;
+    this.code = 'minecraft.world-backup.${kind.value()}';
+    this.entries = entries;
+    this.message = switch kind {
+      case RequestInvalid: "The world backup request is invalid.";
+      case ObservationInvalid: "The folder observation is invalid.";
+      case WorldIncomplete:
+        "The selected folder is not a complete Minecraft world. Select the folder that contains level.dat.";
+      case ContentNotAllowed:
+        "The selected folder contains files that GameCarry must not copy. The world would not be complete without them.";
+      case ContentUnknown: "The selected folder contains files that GameCarry does not recognize.";
+      case PathCollision: "Two files have names that differ only in letter case. Some systems cannot store both.";
+    };
+  }
+}
+
+typedef BedrockWorldBackupResult = Outcome<RawBundlePlan, BedrockWorldBackupProblem>;
+
+/**
+ * The inventory and the coherence rules expect a path below `minecraftWorlds`.
+ * This fixed name satisfies them. The real folder name does not enter the plan:
+ * it is part of a host path, and a folder named `cache` must stay a world.
+ */
+private inline final ANALYSIS_ROOT = "minecraftWorlds/world";
+
+private inline final ARTIFACT_ID = "world";
+
+/** Minecraft cannot open a world without these files. */
+private final REQUIRED_FILES = ["level.dat", "db/CURRENT"];
+
+/**
+ * Plans the backup of one selected Minecraft Bedrock world.
+ *
+ * Why: a backup must contain the complete world or say exactly what is not in
+ * it. The bundle writer cannot decide that, because it knows no Minecraft rule.
+ *
+ * What: the result is the finished input of `BundleWriterPlanner.prepare` plus
+ * the list of payload files, or one typed refusal. The world and the packs
+ * inside it become one artifact, because the user restores them together.
+ *
+ * How: the function analyses only the selected folder. A pack inside the world
+ * is therefore the only match for its own reference, and a copy of the world in
+ * another folder has no effect. The existing inventory decides which files must
+ * not be copied. A file that the world needs but that must not be copied is a
+ * refusal. A pack that looks unusual is still copied exactly, with a warning.
+ *
+ * The function reads no file and makes no claim that a backup exists.
+ */
+function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldBackupResult {
+  final plugin = pluginManifest();
+  if (plugin == null)
+    return refuse(RequestInvalid);
+
+  final files = request.observation.files.copy();
+  final entries:Array<BedrockInventoryEntry> = [
+    for (file in files) {
+      path: '$ANALYSIS_ROOT/${file.path}',
+      sizeBytes: file.sizeBytes,
+      contentUtf8: file.contentUtf8
+    }
+  ];
+  var inventory:BedrockArtifactInventory;
+  var coherence:BedrockWorldCoherence;
+  try {
+    inventory = inventoryBedrockArtifacts(entries);
+    coherence = analyzeBedrockWorldCoherence(entries);
+  } catch (_:haxe.Exception) {
+    // The inventory throws for an entry that no admitted observation can have.
+    // The entry could hold a host path, so the refusal does not repeat it.
+    return refuse(ObservationInvalid);
+  }
+
+  final observed:Map<String, Bool> = [for (file in files) file.path => true];
+  final missing = REQUIRED_FILES.filter(path -> !observed.exists(path));
+  if (missing.length > 0)
+    return refuse(WorldIncomplete, [for (path in missing) {path: path, reason: null}]);
+  if (coherence.worldGroups.length != 1)
+    return refuse(ContentUnknown);
+  final group = coherence.worldGroups[0];
+
+  // The coherence rules decide which excluded files the world can lose. Today
+  // that is only its own lock file.
+  final needed:Map<String, Bool> = [];
+  for (warning in group.warnings)
+    if (warning.kind == ContentExcluded && warning.sourcePath != null)
+      needed[warning.sourcePath] = true;
+  final blocked = [
+    for (entry in inventory.excluded)
+      if (needed.exists(entry.path)) {path: selectedPath(entry.path), reason: entry.reason}
+  ];
+  if (blocked.length > 0)
+    return refuse(ContentNotAllowed, blocked);
+
+  final accounted:Map<String, Bool> = [for (owned in group.sourceOwnership) owned.path => true];
+  for (entry in inventory.excluded)
+    accounted[entry.path] = true;
+  final unknown = [
+    for (entry in entries)
+      if (!accounted.exists(entry.path)) {path: selectedPath(entry.path), reason: null}
+  ];
+  if (unknown.length > 0)
+    return refuse(ContentUnknown, unknown);
+
+  return switch RawBundlePlanner.plan({
+    creation: request.creation,
+    source: {
+      // The user selected a folder. No installation or game version was observed.
+      installationId: "user-selected-folder",
+      gameId: plugin.game.id,
+      edition: "bedrock",
+      gameVersion: null,
+      channel: null,
+      platform: request.platform
+    },
+    plugin: {
+      id: plugin.id,
+      version: plugin.version,
+      digest: 'sha256:${Sha256.encode(ContractCodec.encodePluginManifest(plugin))}'
+    },
+    backupMode: BundleBackupMode.Selected,
+    artifact: {
+      artifactId: ARTIFACT_ID,
+      kind: "world",
+      // The name that the player chose is in levelname.txt. The reader does not
+      // return that text, so this value must not look like the chosen name.
+      displayName: "Minecraft Bedrock world",
+      portability: group.status == BedrockWorldGroupStatus.Coherent
+        ? PortabilityClass.SameGameFamily
+        : PortabilityClass.Unknown,
+      sensitivity: SensitivityClass.Personal,
+      logicalRootId: "selected-folder"
+    },
+    files: files,
+    directories: request.observation.directories,
+    omissions: [for (entry in inventory.excluded) lockOmission(selectedPath(entry.path))],
+    warnings: backupWarnings(group, inventory)
+  }) {
+    case Success(plan): Success(plan);
+    case Failure(problem):
+      final path = problem.path;
+      refuse(switch problem.kind {
+        case RawBundlePlanProblemKind.RequestInvalid: RequestInvalid;
+        case RawBundlePlanProblemKind.ObservationInvalid: ObservationInvalid;
+        case RawBundlePlanProblemKind.PathCollision: PathCollision;
+      }, path == null ? [] : [{path: path, reason: null}]);
+  };
+}
+
+private function pluginManifest():Null<PluginManifest> {
+  final source = haxe.Resource.getString("minecraft-bedrock-manifest");
+  if (source == null)
+    return null;
+  return switch ContractCodec.pluginManifest(source) {
+    case Decoded(value): value;
+    case Rejected(_): null;
+  };
+}
+
+private function refuse(kind:BedrockWorldBackupProblemKind,
+    ?entries:Array<BedrockWorldBackupProblemEntry>):BedrockWorldBackupResult
+  return Failure(new BedrockWorldBackupProblem(kind, entries == null ? [] : entries));
+
+private function lockOmission(path:String):RawBundleOmission
+  return {
+    path: path,
+    reason: BundleExclusionReason.PolicyExcluded,
+    message: "This file is the lock of an open world. It contains no world data."
+  };
+
+/** Turns the analysis result into text that a user can act on. */
+private function backupWarnings(group:BedrockWorldGroup, inventory:BedrockArtifactInventory):Array<BundleWarning> {
+  final rootById:Map<String, String> = [
+    for (artifact in inventory.inventory) artifact.id => artifact.rootPath
+  ];
+  final result:Array<BundleWarning> = [
+    warning("minecraft.source-not-checked",
+      "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")
+  ];
+  for (item in group.warnings) {
+    final root = rootById[item.artifactId];
+    final path = item.sourcePath != null ? item.sourcePath : root;
+    if (path == null)
+      throw "A world warning named an artifact that the inventory does not contain.";
+    final text = packWarning(item, selectedPath(path));
+    if (text != null)
+      result.push(text);
+  }
+  return result;
+}
+
+private function packWarning(item:BedrockCoherenceWarning, path:String):Null<BundleWarning> {
+  final position = item.authoredIndex == null ? "" : 'Entry ${item.authoredIndex + 1} of ';
+  return switch item.kind {
+    case MetadataMalformed:
+      warning("minecraft.metadata-unreadable", 'GameCarry could not read all pack data in "$path". The backup contains the file.');
+    case DependencyMissing | DependencyExternal:
+      warning("minecraft.pack-not-in-folder",
+        '$position"$path" names a pack that is not in the selected folder. The backup does not contain that pack.');
+    case DependencyAmbiguous:
+      warning("minecraft.pack-ambiguous", '$position"$path" names a pack that is in the selected folder more than once.');
+    case LocalPackUnreferenced:
+      warning("minecraft.pack-unused", 'The world does not use the pack in "$path". The backup contains the pack.');
+    case MemberNotSupported:
+      warning("minecraft.pack-not-recognized",
+        'The pack in "$path" has an unknown format, or another pack has the same identity. The backup contains the pack.');
+    case ContentExcluded:
+      // The planner refuses this content before it writes a warning.
+      null;
+  };
+}
+
+private function warning(code:String, message:String):BundleWarning
+  return {code: code, artifactId: ARTIFACT_ID, message: message};
+
+private function selectedPath(analysisPath:String):String
+  return analysisPath.substr(ANALYSIS_ROOT.length + 1);
