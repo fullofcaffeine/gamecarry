@@ -1,6 +1,7 @@
 package gamecarry.desktop;
 
 import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
+import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
 import gamecarry.desktop.DesktopBridge.DesktopAuthority;
 import gamecarry.desktop.DesktopBridge.DesktopRuntime;
 import gamecarry.desktop.DesktopBridge.DesktopShellStatus;
@@ -97,6 +98,17 @@ typedef DesktopVerifyResponse = {
   final operationReceipt:Null<DesktopReceiptReference>;
   final verificationReceipt:Null<DesktopReceiptReference>;
   final bundleOutcome:Null<BundleVerificationOutcome>;
+
+  /**
+    Why a backup is `invalid`: stable codes such as
+    `bundle.verification.digest-mismatch`, and nothing else.
+
+    The receipt in main also names the damaged artifact and has a message.
+    Those values do not cross to the renderer. The list is empty for every
+    other result.
+  **/
+  final issueCodes:Array<String>;
+
   final problemCode:Null<String>;
   final recovery:Null<DesktopRecoveryInfo>;
   final issue:Null<DesktopValidationIssue>;
@@ -201,6 +213,36 @@ abstract SafeDesktopRecord(UnknownRecord) from UnknownRecord {
 class DesktopIpcCodec {
   static final IDENTIFIER = ~/^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
 
+  /** The most issue codes that one response can carry. */
+  public static inline final MAX_ISSUE_CODES = 8;
+
+  /** Sent when a receipt code does not obey the stable code grammar. */
+  public static inline final WITHHELD_ISSUE_CODE = "desktop.verification.issue-code-withheld";
+
+  /**
+    Projects a validated receipt to the codes that the renderer may see.
+
+    Example: an invalid receipt with the issue
+    `{code: "bundle.verification.digest-mismatch", artifactId: "world-1", message: "..."}`
+    gives `["bundle.verification.digest-mismatch"]`. Each code appears once.
+    A code that is not a stable diagnostic code is replaced by
+    `WITHHELD_ISSUE_CODE`, so that free text cannot pass as a code.
+  **/
+  public static function issueCodes(receipt:Null<BundleVerificationReceipt>):Array<String> {
+    final codes:Array<String> = [];
+    if (receipt == null || receipt.outcome != BundleVerificationOutcome.Invalid)
+      return codes;
+    for (problem in receipt.issues) {
+      final code = DesktopDiagnosticCode.isValid(problem.code)
+        ? problem.code : WITHHELD_ISSUE_CODE;
+      if (codes.indexOf(code) == -1 && codes.length < MAX_ISSUE_CODES)
+        codes.push(code);
+    }
+    if (codes.length == 0)
+      codes.push(WITHHELD_ISSUE_CODE);
+    return codes;
+  }
+
   public static function shellStatus(raw:Unknown):DesktopDecodeResult<DesktopShellStatus>
     return decode(raw, readShellStatus);
 
@@ -276,7 +318,7 @@ class DesktopIpcCodec {
     final object = exactRecord(raw, "$", [
       "formatVersion", "requestId", "operationId", "outcome",
       "operationReceipt", "verificationReceipt", "bundleOutcome",
-      "problemCode", "recovery", "issue"
+      "issueCodes", "problemCode", "recovery", "issue"
     ]);
     exactString(object, "formatVersion", "$", DesktopVerifyResponseSchema.V1);
     final value:DesktopVerifyResponse = {
@@ -287,6 +329,7 @@ class DesktopIpcCodec {
       operationReceipt: nullableReceipt(object, "operationReceipt", "$"),
       verificationReceipt: nullableReceipt(object, "verificationReceipt", "$"),
       bundleOutcome: nullableBundleOutcome(object),
+      issueCodes: issueCodeList(object),
       problemCode: nullableDiagnosticCode(object, "problemCode", "$"),
       recovery: nullableRecovery(object),
       issue: nullableIssue(object, "issue", "$")
@@ -297,6 +340,10 @@ class DesktopIpcCodec {
 
   static function validateResponseShape(value:DesktopVerifyResponse):Void {
     final identities = value.requestId != null && value.operationId != null;
+    final refused = value.outcome == Completed
+      && value.bundleOutcome == BundleVerificationOutcome.Invalid;
+    if (refused != (value.issueCodes.length > 0))
+      reject("response.shape", "$", "Only an invalid backup has issue codes, and it has at least one.");
     switch value.outcome {
       case Completed:
         if (!identities || value.operationReceipt == null
@@ -456,6 +503,25 @@ class DesktopIpcCodec {
       case "invalid": BundleVerificationOutcome.Invalid;
       case _: reject("field.enum", "$.bundleOutcome", "Expected verified, invalid, or null.");
     };
+  }
+
+  static function issueCodeList(object:SafeDesktopRecord):Array<String> {
+    final source = UnknownNarrow.array(required(object, "issueCodes", "$"));
+    if (source == null || source.length > MAX_ISSUE_CODES)
+      return reject("field.issue-codes", "$.issueCodes",
+        "Expected a bounded list of issue codes.");
+    final codes:Array<String> = [];
+    for (index in 0...source.length) {
+      final code = UnknownNarrow.string(source.get(index));
+      if (code == null || !DesktopDiagnosticCode.isValid(code))
+        return reject("field.diagnostic-code", '$.issueCodes[$index]',
+          "Expected a stable machine-readable diagnostic code.");
+      if (codes.indexOf(code) != -1)
+        reject("field.issue-codes", "$.issueCodes",
+          "Expected each issue code one time.");
+      codes.push(code);
+    }
+    return codes;
   }
 
   static function nullableRecovery(object:SafeDesktopRecord):Null<DesktopRecoveryInfo> {
