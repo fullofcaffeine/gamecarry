@@ -8,6 +8,10 @@
 -cp ../engine-hx/src
 -cp src
 -cp test
+# The adapter source does not use the Minecraft rules. Only the end-to-end
+# backup-plan test joins the two packages, as the command-line tool will do.
+-cp ../minecraft-bedrock-hx/src
+-resource ../minecraft-bedrock-hx/manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
 --main gamecarry.storage.node.test.Main
 
 # Node is an effectful adapter. The Haxe port remains provider-neutral in
