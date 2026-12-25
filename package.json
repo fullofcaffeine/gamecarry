@@ -13,7 +13,21 @@
   "pnpm": {
     "overrides": {
       "image-size": "https://github.com/fullofcaffeine/image-size.git#ec7466da94622bcc4b11235a21b8c6d7e32ce7ae",
-      "nanoid@<3.3.18": "3.3.18"
+      "nanoid@<3.3.18": "3.3.18",
+      "@xmldom/xmldom@>=0.8.0 <0.8.15": "0.8.15",
+      "@xmldom/xmldom@>=0.9.0 <0.9.12": "0.9.12",
+      "brace-expansion@>=5.0.0 <5.0.12": "5.0.12",
+      "compression@>=1.0.0 <1.8.2": "1.8.2",
+      "cross-spawn@>=7.0.0 <7.1.1": "7.1.2",
+      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+      "node-forge@>=1.0.0 <1.4.4": "1.4.4",
+      "semver@>=6.0.0 <6.3.2": "6.3.2",
+      "semver@>=7.0.0 <7.8.6": "7.8.6",
+      "shell-quote@>=1.0.0 <1.11.0": "1.11.0",
+      "source-map-js@>=1.0.0 <1.2.2": "1.2.2",
+      "terser@>=5.0.0 <5.51.3": "5.51.3",
+      "undici@>=7.0.0 <7.30.1": "7.30.1",
+      "ws@>=7.0.0 <7.5.14": "7.5.14"
     }
   },
   "scripts": {
