@@ -65,7 +65,8 @@ class RawBundlePlannerTest {
     final files = [file("a.dat", "1"), file("é.dat", "2"), file("z/x.lock", "0"), file("y.lock", "0")];
     final directories = ["m", "n", "z"];
     final omissions = [omission("y.lock"), omission("z/x.lock")];
-    final warnings:Array<BundleWarning> = [warning("first", "b"), warning("first", "a"), warning("alpha", "c")];
+    final warnings:Array<BundleWarning> = [warning("first", "b"), warning("first", "a"), warning("alpha", "c"),
+      {code: "alpha", artifactId: null, message: "c"}];
     final first = requirePlan(request(files, directories, omissions, warnings));
     files.reverse();
     directories.reverse();
@@ -77,7 +78,7 @@ class RawBundlePlannerTest {
         == BundleManifestCodec.encodeCreationReceipt(second.creationReceipt)
       && haxe.Json.stringify(first.payloads) == haxe.Json.stringify(second.payloads),
       "the input order must not change the plan");
-    assert(files[0].path == "y.lock" && directories[0] == "z" && warnings[0].code == "alpha",
+    assert(files[0].path == "y.lock" && directories[0] == "z" && warnings[0].artifactId == null,
       "the planner must not reorder its caller's arrays");
 
     final renamed = requirePlan(request(files, directories, omissions, warnings, "bundle-2"));
@@ -91,6 +92,19 @@ class RawBundlePlannerTest {
 
   static function verifyRefusals():Void {
     expectProblem(request([file("A.dat", "1"), file("a.dat", "1")], [], [], []), PathCollision, "a.dat");
+    // The same names must be refused when a folder has one or both of them.
+    expectProblem(request([file("Save/a.dat", "1"), file("save/b.dat", "1")], [], [], []), PathCollision, "save");
+    expectProblem(request([file("X/Y/a.dat", "1"), file("X/y/b.dat", "1")], [], [], []), PathCollision, "X/y");
+    expectProblem(request([file("ok.dat", "1")], ["Empty", "empty"], [], []), PathCollision, "empty");
+    expectProblem(request([file("ok.dat", "1")], ["Outer/in", "outer/in"], [], []), PathCollision, "outer");
+    expectProblem(request([file("Save/a.dat", "1")], ["save"], [], []), PathCollision, "save");
+    expectProblem(request([file("notes", "1"), file("Notes/a.dat", "1")], [], [], []), PathCollision, "notes");
+    expectProblem(request([file("notes", "1")], ["Notes"], [], []), PathCollision, "Notes");
+    // One exact path cannot be a file and a folder. No real folder has that.
+    expectProblem(request([file("a", "1"), file("a/b.dat", "1")], [], [], []), ObservationInvalid, "a");
+    expectProblem(request([file("a", "1")], ["a"], [], []), ObservationInvalid, "a");
+    // The normal case names a parent folder in both lists.
+    requirePlan(request([file("a/b/c.dat", "1"), file("a/d.dat", "1")], ["a", "a/b"], [], []));
     expectProblem(request([file("a.dat", "1"), file("a.dat", "1")], [], [], []), ObservationInvalid, "a.dat");
     expectProblem(request([file("a.dat", "1")], ["d", "d"], [], []), ObservationInvalid, "d");
     // A value that is not a relative path can be a host path, so it is not echoed.
@@ -98,7 +112,18 @@ class RawBundlePlannerTest {
       expectProblem(request([file("ok.dat", "1"), file(path, "1")], [], [], []), ObservationInvalid, null);
       expectProblem(request([file("ok.dat", "1")], [path], [], []), ObservationInvalid, null);
     }
-    expectProblem(request([file("a.dat", "01")], [], [], []), ObservationInvalid, null);
+    for (size in ["01", "-1", "", "18446744073709551616"]) {
+      expectProblem(request([file("a.dat", size)], [], [], []), ObservationInvalid, "a.dat");
+      expectProblem(request([file("a.dat", "1"), file("b.dat", size)], [], [omission("b.dat")], []),
+        ObservationInvalid, "b.dat");
+    }
+    for (sha256 in ["", "e", 'sha256:${StringTools.rpad("", "E", 64)}']) {
+      final bad:ObservedBundleFile = {path: "b.dat", sizeBytes: "1", sha256: sha256};
+      expectProblem(request([file("a.dat", "1"), bad], [], [], []), ObservationInvalid, "b.dat");
+      expectProblem(request([file("a.dat", "1"), bad], [], [omission("b.dat")], []), ObservationInvalid, "b.dat");
+    }
+    expectProblem(request([file("a.dat", "18446744073709551615"), file("b.dat", "1")], [], [], []),
+      ObservationInvalid, null);
     expectProblem(request([], [], [], []), RequestInvalid, null);
     expectProblem(request([file("a.dat", "1")], [], [omission("b.dat")], []), RequestInvalid, null);
     expectProblem(request([file("a.dat", "1"), file("b.dat", "1")], [], [omission("b.dat"), omission("b.dat")], []),

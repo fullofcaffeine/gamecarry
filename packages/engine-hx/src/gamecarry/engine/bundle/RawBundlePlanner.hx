@@ -123,7 +123,7 @@ class RawBundlePlanProblem {
     this.message = switch kind {
       case RequestInvalid: "The bundle plan request is invalid.";
       case ObservationInvalid: "The folder observation is invalid.";
-      case PathCollision: "Two files have names that differ only in letter case. Some systems cannot store both.";
+      case PathCollision: "Two files or folders have names that differ only in letter case. Some systems cannot store both.";
     };
   }
 }
@@ -158,7 +158,7 @@ class RawBundlePlanner {
     final directories = request.directories.copy();
     directories.sort(compareStrings);
 
-    final problem = pathProblem([for (file in files) file.path], true) ?? pathProblem(directories, false);
+    final problem = observationProblem(files, directories);
     if (problem != null)
       return Failure(problem);
 
@@ -338,22 +338,27 @@ class RawBundlePlanner {
         });
     };
 
-  /** Finds the first invalid, repeated, or colliding path in a sorted list. */
-  static function pathProblem(paths:Array<String>, checkAliases:Bool):Null<RawBundlePlanProblem> {
-    final seen:Map<String, Bool> = [];
-    final aliases:Map<String, Bool> = [];
-    for (path in paths)
-      switch BundleManifestCodec.archivePathAlias(path) {
-        case Rejected(_):
-          return new RawBundlePlanProblem(ObservationInvalid);
-        case Decoded(alias):
-          if (seen.exists(path))
-            return new RawBundlePlanProblem(ObservationInvalid, path);
-          if (checkAliases && aliases.exists(alias))
-            return new RawBundlePlanProblem(PathCollision, path);
-          seen[path] = true;
-          aliases[alias] = true;
+  /** Finds the first entry that no real, portable folder can have. */
+  static function observationProblem(files:Array<ObservedBundleFile>,
+      directories:Array<String>):Null<RawBundlePlanProblem> {
+    final names = new ObservedNames();
+    for (file in files) {
+      final problem = names.addFile(file.path);
+      if (problem != null)
+        return problem;
+      switch [BundleManifestCodec.totalPayloadBytes([file.sizeBytes]), BundleManifestCodec.payloadDigest(file.sha256)] {
+        case [Decoded(_), Decoded(_)]:
+        case _: return new RawBundlePlanProblem(ObservationInvalid, file.path);
       }
+    }
+    for (index in 0...directories.length) {
+      final problem = names.addFolder(directories[index]);
+      if (problem != null)
+        return problem;
+      // The list is sorted, so a repeated path is next to its first copy.
+      if (index > 0 && directories[index] == directories[index - 1])
+        return new RawBundlePlanProblem(ObservationInvalid, directories[index]);
+    }
     return null;
   }
 
@@ -374,11 +379,52 @@ class RawBundlePlanner {
     ];
     result.sort((left, right) -> {
       final byCode = compareStrings(left.code, right.code);
-      byCode != 0 ? byCode : compareStrings(left.message, right.message);
+      if (byCode != 0)
+        return byCode;
+      final byArtifact = compareStrings(left.artifactId ?? "", right.artifactId ?? "");
+      return byArtifact != 0 ? byArtifact : compareStrings(left.message, right.message);
     });
     return result;
   }
 
   static inline function digest(text:String):String
     return 'sha256:${Sha256Digest.encode(text)}';
+}
+
+/**
+ * Every name in one folder, in one map.
+ *
+ * Some systems treat `Save` and `save` as one name. A bundle that has both can
+ * lose data on such a system, for two files, two folders, or one of each. A
+ * file also names its parent folders, so the map contains them too.
+ */
+private class ObservedNames {
+  final owners:Map<String, {path:String, isFolder:Bool}> = [];
+
+  public function new() {}
+
+  public function addFile(path:String):Null<RawBundlePlanProblem>
+    return add(path, false);
+
+  /** The same folder can come from the folder list and from each of its files. */
+  public function addFolder(path:String):Null<RawBundlePlanProblem>
+    return add(path, true);
+
+  function add(path:String, isFolder:Bool):Null<RawBundlePlanProblem>
+    return switch BundleManifestCodec.archivePathAlias(path) {
+      case Rejected(_): new RawBundlePlanProblem(ObservationInvalid);
+      case Decoded(alias):
+        final owner = owners[alias];
+        if (owner != null && owner.path == path)
+          return isFolder && owner.isFolder ? null : new RawBundlePlanProblem(ObservationInvalid, path);
+        // Check the parent first, so the problem names the topmost collision.
+        final end = path.lastIndexOf("/");
+        final parentProblem = end < 0 ? null : addFolder(path.substr(0, end));
+        if (parentProblem != null)
+          return parentProblem;
+        if (owner != null)
+          return new RawBundlePlanProblem(PathCollision, path);
+        owners[alias] = {path: path, isFolder: isFolder};
+        null;
+    };
 }

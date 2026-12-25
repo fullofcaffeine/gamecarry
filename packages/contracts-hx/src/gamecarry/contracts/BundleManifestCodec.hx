@@ -291,6 +291,16 @@ class BundleManifestCodec {
     }
   }
 
+  /** Validates one payload digest with the same rules as the manifest. */
+  public static function payloadDigest(value:String):ContractDecodeResult<String> {
+    try {
+      validateDigest(value, "$");
+      return Decoded(value);
+    } catch (abort:BundleDecodeAbort) {
+      return Rejected(abort.error);
+    }
+  }
+
   /** Compares two validated canonical UTC timestamps without target date APIs. */
   public static function timestampNotBefore(value:String, baseline:String):ContractDecodeResult<Bool> {
     return switch [timestamp(value), timestamp(baseline)] {
@@ -1560,9 +1570,13 @@ class BundleManifestCodec {
 
   static function digestField(object:UnknownRecord, name:String, path:String):String {
     final value = nonEmptyField(object, name, path);
-    if (!DIGEST.match(value))
-      reject("field.digest", '$path.$name', "Expected a lowercase sha256:<64 hex digits> digest.");
+    validateDigest(value, '$path.$name');
     return value;
+  }
+
+  static function validateDigest(value:String, path:String):Void {
+    if (!DIGEST.match(value))
+      reject("field.digest", path, "Expected a lowercase sha256:<64 hex digits> digest.");
   }
 
   static function nullableDigestField(object:UnknownRecord, name:String, path:String):Null<String> {

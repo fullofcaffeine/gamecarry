@@ -595,6 +595,10 @@ class BundleManifestCodecTest {
     assertRejectedCode(BundleManifestCodec.totalPayloadBytes(["18446744073709551615", "1"]), "bundle.integrity.overflow",
       "payload total overflow");
 
+    assertDecoded(BundleManifestCodec.payloadDigest(EXPECTED_MANIFEST_DIGEST), "payload digest");
+    for (digest in ["", "sha256:", EXPECTED_MANIFEST_DIGEST.toUpperCase(), EXPECTED_MANIFEST_DIGEST + "0"])
+      assertRejectedCode(BundleManifestCodec.payloadDigest(digest), "field.digest", 'payload digest "$digest"');
+
     final copy = decoded(BundleManifestCodec.checkedCreationReceipt(receipt), "checked creation receipt");
     assert(copy != receipt
       && BundleManifestCodec.creationReceiptDigest(copy) == BundleManifestCodec.creationReceiptDigest(receipt),
