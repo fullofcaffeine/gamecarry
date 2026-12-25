@@ -16,6 +16,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgres
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.storage.node.NodeJsError;
+import gamecarry.storage.node.PinnedOpen;
 import js.lib.Error;
 import js.node.Buffer;
 import tink.core.Future;
@@ -37,15 +38,8 @@ private extern class VerificationBigIntStats {
   function isFile():Bool;
 }
 
-private typedef VerificationFsConstants = {
-  final O_RDONLY:Int;
-  final ?O_NOFOLLOW:Int;
-}
-
 @:jsRequire("node:fs")
 private extern class VerificationNodeFs {
-  static final constants:VerificationFsConstants;
-  static function open(path:String, flags:Int, callback:Null<NodeJsError>->Int->Void):Void;
   static function fstat(descriptor:Int, options:{bigint:Bool}, callback:Null<NodeJsError>->VerificationBigIntStats->Void):Void;
   static function read(descriptor:Int, buffer:Buffer, offset:Int, length:Int, position:Float,
     callback:Null<NodeJsError>->Int->Buffer->Void):Void;
@@ -160,7 +154,7 @@ private typedef VerificationFileIdentity = {
  * Node implementation of independent post-close ZIP verification.
  *
  * It first uses the existing strict metadata reader. It then opens the logical
- * object again with `O_NOFOLLOW`, pins that descriptor, hashes the complete ZIP
+ * object again with `PinnedOpen`, keeps that descriptor, hashes the complete ZIP
  * bytes, validates raw central and local names, and streams every uncompressed
  * entry through SHA-256. No archive-controlled path is opened on the host.
  */
@@ -217,38 +211,34 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
       return;
     }
-    final noFollow = VerificationNodeFs.constants.O_NOFOLLOW;
-    if (noFollow == null) {
-      trigger.trigger(Failure(problem(BundleVerificationProblemKind.HostFailed)));
-      return;
-    }
-    VerificationNodeFs.open(VerificationNodePath.join(root, source.objectId),
-      VerificationNodeFs.constants.O_RDONLY | noFollow, (openError, descriptor) -> {
-        if (openError != null) {
+    PinnedOpen.file(VerificationNodePath.join(root, source.objectId), opened -> {
+      final descriptor = switch opened {
+        case Success(value): value;
+        case Failure(_):
           trigger.trigger(Failure(problem(BundleVerificationProblemKind.HostFailed)));
           return;
+      };
+      VerificationNodeFs.fstat(descriptor, {bigint: true}, (statError, stats) -> {
+        if (statError != null || !stats.isFile()) {
+          closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.HostFailed));
+          return;
         }
-        VerificationNodeFs.fstat(descriptor, {bigint: true}, (statError, stats) -> {
-          if (statError != null || !stats.isFile()) {
-            closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.HostFailed));
-            return;
-          }
-          if (cancellation.isRequested()) {
-            closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.Cancelled));
-            return;
-          }
-          final identity = identityOf(stats);
-          if (compareDecimal(identity.size, MAX_SAFE_INTEGER_TEXT) > 0) {
-            closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.ArchiveInvalid));
-            return;
-          }
-          hashArchive(descriptor, identity, cancellation, progress, result -> switch result {
-            case Failure(failure): closeWith(descriptor, trigger, failure);
-            case Success(bundleDigest):
-              readZip(descriptor, identity, bundleDigest, source, archive, cancellation, progress, trigger);
-          });
+        if (cancellation.isRequested()) {
+          closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.Cancelled));
+          return;
+        }
+        final identity = identityOf(stats);
+        if (compareDecimal(identity.size, MAX_SAFE_INTEGER_TEXT) > 0) {
+          closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.ArchiveInvalid));
+          return;
+        }
+        hashArchive(descriptor, identity, cancellation, progress, result -> switch result {
+          case Failure(failure): closeWith(descriptor, trigger, failure);
+          case Success(bundleDigest):
+            readZip(descriptor, identity, bundleDigest, source, archive, cancellation, progress, trigger);
         });
       });
+    });
   }
 
   /** Reads the exact closed object with positional bounded reads. */

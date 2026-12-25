@@ -91,8 +91,11 @@ class Main {
         displayName: linkName,
         state: Final
       };
-      return expectFailure(store.stat(link), InvalidReference, Never);
-    }).then(_ -> NodeBundleWriterTest.run(store, root))
+      return expectFailure(store.stat(link), InvalidReference, Never)
+        .then(_ -> expectFailure(store.read(link), InvalidReference, Never));
+    }).then(_ -> PinnedOpenTest.run())
+      .then(_ -> LockedFileTest.run(store, root))
+      .then(_ -> NodeBundleWriterTest.run(store, root))
       .then(_ -> NodeBundleVerifierTest.run(store, root))
       .then(_ -> NodeBundleArchiveReaderTest.run(store, root))
       .then(_ -> verifyExternalCollision(store, root))

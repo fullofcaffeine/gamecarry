@@ -21,6 +21,7 @@ import gamecarry.storage.StorageTypes.StorageProviderCapabilities;
 import gamecarry.storage.StorageTypes.StorageReadChunk;
 import gamecarry.storage.StorageTypes.StorageResult;
 import gamecarry.storage.StorageWriteSession;
+import gamecarry.storage.node.PinnedOpen.PinnedOpenProblem;
 import js.lib.Promise;
 import js.node.Buffer;
 import tink.Chunk;
@@ -54,18 +55,11 @@ private extern class NodeBigIntStats {
   function isDirectory():Bool;
 }
 
-@:ts.type("import('node:fs').Stats")
-private extern class NodeStats {
-  function isFile():Bool;
-}
-
 private typedef NodeFsConstants = {
-  final O_RDONLY:Int;
   final O_WRONLY:Int;
   final O_CREAT:Int;
   final O_EXCL:Int;
-  final O_NOFOLLOW:Int;
-  final ?O_DIRECTORY:Int;
+  final ?O_NOFOLLOW:Int;
 }
 
 /**
@@ -79,9 +73,7 @@ private extern class ExactNodeFs {
   static function lstat(path:String, options:{bigint:Bool}, callback:Null<NodeJsError>->NodeBigIntStats->Void):Void;
   static function realpath(path:String, callback:Null<NodeJsError>->String->Void):Void;
   @:native("open") static function openWithMode(path:String, flags:Int, mode:Int, callback:Null<NodeJsError>->Int->Void):Void;
-  @:native("open") static function openRead(path:String, flags:Int, callback:Null<NodeJsError>->Int->Void):Void;
   static function close(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
-  static function fstat(descriptor:Int, callback:Null<NodeJsError>->NodeStats->Void):Void;
   static function readdir(path:String, callback:Null<NodeJsError>->Array<String>->Void):Void;
   static function unlink(path:String, callback:Null<NodeJsError>->Void):Void;
   static function link(source:String, target:String, callback:Null<NodeJsError>->Void):Void;
@@ -234,10 +226,13 @@ class LocalFilesystemStore implements StorageProvider {
         displayName: request.finalName,
         state: Partial
       };
+      // `O_EXCL` with `O_CREAT` already refuses every existing entry, also a
+      // link. `O_NOFOLLOW` repeats that rule where the platform has the flag.
+      final noFollow = ExactNodeFs.constants.O_NOFOLLOW;
       final flags = ExactNodeFs.constants.O_WRONLY
         | ExactNodeFs.constants.O_CREAT
         | ExactNodeFs.constants.O_EXCL
-        | ExactNodeFs.constants.O_NOFOLLOW;
+        | (noFollow == null ? 0 : noFollow);
       ExactNodeFs.openWithMode(pathForName(partialName), flags, 384, (openError, descriptor) -> {
         if (openError != null)
           resolve(Failure(NodeStorageErrors.fromNode(openError, Create, providerId, partial.objectId)));
@@ -258,22 +253,11 @@ class LocalFilesystemStore implements StorageProvider {
     final validation = validateReference(object, Read);
     if (validation != null)
       return StorageResults.failure(validation);
-    final flags = ExactNodeFs.constants.O_RDONLY | ExactNodeFs.constants.O_NOFOLLOW;
-    return new Promise((resolve, _reject) -> ExactNodeFs.openRead(pathForName(object.objectId), flags, (openError, descriptor) -> {
-      if (openError != null) {
-        resolve(Failure(NodeStorageErrors.fromNode(openError, Read, providerId, object.objectId)));
-        return;
-      }
-      ExactNodeFs.fstat(descriptor, (statError, stats) -> {
-        if (statError != null) {
-          ExactNodeFs.close(descriptor, _ -> {});
-          resolve(Failure(NodeStorageErrors.fromNode(statError, Read, providerId, object.objectId)));
-        } else if (!stats.isFile()) {
-          ExactNodeFs.close(descriptor, _ -> {});
-          resolve(Failure(error(InvalidReference, Read, Never, "Only regular storage objects can be read.", object.objectId)));
-        } else
-          resolve(Success((new LocalReadSession(providerId, descriptor, object, MAX_READ_CHUNK) : StorageReadSession)));
-      });
+    return new Promise((resolve, _reject) -> PinnedOpen.file(pathForName(object.objectId), opened -> switch opened {
+      case Success(descriptor):
+        resolve(Success((new LocalReadSession(providerId, descriptor, object, MAX_READ_CHUNK) : StorageReadSession)));
+      case Failure(problem):
+        resolve(Failure(openFailure(problem, Read, object.objectId)));
     }));
   }
 
@@ -389,16 +373,13 @@ class LocalFilesystemStore implements StorageProvider {
   @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
   @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
   private function syncPublicationDirectory():StoragePromise<StorageAck> {
-    final directory = ExactNodeFs.constants.O_DIRECTORY;
-    if (directory == null)
-      return StorageResults.failure(new StorageError(Unsupported, SyncDirectory, Never,
-        "Directory syncing is unavailable on this host.", providerId));
-    final flags = ExactNodeFs.constants.O_RDONLY | ExactNodeFs.constants.O_NOFOLLOW | directory;
-    return new Promise((resolve, _reject) -> ExactNodeFs.openRead(root, flags, (openError, descriptor) -> {
-      if (openError != null) {
-        resolve(Failure(NodeStorageErrors.fromNode(openError, SyncDirectory, providerId)));
-        return;
-      }
+    return new Promise((resolve, _reject) -> PinnedOpen.directoryForSync(root, opened -> {
+      final descriptor = switch opened {
+        case Success(value): value;
+        case Failure(problem):
+          resolve(Failure(openFailure(problem, SyncDirectory)));
+          return;
+      };
       ExactNodeFs.fsync(descriptor, syncError -> ExactNodeFs.close(descriptor, closeError -> {
         if (syncError != null)
           resolve(Failure(NodeStorageErrors.fromNode(syncError, SyncDirectory, providerId)));
@@ -506,6 +487,15 @@ class LocalFilesystemStore implements StorageProvider {
 
   function pathForName(name:String):String
     return ExactNodePath.join(root, name);
+
+  function openFailure(problem:PinnedOpenProblem, operation:StorageOperation, ?objectId:String):StorageError
+    return switch problem {
+      case HostRefused(native): NodeStorageErrors.fromNode(native, operation, providerId, objectId);
+      case WrongKind:
+        error(InvalidReference, operation, Never, "The entry is a link or has an unexpected kind.", objectId);
+      case Replaced:
+        error(Io, operation, Backoff, "The entry changed while it was opened.", objectId);
+    };
 
   function error(
     code:StorageErrorCode,

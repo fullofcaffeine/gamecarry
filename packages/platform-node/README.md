@@ -140,9 +140,17 @@ inventory allows 1024 bytes for a whole path, and the `minecraftWorlds/NAME/`
 prefix that a caller adds can use 272 of them. A longer path is `limitExceeded`
 with the limit `pathBytes`.
 
-Tests ran on macOS only. Windows is also a target of the first release, and its
-evidence is tracked in `gc-d5s.10.6`. This package does not yet claim that the
-reader works on Windows.
+The same tests run on macOS and on Windows in the hosted workflow. The Windows
+run also uses real junctions and a real second program that locks a file. A
+locked file gives `inUse`, with advice to close the game.
+
+## Opening a stored bundle
+
+`PinnedOpen` is the one place that opens a stored bundle or a storage folder. It
+checks the entry, opens it, and compares the opened object with the checked one.
+It refuses links and junctions. Windows has no `O_NOFOLLOW`, so this comparison
+is the protection there. To make a new file name durable, Windows needs a folder
+handle with write access, and `PinnedOpen` selects it.
 
 Every problem has a closed `kind`, a stable `code`, and a path relative to the
 selected folder. A refused name is not echoed; the problem names its directory.

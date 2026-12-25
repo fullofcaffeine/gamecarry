@@ -6,6 +6,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { haxeCommand } from '../../../tools/haxe-command.mjs';
+
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 
 async function filesUnder(root, relativeDirectory = '') {
@@ -70,10 +72,13 @@ async function waitForServer(port, server) {
 }
 
 async function compileOnServer(port, hxml) {
-  const child = spawn('haxe', ['--connect', `127.0.0.1:${port}`, hxml], {
-    cwd: packageRoot,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child = spawn(
+    ...haxeCommand(['--connect', `127.0.0.1:${port}`, hxml]),
+    {
+      cwd: packageRoot,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   let output = '';
   child.stdout.on('data', (chunk) => (output += chunk));
   child.stderr.on('data', (chunk) => (output += chunk));
@@ -93,7 +98,7 @@ async function stopServer(server) {
 
 const cold = await outputManifest();
 const port = await availablePort();
-const server = spawn('haxe', ['--wait', `${port}`], {
+const server = spawn(...haxeCommand(['--wait', `${port}`]), {
   cwd: packageRoot,
   stdio: 'ignore',
 });

@@ -25,6 +25,7 @@ import js.lib.Promise;
 import js.node.Buffer;
 import js.node.Os;
 import js.node.Path;
+import gamecarry.storage.node.test.ExclusiveFileLock;
 import tink.core.Outcome;
 
 /** Narrow test-only filesystem calls. Every path is below one temporary folder. */
@@ -92,6 +93,7 @@ class SelectedFolderReaderTest {
       .then(_ -> verifyStreamingChange(base))
       .then(_ -> verifyRequestAndRootRefusals(base))
       .then(_ -> verifyLinkAndSpecialRefusals(base))
+      .then(_ -> verifyInUse(base))
       .then(_ -> verifyUnreadable(base))
       .then(_ -> verifyNames(base))
       .then(_ -> verifyChangeDuringRead(base))
@@ -312,7 +314,26 @@ class SelectedFolderReaderTest {
     });
   }
 
+  /** A running game can hold a world file so that no other program can read it. */
+  static function verifyInUse(base:String):Promise<StorageAck> {
+    if (!ExclusiveFileLock.available()) {
+      notRun.push("a file that another program locks (Windows only)");
+      return done();
+    }
+    final root = world(base, "in-use", false);
+    return ExclusiveFileLock.during(Path.join(root, "db", "CURRENT"),
+      () -> expectProblem(read(root), InUse, "db/CURRENT"))
+      .then(_ -> read(root)).then(result -> {
+        requireSnapshot(result);
+        return done();
+      });
+  }
+
   static function verifyUnreadable(base:String):Promise<StorageAck> {
+    if (js.Node.process.platform == "win32") {
+      notRun.push("unreadable file and directory (Windows ignores POSIX modes)");
+      return done();
+    }
     if (TestOs.userInfo().uid == 0) {
       notRun.push("unreadable file and directory (the tests run as root)");
       return done();

@@ -82,11 +82,16 @@ before the open and on the comparison of the opened handle with that check. Node
 reports junctions and symbolic links as links. It does not report every other
 reparse point, such as a cloud-storage placeholder.
 
-Tests ran on macOS only. Windows junctions, Windows reparse points, Windows
-sharing violations, and device files were not exercised. Windows is a target of
-the first release, so this is open work, not an accepted gap. It is tracked in
-`gc-d5s.10.6`. Until that work has evidence, this ADR does not claim that the
-reader works on Windows.
+The hosted Windows job runs the reader and storage tests on Windows Server. It
+covers symbolic links, junctions, a file that another program locks, and a file
+that another program replaces between the check and the open. These cases have
+no Windows evidence yet:
+
+- a real Minecraft installation, and a world that the game has open;
+- other reparse points, such as a cloud-storage placeholder;
+- device files, network folders, and FAT or exFAT disks;
+- a file or folder that Windows permissions make unreadable, because the tests
+  use POSIX modes and skip this case on Windows.
 
 The remaining gaps are acceptable only while the owner selects the owner's own
 folder on the owner's own computer.

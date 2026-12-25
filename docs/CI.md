@@ -27,8 +27,13 @@ compare two clean builds. A green hosted run therefore does not replace the
 complete local contract. Before a merge, a maintainer runs `pnpm ci:verify` and
 records the exact command and result.
 
-The hosted job uses a macOS runner because the desktop tests start a real
+The main hosted job uses a macOS runner because the desktop tests start a real
 Electron application, which needs a display session.
+
+A second hosted job, **Windows storage**, runs the contract, engine, Minecraft
+Bedrock, native helper, and Node platform tests on Windows. Windows has other
+rules for links, folder flushes, and locked files. This job does not start the
+desktop app or a real game.
 
 ## Where the workflow meaning lives
 
