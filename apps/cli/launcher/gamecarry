@@ -1,0 +1,41 @@
+#!/bin/sh
+# The command `gamecarry` for macOS and Linux. `gamecarry.cmd` is the same for
+# Windows. The build copies both next to the program, `gamecarry.cjs`.
+#
+# This file only finds the program and starts it. It has no product logic: it
+# gives all arguments to the program without a change, and the program owns the
+# output and the exit code. The exit code 69 is the only one from this file. It
+# means that the program could not start.
+#
+# The program is in the folder of this file. A link to this file can be in
+# another folder, so the loop first follows each link.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+program=$(CDPATH='' cd -P "$(dirname "$self")" && pwd -P)/gamecarry.cjs
+
+if [ ! -f "$program" ]; then
+  echo "gamecarry: the file gamecarry.cjs is not in the folder of this command. Keep all files of the GameCarry folder together." >&2
+  exit 69
+fi
+
+# `node --version` prints a text such as v22.22.0.
+major=$(node --version 2>/dev/null) || major=
+major=${major#v}
+major=${major%%.*}
+case $major in
+  '' | *[!0-9]*) major=0 ;;
+esac
+if [ "$major" -lt 22 ]; then
+  echo "gamecarry: this command needs Node.js 22 or later, and this computer has no Node.js or an older one. Install Node.js 22 from https://nodejs.org, open a new terminal, and run the command again." >&2
+  exit 69
+fi
+
+# `exec` puts Node in the place of this shell. So Ctrl+C, the three standard
+# streams, and the exit code belong to the program alone.
+exec node "$program" "$@"

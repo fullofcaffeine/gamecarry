@@ -13,10 +13,11 @@ copy of a world.
 
 ## What you need
 
-- A Windows PC with [Node.js](https://nodejs.org) 22.
-- The file `gamecarry.cjs`. There is no download yet. A developer builds it from
-  this repository, and it is then in `apps/cli/dist`. The
-  [CLI page](../apps/cli/README.md#one-file) has the commands.
+- A Windows PC with [Node.js](https://nodejs.org) 22 or later.
+- The folder with the command `gamecarry`. There is no download yet. A developer
+  builds it from this repository and gives you the folder `bin` with its four
+  files. The [CLI page](../apps/cli/README.md#get-the-command) has the commands
+  for the developer.
 - Free space for three copies of the world, on a disk with the format NTFS. The
   internal disk of a Windows PC normally has this format. Many USB sticks do
   not.
@@ -33,13 +34,19 @@ $test = "$HOME\GameCarry test"
 New-Item -ItemType Directory "$test", "$test\copy", "$test\backups", "$test\returned"
 ```
 
-Put `gamecarry.cjs` into the new folder `GameCarry test`. Then check the tool:
+Put the folder `bin` into the new folder `GameCarry test`. The next line tells
+this window where the command is. It changes nothing on your PC, and a new
+window does not know the command. Then check the tool:
 
 ```powershell
-node "$test\gamecarry.cjs" doctor
+$env:Path = "$test\bin;$env:Path"
+gamecarry doctor
 ```
 
-If PowerShell does not know `node`, install Node.js, and open a new window. If
+If the answer says that the command needs Node.js, install Node.js and open a
+new window. In the new window, run the line that starts with `$test` and the
+line that starts with `$env:Path` again. If PowerShell does not know
+`gamecarry`, look for the file `gamecarry.cmd` in `GameCarry test\bin`. If
 `doctor` says `degraded` only because of the Node version, you can continue.
 
 ## 2. Copy the world
@@ -85,7 +92,7 @@ From here on, you use only the copy.
 ## 3. Make the backup
 
 ```powershell
-node "$test\gamecarry.cjs" backup "$test\copy\world" --to "$test\backups" --name "world.gpb"
+gamecarry backup "$test\copy\world" --to "$test\backups" --name "world.gpb"
 $LASTEXITCODE
 ```
 
@@ -95,8 +102,8 @@ that the tool read every byte again.
 ## 4. Look into the file and check it
 
 ```powershell
-node "$test\gamecarry.cjs" inspect "$test\backups\world.gpb"
-node "$test\gamecarry.cjs" verify "$test\backups\world.gpb"
+gamecarry inspect "$test\backups\world.gpb"
+gamecarry verify "$test\backups\world.gpb"
 $LASTEXITCODE
 ```
 
@@ -105,7 +112,7 @@ $LASTEXITCODE
 ## 5. Get the files back
 
 ```powershell
-node "$test\gamecarry.cjs" extract "$test\backups\world.gpb" --to "$test\returned" --name "world"
+gamecarry extract "$test\backups\world.gpb" --to "$test\returned" --name "world"
 $LASTEXITCODE
 ```
 
@@ -138,7 +145,7 @@ it refuses the world, the message lists the files that stop it, with names
 relative to the world. If the list is long, this command shows all of it:
 
 ```powershell
-node "$test\gamecarry.cjs" backup "$test\copy\world" --to "$test\backups" --name "again.gpb" --json
+gamecarry backup "$test\copy\world" --to "$test\backups" --name "again.gpb" --json
 ```
 
 **B. What does the tool say while Minecraft has the world open?** Use a new
@@ -154,7 +161,7 @@ world for this, never a world that matters:
 
 ```powershell
 $throwaway = "PUT THE FOLDER OF THE THROWAWAY WORLD HERE"
-node "$test\gamecarry.cjs" backup "$throwaway" --to "$test\backups" --name "open.gpb"
+gamecarry backup "$throwaway" --to "$test\backups" --name "open.gpb"
 $LASTEXITCODE
 ```
 
@@ -184,6 +191,8 @@ it refuses the world. `inspect` lists `db/LOCK` if the backup contains it.
 - Ctrl+C stops the work. The tool then removes its unfinished file and says so
   if something is still there. A second Ctrl+C stops at once and can leave a
   file whose name starts with `.gamecarry-`.
+- After Ctrl+C, Windows can ask `Terminate batch job (Y/N)?`. Type `Y` or `N`
+  and press Enter. The result is the same.
 - The tool refuses a world with a `world.lock` file, because the game may be
   running. Close Minecraft, and make a new copy. If the copy has the file again,
   please report that. You can then delete `world.lock` from the copy, never from

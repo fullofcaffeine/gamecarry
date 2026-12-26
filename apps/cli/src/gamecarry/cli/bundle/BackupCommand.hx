@@ -57,7 +57,7 @@ class BackupCommand {
     if (programDigest == null)
       return stop(Problems.make(Refused, "program.notOneFile",
         "GameCarry cannot identify itself, because it does not run from its one program file.",
-        "Run the file gamecarry.cjs."));
+        "Start GameCarry with the command gamecarry."));
     final platform = switch js.Node.process.platform {
       case "win32": BundlePlatform.Windows;
       case "darwin": BundlePlatform.Macos;

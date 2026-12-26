@@ -163,7 +163,7 @@ GameCarry is a [pnpm](https://pnpm.io) workspace. Most code is written in
 corepack enable
 pnpm install --frozen-lockfile
 
-# Build the command-line tool: apps/cli/dist/gamecarry.cjs
+# Build the command `gamecarry` in the folder apps/cli/dist/bin
 pnpm --filter @gamecarry/cli build:dependencies
 pnpm --filter @gamecarry/cli build
 

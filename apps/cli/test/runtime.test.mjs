@@ -1,16 +1,26 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
 
 import { DoctorService } from '../dist/gamecarry/cli/doctor/DoctorService.js';
 
 const execFileAsync = promisify(execFile);
-const entrypoint = fileURLToPath(
-  new URL('../dist/gamecarry.cjs', import.meta.url),
-);
+import { PROGRAM, command } from './command.mjs';
+
+/** Starts the command `gamecarry`, as a person does. */
+function gamecarry(...args) {
+  const start = command(args);
+  return execFileAsync(start.file, start.args, {
+    encoding: 'utf8',
+    ...start.options,
+  });
+}
+
+// `operationEvent` takes JSON text. The quotation marks in it do not go through
+// a Windows command line without a change, so these tests start Node directly.
+const entrypoint = PROGRAM;
 const toolchain = JSON.parse(
   await readFile(
     new URL('../../../config/toolchain.json', import.meta.url),
@@ -19,11 +29,7 @@ const toolchain = JSON.parse(
 );
 
 test('version --json executes the Haxe-authored tink_cli command', async () => {
-  const { stdout, stderr } = await execFileAsync(
-    process.execPath,
-    [entrypoint, 'version', '--json'],
-    { encoding: 'utf8' },
-  );
+  const { stdout, stderr } = await gamecarry('version', '--json');
 
   assert.equal(stderr, '');
   assert.deepEqual(JSON.parse(stdout), {
@@ -79,16 +85,8 @@ test('operation-event consumes the shared canonical event contract', async () =>
 });
 
 test('doctor --json reports one stable typed result without reading game data', async () => {
-  const first = await execFileAsync(
-    process.execPath,
-    [entrypoint, 'doctor', '--json'],
-    { encoding: 'utf8' },
-  );
-  const second = await execFileAsync(
-    process.execPath,
-    [entrypoint, 'doctor', '--json'],
-    { encoding: 'utf8' },
-  );
+  const first = await gamecarry('doctor', '--json');
+  const second = await gamecarry('doctor', '--json');
 
   assert.equal(first.stderr, '');
   assert.equal(second.stderr, '');
@@ -132,18 +130,8 @@ test('doctor --json reports one stable typed result without reading game data', 
 });
 
 test('human doctor output is derived from the same report fields', async () => {
-  const jsonRun = await execFileAsync(
-    process.execPath,
-    [entrypoint, 'doctor', '--json'],
-    { encoding: 'utf8' },
-  );
-  const humanRun = await execFileAsync(
-    process.execPath,
-    [entrypoint, 'doctor'],
-    {
-      encoding: 'utf8',
-    },
-  );
+  const jsonRun = await gamecarry('doctor', '--json');
+  const humanRun = await gamecarry('doctor');
   const report = JSON.parse(jsonRun.stdout);
 
   assert.equal(humanRun.stderr, '');

@@ -29,7 +29,7 @@ import {
 } from '../../apps/cli/test/journey/mock-game.mjs';
 
 const program = fileURLToPath(
-  new URL('../../apps/cli/dist/gamecarry.cjs', import.meta.url),
+  new URL('../../apps/cli/dist/bin/gamecarry.cjs', import.meta.url),
 );
 const output = fileURLToPath(new URL('./run.json', import.meta.url));
 

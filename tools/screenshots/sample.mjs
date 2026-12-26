@@ -1,13 +1,7 @@
 // Makes one invented world and runs the real command-line tool with it.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  copyFile,
-  mkdir,
-  readFile,
-  realpath,
-  writeFile,
-} from 'node:fs/promises';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** Repeatable bytes that ZIP cannot make smaller, as in a real database. */
@@ -32,20 +26,24 @@ const WORLD_FILES = {
  *
  * The folder must be empty. The tool prints the full path of its result, so
  * the caller selects a short folder that says nothing about the computer.
+ *
+ * `commandFolder` has the built command `gamecarry`. It is the first folder of
+ * the search path of each run, so the text of a command is what really ran.
  */
-export async function runSample(folder, program) {
+export async function runSample(folder, commandFolder) {
   for (const [name, content] of Object.entries(WORLD_FILES)) {
     const file = path.join(folder, 'harbor-town', name);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, content);
   }
   await mkdir(path.join(folder, 'backups'));
-  await copyFile(program, path.join(folder, 'gamecarry.cjs'));
+  const searchPath = [commandFolder, process.env.PATH].join(path.delimiter);
 
   const run = (command, expected) => {
     const done = spawnSync('/bin/sh', ['-c', command], {
       cwd: folder,
       encoding: 'utf8',
+      env: { ...process.env, PATH: searchPath },
     });
     if (done.status !== expected || done.stderr !== '')
       throw new Error(
@@ -55,10 +53,10 @@ export async function runSample(folder, program) {
   };
 
   const backup = run(
-    'node gamecarry.cjs backup harbor-town --to backups --name harbor-town.gpb',
+    'gamecarry backup harbor-town --to backups --name harbor-town.gpb',
     0,
   );
-  const verify = run('node gamecarry.cjs verify backups/harbor-town.gpb', 0);
+  const verify = run('gamecarry verify backups/harbor-town.gpb', 0);
 
   const intact = path.join(folder, 'backups/harbor-town.gpb');
   const damaged = path.join(folder, 'backups/changed-copy.gpb');
@@ -66,10 +64,10 @@ export async function runSample(folder, program) {
   const middle = Math.floor(bytes.length / 2);
   bytes[middle] ^= 0xff;
   await writeFile(damaged, bytes);
-  const refuse = run('node gamecarry.cjs verify backups/changed-copy.gpb', 5);
+  const refuse = run('gamecarry verify backups/changed-copy.gpb', 5);
 
   const extract = run(
-    'node gamecarry.cjs extract backups/harbor-town.gpb --to . --name returned',
+    'gamecarry extract backups/harbor-town.gpb --to . --name returned',
     0,
   );
   const compare = run(

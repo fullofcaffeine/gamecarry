@@ -137,8 +137,8 @@ const profiles = await mkdtemp(path.join(os.tmpdir(), 'gamecarry-pictures-'));
 await mkdir(SAMPLE_FOLDER);
 try {
   await mkdir(output, { recursive: true });
-  const program = path.join(root, 'apps/cli/dist/gamecarry.cjs');
-  const sample = await runSample(SAMPLE_FOLDER, program);
+  const commandFolder = path.join(root, 'apps/cli/dist/bin');
+  const sample = await runSample(SAMPLE_FOLDER, commandFolder);
   for (const scheme of ['light', 'dark']) {
     const gifs = {
       'cli-backup': await recordTerminal(

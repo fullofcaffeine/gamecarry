@@ -1,48 +1,58 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import {
+  chmod,
   copyFile,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, parse, sep } from 'node:path';
+import { delimiter, dirname, join, parse, relative, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// The tests start the one file that ships, as a real process.
-const builtTool = fileURLToPath(
-  new URL('../dist/gamecarry.cjs', import.meta.url),
-);
+import { COMMAND_FILES, COMMAND_FOLDER, PROGRAM, command } from './command.mjs';
+
 const faults = fileURLToPath(new URL('./faults.cjs', import.meta.url));
 const windows = process.platform === 'win32';
 const WORLD = 'Größe 世界 🧱';
 
-/** `closed` lists the outputs whose reader goes away before the first text. */
+/**
+ * Starts the command `gamecarry` as a real process, as a person does.
+ *
+ * A test with a `fault` loads a file into Node before the program. The command
+ * has no way to do that, so only these tests start Node with the program file.
+ *
+ * `folder` is another folder with the command. `verbatim` is the exact text of
+ * a Windows command line. `closed` lists the outputs whose reader goes away
+ * before the first text.
+ */
 function run(
   args,
-  { fault, file, program = builtTool, closed = [], ...options } = {},
+  { fault, file, folder, verbatim, closed = [], env, ...options } = {},
 ) {
-  const child = spawn(
-    process.execPath,
-    [...(fault ? ['--require', faults] : []), program, ...args],
-    {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        GAMECARRY_TEST_FAULT: fault ?? '',
-        GAMECARRY_TEST_FILE: file ?? '',
-      },
-      ...options,
+  const start = fault
+    ? { file: process.execPath, args: ['--require', faults, PROGRAM, ...args] }
+    : command(args, { folder, verbatim });
+  const child = spawn(start.file, start.args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      GAMECARRY_TEST_FAULT: fault ?? '',
+      GAMECARRY_TEST_FILE: file ?? '',
+      ...env,
     },
-  );
+    ...start.options,
+    ...options,
+  });
   let stdout = '';
   let stderr = '';
   child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));
@@ -94,6 +104,18 @@ async function fixture(t) {
   return { root, world, backups, bundle: join(backups, 'world.gpb') };
 }
 
+/** A copy of the command in a new folder below `parent`. */
+async function commandCopy(parent, name) {
+  const folder = join(parent, name);
+  await mkdir(folder);
+  for (const file of COMMAND_FILES) {
+    await copyFile(join(COMMAND_FOLDER, file), join(folder, file));
+    // A copy keeps the mode on macOS and Linux. Windows has no such mode.
+    if (!windows) await chmod(join(folder, file), 0o755);
+  }
+  return folder;
+}
+
 async function tree(folder, prefix = '') {
   const result = {};
   for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -139,12 +161,12 @@ async function refuses(files, args, code, options) {
 
 test('one world goes through backup, inspect, verify, and extract without a changed byte', async (t) => {
   const files = await fixture(t);
-  // Only this one file, in another folder, as on a computer without the source.
-  const program = join(files.root, 'gamecarry.cjs');
-  await copyFile(builtTool, program);
+  // Only the command, in another folder, as on a computer without the source.
+  const folder = await commandCopy(files.root, 'tool');
+  const program = join(folder, 'gamecarry.cjs');
   const before = await tree(files.world);
 
-  const made = await runJson(backup(files), { program });
+  const made = await runJson(backup(files), { folder });
   assert.equal(made.code, 0, made.stdout);
   assert.equal(made.stderr, '');
   assert.deepEqual(await tree(files.world), before);
@@ -166,7 +188,7 @@ test('one world goes through backup, inspect, verify, and extract without a chan
   );
   assert.ok(!made.stdout.includes(parse(files.root).base));
 
-  const listed = await runJson(['inspect', files.bundle], { program });
+  const listed = await runJson(['inspect', files.bundle], { folder });
   assert.equal(listed.code, 0, listed.stdout);
   assert.equal(listed.report.result.verified, false);
   assert.equal(
@@ -178,7 +200,7 @@ test('one world goes through backup, inspect, verify, and extract without a chan
     Object.keys(WORLD_FILES).sort(),
   );
 
-  const checked = await runJson(['verify', files.bundle], { program });
+  const checked = await runJson(['verify', files.bundle], { folder });
   assert.equal(checked.code, 0, checked.stdout);
   assert.equal(
     checked.report.result.bundleDigest,
@@ -189,7 +211,7 @@ test('one world goes through backup, inspect, verify, and extract without a chan
   await mkdir(returned);
   const extracted = await runJson(
     ['extract', files.bundle, '--to', returned, '--name', WORLD],
-    { program },
+    { folder },
   );
   assert.equal(extracted.code, 0, extracted.stdout);
   assert.deepEqual(await readdir(returned), [WORLD]);
@@ -495,10 +517,9 @@ test('a reader that closes early changes neither the work nor the exit code', as
 });
 
 test('the notices name every library that is in the program', async () => {
-  const folder = dirname(builtTool);
-  const program = await readFile(builtTool, 'utf8');
+  const program = await readFile(PROGRAM, 'utf8');
   const notices = await readFile(
-    join(folder, 'THIRD_PARTY_NOTICES.txt'),
+    join(COMMAND_FOLDER, 'THIRD_PARTY_NOTICES.txt'),
     'utf8',
   );
   const packages = [
@@ -552,18 +573,171 @@ test('a wrong command line has exit code 2 and never waits for an answer', async
     assert.ok(help.stdout.includes(name), name);
 });
 
+/** The search path for programs, without the folders that can have Node. */
+function searchPath(...folders) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !/^path$/i.test(name)),
+  );
+  const system = windows ? [join(process.env.SystemRoot, 'System32')] : [];
+  return { ...env, PATH: [...folders, ...system].join(delimiter) };
+}
+
+/** A folder with the two small tools of the shell launcher, and without Node. */
+async function toolsWithoutNode(parent) {
+  const folder = join(parent, 'tools without node');
+  await mkdir(folder);
+  if (!windows)
+    for (const tool of ['dirname', 'readlink']) {
+      const found = ['/usr/bin', '/bin']
+        .map((place) => join(place, tool))
+        .find((file) => existsSync(file));
+      await symlink(found, join(folder, tool));
+    }
+  return folder;
+}
+
+test('the command works from a folder with special characters and through a link', async (t) => {
+  const files = await fixture(t);
+  const folder = await commandCopy(files.root, 'Tools & 100% ^new! 世界');
+  // A relative path, from another current folder than the command.
+  const made = await run(
+    ['backup', WORLD, '--to', files.backups, '--name', 'world.gpb'],
+    { folder, cwd: dirname(files.world) },
+  );
+  assert.equal(made.code, 0, made.stdout + made.stderr);
+  assert.equal(made.stderr, '');
+  assert.ok(made.stdout.includes(files.bundle), made.stdout);
+
+  if (windows) return;
+  // A link in a folder of the search path is the usual way on macOS and Linux.
+  const links = join(files.root, 'links');
+  await mkdir(links);
+  await symlink(
+    relative(links, join(folder, 'gamecarry')),
+    join(links, 'first link'),
+  );
+  await symlink(join(links, 'first link'), join(links, 'gamecarry'));
+  const linked = await run(['verify', files.bundle], { folder: links });
+  assert.equal(linked.code, 0, linked.stdout + linked.stderr);
+});
+
+test('without Node.js 22 the command says one sentence and has exit code 69', async (t) => {
+  const files = await fixture(t);
+  const none = await toolsWithoutNode(files.root);
+  const old = join(files.root, 'old node');
+  await mkdir(old);
+  if (windows) await writeFile(join(old, 'node.cmd'), '@echo v20.19.0\r\n');
+  else {
+    await writeFile(join(old, 'node'), '#!/bin/sh\necho v20.19.0\n');
+    await chmod(join(old, 'node'), 0o755);
+  }
+  for (const folders of [[none], [old, none]]) {
+    const result = await run(backup(files), { env: searchPath(...folders) });
+    assert.equal(result.code, 69, result.stdout + result.stderr);
+    assert.equal(result.stdout, '');
+    assert.match(
+      result.stderr,
+      /^gamecarry: this command needs Node\.js 22 or later, .*nodejs\.org.*\r?\n$/,
+    );
+  }
+  assert.deepEqual(await readdir(files.backups), []);
+
+  // Only the launchers, without the program.
+  const alone = join(files.root, 'alone');
+  await mkdir(alone);
+  for (const file of ['gamecarry', 'gamecarry.cmd'])
+    await copyFile(join(COMMAND_FOLDER, file), join(alone, file));
+  const result = await run(['version'], { folder: alone });
+  assert.equal(result.code, 69, result.stdout + result.stderr);
+  assert.match(result.stderr, /^gamecarry: the file gamecarry\.cjs is not /);
+});
+
+test('the launchers have the form that each system needs', async () => {
+  const shell = await readFile(join(COMMAND_FOLDER, 'gamecarry'), 'utf8');
+  assert.ok(shell.startsWith('#!/bin/sh\n'));
+  assert.ok(!shell.includes('\r'));
+  if (!windows)
+    assert.equal(
+      (await stat(join(COMMAND_FOLDER, 'gamecarry'))).mode & 0o111,
+      0o111,
+    );
+
+  const batch = await readFile(join(COMMAND_FOLDER, 'gamecarry.cmd'), 'latin1');
+  // The command prompt needs CRLF, and reads other bytes than ASCII in the
+  // character set of the computer.
+  assert.ok(!/[^\r]\n|\r[^\n]|[^\t\r\n\x20-\x7e]/.test(batch));
+  // No line after the start of the program: see the text in the file.
+  assert.ok(batch.endsWith('node "%~dp0gamecarry.cjs" %*\r\n'));
+
+  // The number in the launchers is the Node.js release of this repository.
+  const toolchain = JSON.parse(
+    await readFile(
+      new URL('../../../config/toolchain.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const major = toolchain.node.split('.')[0];
+  assert.ok(
+    shell.includes(`-lt ${major} ]`) && batch.includes(`GEQ ${major} `),
+  );
+  for (const launcher of [shell, batch])
+    assert.ok(launcher.includes(`needs Node.js ${major} or later`));
+});
+
+test('Ctrl+C reaches the program through the command', async (t) => {
+  // A test cannot press Ctrl+C in a Windows command prompt.
+  if (windows) return t.skip('a signal is not Ctrl+C on Windows');
+  const files = await fixture(t);
+  const start = command(backup(files));
+  const child = spawn(start.file, start.args, {
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    env: {
+      ...process.env,
+      // Node reads this, so the fault file needs no place in the command.
+      NODE_OPTIONS: `--require "${faults}"`,
+      GAMECARRY_TEST_FAULT: 'askBeforeOpening',
+      GAMECARRY_TEST_FILE: join(files.world, 'db', '000005.log'),
+      // The second time is the writing of the backup.
+      GAMECARRY_TEST_COUNT: '2',
+    },
+  });
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));
+  // The program waits. The signal goes to the process that the test started.
+  child.once('message', () => child.kill('SIGINT'));
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (text) => {
+    const waiting = !stderr.includes('GameCarry is stopping');
+    stderr += text;
+    if (waiting && stderr.includes('GameCarry is stopping'))
+      child.send('continue');
+  });
+  const code = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', resolve);
+  });
+  assert.equal(code, 130, stdout + stderr);
+  assert.match(stdout, /^backup: cancelled\./);
+  assert.deepEqual(await readdir(files.backups), []);
+});
+
 test('Windows: a backslash before the last quotation mark is repaired', async (t) => {
   if (!windows) return t.skip('only Windows changes this command line');
   const files = await fixture(t);
-  const line = (...parts) => ({ windowsVerbatimArguments: true, parts });
-  const start = async ({ parts, ...options }) =>
-    run(parts, { ...options, program: `"${builtTool}"` });
+  // The text goes through `gamecarry.cmd`, as from a command prompt.
+  const start = (...parts) => run(parts, { verbatim: true });
   const good = await start(
-    line('backup', `"${files.world}"`, '--to', `"${files.backups}\\"`),
+    'backup',
+    `"${files.world}"`,
+    '--to',
+    `"${files.backups}\\"`,
   );
   assert.equal(good.code, 0, good.stdout);
   const joined = await start(
-    line('backup', `"${files.world}\\"`, '--to', `"${files.backups}"`),
+    'backup',
+    `"${files.world}\\"`,
+    '--to',
+    `"${files.backups}"`,
   );
   assert.equal(joined.code, 2, joined.stdout);
   assert.match(joined.stdout, /Remove the last backslash/);
