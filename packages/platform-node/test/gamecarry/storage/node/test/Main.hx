@@ -33,6 +33,7 @@ import tink.core.Outcome;
 import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
 import gamecarry.bundle.node.test.NodeBundleWriterTest;
 import gamecarry.bundle.node.test.NodeBundleVerifierTest;
+import gamecarry.bundle.node.test.BundleExtractionTest;
 import gamecarry.bundle.node.test.SelectedFolderBackupTest;
 import gamecarry.source.node.test.SelectedFolderReaderTest;
 import gamecarry.source.node.test.SelectedWorldBackupPlanTest;
@@ -112,7 +113,8 @@ class Main {
       .then(_ -> verifyContainedTreeTransport())
       .then(_ -> SelectedFolderReaderTest.run())
       .then(_ -> SelectedWorldBackupPlanTest.run())
-      .then(_ -> SelectedFolderBackupTest.run());
+      .then(_ -> SelectedFolderBackupTest.run())
+      .then(_ -> BundleExtractionTest.run());
   }
 
   static function verifyContainedTreeTransport():Promise<StorageAck>

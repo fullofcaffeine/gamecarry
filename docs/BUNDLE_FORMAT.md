@@ -208,6 +208,9 @@ Streaming creation and its closed-partial boundary are described in
 Independent payload verification and durable receipt sidecars are described in
 [`BUNDLE_VERIFICATION.md`](./BUNDLE_VERIFICATION.md).
 
+Extraction into a new folder is described in
+[`BUNDLE_EXTRACTION.md`](./BUNDLE_EXTRACTION.md).
+
 The current executable codec runs through Genes on JavaScript. Its NFC path
 check uses `String.prototype.normalize` through one narrow Haxe extern.
 

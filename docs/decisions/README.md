@@ -35,6 +35,7 @@ make later security reviews less trustworthy.
 | [0010](0010-optional-cloud-service-and-browser-companion.md) | Keep GameCarry Cloud optional and separate metadata, bytes, and local effects              | Accepted |
 | [0011](0011-local-environment-mirrors.md)                    | Progressively prove named realizations, promotion, and state transfer from one system      | Proposed |
 | [0012](0012-owner-only-selected-folder-read.md)              | Read one user-selected folder through plain Node for the owner-only first release          | Accepted |
+| [0013](0013-extract-into-a-new-folder.md)                    | Extract a verified bundle into one new folder through plain Node                           | Proposed |
 
 These records extract durable decisions from the implementation PRD. The PRD
 remains the design baseline, while Beads remains the live work authority.
