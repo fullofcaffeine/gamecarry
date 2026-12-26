@@ -62,7 +62,7 @@ repository contains no compiler code, so that section is not copied here.
 ## Genes (`genes-ts`) runtime and `@genes-ts/tooling`
 
 - Runtime source: <https://github.com/fullofcaffeine/genes-ts>, commit
-  `c9a406bd4c9308fcb806c5033b40ffb3951d3624`
+  `5993901f3456b1442a66a46b89f8af0f5cdb16cd`
 - Tooling archive: `@genes-ts/tooling` 0.1.0, commit
   `19c9fb7197b38b5035ef286786dec71f74fabb2c`, recorded in
   [`vendor/genes-ts-tooling/source.lock.json`](vendor/genes-ts-tooling/source.lock.json)

@@ -15,6 +15,10 @@ class ObjectMap extends Register.inherits(EsMap) {
 		copied.inst = new Map(this.inst);
 		return copied;
 	}
+
+	/**
+	 * Keeps this inline API callable after a `Dynamic` field read.
+	 */
 	keyValueIterator() {
 		return new MapKeyValueIterator(this);
 	}

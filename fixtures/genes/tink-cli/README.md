@@ -20,11 +20,14 @@ diagnostics. To run the same compiler command manually:
 pnpm exec tsc -p fixtures/genes/tink-cli/tsconfig.json --pretty false
 ```
 
-GameCarry pins Genes 1.39.0 to the authoritative
-[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136) squash merge
-`c9a406bd4c9308fcb806c5033b40ffb3951d3624`. That merge makes strict TypeScript
-indexed reads and updates consume exact typed decisions without changing their
-JavaScript behavior. It also includes
+GameCarry pins Genes to the last merged commit of
+[PR #348](https://github.com/fullofcaffeine/genes-ts/pull/348),
+`5993901f3456b1442a66a46b89f8af0f5cdb16cd`, which is newer than release 2.9.1.
+The pin includes [PR #346](https://github.com/fullofcaffeine/genes-ts/pull/346),
+which corrects three `EReg` methods for strict TypeScript. The pin also includes
+[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136), which makes
+strict TypeScript indexed reads and updates consume exact typed decisions
+without changing their JavaScript behavior. It also includes
 [PR #132](https://github.com/fullofcaffeine/genes-ts/pull/132), which makes
 retained nested HXX properties readable without changing their evaluation
 schedule, and [PR #127](https://github.com/fullofcaffeine/genes-ts/pull/127),
@@ -792,8 +795,8 @@ the correction applies to exactly the standard library Genes actually types.
 
 ### Downstream result
 
-GameCarry pins the authoritative PR #136 squash merge
-`c9a406bd4c9308fcb806c5033b40ffb3951d3624` through Lix. The package still
+GameCarry pins the last merged commit of PR #348,
+`5993901f3456b1442a66a46b89f8af0f5cdb16cd`, through Lix. The package still
 contains the PR #110 stdlib correction exercised here: PR #108 first changes the
 strict fixture from exactly two diagnostics to zero by removing only the two
 `haxe/io/Bytes.ts` `TS2345` reports. PR #110 then preserves that clean result

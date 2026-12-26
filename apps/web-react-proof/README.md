@@ -97,7 +97,7 @@ its child elements. The object is now ordinary TSX scaffolding:
 
 ```tsx
 const slotProps = {
-  className: 'verify-action',
+  className: 'verify-action' as const,
   onClick: runVerification,
 };
 const slot = (
@@ -153,16 +153,18 @@ it for this TSX build, so neither the component nor `Main` needs
 define.
 
 This change deliberately does not promise that every generated expression has
-already reached final handwritten formatting. State-tuple projection and
-deterministic JSX layout are separate compiler improvements with their own
-semantic and runtime tests.
+already reached final handwritten formatting. Deterministic JSX layout is a
+separate compiler improvement with its own semantic and runtime tests. The
+pinned Genes has the state-tuple improvement: `useState(1)` now becomes
+`const [passState, setPassState] = useState<number>(1);`.
 
 ## Reviewed Genes pin
 
-GameCarry consumes the reviewed squash merge of Genes
-[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136), commit
-`c9a406bd4c9308fcb806c5033b40ffb3951d3624` with Git tree
-`0606e3e04e3a2576460e37f872244bf74c05b676`. This pin also includes
+GameCarry consumes the last merged commit of Genes
+[PR #348](https://github.com/fullofcaffeine/genes-ts/pull/348), commit
+`5993901f3456b1442a66a46b89f8af0f5cdb16cd` with Git tree
+`e80786fce5b8e8ab7d9947b416ccda0428c570d3`. This commit is newer than the
+release 2.9.1 that the version label names. The pin also includes
 [PR #132](https://github.com/fullofcaffeine/genes-ts/pull/132), which owns the
 retained nested HXX props behavior exercised by this application. The Lix
 descriptor and `config/toolchain.json` both name that immutable commit; a

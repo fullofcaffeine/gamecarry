@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  cafeteraClassPathArgs,
   runChecked,
   withSelectedCafetera,
 } from '../../tools/cafetera-contract/source.mjs';
@@ -373,18 +374,7 @@ await withSelectedCafetera(async (cafeteraRoot) => {
       'genes-ts',
       '-lib',
       'hxnodejs',
-      '-cp',
-      path.join(cafeteraRoot, 'src'),
-      '-cp',
-      path.join(cafeteraRoot, 'modules/system/cafops/src'),
-      '-cp',
-      path.join(cafeteraRoot, 'modules/system/action_evidence/src'),
-      '-cp',
-      path.join(cafeteraRoot, 'modules/system/artifact_store/src'),
-      '-cp',
-      path.join(cafeteraRoot, 'modules/system/effect_policy/src'),
-      '-cp',
-      path.join(cafeteraRoot, 'modules/system/evidence_store/src'),
+      ...cafeteraClassPathArgs(cafeteraRoot),
       '-cp',
       projectRoot,
       '-cp',

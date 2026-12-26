@@ -100,7 +100,7 @@ assert.match(
   'Expected idiomatic TSX with the imported Slot wrapping one button.',
 );
 const retainedProps = generated.match(
-  /const (tmp\d+) = \{"className": "verify-action", "onClick": runVerification\};/,
+  /const (tmp\d+) = \{"className": "verify-action" as const, "onClick": runVerification\};/,
 );
 assert.ok(
   retainedProps,
@@ -135,8 +135,8 @@ assert.doesNotMatch(
 );
 assert.match(
   generated,
-  /useState\(1\)/,
-  'Expected the semantic Haxe state hook to lower to native React useState.',
+  /const \[passState, setPassState\] = useState<number>\(1\);/,
+  'Expected the semantic Haxe state hook to lower to one native, typed React useState pair.',
 );
 assert.match(
   generated,

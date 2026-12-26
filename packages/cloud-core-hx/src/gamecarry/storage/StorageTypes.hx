@@ -9,7 +9,7 @@ typedef StoragePromise<T> = Promise<StorageResult<T>>;
 
 /** Exact success token for operations that return no additional payload. */
 @:ts.type("'done'")
-enum abstract StorageAck(String) from String to String {
+enum abstract StorageAck(String) to String {
   final Done = "done";
 }
 

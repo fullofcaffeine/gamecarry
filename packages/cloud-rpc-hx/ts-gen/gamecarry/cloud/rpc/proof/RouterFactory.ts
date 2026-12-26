@@ -37,7 +37,7 @@ export function createProofRouter(): import('@trpc/server').TRPCBuiltRouter<{ re
 	}>(function (options: TrpcMiddlewareOptions<RpcContext, ProtectedRpcContext>) {
 		const principal: string | null = options.ctx.principal;
 		if (principal == null) {
-			throw new TRPCError({"code": "UNAUTHORIZED", "message": "Authentication required"});
+			throw new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("UNAUTHORIZED"), "message": "Authentication required"});
 		};
 		const context: ProtectedRpcContext = {"requestId": options.ctx.requestId, "principal": principal};
 		return options.next({"ctx": context});

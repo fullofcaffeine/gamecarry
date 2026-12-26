@@ -149,15 +149,15 @@ export class GameCarryAccessMiddleware {
 	static authorizationError(reason: AuthorizationDenial): TRPCError {
 		switch (reason._hx_index) {
 			case 0: {
-				return new TRPCError({"code": "UNAUTHORIZED", "message": "Authentication is required."});
+				return new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("UNAUTHORIZED"), "message": "Authentication is required."});
 				break;
 			}
 			case 1: {
-				return new TRPCError({"code": "FORBIDDEN", "message": "Permission is required."});
+				return new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("FORBIDDEN"), "message": "Permission is required."});
 				break;
 			}
 			case 2: {
-				return new TRPCError({"code": "FORBIDDEN", "message": "Fresh authentication is required."});
+				return new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("FORBIDDEN"), "message": "Fresh authentication is required."});
 				break;
 			}
 			default: {
@@ -204,7 +204,7 @@ export class GameCarryRouterRuntime {
 				case 1: {
 					const _g1_2: RpcValidationFailure = _g_4.failure;
 					if (input) {
-						throw new TRPCError({"code": "BAD_REQUEST", "message": "The request does not match the procedure contract."});
+						throw new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("BAD_REQUEST"), "message": "The request does not match the procedure contract."});
 					} else {
 						throw GameCarryRouterRuntime.internalError();
 					};
@@ -250,7 +250,7 @@ export class GameCarryRouterRuntime {
 			return GameCarryRouterRuntime.internalError();
 		};
 		const safe: RpcApplicationError = GameCarryRouterRuntime.normalizedError(error.code);
-		return new TRPCError({"code": GameCarryRouterRuntime.trpcCode(error.code), "message": safe.message, "cause": {"formatVersion": "gamecarry.rpc-call-error@1", "procedure": procedure.id, "requestId": requestId, "application": safe}});
+		return new TRPCError({"code": GameCarryRouterRuntime.trpcCode(error.code), "message": safe.message, "cause": {"formatVersion": Register.unsafeCast<'gamecarry.rpc-call-error@1'>("gamecarry.rpc-call-error@1"), "procedure": procedure.id, "requestId": requestId, "application": safe}});
 	}
 	static rejectUnexpected<Output>(procedure: "archive.catalog" | "archive.delete", requestId: string, signal: globalThis.AbortSignal | undefined, reportFailure: GameCarryRpcFailureReporter): Output {
 		if (GameCarryRouterRuntime.isAborted(signal)) {
@@ -271,10 +271,10 @@ export class GameCarryRouterRuntime {
 		};
 	}
 	static cancelledError(): TRPCError {
-		return new TRPCError({"code": "CLIENT_CLOSED_REQUEST", "message": "The request was cancelled."});
+		return new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("CLIENT_CLOSED_REQUEST"), "message": "The request was cancelled."});
 	}
 	static internalError(): TRPCError {
-		return new TRPCError({"code": "INTERNAL_SERVER_ERROR", "message": "The request could not be completed."});
+		return new TRPCError({"code": Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("INTERNAL_SERVER_ERROR"), "message": "The request could not be completed."});
 	}
 	static isDeclared<Input, Output, HandlerContext>(procedure: GameCarryProcedureDef<Input, Output, HandlerContext>, code: "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT"): boolean {
 		switch (procedure.businessErrorSet) {
@@ -335,7 +335,7 @@ export class GameCarryRouterRuntime {
 				facts = {"message": "The request could not be completed.", "retry": "never"};
 			}
 		};
-		return {"formatVersion": "gamecarry.rpc-error@1", "code": code, "message": facts.message, "retry": facts.retry, "details": [], "issues": []};
+		return {"formatVersion": Register.unsafeCast<'gamecarry.rpc-error@1'>("gamecarry.rpc-error@1"), "code": code, "message": facts.message, "retry": facts.retry, "details": [], "issues": []};
 	}
 	static procedureForPath(path: string | null): "archive.catalog" | "archive.delete" | null {
 		if (path == null) {
@@ -361,10 +361,10 @@ export class GameCarryRouterRuntime {
 		procedure: "archive.catalog" | "archive.delete",
 		requestId: string
 	}): GameCarryRpcErrorExtension {
-		return {"formatVersion": "gamecarry.rpc-call-error@1", "requestId": cause.requestId, "procedure": cause.procedure, "application": cause.application};
+		return {"formatVersion": Register.unsafeCast<'gamecarry.rpc-call-error@1'>("gamecarry.rpc-call-error@1"), "requestId": cause.requestId, "procedure": cause.procedure, "application": cause.application};
 	}
 	static protocolExtension(procedure: "archive.catalog" | "archive.delete" | null, requestId: string | null): GameCarryRpcErrorExtension {
-		return {"formatVersion": "gamecarry.rpc-call-error@1", "requestId": requestId, "procedure": procedure, "application": null};
+		return {"formatVersion": Register.unsafeCast<'gamecarry.rpc-call-error@1'>("gamecarry.rpc-call-error@1"), "requestId": requestId, "procedure": procedure, "application": null};
 	}
 	static readApplicationCause(raw: globalThis.Error | undefined): {
 		application: RpcApplicationError,
@@ -395,7 +395,7 @@ export class GameCarryRouterRuntime {
 				throw "unreachable";
 			}
 		};
-		if (formatVersion != "gamecarry.rpc-call-error@1" || requestId == null) {
+		if (formatVersion != Register.unsafeCast<'gamecarry.rpc-call-error@1'>("gamecarry.rpc-call-error@1") || requestId == null) {
 			return null;
 		};
 		const procedure: "archive.catalog" | "archive.delete" | null = GameCarryRouterRuntime.procedureForPath(procedureText);
@@ -439,27 +439,27 @@ export class GameCarryRouterRuntime {
 	static trpcCode(code: "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT"): import('@trpc/server').TRPC_ERROR_CODE_KEY {
 		switch (code) {
 			case "ARCHIVE_ACCESS_DENIED": {
-				return "FORBIDDEN";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("FORBIDDEN");
 				break;
 			}
 			case "ARCHIVE_DELETE_FAILED":case "CATALOG_UNAVAILABLE": {
-				return "SERVICE_UNAVAILABLE";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("SERVICE_UNAVAILABLE");
 				break;
 			}
 			case "ARCHIVE_DIGEST_CONFLICT": {
-				return "PRECONDITION_FAILED";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("PRECONDITION_FAILED");
 				break;
 			}
 			case "ARCHIVE_IDEMPOTENCY_CONFLICT": {
-				return "CONFLICT";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("CONFLICT");
 				break;
 			}
 			case "ARCHIVE_NOT_FOUND": {
-				return "NOT_FOUND";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("NOT_FOUND");
 				break;
 			}
 			default: {
-				return "INTERNAL_SERVER_ERROR";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("INTERNAL_SERVER_ERROR");
 			}
 		};
 	}

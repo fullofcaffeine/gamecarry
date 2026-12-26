@@ -707,8 +707,8 @@ class TreeObservationCodec {
 			return;
 		};
 		const adjusted = codePoint - 65536;
-		result.b += String.fromCodePoint(55296 + (adjusted >> 10));
-		result.b += String.fromCodePoint(56320 + (adjusted & 1023));
+		result.b += String.fromCodePoint((55296 + (adjusted >> 10)));
+		result.b += String.fromCodePoint((56320 + (adjusted & 1023)));
 	}
 	static hexNibble(code) {
 		if (code == null) {
@@ -729,7 +729,7 @@ class TreeObservationCodec {
 			const leftDigit = (leftIndex >= 0) ? TreeObservationCodec.decimalDigitAt(left, leftIndex) : 0;
 			const rightDigit = (rightIndex >= 0) ? TreeObservationCodec.decimalDigitAt(right, rightIndex) : 0;
 			const sum = leftDigit + rightDigit + carry;
-			result_b += Std.string(String.fromCodePoint(48 + sum % 10));
+			result_b += Std.string(String.fromCodePoint((48 + sum % 10)));
 			carry = sum / 10 | 0;
 			--leftIndex;
 			--rightIndex;

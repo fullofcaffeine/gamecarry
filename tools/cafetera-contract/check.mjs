@@ -4,6 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
+  cafeteraClassPathArgs,
+  cafeteraClassPaths,
   parseCanonicalJson,
   projectRoot,
   runChecked,
@@ -14,21 +16,7 @@ import {
 } from './source.mjs';
 import './source.test.mjs';
 
-const classPaths = Object.freeze([
-  'src',
-  'modules/system/actionflow/src',
-  'modules/system/agentspec/src',
-  'modules/system/cafops/src',
-  'modules/system/cli_surface/src',
-  'modules/system/cml_authoring/src',
-  'modules/system/effect_policy/src',
-  'modules/system/generated_artifact_lineage/src',
-  'modules/system/headless/src',
-  'modules/system/process_adapter_runtime/src',
-  'modules/system/process_adapter_runtime/native-src',
-  'modules/system/tool_plan/src',
-  'modules/system/test_strategy/src',
-]);
+const classPaths = cafeteraClassPaths;
 const haxeLibraryPaths = Object.freeze([
   'haxe_libraries/html-entities.hxml',
   'haxe_libraries/tink_anon.hxml',
@@ -158,10 +146,13 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
     await readFile(path.join(sourceRoot, ref));
   }
 
-  const haxeArgs = ['-lib', 'tink_hxx', '-cp', path.join(toolRoot, 'src')];
-  for (const relative of classPaths) {
-    haxeArgs.push('-cp', path.join(sourceRoot, relative));
-  }
+  const haxeArgs = [
+    '-lib',
+    'tink_hxx',
+    '-cp',
+    path.join(toolRoot, 'src'),
+    ...cafeteraClassPathArgs(sourceRoot),
+  ];
   haxeArgs.push(
     '--macro',
     'nullSafety("caf", Strict)',
@@ -199,10 +190,13 @@ await withSelectedCafetera(async (sourceRoot, sourceManifest) => {
   let processOutput;
   try {
     const processProgram = path.join(processFixtureRoot, 'main.js');
-    const processArgs = ['-lib', 'hxnodejs', '-cp', path.join(toolRoot, 'src')];
-    for (const relative of classPaths) {
-      processArgs.push('-cp', path.join(sourceRoot, relative));
-    }
+    const processArgs = [
+      '-lib',
+      'hxnodejs',
+      '-cp',
+      path.join(toolRoot, 'src'),
+      ...cafeteraClassPathArgs(sourceRoot),
+    ];
     processArgs.push(
       '--macro',
       'nullSafety("caf", Strict)',

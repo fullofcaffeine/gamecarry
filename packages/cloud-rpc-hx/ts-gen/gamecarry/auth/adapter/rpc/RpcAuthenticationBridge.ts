@@ -73,7 +73,7 @@ export class RpcAuthenticationBridge_Fields_ {
 		const authenticatedAtMs: number | null = RpcAuthenticationBridge_Fields_.ownFiniteNumber(session, "authenticatedAtMs");
 		const expiresAtMs: number | null = RpcAuthenticationBridge_Fields_.ownFiniteNumber(session, "expiresAtMs");
 		const methods: unknown[] | null = RpcAuthenticationBridge_Fields_.ownArray(session, "methods");
-		if (sessionId == null || sessionId.length == 0 || sessionId.length > 512 || authenticatedAtMs == null || Register.unsafeCast<number>(authenticatedAtMs) < 0 || expiresAtMs == null || Register.unsafeCast<number>(expiresAtMs) <= Register.unsafeCast<number>(authenticatedAtMs) || methods == null || methods.length != 0) {
+		if (sessionId == null || sessionId.length == 0 || sessionId.length > 512 || authenticatedAtMs == null || authenticatedAtMs < 0 || expiresAtMs == null || expiresAtMs <= authenticatedAtMs || methods == null || methods.length != 0) {
 			return null;
 		};
 		return Register.unsafeCast<AuthenticationState<string> | null>(VerifiedPrincipalFactory.authenticated(id, {"sessionId": sessionId, "authenticatedAtMs": authenticatedAtMs, "expiresAtMs": expiresAtMs, "methods": []}));

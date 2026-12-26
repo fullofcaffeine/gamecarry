@@ -341,3 +341,204 @@ deleted source before it was written here.
 
 None of these facts claims that a host exists, that a deployment ran, or that a
 route is healthy.
+
+## Amendment 2026-12-24: move the Cafetera pin
+
+Tracked by `gc-d5s.4.5`.
+
+### Why
+
+The pin `8247c4944ddf7bdaef7fbe1a61d6e4a875996e7e` was from 2026-08-28. Cafetera
+then merged about 2,500 commits. A later step connects GameCarry to a current
+Caf workspace, and that step needs current Cafetera source. The amendment above
+removed the last uses of modules that current Cafetera does not have, so the pin
+can move now.
+
+### What changed
+
+`tools/cafetera-contract/source.lock.json` now selects commit
+`e6168e8a4c9cdbe5e54679f4c098c9990629cefd` (tree
+`59c4d4c068611d3f9406cff71276f3332e5ee92d`). The Cafetera Fleet Coordinator
+chose this commit. The lock keeps GameCarry's own format. Cafetera's
+`caf workspace lock-update` command can write only the lock formats of two other
+projects.
+
+The Cafetera move changed no GameCarry Haxe source. The Genes pin moved two days
+later, because the new Cafetera source needed a Genes correction. A section
+below explains it. No Reflaxe, Tink, or other library pin changed.
+
+Cafetera merged many small modules into fewer folders. The types kept their
+package names, so GameCarry imports did not change. Only the folders changed:
+
+| Package that GameCarry uses                                                                                                                              | Folder at the old pin                | Folder at the new pin                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------ |
+| `caf.system.cafops`, `application_profile`, `application_surface`                                                                                        | one `modules/system/<name>/src` each | `modules/system/application_profile` |
+| `caf.system.tool_plan`                                                                                                                                   | `modules/system/tool_plan`           | `modules/system/workspace_layout`    |
+| `caf.system.application_contract`, `cli_surface`, `cml_authoring`                                                                                        | one `modules/system/<name>/src` each | `modules/system/cml_authoring`       |
+| `caf.system.actionflow`, `action_evidence`, `artifact_store`, `evidence_store`, `generated_artifact_lineage`, `process_adapter_runtime`, `effect_policy` | one `modules/system/<name>/src` each | `modules/system/effect_policy`       |
+| `caf.graph`                                                                                                                                              | `src`                                | `tools/projection_sdk/src`           |
+| `caf.materialize`, `caf.test`                                                                                                                            | `src`                                | `tools/support/src`                  |
+
+Four scripts each had their own copy of the folder list. They now share one
+list, `cafeteraClassPaths` in `tools/cafetera-contract/source.mjs`.
+
+### Recorded values that changed, and the upstream cause
+
+Each value below is a digest or an ID that Cafetera computes from canonical
+bytes. Two Cafetera schema versions changed, so the bytes changed. No GameCarry
+declaration changed its meaning.
+
+1. `caf.test.lane` went from version 4 to version 5. Cafetera commit `d96eac8d1`
+   added the field `explicitSelection`. All GameCarry lanes now encode
+   `explicitSelection: false`.
+2. `caf.application.conformance-case` went from version 2 to version 4. Cafetera
+   commits `7d8a920dc` and `6a9eab387` changed the scenario format. The two
+   GameCarry cases have the same values as before. Only the version number in
+   their bytes changed.
+
+These two causes change the compiled workspace bytes. They account for every
+changed line in three golden files under `packages/gamecarry-ops-hx/test/`:
+
+- `verification-golden.json`: the catalog, plan, headless, resource-manifest,
+  and search digests. Lane counts, lane order, and selections did not change.
+- `test-run-lifecycle-golden.json`: the clean Action ID and the four candidate
+  digests. Each one includes the plan digest.
+- `devbox-golden.json`: the Caf Action ID and the plan-bundle digest. The bundle
+  includes the compiled workspace.
+
+The fixture digest in `source.lock.json` also changed. Its inputs changed in
+these ways: the revision and tree, the folder list, the reference paths in
+`surface-inventory.json`, the lane version, the new `explicitSelection` field, a
+new `RunTestLaneActionVersion` constant, and new `@:cml.role` and `@:cml.single`
+metadata on the Cafops toolset-intent tags.
+
+One document reference was removed from `surface-inventory.json`. Cafetera moved
+`docs/oracle/test-run-lifecycle-evidence-disposition.md` to its archive folder.
+
+### What did not change
+
+This change does not bind the workspace, add agent or policy files, run
+`caf init`, or write to a Caf registry. Those steps need the owner.
+`caf/infra/GameCarryEnvironments.hx` keeps the infrastructure reference
+`caf:gamecarry:infra-profile:production`. Cafetera still requires it and plans
+to make it optional in `cafetera-y2br.11`.
+
+### The solved problem: `gamecarry-ops` did not compile
+
+Status: solved on 2026-12-26. On 2026-12-24 this branch stopped here, because
+`pnpm --filter @gamecarry/gamecarry-ops build` failed with one TypeScript error:
+
+```text
+apps/gamecarry-ops/src-gen/EReg.ts(114,5): error TS2533: Object is possibly 'null' or 'undefined'.
+```
+
+- Cafetera's core file `src/caf/schema/CmlWireSafety.hx` now calls
+  `EReg.matchSub`. Cafetera commit `d19bcb275` added the call. The schema codecs
+  import this file, so every GameCarry program that uses a Caf schema includes
+  it.
+- At the old Cafetera pin no code called `matchSub`, so Haxe removed the method
+  and Genes did not emit it.
+- The Haxe standard library method writes `r.m.index += pos` after a successful
+  match. The field `m` has the type `RegExpExecArray | null`. TypeScript cannot
+  prove that the value is present.
+
+The owner of the correction was Genes, not GameCarry.
+[Genes PR 346](https://github.com/fullofcaffeine/genes-ts/pull/346) added a
+reviewed `EReg` module to Genes. GameCarry did not edit generated code or relax
+a TypeScript option.
+
+| Dependency | Old pin                                    | New pin                                    |
+| ---------- | ------------------------------------------ | ------------------------------------------ |
+| Cafetera   | `8247c4944ddf7bdaef7fbe1a61d6e4a875996e7e` | `e6168e8a4c9cdbe5e54679f4c098c9990629cefd` |
+| Genes      | `c9a406bd4c9308fcb806c5033b40ffb3951d3624` | `5993901f3456b1442a66a46b89f8af0f5cdb16cd` |
+
+The merge commit of PR 346, `d8083056`, is the smallest commit that has the
+correction. We tried it first and did not keep it. With that commit, Genes added
+five `Register.unsafeCast` calls to the generated Electron IPC module. A
+GameCarry security test permits none there.
+[Genes PR 348](https://github.com/fullofcaffeine/genes-ts/pull/348) removes four
+of them, so the pin is the last merged commit of that pull request.
+
+Three small changes in Haxe source removed the casts that remained in modules
+where a test permits none. No test became weaker:
+
+- `DesktopIpcMain.hx`: the nested recovery object has its own typed local.
+- `StorageTypes.hx`: `StorageAck` no longer accepts every `String`. Only `Done`
+  is an acknowledgement.
+- `App.hx` of the mobile app: a typed local holds the operation reference, so
+  TypeScript keeps the null check.
+
+The pinned commit is newer than release `v2.9.1`. The version label in the
+descriptor, which was `1.39.0`, now names that release. Lix changed only the
+Genes descriptor.
+
+### What the Genes move changed in generated code
+
+We generated all packages with the old pin and with the new pin, then compared
+the files.
+
+- Diagnostics: the `TS2533` error is gone. The strict TypeScript checks report
+  no other error.
+- Classic JavaScript: only final newlines, redundant parentheses, and three
+  comments changed. No tracked output has the method `matchSub`.
+- TypeScript: many type annotations, casts, and import orders changed. Some
+  redundant `Register.unsafeCast` calls are gone and some new ones appeared.
+  This function returns its argument at run time.
+- JavaScript that the TypeScript output becomes: we removed types, imports,
+  parentheses, and `Register.unsafeCast` calls, then compared again. These
+  differences remain:
+  - `EReg.matchSub` also tests that the match is present;
+  - a small helper function is now an arrow function;
+  - React state is read as `[value, setValue]` instead of by index;
+  - `Button` tests its optional `disabled` and `icon` properties for `undefined`
+    explicitly;
+  - values that contain the pins, such as the version in `gamecarry doctor`,
+    have the new pins; and
+  - the desktop and mobile modules have the typed locals that are described
+    above.
+
+Three tests compared the exact text of generated TypeScript. They now require
+the new text. The two React tests require the typed state pair. The desktop test
+now permits no cast in the worker supervisor, where it permitted one before.
+
+The Cafops implementation digest changes, because it includes the Genes
+descriptor. No golden file changed because of the Genes move.
+
+### Commands that verified the two moves
+
+Each command ended with exit code 0 on macOS with the new pins:
+
+- `pnpm toolchain:check`, `pnpm verify:genes-tooling`, `pnpm test:bootstrap`,
+  and `pnpm test:determinism:guard`;
+- `pnpm test:strict-diagnostics`;
+- `pnpm test:cafetera-contract`, `pnpm test:cafops`, and `pnpm test:cafops-cml`.
+  `test:cafops` includes the build that failed before;
+- `pnpm test:rpc`, which includes the compile-time limit; and
+- `pnpm --filter <package> test` for each other package and application that
+  Genes builds, and `pnpm --filter @gamecarry/mobile typecheck`.
+
+The desktop suite failed on its first run with `d8083056`. One cause was the
+cast check that is described above. The other was a 45-second limit in the
+Electron test on a computer with a very high load. The suite passed when it ran
+again with the final pin.
+
+We did not run the full `pnpm test:determinism`, the Android smoke test, or any
+check on Windows or Linux.
+
+### Simulation module
+
+The new Cafetera pin has the module `caf.system.simulation`. The old pin did not
+have it. A temporary program, which is not in this repository, lowered one
+`<simTopology>` and compiled it together with the complete GameCarry workspace.
+A second temporary program passed the strict TypeScript check and ran in Node.
+
+GameCarry has no simulation declaration yet. A real one needs these steps:
+
+1. Add `modules/system/simulation/src` to `cafeteraClassPaths`. This changes the
+   fixture digest in `source.lock.json`.
+2. Add the handlers from `SimulationModule.schemaContributions()` to
+   `caf/modules/CafeteraSources.hx`.
+3. Put `@:jsx_no_inline_markup` on the class that contains the markup, as the
+   other GameCarry declarations do. The Genes build stops without it.
+4. Declare the `<simWorld>` that `worldRef` names. The workspace compiler does
+   not report a missing world.

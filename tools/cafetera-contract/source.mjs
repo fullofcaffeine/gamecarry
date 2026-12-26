@@ -50,6 +50,40 @@ export const sourceLockText = await readFile(
 export const sourceLock = parseSourceLock(sourceLockText);
 
 /**
+ * The Cafetera source folders that GameCarry compiles against.
+ *
+ * Every GameCarry build and check script takes the list from here, so a
+ * Cafetera module move needs one edit. Each path is relative to the root of the
+ * locked Cafetera tree. Cafetera has no manifest of these folders for
+ * consumers; the list follows the `-cp` lines of its own `cli-base.hxml`.
+ *
+ * `native-src` holds code that needs a real host, such as the process runtime.
+ * Haxe compiles only the types that a program names, so a script that does not
+ * use a folder gets nothing from it.
+ */
+export const cafeteraClassPaths = Object.freeze([
+  'src',
+  'tools/projection_sdk/src',
+  'tools/support/src',
+  'modules/system/agentspec/src',
+  'modules/system/application_profile/src',
+  'modules/system/cml_authoring/src',
+  'modules/system/effect_policy/src',
+  'modules/system/effect_policy/native-src',
+  'modules/system/headless/src',
+  'modules/system/test_strategy/src',
+  'modules/system/workspace_layout/src',
+]);
+
+/** Returns the Haxe `-cp` arguments for the Cafetera tree at `sourceRoot`. */
+export function cafeteraClassPathArgs(sourceRoot) {
+  return cafeteraClassPaths.flatMap((relative) => [
+    '-cp',
+    path.join(sourceRoot, relative),
+  ]);
+}
+
+/**
  * Runs one native command and returns stdout, failing with the original output.
  * This helper records process evidence only; a zero exit code does not prove a
  * Caf operation or deployment succeeded.

@@ -12,6 +12,7 @@ import gamecarry.desktop.DesktopIpcContract.DesktopDecodeResult;
 import gamecarry.desktop.DesktopIpcContract.DesktopIpcCodec;
 import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventWire;
 import gamecarry.desktop.DesktopIpcContract.DesktopOperationEventWireSchema;
+import gamecarry.desktop.DesktopIpcContract.DesktopRecoveryInfo;
 import gamecarry.desktop.DesktopIpcContract.DesktopRecoveryKind;
 import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectDisposition;
 import gamecarry.desktop.DesktopIpcContract.DesktopSourceSelectRequest;
@@ -171,6 +172,11 @@ private function response(request:DesktopVerifyRequest,
     case Rejected(code): rejectedVerify(issue(code, "$",
         "The desktop host rejected the verification request."), request.requestId);
     case Unresolved(recovery):
+      final recoveryInfo:DesktopRecoveryInfo = {
+        kind: desktopRecoveryKind(recovery.kind),
+        lastSequence: recovery.lastSequence,
+        code: recovery.code
+      };
       {
         formatVersion: DesktopVerifyResponseSchema.V1,
         requestId: request.requestId,
@@ -181,11 +187,7 @@ private function response(request:DesktopVerifyRequest,
         bundleOutcome: null,
         issueCodes: [],
         problemCode: null,
-        recovery: {
-          kind: desktopRecoveryKind(recovery.kind),
-          lastSequence: recovery.lastSequence,
-          code: recovery.code
-        },
+        recovery: recoveryInfo,
         issue: null
       };
     case Terminal(value):

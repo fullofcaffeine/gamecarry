@@ -28,10 +28,10 @@ export declare namespace RpcCallError {
 	export const __ename__: string;
 	export type InvalidRequest = {_hx_index: 0, failure: RpcValidationFailure, __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
 	export const InvalidRequest: (failure: RpcValidationFailure) => RpcCallError;
-	export type Cancelled = {_hx_index: 1, procedure: string, __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
-	export const Cancelled: (procedure: string) => RpcCallError;
-	export type Transport = {_hx_index: 2, procedure: string, __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
-	export const Transport: (procedure: string) => RpcCallError;
+	export type Cancelled = {_hx_index: 1, procedure: "archive.catalog" | "archive.delete", __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
+	export const Cancelled: (procedure: "archive.catalog" | "archive.delete") => RpcCallError;
+	export type Transport = {_hx_index: 2, procedure: "archive.catalog" | "archive.delete", __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
+	export const Transport: (procedure: "archive.catalog" | "archive.delete") => RpcCallError;
 	export type Protocol = {_hx_index: 3, failure: RpcProtocolFailure, __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
 	export const Protocol: (failure: RpcProtocolFailure) => RpcCallError;
 	export type InvalidResponse = {_hx_index: 4, failure: RpcValidationFailure, __enum__: "gamecarry.cloud.rpc.client.RpcCallError"}
