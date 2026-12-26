@@ -179,6 +179,31 @@ durable.
 [The complete backup](../../docs/BUNDLE_CREATION.md#the-complete-backup) gives
 the order of the steps and what a stopped backup leaves on the disk.
 
+## Extracting a bundle into a new folder
+
+`BundleExtraction` verifies one bundle and writes its files into one folder that
+did not exist before:
+
+```haxe
+BundleExtraction.run(store, {
+  bundle: backup.bundle,
+  parentFolder: selectedFolder,
+  folderName: "My world copy",
+  limits: BundleExtractionPlanner.defaultLimits(),
+  verificationReceiptId: "verification-2",
+  cancellation: BundleVerificationCancellationToken.create()
+}).then(result -> switch result {
+  case Success(extracted): // extracted.fileCount, extracted.exclusions
+  case Failure(problem): // problem.step, problem.code, problem.remains
+});
+```
+
+It is not a restore, and it has no rule about a game. `NewFolderWriter` is the
+only code in this package that writes outside a storage folder. It works under
+[ADR 0013](../../docs/decisions/0013-extract-into-a-new-folder.md).
+[The extraction](../../docs/BUNDLE_EXTRACTION.md) gives the steps, what a
+stopped extraction leaves on the disk, and which part refuses which threat.
+
 ## Opening a stored bundle
 
 `PinnedOpen` is the one place that opens a stored bundle or a storage folder. It

@@ -62,6 +62,8 @@ The exception has these limits:
   returns `HostUnsupported`.
 - It does not let a plugin, a bundle, or generated content select a path.
 - It does not allow any write outside the existing storage adapters.
+  [ADR 0013](0013-extract-into-a-new-folder.md) is the separate decision for an
+  extraction into a new folder.
 
 ## Known gaps
 

@@ -48,6 +48,8 @@ gamecarry/engine/bundle/BundleWriterPlanner.js
 gamecarry/engine/bundle/BundleWriterPlanner.js.map
 gamecarry/engine/bundle/BundleWriterTypes.js
 gamecarry/engine/bundle/BundleWriterTypes.js.map
+gamecarry/engine/bundle/PortableNames.js
+gamecarry/engine/bundle/PortableNames.js.map
 gamecarry/engine/bundle/RawBundlePlanner.js
 gamecarry/engine/bundle/RawBundlePlanner.js.map
 gamecarry/engine/plugin/PluginDiscoveryPlanner.js

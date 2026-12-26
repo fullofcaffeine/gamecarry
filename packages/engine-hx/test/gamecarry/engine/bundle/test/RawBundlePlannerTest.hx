@@ -147,7 +147,7 @@ class RawBundlePlannerTest {
     expectProblem(request([file("a.dat", "1")], [], [], [], "not an identifier"), RequestInvalid, null);
   }
 
-  static function request(files:Array<ObservedBundleFile>, directories:Array<String>, omissions:Array<RawBundleOmission>,
+  public static function request(files:Array<ObservedBundleFile>, directories:Array<String>, omissions:Array<RawBundleOmission>,
       warnings:Array<BundleWarning>, bundleId:String = "bundle-1"):RawBundlePlanRequest
     return {
       creation: {
@@ -182,7 +182,7 @@ class RawBundlePlannerTest {
       warnings: warnings
     };
 
-  static function file(path:String, sizeBytes:String):ObservedBundleFile
+  public static function file(path:String, sizeBytes:String):ObservedBundleFile
     return {path: path, sizeBytes: sizeBytes, sha256: EMPTY_DIGEST};
 
   static function omission(path:String):RawBundleOmission
@@ -191,7 +191,7 @@ class RawBundlePlannerTest {
   static function warning(code:String, message:String):BundleWarning
     return {code: code, artifactId: "save", message: message};
 
-  static function requirePlan(request:RawBundlePlanRequest):RawBundlePlan
+  public static function requirePlan(request:RawBundlePlanRequest):RawBundlePlan
     return switch RawBundlePlanner.plan(request) {
       case Success(plan): plan;
       case Failure(problem): throw 'expected a plan, got ${problem.code} at ${problem.path}';

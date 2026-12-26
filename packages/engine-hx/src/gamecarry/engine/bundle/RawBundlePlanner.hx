@@ -17,6 +17,7 @@ import gamecarry.contracts.Common.SensitivityClass;
 import gamecarry.contracts.ContractDecodeResult;
 import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.contracts.TextDigest.sha256Hex;
+import gamecarry.engine.bundle.PortableNames.PortableNameProblem;
 import haxe.ds.ReadOnlyArray;
 import tink.core.Outcome;
 
@@ -381,9 +382,9 @@ class RawBundlePlanner {
   /** Finds the first entry that no real, portable folder can have. */
   static function observationProblem(files:Array<ObservedBundleFile>,
       directories:Array<String>):Null<RawBundlePlanProblem> {
-    final names = new ObservedNames();
+    final names = new PortableNames();
     for (file in files) {
-      final problem = names.addFile(file.path);
+      final problem = nameProblem(names.addFile(file.path));
       if (problem != null)
         return problem;
       switch [BundleManifestCodec.totalPayloadBytes([file.sizeBytes]), BundleManifestCodec.payloadDigest(file.sha256)] {
@@ -392,7 +393,7 @@ class RawBundlePlanner {
       }
     }
     for (index in 0...directories.length) {
-      final problem = names.addFolder(directories[index]);
+      final problem = nameProblem(names.addFolder(directories[index]));
       if (problem != null)
         return problem;
       // The list is sorted, so a repeated path is next to its first copy.
@@ -401,6 +402,14 @@ class RawBundlePlanner {
     }
     return null;
   }
+
+  static function nameProblem(problem:Null<PortableNameProblem>):Null<RawBundlePlanProblem>
+    return switch problem {
+      case null: null;
+      case NotRelative: new RawBundlePlanProblem(ObservationInvalid);
+      case Repeated(path): new RawBundlePlanProblem(ObservationInvalid, path);
+      case Collision(path): new RawBundlePlanProblem(PathCollision, path);
+    };
 
   static function markParents(path:String, occupied:Map<String, Bool>):Void {
     var end = path.lastIndexOf("/");
@@ -429,42 +438,4 @@ class RawBundlePlanner {
 
   static inline function digest(text:String):String
     return 'sha256:${sha256Hex(text)}';
-}
-
-/**
- * Every name in one folder, in one map.
- *
- * Some systems treat `Save` and `save` as one name. A bundle that has both can
- * lose data on such a system, for two files, two folders, or one of each. A
- * file also names its parent folders, so the map contains them too.
- */
-private class ObservedNames {
-  final owners:Map<String, {path:String, isFolder:Bool}> = [];
-
-  public function new() {}
-
-  public function addFile(path:String):Null<RawBundlePlanProblem>
-    return add(path, false);
-
-  /** The same folder can come from the folder list and from each of its files. */
-  public function addFolder(path:String):Null<RawBundlePlanProblem>
-    return add(path, true);
-
-  function add(path:String, isFolder:Bool):Null<RawBundlePlanProblem>
-    return switch BundleManifestCodec.archivePathAlias(path) {
-      case Rejected(_): new RawBundlePlanProblem(ObservationInvalid);
-      case Decoded(alias):
-        final owner = owners[alias];
-        if (owner != null && owner.path == path)
-          return isFolder && owner.isFolder ? null : new RawBundlePlanProblem(ObservationInvalid, path);
-        // Check the parent first, so the problem names the topmost collision.
-        final end = path.lastIndexOf("/");
-        final parentProblem = end < 0 ? null : addFolder(path.substr(0, end));
-        if (parentProblem != null)
-          return parentProblem;
-        if (owner != null)
-          return new RawBundlePlanProblem(PathCollision, path);
-        owners[alias] = {path: path, isFolder: isFolder};
-        null;
-    };
 }
