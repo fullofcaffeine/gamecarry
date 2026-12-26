@@ -11,9 +11,11 @@ all times. Nobody recorded a real game or a real device.
 ```sh
 node tools/journey-animation/build.mjs          # write the four pictures
 node tools/journey-animation/build.mjs --check  # only compare them
+node tools/journey-animation/check.mjs          # check labels, size, and content
 ```
 
-The same data always gives the same bytes. This step needs only Node.
+The same data always gives the same bytes. `build.mjs` needs only Node.
+`check.mjs` needs the installed workspace and the browser of the desktop tests.
 
 | File                      | Content                               |
 | ------------------------- | ------------------------------------- |
@@ -34,6 +36,21 @@ The same data always gives the same bytes. This step needs only Node.
 The drawing takes the status label of a step from the data. Thus a planned step
 always shows "PLANNED, NOT BUILT YET". The drawing has one scene for each step
 name. It stops with an error if the steps or their order are different.
+
+## What you can use again
+
+| Part                                           | For another story                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| `motion.mjs`                                   | Yes: motion, words, and blocks. It knows nothing about the story.              |
+| `outline-words.mjs`, `build.mjs`, `frames.mjs` | Yes, after a change of the paths, the font, and the names of the files.        |
+| `check.mjs`                                    | Mostly. It expects this data, and captions with the class `caption`.           |
+| `draw.mjs`                                     | No. The art, the captions, and the timing are made by hand for this one story. |
+| `record-run.mjs`, `run.json`                   | The form of the data, yes. The steps, no.                                      |
+
+A new story needs a new drawing. [The brief](recipe/BRIEF.md) explains how to
+make one, [the checklist](recipe/CHECKLIST.md) how to review it, and
+[the decisions](recipe/DECISIONS.md) what did not work. Only one result exists,
+so nobody has proved yet that the recipe repeats it.
 
 ## What comes from a run, and what is drawn
 
@@ -61,8 +78,9 @@ Only drawn:
 - the pretend game, its world, the devices, the finger, and the pointer;
 - the GameCarry windows. Today, the command-line program does these steps, and
   its text is not in a window. The desktop app can check a file;
-- the captions, "Checking every byte", "Only 58% of the file arrived.", and all
-  times. The real check of this small file takes less than a second.
+- the captions, "Checking every byte", "Only 58% of the file arrived.", "58%
+  arrived", and all times. The real check of this small file takes less than a
+  second.
 
 The game does not run on the Mac in the picture, because the
 [capability matrix](../../docs/minecraft/BEDROCK_CAPABILITY_MATRIX.md) expects
@@ -81,7 +99,7 @@ no Minecraft: Bedrock Edition there.
 4. Look at the frames. This command needs the installed workspace and the
    browser of the desktop tests:
    `node tools/journey-animation/frames.mjs <folder> dark`. Add seconds, for
-   example `7.4 13`, to get single frames in full size.
+   example `7.4 13`, to get these frames in full size and one sheet of them.
 
 The words are outlines, not live text. So they have the same size and place on
 each computer, and the font is not in this repository.
