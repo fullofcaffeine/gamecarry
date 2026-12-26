@@ -48,8 +48,31 @@ function child(command, args, cwd = packageRoot) {
   });
 }
 
+/**
+ * Runs one build step and returns the time on the clock and the processor time
+ * of the step and its child processes. Node does not report the second value
+ * for child processes, so the `time` keyword of Bash measures it.
+ */
+async function measuredChild(command, args) {
+  const started = performance.now();
+  const { stderr } = await child('bash', [
+    '-c',
+    'TIMEFORMAT="processor-seconds %3U %3S"; time "$@"',
+    'measure',
+    command,
+    ...args,
+  ]);
+  const elapsedMs = performance.now() - started;
+  const seconds = /^processor-seconds (\d+\.\d+) (\d+\.\d+)$/mu.exec(stderr);
+  assert.ok(seconds, `no processor time in: ${stderr}`);
+  return {
+    elapsedMs,
+    processorMs: (Number(seconds[1]) + Number(seconds[2])) * 1000,
+  };
+}
+
 function processEnv() {
-  const environment = { ...process.env };
+  const environment = { ...process.env, LC_ALL: 'C' };
   delete environment.NODE_OPTIONS;
   return environment;
 }
@@ -171,21 +194,29 @@ try {
         include: ['**/*.ts'],
       })}\n`,
     );
-    const started = performance.now();
-    await child(haxeExecutable, args);
-    await child(typeScriptExecutable, ['--project', typeScriptConfig]);
-    return performance.now() - started;
+    const haxe = await measuredChild(haxeExecutable, args);
+    const typeScript = await measuredChild(typeScriptExecutable, [
+      '--project',
+      typeScriptConfig,
+    ]);
+    return {
+      elapsedMs: Math.round(haxe.elapsedMs + typeScript.elapsedMs),
+      processorMs: Math.round(haxe.processorMs + typeScript.processorMs),
+    };
   }
 
-  const compileTimes = { generated: [], baseline: [] };
+  // The first build also fills the file cache of the computer. Do not measure it.
+  await compile(baselineSource, 'warm-up');
+
+  const compiles = { generated: [], baseline: [] };
   for (let repetition = 0; repetition < 5; repetition += 1) {
     const baseline = () =>
-      compile(baselineSource, `baseline-${repetition}`).then((elapsed) =>
-        compileTimes.baseline.push(elapsed),
+      compile(baselineSource, `baseline-${repetition}`).then((sample) =>
+        compiles.baseline.push(sample),
       );
     const generated = () =>
       compile(path.join(packageRoot, 'src'), `generated-${repetition}`).then(
-        (elapsed) => compileTimes.generated.push(elapsed),
+        (sample) => compiles.generated.push(sample),
       );
     if (repetition % 2 === 0) {
       await baseline();
@@ -199,27 +230,28 @@ try {
     generatedMs: generatedCompileMs,
     baselineMs: baselineCompileMs,
     withinLimit,
-  } = compareCompileTimes(compileTimes);
-  const compileReport = JSON.stringify({
-    generatedSamplesMs: compileTimes.generated,
-    baselineSamplesMs: compileTimes.baseline,
+  } = compareCompileTimes({
+    generated: compiles.generated.map((sample) => sample.processorMs),
+    baseline: compiles.baseline.map((sample) => sample.processorMs),
   });
+  const compileReport = JSON.stringify(compiles);
   assert.ok(
     withinLimit,
-    `fastest generated cold compile ${generatedCompileMs} ms exceeded fastest baseline ${baselineCompileMs} ms by more than 15%: ${compileReport}`,
+    `least processor time with the router, ${generatedCompileMs} ms, exceeded the least without it, ${baselineCompileMs} ms, by more than 15%: ${compileReport}`,
   );
 
   process.stdout.write(
     `${JSON.stringify({
-      schemaVersion: 'gamecarry.rpc-performance@1',
+      schemaVersion: 'gamecarry.rpc-performance@2',
       warmP95Ms: { generated: generatedP95, handwritten: handwrittenP95 },
       retainedHeapBytes: {
         generated: generatedHeap,
         handwritten: handwrittenHeap,
       },
-      coldCompileMs: {
+      coldCompileProcessorMs: {
         generated: generatedCompileMs,
         withoutRouterProjection: baselineCompileMs,
+        samples: compiles,
       },
     })}\n`,
   );
