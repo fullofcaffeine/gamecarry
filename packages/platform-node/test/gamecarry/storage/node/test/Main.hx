@@ -294,7 +294,8 @@ class Main {
       .then(_ -> {
         assert(!Fs.existsSync(Path.join(root, name)), "a file that was not synced must not get its final name");
         return expect(store.deletePartial(session.partial));
-      }));
+      })
+      .then(_ -> expectFailure(store.atomicFinalize(session.partial), NotFound, Never)));
   }
 
   static function isOpen(descriptor:Int):Bool

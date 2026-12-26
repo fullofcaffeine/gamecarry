@@ -299,9 +299,13 @@ class LocalFilesystemStore implements StorageProvider {
       else if (!stats.isFile())
         resolve(Failure(error(InvalidReference, DeletePartial, Never, "Only regular partial objects can be deleted.", partial.objectId)));
       else
-        ExactNodeFs.unlink(pathForName(partial.objectId), unlinkError -> resolve(unlinkError == null
-          ? Success(Done)
-          : Failure(NodeStorageErrors.fromNode(unlinkError, DeletePartial, providerId, partial.objectId))));
+        ExactNodeFs.unlink(pathForName(partial.objectId), unlinkError -> {
+          if (unlinkError == null) {
+            unsyncedPartials.remove(partial.objectId);
+            resolve(Success(Done));
+          } else
+            resolve(Failure(NodeStorageErrors.fromNode(unlinkError, DeletePartial, providerId, partial.objectId)));
+        });
     }));
   }
 
@@ -653,6 +657,7 @@ private class LocalReadSession implements StorageReadSession {
     }));
   }
 
+  /** Closed after every outcome, for the same reason as a write session. */
   public function close():StoragePromise<StorageAck> {
     if (closed)
       return StorageResults.success(Done);
@@ -661,11 +666,10 @@ private class LocalReadSession implements StorageReadSession {
     busy = true;
     return new Promise((resolve, _reject) -> ExactNodeFs.close(descriptor, nativeError -> {
       busy = false;
-      if (nativeError == null) {
-        closed = true;
-        resolve(Success(Done));
-      } else
-        resolve(Failure(NodeStorageErrors.fromNode(nativeError, Close, providerId, object.objectId)));
+      closed = true;
+      resolve(nativeError == null
+        ? Success(Done)
+        : Failure(NodeStorageErrors.fromNode(nativeError, Close, providerId, object.objectId)));
     }));
   }
 
