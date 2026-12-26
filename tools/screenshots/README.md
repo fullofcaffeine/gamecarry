@@ -1,51 +1,60 @@
 # README pictures
 
-`capture.mjs` takes the pictures in `assets/screenshots/` from the real desktop
-app. Use it when the desktop screen changes.
+`capture.mjs` makes the pictures in `assets/screenshots/` from real runs of the
+command-line tool and the desktop app. Use it when their text or design changes.
 
 ```sh
+pnpm --filter @gamecarry/cli build:dependencies
+pnpm --filter @gamecarry/cli build
 pnpm --filter @gamecarry/desktop build:dependencies
 pnpm --filter @gamecarry/desktop build
-pnpm --filter @gamecarry/desktop build:worker-fixture
 node tools/screenshots/capture.mjs
 ```
 
-The first three commands build the app and the sample bundle writer. The last
-command opens the app window for about 20 seconds and replaces the pictures.
+The first four commands build the two programs. The last command needs macOS or
+Linux. It opens windows on the screen for one or two minutes and replaces the
+pictures.
+
+| File                          | Content                                       |
+| ----------------------------- | --------------------------------------------- |
+| `cli-backup-*.gif`            | Four steps with the command-line tool.        |
+| `desktop-check-*.gif`         | The full window: library, two checks, result. |
+| `desktop-check-damaged-*.png` | The check of the changed copy.                |
+| `desktop-library-*.png`       | The library with the two results.             |
+
+Each file has a `light` and a `dark` version. The root `README.md` shows the one
+that fits the reader.
 
 ## What the script does
 
-1. It writes one sample bundle with the bundle writer of the project. This is
-   the fixture of the desktop smoke test: one 16 MiB file of zero bytes and one
-   small file. The script names the bundle `harbor-town.gpb`.
-2. It makes a copy with one changed byte, `sky-farm-damaged.gpb`.
-3. It starts the app without a selected backup. As in the smoke test, it
-   replaces only the system file picker, which returns the two sample files.
-4. It makes the window as tall as 1280 x 900 if the screen permits.
-5. It uses the buttons of the app: choose, verify, choose another, verify.
+1. `sample.mjs` makes an invented world in the empty folder
+   `/tmp/gamecarry-demo`. No file in it comes from a game. The script stops if
+   the folder exists, and deletes the folder at the end.
+2. It copies `gamecarry.cjs` into the folder and runs each command there. It
+   keeps the output. A wrong exit code stops the script.
+3. It makes a copy of the backup with one changed byte.
+4. `terminal.mjs` draws the commands and the output in an empty Electron window.
+5. The script starts the real desktop app and checks the same two files with its
+   buttons. As in the smoke test, it replaces only the system file picker.
 6. It takes each picture with `capturePage()` of Electron. A picture shows the
-   content of the app window and nothing else on the screen.
+   content of one window and nothing else on the screen.
 
-The script writes two files:
+## What is not as on your screen
 
-| File                        | Content                                |
-| --------------------------- | -------------------------------------- |
-| `desktop-verify.gif`        | The full window during the two checks. |
-| `desktop-check-damaged.png` | The "Backup check" card, damaged copy. |
+**The terminal.** The commands and all lines of the output are the real text.
+The script adds the row of steps at the top, the colors, the typing, the pauses,
+and one line that starts with `#`. It breaks long lines at the edge. The tool
+shows the current step on a real terminal. That text is not in the picture.
 
-The two bundle names are invented. The app does not show a file name or a path,
-so the names are not in the pictures. The script stops if the window shows one.
+**The desktop app.**
 
-## What the script changes in a picture
+- The window has its smallest width, so that the text is large.
+- The app runs with reduced motion.
+- A check of the sample takes about a second. In the GIF, each step stays for
+  0.45 seconds at least and 3 seconds at most.
+- The window does not show a file name or a path. The script stops if it does.
 
-- It makes each picture smaller. A still shows only the card, with a margin.
-- The GIF has 255 colours, so a soft colour change can show bands.
-- In the GIF, a screen that does not change stays for 2.2 seconds at most.
-- A check of the sample takes less than a second. In the GIF, each step stays
-  for 0.35 seconds at least. Thus the GIF is slower than the app.
-
-The script draws nothing and changes no text. `gif.mjs` is a small GIF writer,
-so no other tool is necessary.
+**Both GIFs** have 255 colors, so a soft color change can show bands.
 
 ## Check the result
 

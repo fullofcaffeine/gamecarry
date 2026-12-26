@@ -28,12 +28,51 @@ Bedrock Edition is the first.
 > [Where it stands](#where-it-stands).
 
 <p align="center">
-  <img src="assets/screenshots/desktop-verify.gif" alt="Animation of the GameCarry desktop app. A person selects a sample backup and presses the button Verify selected backup. The app shows its progress and then the text Backup verified with a receipt number. The person selects a damaged copy and checks it. The app shows the text Backup is not valid, with the reason." width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-check-dark.gif">
+    <img src="assets/screenshots/desktop-check-light.gif" alt="Animation of the GameCarry desktop app. The library shows one game, Minecraft Bedrock, and a space for more games that come through plugins. A person opens the check, selects a backup file, and starts the check. Three stages finish, and the app shows: Backup verified. The person selects a changed copy. The app shows: Backup is not valid. The library then lists both results." width="800">
+  </picture>
 </p>
 
-The real desktop app, run from source, checks two sample backups: a good one,
-and a copy with one changed byte. The samples hold made-up data, not a game
-world.
+The real desktop app, run from source. It checks a good backup, and then a copy
+with one changed byte. The world in the backup is made up. A short step stays on
+the screen longer than in the app.
+
+## What you can do today
+
+With the command-line tool and a copy of a world folder, you can:
+
+- **Make one backup file** of the world, and keep it on another disk.
+- **Check a backup,** also an old one, before you rely on it.
+- **Get the files back** in a new folder, and compare them with the world.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/cli-backup-dark.gif">
+    <img src="assets/screenshots/cli-backup-light.gif" alt="Animation of the GameCarry command-line tool in four steps. The command backup makes a file from the folder harbor-town and says that every byte was read again and is correct. The command verify says that the backup is good. For a copy with one changed byte, verify says: THE FILE IS NOT A GOOD BACKUP. The command extract writes the files into a new folder, and a comparison with the first folder finds no difference." width="800">
+  </picture>
+</p>
+
+Real commands with their complete output, and a made-up world. We added the step
+names, the note with `#`, the colors, the typing, and the pauses.
+
+You can [try it with a copy of your world](docs/TRY_A_BACKUP.md). Do not make it
+your only backup yet.
+
+## Where this is going: one world, all your devices
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/journey/journey-still-dark.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/journey/journey-still-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/journey/journey-dark.svg">
+    <img src="assets/journey/journey-light.svg" alt="Simulation with a pretend game. A person builds a lighthouse on an Android tablet and shares the world with GameCarry (planned). The first transfer stops at 58 percent, and GameCarry on a Windows PC refuses the file. The complete file arrives, and GameCarry checks every byte. The world is imported (planned), the same lighthouse is there, and the person adds a windmill. The new backup is checked and goes to a Mac, which keeps it and checks it again." width="800">
+  </picture>
+</p>
+
+A simulation with a pretend game, not a recording. The checks, the refusal, and
+their result words come from a real run of the command-line tool with a made-up
+world. The export from the tablet and the import into the game are planned.
 
 ## Four rules
 
@@ -45,7 +84,10 @@ by byte, before it says "verified". You know that the copy is good before the
 day you need it.
 
 <p align="center">
-  <img src="assets/screenshots/desktop-check-damaged.png" alt="The Backup check card of the desktop app after a check of a damaged copy. An orange panel says: Backup is not valid. A file in this backup does not match its fingerprint. Do not rely on this copy." width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-check-damaged-dark.png">
+    <img src="assets/screenshots/desktop-check-damaged-light.png" alt="The desktop app after a check of a changed copy. The three stages are complete. The result says: Backup is not valid. A file in this backup does not match its fingerprint. Do not rely on this copy." width="720">
+  </picture>
 </p>
 
 One changed byte is enough. The app says what is wrong and what to do.
@@ -75,6 +117,13 @@ game. A plugin tells it about one game:
 name actions from a fixed list, and GameCarry decides whether to allow each one.
 This makes a plugin easy to review, and safer to accept from another person.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-library-dark.png">
+    <img src="assets/screenshots/desktop-library-light.png" alt="The library of the desktop app. A shelf shows a cover for Minecraft Bedrock with the text Plugin built in. The next space says: More games. They come through plugins. Below the shelf, a list shows the two checks of this session." width="720">
+  </picture>
+</p>
+
 A few games need more than a description. For those, reviewed code ships inside
 GameCarry. Minecraft uses both.
 
@@ -89,9 +138,10 @@ Minecraft. Read [how plugins work](docs/PLUGIN_MANIFEST.md) and see
 - **Works today, from source.** A command-line tool copies one Minecraft:
   Bedrock Edition world folder into a backup file (`.gpb`, a "bundle") and
   checks every byte. It can list, check, and extract a bundle, and it never
-  replaces a file. A desktop app checks a bundle that exists. Automated tests
-  cover these parts with made-up worlds. You can
-  [try it with a copy of a world](docs/TRY_A_BACKUP.md).
+  replaces a file. A desktop app checks a bundle that exists. We tested these
+  parts with made-up worlds only.
+- **Not possible yet.** There is no download. GameCarry cannot put a world back
+  into Minecraft, and it cannot import a world on Android.
 - **Being built now.** The first release of the command-line tool. On Windows,
   it will also find the worlds of an installed game and restore them. On a Mac,
   it works with a world folder that you copied there, and with bundles.
@@ -113,7 +163,11 @@ GameCarry is a [pnpm](https://pnpm.io) workspace. Most code is written in
 corepack enable
 pnpm install --frozen-lockfile
 
-# Build the shared packages once, then start the desktop app.
+# Build the command-line tool: apps/cli/dist/gamecarry.cjs
+pnpm --filter @gamecarry/cli build:dependencies
+pnpm --filter @gamecarry/cli build
+
+# Build the parts of the desktop app once, then start it.
 pnpm --filter @gamecarry/desktop build:dependencies
 pnpm dev:desktop
 
