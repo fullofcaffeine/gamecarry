@@ -8,15 +8,14 @@ brief, so nobody knows if the brief is enough.
 
 ## Before the first drawing
 
-| Idea                     | Decision and reason                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| GIF                      | Rejected: not sharp on dense screens, no stop for reduced motion. No GIF was made.  |
-| Live text in the SVG     | Rejected: each system has another font, so the width is not certain.                |
-| Font data in the project | Rejected: a font has its own license rules. Only outlines of the words are stored.  |
-| Square blocks            | Rejected: too near to a known game. Six-sided blocks look different and are simple. |
-| All devices all the time | Rejected: too small. The camera shows one device, and all of them at the end.       |
-| A file icon that travels | Rejected: a case with a window shows the world itself, and it is the brand mark.    |
-| The game runs on the Mac | Rejected: the capability matrix expects no such game there.                         |
+| Idea                     | Decision and reason                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| GIF                      | Rejected: not sharp on dense screens, no stop for reduced motion. No GIF was made.    |
+| Live text in the SVG     | Rejected: each system has another font, so the width is not certain.                  |
+| Font data in the project | Rejected: a font has its own license rules. Only outlines of the words are stored.    |
+| Square blocks            | Rejected: too near to a known game. Six-sided blocks look different and are simple.   |
+| All devices all the time | Rejected: too small. The camera shows one device, and all of them at the end.         |
+| The game runs on the Mac | Not possible: the task excluded it, because the capability matrix expects none there. |
 
 ## Round 1: faults in the first frames
 
