@@ -81,6 +81,16 @@ export const during = (from, to, soft = 0.2) => [
   [to, 0],
 ];
 
+/** Changes at once. Two parts that change together never overlap. */
+export const AT_ONCE = 'step-end';
+
+/** Visible from `from` to `to`, without a fade. */
+export const between = (from, to) => [
+  ...(from > 0 ? [[0, 0, AT_ONCE]] : []),
+  [from, 1, AT_ONCE],
+  [to, 0],
+];
+
 /**
  * Words as outlines, so that they look the same on each computer. `find` gives
  * the outline of a text at a size of 100 units. `outlines(drawing)` gives

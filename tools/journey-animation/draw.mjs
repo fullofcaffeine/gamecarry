@@ -3,13 +3,20 @@
 // The data (`run.json`) says which devices and steps there are, what each step
 // answered, and if it ran or is planned. This file owns everything that a
 // person sees: the pretend game, the devices, the captions, and the timing.
-import { createClock, createWords, during, hexBlock } from './motion.mjs';
+import {
+  AT_ONCE,
+  between,
+  createClock,
+  createWords,
+  during,
+  hexBlock,
+} from './motion.mjs';
 
 export const WIDTH = 800;
 export const HEIGHT = 450;
 /** The loop in seconds, and a second at which the summary does not move. */
-export const LENGTH = 30.6;
-export const SUMMARY_AT = 29;
+export const LENGTH = 31;
+export const SUMMARY_AT = 29.5;
 
 /** The caption of each step and its first second. The order is the story. */
 const STORY = {
@@ -21,12 +28,12 @@ const STORY = {
   check: [12.6, 'GameCarry checks every byte.'],
   import: [14.8, 'Import the world, and start the game.'],
   continue: [17.5, 'The same world. Keep building.'],
-  'back-up': [20.8, 'Close the game. Back it up. Check it.'],
-  carry: [23.7, 'Carry the file to the Mac.'],
-  keep: [25.2, 'The Mac keeps a checked backup.'],
+  'back-up': [20.7, 'Close the game. Back it up. Check it.'],
+  carry: [24, 'Carry the file to the Mac.'],
+  keep: [25.5, 'The Mac keeps a checked backup.'],
 };
-const SUMMARY = 27.3;
-const RETURN = 29.7;
+const SUMMARY = 27.7;
+const RETURN = 30.1;
 const start = (id) => STORY[id][0];
 
 /** The colours of the Shelf design (`ShelfTheme`), and the case of the brand. */
@@ -293,7 +300,7 @@ export function draw(run, find, { theme, still = false }) {
   );
 
   // ---- The GameCarry window. The case stands in the left part.
-  const SLOT = [-112, 26];
+  const SLOT = [-112, 13];
   const mark = at(
     -183,
     -110,
@@ -312,7 +319,7 @@ export function draw(run, find, { theme, still = false }) {
       -192,
       -76,
       160,
-      184,
+      190,
       14,
       colour.raised,
       `stroke="${colour.border}" stroke-width="1.5"`,
@@ -327,7 +334,7 @@ export function draw(run, find, { theme, still = false }) {
     }[kind];
     const lines = wrap(title, 16);
     return (
-      rect(-20, -76, 206, 184, 14, paper) +
+      rect(-20, -76, 206, 190, 14, paper) +
       at(6, -46, circle(0, 0, 17, ink) + icon) +
       lines
         .map((text, index) =>
@@ -353,9 +360,9 @@ export function draw(run, find, { theme, still = false }) {
     return verdict('good', title, notes);
   };
   /** The program reads the file, and then it shows its answer. */
-  const checking = (id, from, until, seconds = 0.9) =>
+  const checking = (id, from, until, seconds = 0.75) =>
     fade(
-      during(from, from + seconds + 0.12, 0.1),
+      between(from, from + seconds + 0.1),
       verdict('busy', 'Checking every byte', [
         `${step[id].result.files} files`,
       ]) +
@@ -367,7 +374,7 @@ export function draw(run, find, { theme, still = false }) {
           ],
           rect(0, 0, 176, 10, 5, colour.accent),
         )}</g></g>`,
-    ) + fade(during(from + seconds + 0.12, until, 0.12), goodVerdict(id));
+    ) + fade(between(from + seconds + 0.1, until), goodVerdict(id));
 
   // ---- What each device shows.
   const [tablet, pc, mac] = run.devices;
@@ -440,7 +447,7 @@ export function draw(run, find, { theme, still = false }) {
 
   const gameStart = start('continue');
   const playAt = gameStart - 0.75;
-  const closeAt = start('back-up') + 0.35;
+  const closeAt = start('back-up') + 0.2;
   const more = step.continue.result.saves - step.build.result.saves;
   const millFrom = gameStart + 0.7;
   const percent = step.cut.result.percent;
@@ -448,7 +455,7 @@ export function draw(run, find, { theme, still = false }) {
   const pcScreen =
     appWindow +
     fade(
-      during(start('refuse') - 0.1, start('resend') + 0.1),
+      between(start('refuse'), start('resend')),
       verdict('bad', badTitle, [`Only ${percent}% of the file arrived.`]),
     ) +
     checking('check', start('check'), start('import') + 0.2) +
@@ -483,8 +490,7 @@ export function draw(run, find, { theme, still = false }) {
           0.5,
         ),
     );
-  const macScreen =
-    appWindow + checking('keep', start('keep'), LENGTH + 1, 0.8);
+  const macScreen = appWindow + checking('keep', start('keep'), LENGTH);
 
   // ---- The devices: plain shapes without a brand.
   const edge = `stroke="${colour.deviceEdge}" stroke-width="2"`;
@@ -588,8 +594,8 @@ export function draw(run, find, { theme, still = false }) {
     const again = start('resend') + 0.1;
     const split = -72 + (144 * percent) / 100;
     const box = picture(world) + use('case');
-    const note = `${percent}%`;
-    const noteWidth = widthOf(note, 21) + 26;
+    const note = `${percent}% arrived`;
+    const noteWidth = widthOf(note, 17) + 24;
     const broken =
       `<clipPath id="kept"><path d="M-90 -90H${split}V90H-90z"/></clipPath>` +
       `<clipPath id="lost"><path d="M${split} -90H90V90H${split}z"/></clipPath>` +
@@ -607,15 +613,15 @@ export function draw(run, find, { theme, still = false }) {
           [cutAt + 0.25, 1],
         ],
         `<g clip-path="url(#lost)">${caseOutline}</g>` +
-          line(`M${split} -62V72`, colour.bad[0], 3) +
+          line(`M${split} -62V63`, colour.bad[0], 3) +
           at(
-            split,
-            80,
-            rect(-noteWidth / 2, -15, noteWidth, 30, 15, colour.bad[0]) +
+            0,
+            82,
+            rect(-noteWidth / 2, -13, noteWidth, 26, 13, colour.bad[0]) +
               words(note, {
                 x: 0,
-                y: 7.5,
-                size: 21,
+                y: 6,
+                size: 17,
                 fill: colour.surface,
                 anchor: 'middle',
               }),
@@ -705,9 +711,9 @@ export function draw(run, find, { theme, still = false }) {
       ),
     );
   const checks =
-    reading(start('check'), 0.9, pcSlot) +
-    reading(closeAt + 0.8, 0.9, pcSlot) +
-    reading(start('keep'), 0.8, macSlot);
+    reading(start('check'), 0.75, pcSlot) +
+    reading(closeAt + 0.8, 0.75, pcSlot) +
+    reading(start('keep'), 0.75, macSlot);
 
   // ---- The camera follows the case, and shows all devices at the end.
   const see = (x, scale = 1, middle = 197) => [
@@ -794,29 +800,32 @@ export function draw(run, find, { theme, still = false }) {
     })
     .join('');
 
+  // One caption replaces the other at once, so no frame is without a status.
+  const summaryFrom = SUMMARY + 0.8;
+  const summaryTo = RETURN + 0.1;
+  const captionTimes = (id) => {
+    if (start(id) === 0)
+      return [
+        [0, 1, AT_ONCE],
+        [end(id), 0, AT_ONCE],
+        [summaryTo, 1],
+      ];
+    return between(start(id), id === ids.at(-1) ? summaryFrom : end(id));
+  };
   const captions = ids
     .map((id) =>
       fade(
-        [
-          ...(start(id) === 0
-            ? [[0, 1]]
-            : during(start(id), end(id), 0.18).slice(0, 2)),
-          ...during(start(id), end(id), 0.18).slice(2),
-          ...(start(id) === 0
-            ? [
-                [LENGTH - 0.3, 0],
-                [LENGTH, 1],
-              ]
-            : []),
-        ],
-        label(statusOf(step[id]), WIDTH / 2, 384) +
+        captionTimes(id),
+        '<g class="caption">' +
+          label(statusOf(step[id]), WIDTH / 2, 384) +
           words(STORY[id][1], {
             x: WIDTH / 2,
             y: 430,
             size: 28,
             fill: colour.text,
             anchor: 'middle',
-          }),
+          }) +
+          '</g>',
       ),
     )
     .join('');
@@ -830,42 +839,44 @@ export function draw(run, find, { theme, still = false }) {
     [mac.id]: [['keep', 'Keep and check']],
   };
   const summary = fade(
-    during(SUMMARY + 0.7, RETURN + 0.2),
-    run.devices
-      .map(({ id, name }) => {
-        const x = WIDTH / 2 + (place[id] - DISTANCE) * ALL;
-        return (
-          words(name, {
-            x,
-            y: 222,
-            size: 20,
-            fill: colour.text,
-            anchor: 'middle',
-          }) +
-          facts[id]
-            .map(
-              ([fact, text], index) =>
-                label(statusOf(step[fact]), x, 249 + index * 62, 13) +
-                words(text, {
-                  x,
-                  y: 281 + index * 62,
-                  size: 17,
-                  weight: 600,
-                  fill: colour.text,
-                  anchor: 'middle',
-                }),
-            )
-            .join('')
-        );
-      })
-      .join('') +
+    between(summaryFrom, summaryTo),
+    '<g class="caption">' +
+      run.devices
+        .map(({ id, name }) => {
+          const x = WIDTH / 2 + (place[id] - DISTANCE) * ALL;
+          return (
+            words(name, {
+              x,
+              y: 222,
+              size: 20,
+              fill: colour.text,
+              anchor: 'middle',
+            }) +
+            facts[id]
+              .map(
+                ([fact, text], index) =>
+                  label(statusOf(step[fact]), x, 249 + index * 62, 13) +
+                  words(text, {
+                    x,
+                    y: 281 + index * 62,
+                    size: 17,
+                    weight: 600,
+                    fill: colour.text,
+                    anchor: 'middle',
+                  }),
+              )
+              .join('')
+          );
+        })
+        .join('') +
       words('Carry the world. Keep the proof.', {
         x: WIDTH / 2,
         y: 412,
         size: 30,
         fill: colour.text,
         anchor: 'middle',
-      }),
+      }) +
+      '</g>',
   );
 
   const title = `The journey of one world: ${run.devices.map(({ name }) => name).join(', ')}`;
