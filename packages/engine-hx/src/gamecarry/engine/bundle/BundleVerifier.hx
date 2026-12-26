@@ -381,7 +381,8 @@ class BundleVerifier {
     return total;
   }
 
-  static function isMetadataPath(path:String):Bool
+  /** True for the three files that describe the bundle and are no payload. */
+  public static function isMetadataPath(path:String):Bool
     return path == BundleManifestCodec.CREATION_RECEIPT_PATH
       || path == BundleInspector.MANIFEST_PATH
       || path == BundleInspector.MANIFEST_DIGEST_PATH;

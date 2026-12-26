@@ -264,7 +264,8 @@ class BundleInspector {
     return !CONTROL_UNIT.match(source.objectId);
   }
 
-  static function canonicalUnsigned64(value:String):Bool {
+  @:allow(gamecarry.engine.bundle.BundleExtractionPlanner)
+  private static function canonicalUnsigned64(value:String):Bool {
     if (value.length == 0 || (value.length > 1 && value.charAt(0) == "0"))
       return false;
     for (index in 0...value.length)
@@ -274,7 +275,8 @@ class BundleInspector {
       || (value.length == MAX_UNSIGNED_64.length && compareStrings(value, MAX_UNSIGNED_64) <= 0);
   }
 
-  static inline function decimalGreaterThan(left:String, right:String):Bool
+  @:allow(gamecarry.engine.bundle.BundleExtractionPlanner)
+  private static inline function decimalGreaterThan(left:String, right:String):Bool
     return left.length > right.length || (left.length == right.length && compareStrings(left, right) > 0);
 
   static inline function utf8Length(value:String):Int
