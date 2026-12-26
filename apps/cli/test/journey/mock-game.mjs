@@ -44,7 +44,8 @@ export function seededRandom(seed) {
   return {
     whole,
     pick: (values) => values[whole(0, values.length - 1)],
-    bytes: (length) => Buffer.from({ length }, () => whole(0, 255)),
+    // `Buffer.from({ length }, fill)` ignores `fill` and gives only zeros.
+    bytes: (length) => Buffer.alloc(length).map(() => whole(0, 255)),
   };
 }
 

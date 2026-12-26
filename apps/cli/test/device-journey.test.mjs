@@ -65,6 +65,18 @@ for (const seed of SEEDS)
       assert.deepEqual(await runJourney(seed), steps, 'one seed, one story');
   });
 
+test('a seed gives its own bytes, and always the same ones', () => {
+  const bytes = (seed) => seededRandom(seed).bytes(1000);
+  assert.ok(new Set(bytes(1)).size > 200, 'the bytes must not be all equal');
+  assert.deepEqual(bytes(1), bytes(1));
+  assert.notDeepEqual(bytes(1), bytes(2));
+  // Two files of one size and other content show an exchange of their content.
+  for (const seed of SEEDS) {
+    const [first, second] = planWorld(seededRandom(seed)).tableSizes;
+    assert.ok(first === second && first > 0);
+  }
+});
+
 test('the check of the mock game sees damage in every file of a save', async (t) => {
   const { world, processes } = await mockWorld(t);
   const game = startMockGame(processes);

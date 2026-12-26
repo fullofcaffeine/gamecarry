@@ -54,10 +54,12 @@ export function planWorld(random) {
       .replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-8$4-$5');
   const several = (from, to, make) =>
     Array.from({ length: random.whole(from, to) }, (_, index) => make(index));
+  // Two tables have the same size, so a size cannot hide exchanged content.
+  const twin = random.pick(SIZES.filter((size) => size > 1));
   return {
     name: name(),
     contentSeed: random.whole(1, 2 ** 31),
-    tableSizes: several(0, 3, () => random.pick(SIZES)),
+    tableSizes: [twin, twin, ...several(0, 2, () => random.pick(SIZES))],
     iconSize: random.whole(0, 5000),
     repetitive: random.pick([true, false]),
     emptyFolder: random.pick([true, false]),
