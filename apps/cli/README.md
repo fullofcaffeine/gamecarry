@@ -110,6 +110,12 @@ Haxe and Genes write TypeScript, `tsc` checks and compiles it, and esbuild joins
 the modules, two ZIP libraries, and the Minecraft description into the file. The
 reproducible-build check compares this file from two clean builds.
 
+The build also writes `dist/THIRD_PARTY_NOTICES.txt`, with the license text of
+each library that is really in the file. Nobody keeps this list by hand:
+`build-program.mjs` reads it from the result of esbuild and from the source maps
+of the compiled Haxe. A library without a license text stops the build. A
+download must contain both files.
+
 Each bundle records the SHA-256 of the program that made it. `backup` calculates
 it from the running file, so it covers all the code above. It does not cover
 Node itself. The separate modules in `dist` have no such file, so a backup with

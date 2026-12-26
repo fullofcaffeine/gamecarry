@@ -490,6 +490,31 @@ test('a reader that closes early changes neither the work nor the exit code', as
   assert.deepEqual(await readdir(files.backups), []);
 });
 
+test('the notices name every library that is in the program', async () => {
+  const folder = dirname(builtTool);
+  const program = await readFile(builtTool, 'utf8');
+  const notices = await readFile(
+    join(folder, 'THIRD_PARTY_NOTICES.txt'),
+    'utf8',
+  );
+  const packages = [
+    ...program.matchAll(/^\/\/ \S*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//gm),
+  ].map((match) => match[1]);
+  assert.ok(packages.includes('yauzl') && packages.includes('yazl'));
+  for (const name of [
+    ...packages,
+    'genes-ts',
+    'tink_core',
+    'tink_cli',
+    'tink_chunk',
+    'Haxe standard library',
+  ])
+    assert.match(notices, new RegExp(`^${name} \\d`, 'm'));
+  assert.match(notices, /Haxe Foundation/);
+  // No path of the computer that made the build.
+  assert.ok(!/node_modules|haxe_libraries|file:/.test(notices));
+});
+
 test('a wrong command line has exit code 2 and never waits for an answer', async (t) => {
   const files = await fixture(t);
   for (const args of [
