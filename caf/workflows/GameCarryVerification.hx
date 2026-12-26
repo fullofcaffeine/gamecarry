@@ -39,6 +39,7 @@ class GameCarryVerification {
 	public static inline final BootstrapLane:CmlHxCafId = "caf:test-lane:gamecarry:test-bootstrap";
 	public static inline final CafeteraContractLane:CmlHxCafId = "caf:test-lane:gamecarry:test-cafetera-contract";
 	public static inline final ContractsLane:CmlHxCafId = "caf:test-lane:gamecarry:test-contracts-hx";
+	public static inline final DesignTokensLane:CmlHxCafId = "caf:test-lane:gamecarry:test-design-tokens";
 	public static inline final EngineLane:CmlHxCafId = "caf:test-lane:gamecarry:test-engine-hx";
 	public static inline final MinecraftBedrockLane:CmlHxCafId = "caf:test-lane:gamecarry:test-minecraft-bedrock-hx";
 	public static inline final NativeTreeHelperLane:CmlHxCafId = "caf:test-lane:gamecarry:test-native-tree-helper";
@@ -80,6 +81,7 @@ class GameCarryVerification {
 			lower(bootstrapMarkup()),
 			lower(cafeteraContractMarkup()),
 			lower(contractsMarkup()),
+			lower(designTokensMarkup()),
 			lower(engineMarkup()),
 			lower(minecraftBedrockMarkup()),
 			lower(nativeTreeHelperMarkup()),
@@ -174,8 +176,11 @@ class GameCarryVerification {
 	public static function contractsMarkup():TestLaneMarkup
 		return writeLane(ContractsLane, CafeteraContractLane, "@gamecarry/contracts-hx test", "pnpm:@gamecarry/contracts-hx:test");
 
+	public static function designTokensMarkup():TestLaneMarkup
+		return writeLane(DesignTokensLane, ContractsLane, "@gamecarry/design-tokens test", "pnpm:@gamecarry/design-tokens:test");
+
 	public static function engineMarkup():TestLaneMarkup
-		return writeLane(EngineLane, ContractsLane, "@gamecarry/engine-hx test", "pnpm:@gamecarry/engine-hx:test");
+		return writeLane(EngineLane, DesignTokensLane, "@gamecarry/engine-hx test", "pnpm:@gamecarry/engine-hx:test");
 
 	public static function minecraftBedrockMarkup():TestLaneMarkup
 		return writeLane(MinecraftBedrockLane, EngineLane, "@gamecarry/minecraft-bedrock-hx test", "pnpm:@gamecarry/minecraft-bedrock-hx:test");

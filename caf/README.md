@@ -121,7 +121,7 @@ approve effects, run commands, or prove success.
 ## First Craft tracer
 
 `craft/GameCarryDesktopCraft.hx` composes the first bounded Craft view. It
-describes desktop onboarding and the returning archive workspace. Small files
+describes the desktop library and the check of one backup file. Small files
 under `craft/spec/` own each schema's readable CML tags. The view has six
 declarations: one application profile, two surfaces, two behavior cases, and one
 coverage link.
@@ -135,7 +135,7 @@ The direct desktop workflow does not depend on Craft output. See
 comparison, removal path, and possible later extraction.
 
 The GameCarry compatibility proof now calls Cafetera's reviewed Test Strategy
-projection with the real compiled workspace, 36-lane catalog, and 33-lane
+projection with the real compiled workspace, 37-lane catalog, and 34-lane
 aggregate plan. The three extra lanes describe web, desktop, and Android smoke
 tests. They do not join `ci:verify`.
 
