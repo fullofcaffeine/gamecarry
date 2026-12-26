@@ -84,12 +84,18 @@ installation succeeds.
 
 1. **More games.** A second game that keeps its saves in files, and plugins that
    you can install. The second game is not chosen yet.
-2. **Android import and export assistant.** Android does not let one app read
+2. **Snapshots of your part of a game.** One backup with your saves, settings,
+   and own add-ons, and a list of what is not included. It will never contain
+   the game itself, bought content, or login data. Screen and graphics settings
+   will stay behind by default when you restore on a different computer. This
+   work starts after the restore of one world into Minecraft works. See
+   [the decision](decisions/0014-snapshot-of-the-players-part.md).
+3. **Android import and export assistant.** Android does not let one app read
    the private files of another app. So GameCarry cannot scan Minecraft on a
    phone or tablet. It will open a bundle that you select and hand a standard
    Minecraft file to Android. You then confirm the import in Minecraft.
-3. **iOS.** Possible later, with the same limits as Android.
-4. **Optional cloud storage.** Local use will stay complete without it.
+4. **iOS.** Possible later, with the same limits as Android.
+5. **Optional cloud storage.** Local use will stay complete without it.
 
 No dates are fixed.
 
