@@ -139,6 +139,9 @@ typedef BundleExtractionRequest = {
   final limits:BundleExtractionLimits;
   final verificationReceiptId:String;
   final cancellation:BundleVerificationCancellation;
+
+  /** Called when `Verify`, `Reopen`, `WriteFiles`, and `MakeVisible` start. It proves nothing. */
+  final ?onStep:ExtractionStep->Void;
 }
 
 /** The parts of one local storage folder that an extraction uses. */
@@ -185,6 +188,7 @@ class BundleExtraction {
   @:allow(gamecarry.bundle.node.test.BundleExtractionTest)
   private static function runWith(source:ExtractionSource, request:BundleExtractionRequest,
       seam:Null<ExtractionSeam>):Promise<ExtractionResult> {
+    final onStep = request.onStep;
     final owned:OwnedRequest = {
       bundle: {providerId: request.bundle.providerId, objectId: request.bundle.objectId},
       limits: {
@@ -194,7 +198,8 @@ class BundleExtraction {
       },
       receiptId: request.verificationReceiptId,
       cancellation: request.cancellation,
-      seam: seam
+      seam: seam,
+      report: step -> if (onStep != null) onStep(step)
     };
     // The verifier checks this ID too, but only after the inspection.
     switch BundleManifestCodec.identifier(owned.receiptId) {
@@ -228,7 +233,8 @@ class BundleExtraction {
     });
 
   static function verify(source:ExtractionSource, request:OwnedRequest, writer:NewFolderWriter,
-      plan:BundleExtractionPlan, bundleId:String, manifestDigest:String):Promise<ExtractionResult>
+      plan:BundleExtractionPlan, bundleId:String, manifestDigest:String):Promise<ExtractionResult> {
+    request.report(Verify);
     return new Promise<BundleVerificationResult>((resolve, _reject) ->
       BundleVerifier.verify(source.verification, source.receipts, source.clock, request.bundle,
         // The plan comes from this manifest, so no other one is accepted.
@@ -258,10 +264,12 @@ class BundleExtraction {
           });
         }
     });
+  }
 
   static function extract(source:ExtractionSource, request:OwnedRequest, writer:NewFolderWriter,
       plan:BundleExtractionPlan, result:ExtractedFolder):Promise<ExtractionResult> {
-    final receiver = new ExtractionReceiver(writer, plan, result.evidence.receipt.bundleDigest);
+    request.report(Reopen);
+    final receiver = new ExtractionReceiver(writer, plan, result.evidence.receipt.bundleDigest, request.report);
     return new Promise<BundleVerificationObservationResult>((resolve, _reject) ->
       source.entries.readEntries(request.bundle, request.cancellation, receiver).handle(resolve)
     ).then(read -> {
@@ -276,6 +284,7 @@ class BundleExtraction {
         return discard(writer, WriteFiles, BundleReplaced);
       if (request.cancellation.isRequested())
         return discard(writer, WriteFiles, cancelled());
+      request.report(MakeVisible);
       return makeVisible(writer, result);
     });
   }
@@ -313,6 +322,7 @@ private typedef OwnedRequest = {
   final receiptId:String;
   final cancellation:BundleVerificationCancellation;
   final seam:Null<ExtractionSeam>;
+  final report:ExtractionStep->Void;
 }
 
 /** Gives each planned payload to the writer and remembers why it stopped. */
@@ -324,13 +334,16 @@ private class ExtractionReceiver implements BundleEntryReceiver {
   final folders:ReadOnlyArray<String>;
   final bundleDigest:String;
   final missing:Map<String, BundleExtractionFile> = [];
+  final report:ExtractionStep->Void;
   var remaining:Int;
 
   /** False while the reader is at a file that belongs to the bundle itself. */
   var writing = false;
 
-  public function new(writer:NewFolderWriter, plan:BundleExtractionPlan, bundleDigest:String) {
+  public function new(writer:NewFolderWriter, plan:BundleExtractionPlan, bundleDigest:String,
+      report:ExtractionStep->Void) {
     this.writer = writer;
+    this.report = report;
     this.folders = plan.folders;
     this.bundleDigest = bundleDigest;
     this.remaining = plan.files.length;
@@ -349,8 +362,10 @@ private class ExtractionReceiver implements BundleEntryReceiver {
     }
     step = CreateFolders;
     writer.createFolders(folders, problem -> {
-      if (problem == null)
+      if (problem == null) {
         step = WriteFiles;
+        report(WriteFiles);
+      }
       settle(problem, done);
     });
   }

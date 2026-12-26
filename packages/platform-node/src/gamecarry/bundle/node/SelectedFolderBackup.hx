@@ -154,6 +154,9 @@ typedef SelectedFolderBackupRequest = {
   final finalName:String;
   final verificationReceiptId:String;
   final cancellation:BundleWriteCancellation;
+
+  /** Called when `Write`, `Verify`, and `MakeVisible` start. It proves nothing. */
+  final ?onStep:BackupStep->Void;
 }
 
 /** The parts of one local destination that a backup uses. */
@@ -205,6 +208,10 @@ class SelectedFolderBackup {
       request:SelectedFolderBackupRequest):Promise<BackupResult> {
     final cancellation = request.cancellation;
     final receiptId = request.verificationReceiptId;
+    final onStep = request.onStep;
+    function report(step:BackupStep):Void
+      if (onStep != null)
+        onStep(step);
     final plan = switch BundleWriterPlanner.prepare(request.plan.manifest, request.plan.creationReceipt,
         request.compression) {
       case Failure(problem): return stop(Prepare, Writer(problem), Nothing);
@@ -228,19 +235,22 @@ class SelectedFolderBackup {
     return destination.storage.create({finalName: request.finalName, expectedSizeBytes: null}).then(created ->
       switch created {
         case Failure(problem): stop(Prepare, Storage(problem), Nothing);
-        case Success(session): write(destination, plan, sources, session, receiptId, cancellation);
+        case Success(session): write(destination, plan, sources, session, receiptId, cancellation, report);
       });
   }
 
   static function write(destination:BackupDestination, plan:BundleWritePlan, sources:Array<BundlePayloadSource>,
-      session:StorageWriteSession, receiptId:String, cancellation:BundleWriteCancellation):Promise<BackupResult>
+      session:StorageWriteSession, receiptId:String, cancellation:BundleWriteCancellation,
+      report:BackupStep->Void):Promise<BackupResult> {
+    report(Write);
     return new Promise<BundleWriteResult>((resolve, _reject) ->
       NodeBundleWriter.write(plan, sources, session, cancellation).handle(resolve)
     ).then(written -> switch written {
       case Failure(problem): discard(destination, session, problem);
       case Success(candidate):
-        verify(destination, session.partial, candidate.manifestDigest, receiptId, cancellation);
+        verify(destination, session.partial, candidate.manifestDigest, receiptId, cancellation, report);
     });
+  }
 
   /** An incomplete ZIP has no use, so the writer contract is to delete it. */
   static function discard(destination:BackupDestination, session:StorageWriteSession,
@@ -253,7 +263,8 @@ class SelectedFolderBackup {
       }));
 
   static function verify(destination:BackupDestination, partial:StorageObjectRef, manifestDigest:String,
-      receiptId:String, cancellation:BundleWriteCancellation):Promise<BackupResult>
+      receiptId:String, cancellation:BundleWriteCancellation, report:BackupStep->Void):Promise<BackupResult> {
+    report(Verify);
     return new Promise<BundleVerificationResult>((resolve, _reject) ->
       BundleVerifier.verify(destination.reader, destination.receipts, destination.clock,
         {providerId: partial.providerId, objectId: partial.objectId},
@@ -276,9 +287,12 @@ class SelectedFolderBackup {
         };
         if (evidence.receipt.outcome != BundleVerificationOutcome.Verified)
           stop(Verify, ContentRefused, RefusedPartial(partial, evidence));
-        else
+        else {
+          report(MakeVisible);
           makeVisible(destination, partial, evidence);
+        }
     });
+  }
 
   static function makeVisible(destination:BackupDestination, partial:StorageObjectRef,
       evidence:BackupReceiptEvidence):Promise<BackupResult>
