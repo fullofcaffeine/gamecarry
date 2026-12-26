@@ -1,7 +1,10 @@
 # The Shelf design
 
 This is the selected design for the desktop app, the mobile app, and the web
-page. It is a plan. The released application does not look like this yet.
+page. The desktop app, run from source, uses it for the library, the game page,
+and the check of a backup file. It shows only the functions that work, so it has
+fewer screens than the mockup. The mobile app and the web page do not use this
+design yet.
 
 ![The game library on the desktop](library.png)
 
@@ -36,7 +39,7 @@ the same.
 | `surface`                    | `#ffffff`                | `#191f3d`             | Cards, panels, bottom navigation            |
 | `raised`                     | `#f3f5fc`                | `#232a4f`             | Selected row, neutral chip, code block      |
 | `border`                     | `#cfd5ea`                | `#353e6b`             | Dividers, unread mosaic squares             |
-| `borderStrong`               | `#6f79a5`                | `#6570a6`             | Control outlines, dashed preview outline    |
+| `borderStrong`               | `#6f79a5`                | `#6c77ae`             | Control outlines, dashed preview outline    |
 | `text`                       | `#141936`                | `#f1f3ff`             | Primary text                                |
 | `textMuted`                  | `#4a5278`                | `#b1b8dc`             | Secondary text                              |
 | `accent`                     | `#3a44c0`                | `#a9b4ff`             | Primary button, selection outline, progress |
@@ -48,6 +51,12 @@ the same.
 | `scrim`                      | `rgba(20,25,54,.45)`     | `rgba(6,8,22,.72)`    | Label on a cover                            |
 | `radius` sm / md / lg / pill | 8 / 14 / 22 / 999        | same                  |                                             |
 | `space` 1 to 7               | 4, 8, 12, 16, 24, 32, 48 | same                  |                                             |
+
+The typed source of these colors is
+[`ShelfTheme.hx`](../../../packages/design-tokens/src-hx/gamecarry/design/ShelfTheme.hx).
+Its test checks each pair of colors for contrast. The first dark `borderStrong`,
+`#6570a6`, had a contrast of 2.92 to 1 on `raised`. A control outline needs 3 to
+1, so the value is now `#6c77ae`. The mockup files still show the first value.
 
 ## Components and variants
 

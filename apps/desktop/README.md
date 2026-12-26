@@ -78,15 +78,15 @@ does not say that a backup is selected, and it does not give general host access
 to the renderer. The bridge contains no native path, file bytes, Electron
 object, or generic command runner.
 
-The first screen asks the user to choose one `.gpb` backup. The Haxe renderer
-sends only a request ID. Electron main opens the operating system file picker,
-keeps the selected path private, and returns the logical ID `selected-backup`.
-The renderer then opens the application workspace. Cancelling the picker does
-not change the current source or create a verification claim.
+The application opens on the library. "Check a backup file" in the window header
+opens the check and, when no file is chosen, the system file picker. The Haxe
+renderer sends only a request ID. Electron main opens the picker, keeps the
+selected path private, and returns the logical ID `selected-backup`. Cancelling
+the picker does not change the current source or create a verification claim.
 
-The top bar remains visible while the page scrolls. A connected host without a
-source says `Host connected`, not `Host unavailable`. `Host unavailable` is
-reserved for a bridge or main-process failure.
+The status bar at the bottom of the window is always visible. It says
+`Checker ready` when the window can reach Electron main. It says
+`Checker unavailable` only for a bridge or main-process failure.
 
 The renderer can submit this exact request:
 
@@ -237,20 +237,64 @@ Source selection is disabled while the utility worker can still be active. A new
 selection replaces the previous private binding only after main validates the
 new value.
 
-## Desktop application workspace
+## Desktop application window
 
-The renderer is a Haxe-authored React application shell. First use shows local-
-first onboarding. A selected backup opens a workspace with navigation, source
-summary, activity, and the verification action. Restore is visible as future
-scope but does not claim to work.
+The renderer is a Haxe-authored React application in the
+[Shelf design](../../docs/design/shelf/README.md). It has a window header, a
+navigation rail, one place at a time, and a status bar. Only the place scrolls.
 
-The workspace can start one verification, request cancellation, or choose
-another bundle. The main process still owns the source binding and utility
-worker.
+| Place   | What it shows                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------------- |
+| Library | The shelf with one cover for each game that has a plugin, and the checks of this session.                   |
+| Game    | What GameCarry can do with Minecraft Bedrock in this app today. A function that is not built has no button. |
+| Check   | The chosen `.gpb` file, the three stages that the verifier reports, and the verdict with its receipt.       |
+
+The window can start one check, request cancellation, or choose another file.
+The main process still owns the source binding and utility worker. A check keeps
+running while a person looks at another place.
 
 The result language is exact. A completed operation is not automatically a
 verified backup. The screen says `Backup verified` only when the terminal
-response contains a verified bundle receipt.
+response contains a verified bundle receipt. A cancelled or failed check says
+that it tells nothing about the backup.
+
+The verifier reports three stages and no event for each file. So the window
+shows no square or list line for a file. The left column of the check is the
+place for them.
+
+### How the renderer is divided
+
+All paths are below `renderer/src-hx/gamecarry/desktop/renderer/`.
+
+| File                                                   | Owner of                                                                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `check/CheckMachine.hx`                                | The rules of the check as one pure function: late events, request identities, cancellation. |
+| `check/CheckControl.hx`                                | The calls to the desktop host. Each answer goes through `CheckMachine.step`.                |
+| `check/CheckWords.hx`                                  | Every sentence of the check, and the product status words.                                  |
+| `check/CheckPlace.hx`                                  | The check screen: file, stage list, verdict.                                                |
+| `shell/AppShell.hx`                                    | The window, the current place, Escape, and the keyboard focus.                              |
+| `shell/Rail.hx`, `StatusBar.hx`, `Glyph.hx`, `Page.hx` | The rail, the status bar, product drawings, and page access.                                |
+| `library/`, `game/`                                    | The shelf with its cover drawing, the plugin dialog, and the game page.                     |
+
+`CheckMachineTest.hx` in `test-hx` tests the rules without React or Electron.
+`renderer/test/desktop-app.test.mjs` tests the screens in a browser.
+
+### Theme and styles
+
+GameCarry owns the colors in
+[`ShelfTheme.hx`](../../packages/design-tokens/src-hx/gamecarry/design/ShelfTheme.hx).
+Buttons, chips, icons, and the dialog come from the
+[`ui-hx`](https://github.com/fullofcaffeine/ui-hx) library, pinned in
+`haxe_libraries/ui-hx.hxml`.
+
+The Content Security Policy is `style-src 'self'`, so no code can add a style
+element. `pnpm build:theme` runs a small Haxe program that checks the contrast
+of the light and the dark palette and writes `renderer/src-gen/shelf-theme.css`.
+A color pair that is hard to read stops the build. `renderer/src/styles.css`
+owns the layout and uses only the `--ui-*` variables for color.
+
+The window follows the light or dark appearance of the system. It supports
+reduced motion and forced colors.
 
 ## Run it
 
@@ -281,6 +325,8 @@ The focused checks cover these cases:
 - path, object-identifier, and archive-byte absence from renderer output.
 - sandbox settings, navigation policy, and the Content Security Policy.
 - Haxe-authored React, strict generated TSX, and the production Vite build.
+- the rules of the check: late events, old request identities, and cancellation.
+- keyboard use: arrow keys on the shelf, Escape, and the focus after each move.
 - the exact main-owned logical source ID that reaches the renderer.
 - missing-preload fallback and fresh request identity after renderer reload.
 
@@ -291,6 +337,9 @@ enable Chromium remote debugging.
 
 This slice does not create an installer, sign the application, or publish
 operation receipts to a durable journal.
+
+The window follows the appearance of the system and has no setting for it. The
+list of checks is kept only until the app closes.
 
 The screen supports one selected source at a time. Electron main keeps that
 selection in memory, so the user must select it again after the app restarts.

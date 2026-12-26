@@ -78,7 +78,7 @@ async function runScenario(root, objectId, scenario) {
 }
 
 function assertCommon(observation, root, objectId) {
-  assert.equal(observation.renderer.heading, 'Your backup workspace');
+  assert.equal(observation.renderer.heading, 'Library');
   assert.equal(observation.renderer.processType, 'undefined');
   assert.equal(observation.renderer.requireType, 'undefined');
   assert.deepEqual(observation.renderer.bridgeKeys, [
