@@ -38,6 +38,24 @@ function whenPartialExists(action) {
   };
 }
 
+/**
+ * Holds the program just before it opens one file for the `count`-th time, and
+ * tells the test. The program continues when the test answers. So a test can
+ * change the world at this point with certainty, and no test waits for a time.
+ */
+function askBeforeOpening(file, count) {
+  const open = fs.open;
+  let opened = 0;
+  fs.open = (path, ...rest) => {
+    if (String(path) !== file || ++opened !== count) return open(path, ...rest);
+    process.once('message', () => {
+      process.disconnect();
+      open(path, ...rest);
+    });
+    process.send('before opening');
+  };
+}
+
 switch (fault) {
   case 'noHardLinks':
     linkFails(() => true, 'EPERM');
@@ -48,6 +66,12 @@ switch (fault) {
   case 'worldChanges':
     whenPartialExists(() =>
       fs.appendFileSync(process.env.GAMECARRY_TEST_FILE, 'changed'),
+    );
+    break;
+  case 'askBeforeOpening':
+    askBeforeOpening(
+      process.env.GAMECARRY_TEST_FILE,
+      Number(process.env.GAMECARRY_TEST_COUNT),
     );
     break;
   case 'interrupt':

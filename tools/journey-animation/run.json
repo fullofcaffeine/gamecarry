@@ -1,0 +1,147 @@
+{
+  "about": "One simulated run. The devices are folders on one computer, and the game is a mock.",
+  "host": "darwin 24.4.0, Node v22.22.0",
+  "programDigest": "sha256:0803493b2b66e4f32b72870df5832508603f0890ab9ec916e71e7aaea1b164f3",
+  "subject": "Lighthouse Bay",
+  "devices": [
+    {
+      "id": "tablet",
+      "name": "Android tablet"
+    },
+    {
+      "id": "pc",
+      "name": "Windows PC"
+    },
+    {
+      "id": "mac",
+      "name": "Mac"
+    }
+  ],
+  "links": [
+    {
+      "id": "tablet-pc",
+      "from": "tablet",
+      "to": "pc"
+    },
+    {
+      "id": "pc-mac",
+      "from": "pc",
+      "to": "mac"
+    }
+  ],
+  "steps": [
+    {
+      "id": "build",
+      "device": "tablet",
+      "actor": "game",
+      "backing": "ran",
+      "result": {
+        "status": "saved",
+        "saves": 6
+      }
+    },
+    {
+      "id": "export",
+      "device": "tablet",
+      "actor": "app",
+      "backing": "planned",
+      "result": null,
+      "note": "In the run, the backup command made the file from the folder."
+    },
+    {
+      "id": "cut",
+      "link": "tablet-pc",
+      "actor": "person",
+      "backing": "ran",
+      "result": {
+        "status": "incomplete",
+        "percent": 58
+      }
+    },
+    {
+      "id": "refuse",
+      "device": "pc",
+      "actor": "app",
+      "backing": "ran",
+      "result": {
+        "status": "damaged",
+        "exitCode": 5,
+        "words": "verify: THE FILE IS NOT A GOOD BACKUP."
+      }
+    },
+    {
+      "id": "resend",
+      "link": "tablet-pc",
+      "actor": "person",
+      "backing": "ran",
+      "result": {
+        "status": "complete",
+        "percent": 100
+      }
+    },
+    {
+      "id": "check",
+      "device": "pc",
+      "actor": "app",
+      "backing": "ran",
+      "result": {
+        "status": "done",
+        "exitCode": 0,
+        "words": "verify: the backup is good. Every byte matches the list in the file.",
+        "files": 10
+      }
+    },
+    {
+      "id": "import",
+      "device": "pc",
+      "actor": "app",
+      "backing": "planned",
+      "result": null,
+      "note": "In the run, the extract command wrote the files to a new folder."
+    },
+    {
+      "id": "continue",
+      "device": "pc",
+      "actor": "game",
+      "backing": "ran",
+      "result": {
+        "status": "saved",
+        "saves": 10
+      }
+    },
+    {
+      "id": "back-up",
+      "device": "pc",
+      "actor": "app",
+      "backing": "ran",
+      "result": {
+        "status": "done",
+        "exitCode": 0,
+        "words": "verify: the backup is good. Every byte matches the list in the file.",
+        "files": 10
+      }
+    },
+    {
+      "id": "carry",
+      "link": "pc-mac",
+      "actor": "person",
+      "backing": "ran",
+      "result": {
+        "status": "complete",
+        "percent": 100
+      }
+    },
+    {
+      "id": "keep",
+      "device": "mac",
+      "actor": "app",
+      "backing": "ran",
+      "result": {
+        "status": "done",
+        "exitCode": 0,
+        "words": "verify: the backup is good. Every byte matches the list in the file.",
+        "files": 10
+      }
+    }
+  ]
+}
