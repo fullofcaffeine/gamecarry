@@ -184,6 +184,13 @@ receipt is integrity evidence, not a defense against a hostile administrator.
 Cloud and mobile providers can implement the same Haxe ports. Each adapter must
 provide equivalent immutable-object and receipt-commit evidence.
 
+## Reading the entries for an extraction
+
+`NodeBundleVerificationReader.readEntries` is the same second pass for an
+extraction. It gives the digest of the opened file and then each chunk to a
+receiver, and it waits for the receiver after each chunk. See
+[the extraction](./BUNDLE_EXTRACTION.md).
+
 ## Trusted composition and public projections
 
 The receipt publisher is a trusted host capability. The local production

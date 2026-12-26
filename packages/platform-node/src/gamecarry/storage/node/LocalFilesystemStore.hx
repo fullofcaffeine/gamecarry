@@ -27,6 +27,7 @@ import js.node.Buffer;
 import tink.Chunk;
 import gamecarry.storage.StorageTypes.StorageAck;
 import tink.core.Outcome;
+import gamecarry.bundle.node.BundleEntryReader;
 import gamecarry.bundle.node.NodeBundleArchiveReader;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
 import gamecarry.bundle.node.NodeBundleVerificationReader;
@@ -176,6 +177,11 @@ class LocalFilesystemStore implements StorageProvider {
     final archiveReader = new NodeBundleArchiveReader(providerId, root);
     return new NodeBundleVerificationReader(providerId, root, archiveReader);
   }
+
+  /** Opens the reader that gives the bytes of one bundle to an extraction. */
+  @:allow(gamecarry.bundle.node.BundleExtraction)
+  private function bundleEntryReader():BundleEntryReader
+    return new NodeBundleVerificationReader(providerId, root, new NodeBundleArchiveReader(providerId, root));
 
   /** Supplies the host-observed completion time after a verifier finishes reading. */
   public function bundleVerificationClock():BundleVerificationClock
@@ -385,24 +391,10 @@ class LocalFilesystemStore implements StorageProvider {
   @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
   @:allow(gamecarry.bundle.node.SelectedFolderBackup)
   @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
-  private function syncPublicationDirectory():StoragePromise<StorageAck> {
-    return new Promise((resolve, _reject) -> PinnedOpen.directoryForSync(root, opened -> {
-      final descriptor = switch opened {
-        case Success(value): value;
-        case Failure(problem):
-          resolve(Failure(openFailure(problem, SyncDirectory)));
-          return;
-      };
-      ExactNodeFs.fsync(descriptor, syncError -> ExactNodeFs.close(descriptor, closeError -> {
-        if (syncError != null)
-          resolve(Failure(NodeStorageErrors.fromNode(syncError, SyncDirectory, providerId)));
-        else if (closeError != null)
-          resolve(Failure(NodeStorageErrors.fromNode(closeError, SyncDirectory, providerId)));
-        else
-          resolve(Success(Done));
-      }));
-    }));
-  }
+  private function syncPublicationDirectory():StoragePromise<StorageAck>
+    return new Promise((resolve, _reject) -> PinnedOpen.syncDirectory(root, problem -> resolve(problem == null
+      ? Success(Done)
+      : Failure(openFailure(problem, SyncDirectory)))));
 
   function collectStats(
     names:Array<String>,

@@ -1,5 +1,6 @@
 package gamecarry.bundle.node;
 
+import gamecarry.bundle.node.BundleEntryReader.BundleEntryReceiver;
 import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveEntryKind;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblemKind;
@@ -111,6 +112,8 @@ private extern class VerificationReadable {
   @:native("once") function onceEnd(event:VerificationReadableEndEvent, listener:Void->Void):VerificationReadable;
   @:native("once") function onceError(event:VerificationReadableErrorEvent, listener:Error->Void):VerificationReadable;
   function destroy(?error:Error):VerificationReadable;
+  function pause():VerificationReadable;
+  function resume():VerificationReadable;
 }
 
 @:ts.type("import('yauzl').ZipFile")
@@ -158,8 +161,11 @@ private typedef VerificationFileIdentity = {
  * object again with `PinnedOpen`, keeps that descriptor, hashes the complete ZIP
  * bytes, validates raw central and local names, and streams every uncompressed
  * entry through SHA-256. No archive-controlled path is opened on the host.
+ *
+ * `readEntries` is the same read for an extraction. It also gives each chunk to
+ * a receiver, so the extraction needs no second ZIP reader.
  */
-class NodeBundleVerificationReader implements BundleVerificationReader {
+class NodeBundleVerificationReader implements BundleVerificationReader implements BundleEntryReader {
   public static inline final MAX_HASH_CHUNK = 1024 * 1024;
   static inline final MAX_SAFE_INTEGER_TEXT = "9007199254740991";
   static inline final MAX_NAME_BYTES = 0xffff;
@@ -180,7 +186,16 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
 
   public function observeVerification(source:BundleInspectionSource,
       cancellation:BundleVerificationCancellation,
-      ?progress:BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
+      ?progress:BundleVerificationProgressObserver):Future<BundleVerificationObservationResult>
+    return observe(source, cancellation, progress, null);
+
+  public function readEntries(source:BundleInspectionSource, cancellation:BundleVerificationCancellation,
+      receiver:BundleEntryReceiver):Future<BundleVerificationObservationResult>
+    return observe(source, cancellation, null, receiver);
+
+  function observe(source:BundleInspectionSource, cancellation:BundleVerificationCancellation,
+      progress:Null<BundleVerificationProgressObserver>,
+      receiver:Null<BundleEntryReceiver>):Future<BundleVerificationObservationResult> {
     final trigger = new FutureTrigger<BundleVerificationObservationResult>();
     if (source.providerId != providerId || !gamecarry.engine.bundle.BundleInspector.sourceIsValid(source)
       || !StorageObjectNames.validObjectId(source.objectId)) {
@@ -199,7 +214,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
         if (cancellation.isRequested())
           trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
         else
-          readPinnedArchive(ownedSource, archive, cancellation, progress, trigger);
+          readPinnedArchive(ownedSource, archive, cancellation, progress, receiver, trigger);
     });
     return trigger.asFuture();
   }
@@ -208,6 +223,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       archive:gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation,
       cancellation:BundleVerificationCancellation,
       progress:Null<BundleVerificationProgressObserver>,
+      receiver:Null<BundleEntryReceiver>,
       trigger:FutureTrigger<BundleVerificationObservationResult>):Void {
     if (cancellation.isRequested()) {
       trigger.trigger(Failure(problem(BundleVerificationProblemKind.Cancelled)));
@@ -237,7 +253,17 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
         hashArchive(descriptor, identity, cancellation, progress, result -> switch result {
           case Failure(failure): closeWith(descriptor, trigger, failure);
           case Success(bundleDigest):
-            readZip(descriptor, identity, bundleDigest, source, archive, cancellation, progress, trigger);
+            final read = () ->
+              readZip(descriptor, identity, bundleDigest, source, archive, cancellation, progress, receiver, trigger);
+            if (receiver == null)
+              read();
+            else
+              receiver.begin(bundleDigest, accepted -> {
+                if (accepted)
+                  read();
+                else
+                  closeWith(descriptor, trigger, problem(BundleVerificationProblemKind.HostFailed));
+              });
         });
       });
     });
@@ -290,6 +316,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       archive:gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation,
       cancellation:BundleVerificationCancellation,
       progress:Null<BundleVerificationProgressObserver>,
+      receiver:Null<BundleEntryReceiver>,
       trigger:FutureTrigger<BundleVerificationObservationResult>):Void {
     final options:VerificationYauzlOptions = {
       autoClose: false,
@@ -346,7 +373,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
             finish(Failure(localProblem));
             return;
           }
-          hashEntries(zip, entries, 0, [], cancellation, progress, hashed -> switch hashed {
+          hashEntries(zip, entries, 0, [], cancellation, progress, receiver, hashed -> switch hashed {
             case Failure(failure): finish(Failure(failure));
             case Success(observed):
               if (cancellation.isRequested()) {
@@ -418,7 +445,7 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
 
   function hashEntries(zip:VerificationYauzlFile, entries:Array<VerificationYauzlEntry>, index:Int,
       result:Array<BundleVerificationEntryObservation>, cancellation:BundleVerificationCancellation,
-      progress:Null<BundleVerificationProgressObserver>,
+      progress:Null<BundleVerificationProgressObserver>, receiver:Null<BundleEntryReceiver>,
       done:Outcome<Array<BundleVerificationEntryObservation>, BundleVerificationProblem>->Void):Void {
     if (cancellation.isRequested()) {
       done(Failure(problem(BundleVerificationProblemKind.Cancelled)));
@@ -429,6 +456,27 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       return;
     }
     final entry = entries[index];
+    final next = (hashed:Outcome<BundleVerificationEntryObservation, BundleVerificationProblem>) -> switch hashed {
+      case Failure(failure): done(Failure(failure));
+      case Success(observed):
+        result.push(observed);
+        hashEntries(zip, entries, index + 1, result, cancellation, progress, receiver, done);
+    };
+    if (receiver == null)
+      hashEntry(zip, entry, cancellation, progress, null, next);
+    else
+      receiver.openEntry(entry.fileNameRaw.toString("utf8"), accepted -> {
+        if (accepted)
+          hashEntry(zip, entry, cancellation, progress, receiver, next);
+        else
+          done(Failure(problem(BundleVerificationProblemKind.HostFailed)));
+      });
+  }
+
+  function hashEntry(zip:VerificationYauzlFile, entry:VerificationYauzlEntry,
+      cancellation:BundleVerificationCancellation, progress:Null<BundleVerificationProgressObserver>,
+      receiver:Null<BundleEntryReceiver>,
+      done:Outcome<BundleVerificationEntryObservation, BundleVerificationProblem>->Void):Void {
     zip.openReadStream(entry, (openError, stream) -> {
       if (openError != null) {
         done(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
@@ -437,20 +485,32 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
       final hash = VerificationNodeCrypto.createHash("sha256");
       var total = 0.0;
       var settled = false;
+      // A stream can end or fail while the receiver still works on a chunk. The
+      // result then waits, so the caller never closes a file during a write.
+      var receiving = false;
+      var waiting:Null<Void->Void> = null;
+      final settle = (finish:Void->Void) -> {
+        settled = true;
+        if (receiving)
+          waiting = finish;
+        else
+          finish();
+      };
+      final fail = (kind:BundleVerificationProblemKind) -> {
+        settled = true;
+        stream.destroy();
+        done(Failure(problem(kind)));
+      };
       stream.onData(Data, bytes -> {
         if (settled)
           return;
         if (cancellation.isRequested()) {
-          settled = true;
-          stream.destroy();
-          done(Failure(problem(BundleVerificationProblemKind.Cancelled)));
+          fail(BundleVerificationProblemKind.Cancelled);
           return;
         }
         if (bytes.length <= 0 || bytes.length > MAX_HASH_CHUNK
           || total + bytes.length > entry.uncompressedSize) {
-          settled = true;
-          stream.destroy();
-          done(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
+          fail(BundleVerificationProblemKind.ArchiveInvalid);
           return;
         }
         hash.update(bytes);
@@ -460,31 +520,48 @@ class NodeBundleVerificationReader implements BundleVerificationReader {
           sourceItemId: entry.fileNameRaw.toString("utf8"),
           processedBytes: Std.string(bytes.length)
         })) {
-          settled = true;
-          stream.destroy();
-          done(Failure(problem(BundleVerificationProblemKind.ObservationInvalid)));
+          fail(BundleVerificationProblemKind.ObservationInvalid);
+          return;
         }
+        if (receiver == null)
+          return;
+        receiving = true;
+        stream.pause();
+        receiver.writeEntry(bytes, accepted -> {
+          receiving = false;
+          final finish = waiting;
+          if (!accepted)
+            fail(BundleVerificationProblemKind.HostFailed);
+          else if (finish != null)
+            finish();
+          else
+            stream.resume();
+        });
       });
       stream.onceError(ErrorEvent, _ -> {
-        if (!settled) {
-          settled = true;
-          done(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
-        }
+        if (!settled)
+          settle(() -> done(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid))));
       });
       stream.onceEnd(End, () -> {
         if (settled)
           return;
-        settled = true;
-        if (total != entry.uncompressedSize) {
-          done(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
-          return;
-        }
-        result.push({
-          archivePath: entry.fileNameRaw.toString("utf8"),
-          sizeBytes: Std.string(total),
-          sha256: 'sha256:${hash.digest("hex")}'
+        settle(() -> {
+          if (total != entry.uncompressedSize) {
+            done(Failure(problem(BundleVerificationProblemKind.ArchiveInvalid)));
+            return;
+          }
+          final observed:BundleVerificationEntryObservation = {
+            archivePath: entry.fileNameRaw.toString("utf8"),
+            sizeBytes: Std.string(total),
+            sha256: 'sha256:${hash.digest("hex")}'
+          };
+          if (receiver == null)
+            done(Success(observed));
+          else
+            receiver.closeEntry(observed.sizeBytes, observed.sha256, accepted -> done(accepted
+              ? Success(observed)
+              : Failure(problem(BundleVerificationProblemKind.HostFailed))));
         });
-        hashEntries(zip, entries, index + 1, result, cancellation, progress, done);
       });
     });
   }

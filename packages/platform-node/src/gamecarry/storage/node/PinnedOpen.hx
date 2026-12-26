@@ -29,6 +29,7 @@ private extern class PinnedFs {
   static function open(path:String, flags:Int, callback:Null<NodeJsError>->Int->Void):Void;
   static function fstat(descriptor:Int, options:{bigint:Bool}, callback:Null<NodeJsError>->PinnedStats->Void):Void;
   static function close(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
+  static function fsync(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
 }
 
 /** Why a path did not become an open descriptor. No case holds a host path. */
@@ -93,6 +94,21 @@ class PinnedOpen {
   public static function directoryForSync(path:String, done:Outcome<Int, PinnedOpenProblem>->Void):Void {
     openChecked(path, Directory, directoryAccess(), PinnedFs.constants.O_NOFOLLOW, null, done);
   }
+
+  /** Makes the entries of one directory durable, and closes the directory. */
+  public static function syncDirectory(path:String, done:Null<PinnedOpenProblem>->Void):Void
+    directoryForSync(path, opened -> switch opened {
+      case Failure(problem): done(problem);
+      case Success(descriptor):
+        PinnedFs.fsync(descriptor, syncError -> PinnedFs.close(descriptor, closeError -> {
+          if (syncError != null)
+            done(HostRefused(syncError));
+          else if (closeError != null)
+            done(HostRefused(closeError));
+          else
+            done(null);
+        }));
+    });
 
   static function directoryAccess():Int {
     final constants = PinnedFs.constants;
