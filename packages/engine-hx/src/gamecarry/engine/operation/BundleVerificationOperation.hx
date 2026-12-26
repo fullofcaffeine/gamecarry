@@ -29,7 +29,7 @@ import gamecarry.engine.operation.OperationTypes.BundleVerificationOperationResu
 import gamecarry.engine.operation.OperationTypes.BundleVerificationOperationSummary;
 import gamecarry.engine.operation.OperationTypes.OperationClock;
 import gamecarry.engine.operation.OperationTypes.OperationEventPublisher;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import js.lib.Object;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
@@ -158,7 +158,7 @@ private class VerificationProgressStream implements BundleVerificationProgressOb
     pendingBytes = addDecimal(pendingBytes, progress.processedBytes);
     lastItemId = progress.sourceItemId == "bundle-archive"
       ? "bundle-archive"
-      : 'entry-${Sha256.encode(progress.sourceItemId)}';
+      : 'entry-${sha256Hex(progress.sourceItemId)}';
     if (events.length >= OperationTimeline.MAX_EVENTS - 1)
       return true;
     if (publishedProgress && compareUnsignedDecimal(pendingBytes, PROGRESS_EVENT_BYTES) < 0)

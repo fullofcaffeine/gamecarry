@@ -105,6 +105,8 @@ private extern class ExactNodePath {
   static function join(parts:haxe.extern.Rest<String>):String;
 }
 
+private typedef FileSync = (descriptor:Int, callback:Null<NodeJsError>->Void) -> Void;
+
 /**
  * Local destination rooted in one user-selected directory. The root never
  * crosses the StorageProvider interface; callers receive logical references.
@@ -115,6 +117,9 @@ class LocalFilesystemStore implements StorageProvider {
   final providerId:String;
   final root:String;
   final openPartials:Map<String, Bool> = [];
+
+  /** Closed partials whose bytes the system did not confirm. They can only be deleted. */
+  final unsyncedPartials:Map<String, Bool> = [];
 
   private function new(providerId:String, root:String) {
     this.providerId = providerId;
@@ -193,7 +198,12 @@ class LocalFilesystemStore implements StorageProvider {
     }));
   }
 
-  public function create(request:StorageCreateRequest):StoragePromise<StorageWriteSession> {
+  public function create(request:StorageCreateRequest):StoragePromise<StorageWriteSession>
+    return createSynced(request, ExactNodeFs.fsync);
+
+  /** The same create with a test seam, because a real disk rarely fails to sync. */
+  @:allow(gamecarry.storage.node.test)
+  private function createSynced(request:StorageCreateRequest, sync:FileSync):StoragePromise<StorageWriteSession> {
     final validation = validateFinalName(request.finalName, Create);
     if (validation != null)
       return StorageResults.failure(validation);
@@ -236,7 +246,12 @@ class LocalFilesystemStore implements StorageProvider {
             providerId,
             descriptor,
             partial,
-            () -> openPartials.remove(partial.objectId)
+            sync,
+            durable -> {
+              openPartials.remove(partial.objectId);
+              if (!durable)
+                unsyncedPartials[partial.objectId] = true;
+            }
           ) : StorageWriteSession)));
         }
       });
@@ -284,9 +299,13 @@ class LocalFilesystemStore implements StorageProvider {
       else if (!stats.isFile())
         resolve(Failure(error(InvalidReference, DeletePartial, Never, "Only regular partial objects can be deleted.", partial.objectId)));
       else
-        ExactNodeFs.unlink(pathForName(partial.objectId), unlinkError -> resolve(unlinkError == null
-          ? Success(Done)
-          : Failure(NodeStorageErrors.fromNode(unlinkError, DeletePartial, providerId, partial.objectId))));
+        ExactNodeFs.unlink(pathForName(partial.objectId), unlinkError -> {
+          if (unlinkError == null) {
+            unsyncedPartials.remove(partial.objectId);
+            resolve(Success(Done));
+          } else
+            resolve(Failure(NodeStorageErrors.fromNode(unlinkError, DeletePartial, providerId, partial.objectId)));
+        });
     }));
   }
 
@@ -316,6 +335,9 @@ class LocalFilesystemStore implements StorageProvider {
       return StorageResults.failure(validation);
     if (openPartials.exists(partial.objectId))
       return StorageResults.failure(error(Busy, AtomicFinalize, Backoff, "The partial must be closed before publication.", partial.objectId));
+    if (unsyncedPartials.exists(partial.objectId))
+      return StorageResults.failure(error(Io, AtomicFinalize, Never,
+        "The system did not confirm the bytes of this partial, so it cannot be published.", partial.objectId));
     final partialPath = pathForName(partial.objectId);
     final finalPath = pathForName(partial.displayName);
     return new Promise((resolve, _reject) -> ExactNodeFs.lstat(partialPath, {bigint: true}, (statError, stats) -> {
@@ -365,6 +387,7 @@ class LocalFilesystemStore implements StorageProvider {
    * treated as published. Atomic finalization alone proves only visibility.
    */
   @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
+  @:allow(gamecarry.bundle.node.SelectedFolderBackup)
   @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
   private function syncPublicationDirectory():StoragePromise<StorageAck> {
     return new Promise((resolve, _reject) -> PinnedOpen.directoryForSync(root, opened -> {
@@ -507,14 +530,17 @@ private class LocalWriteSession implements StorageWriteSession {
   public final partial:StorageObjectRef;
   final providerId:String;
   final descriptor:Int;
-  final onClosed:()->Void;
+  final sync:FileSync;
+  final onClosed:(durable:Bool)->Void;
   var busy = false;
   var closed = false;
 
-  public function new(providerId:String, descriptor:Int, partial:StorageObjectRef, onClosed:()->Void) {
+  public function new(providerId:String, descriptor:Int, partial:StorageObjectRef, sync:FileSync,
+      onClosed:(durable:Bool)->Void) {
     this.providerId = providerId;
     this.descriptor = descriptor;
     this.partial = partial;
+    this.sync = sync;
     this.onClosed = onClosed;
   }
 
@@ -551,7 +577,7 @@ private class LocalWriteSession implements StorageWriteSession {
     if (unavailable != null)
       return StorageResults.failure(unavailable);
     busy = true;
-    return new Promise((resolve, _reject) -> ExactNodeFs.fsync(descriptor, nativeError -> {
+    return new Promise((resolve, _reject) -> sync(descriptor, nativeError -> {
       busy = false;
       resolve(nativeError == null
         ? Success(Done)
@@ -559,28 +585,29 @@ private class LocalWriteSession implements StorageWriteSession {
     }));
   }
 
+  /**
+   * Syncs and closes. The handle is released even when the sync fails, and the
+   * session is closed after every outcome: a second native close could reach
+   * another file that received the same descriptor number.
+   */
   public function close():StoragePromise<StorageAck> {
     if (closed)
       return StorageResults.success(Done);
     if (busy)
       return StorageResults.failure(error(Busy, Close, Backoff, "Another session operation is still running."));
     busy = true;
-    return new Promise((resolve, _reject) -> ExactNodeFs.fsync(descriptor, syncError -> {
-      if (syncError != null) {
-        busy = false;
-        resolve(Failure(NodeStorageErrors.fromNode(syncError, Flush, providerId, partial.objectId)));
-        return;
-      }
+    return new Promise((resolve, _reject) -> sync(descriptor, syncError ->
       ExactNodeFs.close(descriptor, closeError -> {
         busy = false;
-        if (closeError == null) {
-          closed = true;
-          onClosed();
-          resolve(Success(Done));
-        } else
+        closed = true;
+        onClosed(syncError == null && closeError == null);
+        if (syncError != null)
+          resolve(Failure(NodeStorageErrors.fromNode(syncError, Flush, providerId, partial.objectId)));
+        else if (closeError != null)
           resolve(Failure(NodeStorageErrors.fromNode(closeError, Close, providerId, partial.objectId)));
-      });
-    }));
+        else
+          resolve(Success(Done));
+      })));
   }
 
   function unavailable(operation:StorageOperation):Null<StorageError> {
@@ -630,6 +657,7 @@ private class LocalReadSession implements StorageReadSession {
     }));
   }
 
+  /** Closed after every outcome, for the same reason as a write session. */
   public function close():StoragePromise<StorageAck> {
     if (closed)
       return StorageResults.success(Done);
@@ -638,11 +666,10 @@ private class LocalReadSession implements StorageReadSession {
     busy = true;
     return new Promise((resolve, _reject) -> ExactNodeFs.close(descriptor, nativeError -> {
       busy = false;
-      if (nativeError == null) {
-        closed = true;
-        resolve(Success(Done));
-      } else
-        resolve(Failure(NodeStorageErrors.fromNode(nativeError, Close, providerId, object.objectId)));
+      closed = true;
+      resolve(nativeError == null
+        ? Success(Done)
+        : Failure(NodeStorageErrors.fromNode(nativeError, Close, providerId, object.objectId)));
     }));
   }
 

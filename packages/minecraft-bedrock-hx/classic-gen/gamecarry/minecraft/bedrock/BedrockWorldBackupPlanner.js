@@ -1,7 +1,7 @@
 import {BedrockArtifactInventory_Fields_} from "./BedrockArtifactInventory.js"
 import {BedrockWorldCoherence_Fields_} from "./BedrockWorldCoherence.js"
 import {StringMap} from "../../../haxe/ds/StringMap.js"
-import {Sha256} from "../../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
 import {ContractCodec} from "../../contracts/ContractCodec.js"
 import {RawBundlePlanner} from "../../engine/bundle/RawBundlePlanner.js"
 import {Outcome} from "../../../tink/core/Outcome.js"
@@ -198,7 +198,7 @@ class BedrockWorldBackupPlanner_Fields_ {
 		};
 		const request1 = request.creation;
 		const _g17 = {"installationId": "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
-		const _g18 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + Sha256.encode(ContractCodec.encodePluginManifest(plugin))};
+		const _g18 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + TextDigest_Fields_.sha256Hex(ContractCodec.encodePluginManifest(plugin))};
 		const _g19 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": "selected-folder"};
 		const request2 = request.observation.directories;
 		const _g20 = [];

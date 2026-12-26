@@ -3,7 +3,7 @@ import {BundleWriterPlanner} from "../../../engine/bundle/BundleWriterPlanner.js
 import {Exception} from "../../../../haxe/Exception.js"
 import {BedrockWorldCoherence_Fields_} from "../BedrockWorldCoherence.js"
 import {Bytes} from "../../../../haxe/io/Bytes.js"
-import {Sha256} from "../../../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "../../../contracts/TextDigest.js"
 import {StringTools} from "../../../../StringTools.js"
 import {BedrockWorldBackupPlanner_Fields_} from "../BedrockWorldBackupPlanner.js"
 import {BundleManifestCodec} from "../../../contracts/BundleManifestCodec.js"
@@ -217,7 +217,7 @@ class BedrockWorldBackupPlannerTest {
 	 * Returns text for `.json` files only, as the folder reader does.
 	 */
 	static file(path, content, withoutText) {
-		return {"path": path, "sizeBytes": Std.string(Bytes.ofString(content).length), "sha256": "sha256:" + Sha256.encode(content), "contentUtf8": (path.endsWith(".json") && withoutText != true) ? content : null};
+		return {"path": path, "sizeBytes": Std.string(Bytes.ofString(content).length), "sha256": "sha256:" + TextDigest_Fields_.sha256Hex(content), "contentUtf8": (path.endsWith(".json") && withoutText != true) ? content : null};
 	}
 	static without(files, path) {
 		const _g = [];

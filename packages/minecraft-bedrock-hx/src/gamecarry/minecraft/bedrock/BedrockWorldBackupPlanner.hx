@@ -25,7 +25,7 @@ import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldCoherence;
 import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldGroup;
 import gamecarry.minecraft.bedrock.BedrockWorldCoherence.BedrockWorldGroupStatus;
 import gamecarry.minecraft.bedrock.BedrockWorldCoherence.analyzeBedrockWorldCoherence;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 import tink.core.Outcome;
 
@@ -199,7 +199,7 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
     plugin: {
       id: plugin.id,
       version: plugin.version,
-      digest: 'sha256:${Sha256.encode(ContractCodec.encodePluginManifest(plugin))}'
+      digest: 'sha256:${sha256Hex(ContractCodec.encodePluginManifest(plugin))}'
     },
     backupMode: BundleBackupMode.Selected,
     artifact: {

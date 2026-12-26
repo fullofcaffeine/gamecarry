@@ -38,6 +38,8 @@ gamecarry/contracts/PluginManifestCodec.js
 gamecarry/contracts/PluginManifestCodec.js.map
 gamecarry/contracts/PluginMatcherGrammar.js
 gamecarry/contracts/PluginMatcherGrammar.js.map
+gamecarry/contracts/TextDigest.js
+gamecarry/contracts/TextDigest.js.map
 gamecarry/contracts/TreeObservation.js
 gamecarry/contracts/TreeObservation.js.map
 gamecarry/contracts/TreeObservationCodec.js

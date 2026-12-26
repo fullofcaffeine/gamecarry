@@ -22,7 +22,7 @@ import gamecarry.contracts.PluginManifest.TransformId;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
-import haxe.crypto.Sha256 as Sha256Digest;
+import gamecarry.contracts.TextDigest.sha256Hex;
 
 private typedef PluginRefWire = {
   final id:String;
@@ -166,7 +166,7 @@ class PluginDiscoveryDefinitionCodec {
   }
 
   public static function digest(definition:PluginDiscoveryDefinitionV1):DiscoveryDefinitionDigest
-    return DiscoveryDefinitionDigest.validated('sha256:${Sha256Digest.encode(encode(definition))}');
+    return DiscoveryDefinitionDigest.validated('sha256:${sha256Hex(encode(definition))}');
 
   static function encodeRule(rule:DiscoveryRuleProjectionV1):DiscoveryRuleWire
     return {

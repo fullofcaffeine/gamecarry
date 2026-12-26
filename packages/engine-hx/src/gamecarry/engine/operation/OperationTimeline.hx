@@ -6,8 +6,7 @@ import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.contracts.OperationEvent;
 import gamecarry.contracts.OperationEvent.OperationPhase;
 import gamecarry.contracts.OperationTerminalReceipt;
-import haxe.crypto.Sha256;
-import haxe.io.Bytes;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import js.lib.Object;
 import tink.core.Outcome;
 
@@ -172,7 +171,7 @@ class OperationTimeline {
     if (owned == null)
       return Failure(problem(InputInvalid));
     final canonical = ContractCodec.encodeOperationTerminalReceipt(owned);
-    return Success('sha256:${Sha256.make(Bytes.ofString(canonical)).toHex()}');
+    return Success('sha256:${sha256Hex(canonical)}');
   }
 
   static function requireReceiptDigest(receipt:OperationTerminalReceipt):String

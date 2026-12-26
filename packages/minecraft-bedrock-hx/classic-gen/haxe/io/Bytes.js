@@ -1,6 +1,7 @@
 import {Exception} from "../Exception.js"
 import {Error as Error__1} from "./Error.js"
 import {Encoding} from "./Encoding.js"
+import {HxOverrides} from "../../HxOverrides.js"
 import {Register} from "../../genes/Register.js"
 
 const $global = Register.$global
@@ -70,6 +71,31 @@ class Bytes extends Register.inherits() {
 	 */
 	toString() {
 		return this.getString(0, this.length);
+	}
+
+	/**
+	 * Returns a hexadecimal `String` representation of the bytes of `this`
+	 * instance.
+	 */
+	toHex() {
+		let s_b = "";
+		const chars = [];
+		const str = "0123456789abcdef";
+		let _g = 0;
+		const _g1 = str.length;
+		while (_g < _g1) {
+			const i = _g++;
+			chars.push(HxOverrides.cca(str, i));
+		};
+		let _g2 = 0;
+		const _g3 = this.length;
+		while (_g2 < _g3) {
+			const i = _g2++;
+			const c = this.b[i];
+			s_b += String.fromCodePoint(chars[c >> 4]);
+			s_b += String.fromCodePoint(chars[c & 15]);
+		};
+		return s_b;
 	}
 
 	/**

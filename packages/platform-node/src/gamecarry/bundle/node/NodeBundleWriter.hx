@@ -15,7 +15,6 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteResult;
 import gamecarry.engine.bundle.BundleWriterPlanner;
 import gamecarry.storage.StorageTypes.StorageAck;
 import gamecarry.storage.StorageWriteSession;
-import haxe.crypto.Sha256 as Sha256Digest;
 import js.lib.Date;
 import js.lib.Error;
 import js.lib.Object;
@@ -48,7 +47,7 @@ private typedef YazlEndOptions = {
 private extern class YazlReadable {
   @:native("on") function onData(event:WriterDataEvent, listener:Buffer->Void):YazlReadable;
   @:native("once") function onceEnd(event:WriterEndEvent, listener:Void->Void):YazlReadable;
-  @:native("once") function onceError(event:WriterErrorEvent, listener:Error->Void):YazlReadable;
+  @:native("on") function onError(event:WriterErrorEvent, listener:Error->Void):YazlReadable;
   function pause():YazlReadable;
   function resume():YazlReadable;
   function destroy(?error:Error):YazlReadable;
@@ -67,7 +66,7 @@ private extern class BundlePassThrough {
 private extern class YazlZipFile {
   final outputStream:YazlReadable;
   function new():Void;
-  @:native("once") function onceError(event:WriterErrorEvent, listener:Error->Void):YazlZipFile;
+  @:native("on") function onError(event:WriterErrorEvent, listener:Error->Void):YazlZipFile;
   @:native("emit") function emitError(event:WriterErrorEvent, error:Error):Bool;
   function addReadStreamLazy(metadataPath:String, options:YazlReadEntryOptions,
     open:((Null<Error>, BundlePassThrough)->Void)->Void):Void;
@@ -227,8 +226,10 @@ private class NodeBundleWriteState {
 
   /** Wires archive events, declares entries in canonical order, and closes ZIP input. */
   public function start(plan:BundleWritePlan):Void {
-    zip.onceError(ErrorEvent, _ -> fail(problemOr(BundleWriteProblemKind.ArchiveFailed)));
-    zip.outputStream.onceError(ErrorEvent, _ -> fail(problemOr(BundleWriteProblemKind.ArchiveFailed)));
+    // Node throws an error event that has no listener. `fail` keeps the first
+    // problem, so a later event changes nothing.
+    zip.onError(ErrorEvent, _ -> fail(problemOr(BundleWriteProblemKind.ArchiveFailed)));
+    zip.outputStream.onError(ErrorEvent, _ -> fail(problemOr(BundleWriteProblemKind.ArchiveFailed)));
     zip.outputStream.onData(Data, writeOutput);
     zip.outputStream.onceEnd(End, closeDestination);
 
@@ -260,6 +261,8 @@ private class NodeBundleWriteState {
       size: Std.parseFloat(entry.sizeBytes)
     };
     zip.addReadStreamLazy(entry.archivePath, options, callback -> {
+      if (hasFailed())
+        return;
       final stream = new BundlePassThrough();
       if (cancellation.isRequested()) {
         pendingProblem = new BundleWriteProblem(BundleWriteProblemKind.Cancelled);
@@ -276,6 +279,11 @@ private class NodeBundleWriteState {
         case Failure(problem):
           pendingProblem = problem;
           callback(new Error("bundle payload source failed"), stream);
+        case Success(reader) if (hasFailed()):
+          // The attempt failed while this source was opening. `fail` could not
+          // see the reader, so its handle must be released here.
+          reader.requestCancellation();
+          reader.close();
         case Success(reader):
           activeReader = reader;
           activeStream = stream;
@@ -293,7 +301,7 @@ private class NodeBundleWriteState {
   /** Pulls one bounded chunk, preserves stream backpressure, and checks cancellation. */
   function pump(reader:BundlePayloadReader, stream:BundlePassThrough, entry:BundlePayloadExpectation,
       hash:NodeHash, observedBytes:Float):Void {
-    if (settled)
+    if (hasFailed())
       return;
     if (cancellation.isRequested()) {
       reader.requestCancellation();
@@ -306,6 +314,8 @@ private class NodeBundleWriteState {
       return;
     }
     reader.read(NodeBundleWriter.MAX_SOURCE_CHUNK).handle(result -> switch result {
+      // `fail` already closed the reader and destroyed the stream.
+      case _ if (hasFailed()):
       case Failure(problem):
         reader.close();
         activeReader = null;
@@ -486,6 +496,10 @@ private class NodeBundleWriteState {
     if (!outputWriteActive)
       settleFailure();
   }
+
+  /** True as soon as the attempt failed, also while the last write still runs. */
+  function hasFailed():Bool
+    return settled || pendingTerminalProblem != null;
 
   /** Publishes a typed failure only after an active destination write settles. */
   function settleFailure():Void {

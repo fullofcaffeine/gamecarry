@@ -40,7 +40,7 @@ import gamecarry.engine.operation.OperationTypes.OperationEventPublisher;
 import gamecarry.contracts.OperationEvent;
 import gamecarry.contracts.OperationEvent.OperationPhase;
 import gamecarry.contracts.OperationEvent.OperationTerminalStatus;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.io.Bytes;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
@@ -53,6 +53,7 @@ class BundleVerifierTest {
   public static function run():Void {
     verifyPublishedSuccess();
     verifyInvalidPayloadIsPublishedTruthfully();
+    verifyExpectedManifest();
     verifyObservedManifestDigestIsTruthful();
     verifyEntrySetMismatchIsPublishedTruthfully();
     verifyMalformedObservationFailsBeforePublication();
@@ -323,6 +324,26 @@ class BundleVerifierTest {
       "wrong receipt read-back digest");
   }
 
+  static function verifyExpectedManifest():Void {
+    final attempt = (expected:String, publisher:FakeVerificationPublisher) ->
+      immediate(BundleVerifier.verify(new FakeVerificationReader(validObservation()), publisher,
+        new FakeVerificationClock(), SOURCE, {receiptId: "verification-1", expectedManifestDigest: expected},
+        BundleVerificationCancellationToken.create()));
+    final accepted = new FakeVerificationPublisher();
+    final manifestDigest = switch immediate(BundleVerifier.verify(new FakeVerificationReader(validObservation()),
+        new FakeVerificationPublisher(), new FakeVerificationClock(), SOURCE, request(),
+        BundleVerificationCancellationToken.create())) {
+      case Failure(problem): throw 'valid verification failed with ${problem.code}';
+      case Success(summary): summary.receipt().manifestDigest;
+    };
+    assert(attempt(manifestDigest, accepted).match(Success(_)) && accepted.calls == 1,
+      "the expected manifest must be verified");
+    final other = new FakeVerificationPublisher();
+    assertFailure(attempt('sha256:${StringTools.lpad("", "0", 64)}', other), UnexpectedBundle, "another manifest");
+    assertFailure(attempt("not a digest", other), RequestInvalid, "invalid expected digest");
+    assert(other.calls == 0, "a bundle that the caller did not expect must not get a receipt");
+  }
+
   static function verifyInvalidClockStopsBeforePublication():Void {
     final reader = new FakeVerificationReader(validObservation());
     final publisher = new FakeVerificationPublisher();
@@ -493,7 +514,7 @@ class BundleVerifierTest {
     return digest("closed-bundle");
 
   static function digest(text:String):String
-    return 'sha256:${Sha256.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 
   static function copySource(value:BundleInspectionSource):BundleInspectionSource
     return {providerId: value.providerId, objectId: value.objectId};
@@ -703,7 +724,7 @@ private class FakeVerificationPublisher implements BundleVerificationReceiptPubl
   }
 
   static function digest(text:String):String
-    return 'sha256:${Sha256.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 }
 
 private class DelayedVerificationPublisher implements BundleVerificationReceiptPublisher {
@@ -744,5 +765,5 @@ private class DelayedVerificationPublisher implements BundleVerificationReceiptP
   }
 
   static function digest(text:String):String
-    return 'sha256:${Sha256.encode(text)}';
+    return 'sha256:${sha256Hex(text)}';
 }

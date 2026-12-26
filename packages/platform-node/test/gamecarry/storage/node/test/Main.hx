@@ -9,6 +9,7 @@ import gamecarry.storage.StorageTypes.StorageObjectStat;
 import gamecarry.storage.StorageTypes.StoragePromise;
 import gamecarry.storage.conformance.StorageProviderConformance.verifyStorageProvider;
 import gamecarry.storage.node.LocalFilesystemStore;
+import gamecarry.storage.node.NodeJsError;
 import gamecarry.engine.plugin.native.NativeTreePayload;
 import gamecarry.engine.plugin.native.NativeTreeProtocol;
 import gamecarry.engine.plugin.native.NativeTreeProtocol.NativeTreeFrameEncodeResult;
@@ -32,8 +33,14 @@ import tink.core.Outcome;
 import gamecarry.bundle.node.test.NodeBundleArchiveReaderTest;
 import gamecarry.bundle.node.test.NodeBundleWriterTest;
 import gamecarry.bundle.node.test.NodeBundleVerifierTest;
+import gamecarry.bundle.node.test.SelectedFolderBackupTest;
 import gamecarry.source.node.test.SelectedFolderReaderTest;
 import gamecarry.source.node.test.SelectedWorldBackupPlanTest;
+
+@:jsRequire("node:fs")
+private extern class FailingSyncFs {
+  static function fsync(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
+}
 
 class Main {
   static function main():Void {
@@ -101,9 +108,11 @@ class Main {
       .then(_ -> NodeBundleArchiveReaderTest.run(store, root))
       .then(_ -> verifyExternalCollision(store, root))
       .then(_ -> verifyClosedPartialRecovery(store, root))
+      .then(_ -> verifyFailedSync(store, root))
       .then(_ -> verifyContainedTreeTransport())
       .then(_ -> SelectedFolderReaderTest.run())
-      .then(_ -> SelectedWorldBackupPlanTest.run());
+      .then(_ -> SelectedWorldBackupPlanTest.run())
+      .then(_ -> SelectedFolderBackupTest.run());
   }
 
   static function verifyContainedTreeTransport():Promise<StorageAck>
@@ -266,6 +275,34 @@ class Main {
       return Done;
     });
   }
+
+  /** A failed sync must not keep the handle, and must not allow publication. */
+  static function verifyFailedSync(store:LocalFilesystemStore, root:String):Promise<StorageAck> {
+    final name = "platform-failed-sync.gpb";
+    var descriptor = -1;
+    return expect(store.createSynced({finalName: name, expectedSizeBytes: null}, (opened, done) -> {
+      descriptor = opened;
+      // No file has this number, so the system reports a real failure.
+      FailingSyncFs.fsync(0x7fffffff, done);
+    })).then(session -> expect(session.write("bytes"))
+      .then(_ -> expectFailure(session.close(), Io, Backoff))
+      .then(_ -> {
+        assert(!isOpen(descriptor), "a failed sync must still close the file handle");
+        return expect(session.close());
+      })
+      .then(_ -> expectFailure(store.atomicFinalize(session.partial), Io, Never))
+      .then(_ -> {
+        assert(!Fs.existsSync(Path.join(root, name)), "a file that was not synced must not get its final name");
+        return expect(store.deletePartial(session.partial));
+      })
+      .then(_ -> expectFailure(store.atomicFinalize(session.partial), NotFound, Never)));
+  }
+
+  static function isOpen(descriptor:Int):Bool
+    return try {
+      Fs.fstatSync(descriptor);
+      true;
+    } catch (_:js.lib.Error) false;
 
   static function findRequired(
     objects:Array<StorageObjectStat>,

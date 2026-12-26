@@ -8,7 +8,7 @@ import gamecarry.contracts.TreeObservation.TreeObservationEntryV1;
 import gamecarry.contracts.TreeObservationCodec;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningResult;
 import gamecarry.minecraft.bedrock.BedrockDiscoveryPlan.bedrockDiscoveryPlan;
-import haxe.crypto.Sha256;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 
 /** One closed host outcome supplied to the pure Bedrock interpreter. */
@@ -181,7 +181,7 @@ private function candidateFor(path:ObservedRelativePath):BedrockInstallationCand
     ? BedrockProfileKind.Shared
     : BedrockProfileKind.UserProfile;
   return {
-    candidateId: 'sha256:${Sha256.encode("gamecarry.minecraft-bedrock.installation@1\n" + exact)}',
+    candidateId: 'sha256:${sha256Hex("gamecarry.minecraft-bedrock.installation@1\n" + exact)}',
     profileKind: profileKind
   };
 }

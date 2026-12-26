@@ -1,5 +1,5 @@
 import {EReg} from "../../EReg.js"
-import {Sha256} from "../../haxe/crypto/Sha256.js"
+import {TextDigest_Fields_} from "./TextDigest.js"
 import {ContractDecodeResult} from "./ContractDecodeResult.js"
 import {ContractDecodeError} from "./ContractDecodeError.js"
 import {Exception} from "../../haxe/Exception.js"
@@ -98,11 +98,11 @@ class PluginAuthorityPlanCodec {
 		return JSON.stringify(wire1);
 	}
 	static backupPlanDigest(plan) {
-		const this1 = "sha256:" + Sha256.encode(PluginAuthorityPlanCodec.encodeBackupPlan(plan));
+		const this1 = "sha256:" + TextDigest_Fields_.sha256Hex(PluginAuthorityPlanCodec.encodeBackupPlan(plan));
 		return this1;
 	}
 	static restorePlanDigest(plan) {
-		const this1 = "sha256:" + Sha256.encode(PluginAuthorityPlanCodec.encodeRestorePlan(plan));
+		const this1 = "sha256:" + TextDigest_Fields_.sha256Hex(PluginAuthorityPlanCodec.encodeRestorePlan(plan));
 		return this1;
 	}
 	static decode(json, reader) {

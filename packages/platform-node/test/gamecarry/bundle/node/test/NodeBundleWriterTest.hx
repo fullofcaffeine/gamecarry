@@ -22,6 +22,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblemKind;
 import gamecarry.storage.StorageTypes.StorageAck;
 import gamecarry.storage.StorageWriteSession;
 import gamecarry.storage.StorageTypes.StorageObjectRef;
+import gamecarry.storage.StorageTypes.StoragePromise;
 import gamecarry.storage.node.LocalFilesystemStore;
 import haxe.crypto.Sha256;
 import haxe.io.Bytes;
@@ -29,6 +30,7 @@ import js.lib.Promise;
 import js.lib.Object;
 import js.node.Fs;
 import js.node.Path;
+import tink.Chunk;
 import tink.core.Future;
 import tink.core.Future.FutureTrigger;
 import tink.core.Outcome;
@@ -60,8 +62,51 @@ class NodeBundleWriterTest {
       .then(_ -> verifySourceSnapshot(store))
       .then(_ -> verifyOversizedChunk(store))
       .then(_ -> verifyChangedSource(store)).then(_ -> verifyCancellation(store))
-      .then(_ -> verifyActiveCancellation(store));
+      .then(_ -> verifyActiveCancellation(store))
+      .then(_ -> verifyLateSourceIsClosed(store))
+      .then(_ -> verifyLateReadIsIgnored(store));
   }
+
+  /** Bytes that arrive after the attempt failed must have no effect. */
+  static function verifyLateReadIsIgnored(store:LocalFilesystemStore):Promise<StorageAck>
+    return expect(store.create({finalName: "late-read.gpb", expectedSizeBytes: null})).then(destination -> {
+      final source = new DelayedReadSource("portable/world-1/world.mcworld");
+      final inputs:Array<BundlePayloadSource> = [source, new MemoryPayloadSource("raw/world-1/level.dat", RAW)];
+      return expect(destination.close()).then(_ ->
+        write(validPlan(), inputs, new DestinationAfterRead(destination, source),
+          BundleWriteCancellationToken.create())
+      ).then(result -> {
+        switch result {
+          case Success(_): throw "a closed destination produced a candidate";
+          case Failure(problem): assert(problem.kind == BundleWriteProblemKind.DestinationFailed,
+              'a closed destination returned ${problem.code}');
+        }
+        assert(source.reads == 1 && source.closes == 1, "the failure must arrive during the read and close the source");
+        source.release(Bytes.alloc(0));
+        assert(source.reads == 1 && source.closes == 1, "a late chunk must not start other work on the source");
+        return expect(store.deletePartial(destination.partial));
+      });
+    });
+
+  /** A source that opens after the attempt failed must not keep its handle. */
+  static function verifyLateSourceIsClosed(store:LocalFilesystemStore):Promise<StorageAck>
+    return expect(store.create({finalName: "late-source.gpb", expectedSizeBytes: null})).then(destination -> {
+      final source = new DelayedMemoryPayloadSource("portable/world-1/world.mcworld", PORTABLE);
+      final inputs:Array<BundlePayloadSource> = [source, new MemoryPayloadSource("raw/world-1/level.dat", RAW)];
+      return expect(destination.close()).then(_ ->
+        write(validPlan(), inputs, destination, BundleWriteCancellationToken.create())
+      ).then(result -> {
+        switch result {
+          case Success(_): throw "a closed destination produced a candidate";
+          case Failure(problem): assert(problem.kind == BundleWriteProblemKind.DestinationFailed,
+              'a closed destination returned ${problem.code}');
+        }
+        assert(source.opened, "the writer must ask for the source before the destination refuses its header");
+        source.release();
+        assert(source.reader.closed, "a source that opens after a failure must be closed");
+        return expect(store.deletePartial(destination.partial));
+      });
+    });
 
   /** Creates one real closed partial for a later independent verifier test. */
   public static function createValidCandidate(store:LocalFilesystemStore,
@@ -317,7 +362,7 @@ private class MemoryPayloadSource implements BundlePayloadSource {
 private class MemoryPayloadReader implements BundlePayloadReader {
   final bytes:Bytes;
   var offset = 0;
-  var closed = false;
+  public var closed(default, null) = false;
 
   public function new(bytes:Bytes)
     this.bytes = bytes;
@@ -340,19 +385,74 @@ private class MemoryPayloadReader implements BundlePayloadReader {
 
 private class DelayedMemoryPayloadSource implements BundlePayloadSource {
   public final archivePath:String;
-  final bytes:Bytes;
   final trigger = new FutureTrigger<BundlePayloadOpenResult>();
+  public final reader:MemoryPayloadReader;
+  public var opened(default, null) = false;
 
   public function new(archivePath:String, bytes:Bytes) {
     this.archivePath = archivePath;
-    this.bytes = bytes;
+    this.reader = new MemoryPayloadReader(bytes);
   }
 
-  public function open():Future<BundlePayloadOpenResult>
+  public function open():Future<BundlePayloadOpenResult> {
+    opened = true;
     return trigger.asFuture();
+  }
 
   public function release():Void
-    trigger.trigger(Success((new MemoryPayloadReader(bytes) : BundlePayloadReader)));
+    trigger.trigger(Success((reader : BundlePayloadReader)));
+}
+
+/** One source and its reader. The read settles only when the test releases it. */
+private class DelayedReadSource implements BundlePayloadSource implements BundlePayloadReader {
+  public final archivePath:String;
+  public var reads(default, null) = 0;
+  public var closes(default, null) = 0;
+  public final started = new FutureTrigger<StorageAck>();
+  final trigger = new FutureTrigger<BundlePayloadReadResult>();
+
+  public function new(archivePath:String)
+    this.archivePath = archivePath;
+
+  public function open():Future<BundlePayloadOpenResult>
+    return Future.sync(Success((this : BundlePayloadReader)));
+
+  public function read(maxBytes:Int):Future<BundlePayloadReadResult> {
+    reads++;
+    started.trigger(Done);
+    return trigger.asFuture();
+  }
+
+  public function release(bytes:Bytes):Void
+    trigger.trigger(Success({bytes: bytes, endOfStream: false}));
+
+  public function requestCancellation():Void {}
+
+  public function close():Void
+    closes++;
+}
+
+/** Holds each write until the source has an active read. */
+private class DestinationAfterRead implements StorageWriteSession {
+  public final partial:StorageObjectRef;
+  final real:StorageWriteSession;
+  final source:DelayedReadSource;
+
+  public function new(real:StorageWriteSession, source:DelayedReadSource) {
+    this.real = real;
+    this.source = source;
+    this.partial = real.partial;
+  }
+
+  public function write(bytes:Chunk):StoragePromise<StorageAck>
+    return new Promise<StorageAck>((resolve, _reject) -> source.started.asFuture().handle(resolve))
+      .then(_ -> real.write(bytes));
+
+  public function flush():StoragePromise<StorageAck>
+    return real.flush();
+
+  public function close():StoragePromise<StorageAck>
+    return real.close();
 }
 
 private class OversizedChunkSource implements BundlePayloadSource {

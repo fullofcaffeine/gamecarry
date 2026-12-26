@@ -1,8 +1,8 @@
-import {ContractOrdering_Fields_} from "../../contracts/ContractOrdering.js"
 import {Outcome} from "../../../tink/core/Outcome.js"
 import {StringMap} from "../../../haxe/ds/StringMap.js"
 import {BundleManifestCodec} from "../../contracts/BundleManifestCodec.js"
-import {Sha256} from "../../../haxe/crypto/Sha256.js"
+import {ContractOrdering_Fields_} from "../../contracts/ContractOrdering.js"
+import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
 import {HxOverrides} from "../../../HxOverrides.js"
 import {Register} from "../../../genes/Register.js"
 
@@ -80,30 +80,18 @@ RawBundlePlanProblem.prototype.path = null;
 export const RawBundlePlanner = Register.hxClasses()["gamecarry.engine.bundle.RawBundlePlanner"] =
 class RawBundlePlanner {
 	static plan(request) {
-		const _g = [];
-		let _g1 = 0;
-		const _g2 = request.files.slice();
-		while (_g1 < _g2.length) {
-			const file = _g2[_g1];
-			++_g1;
-			_g.push({"path": file.path, "sizeBytes": file.sizeBytes, "sha256": file.sha256});
-		};
-		const files = _g;
-		files.sort(function (left, right) {
-			return ContractOrdering_Fields_.compareStrings(left.path, right.path);
-		});
-		const directories = request.directories.slice();
-		directories.sort(ContractOrdering_Fields_.compareStrings);
+		const files = RawBundlePlanner.orderedFiles(request.files);
+		const directories = RawBundlePlanner.orderedDirectories(request.directories);
 		const problem = RawBundlePlanner.observationProblem(files, directories);
 		if (problem != null) {
 			return Outcome.Failure(problem);
 		};
 		const omitted = new StringMap();
-		let _g3 = 0;
-		const _g4 = request.omissions;
-		while (_g3 < _g4.length) {
-			const omission = _g4[_g3];
-			++_g3;
+		let _g = 0;
+		const _g1 = request.omissions;
+		while (_g < _g1.length) {
+			const omission = _g1[_g];
+			++_g;
 			if (omitted.exists(omission.path)) {
 				return Outcome.Failure(new RawBundlePlanProblem("requestInvalid"));
 			};
@@ -113,10 +101,10 @@ class RawBundlePlanner {
 		const exclusions = [];
 		const included = [];
 		const occupied = new StringMap();
-		let _g5 = 0;
-		while (_g5 < files.length) {
-			const file = files[_g5];
-			++_g5;
+		let _g2 = 0;
+		while (_g2 < files.length) {
+			const file = files[_g2];
+			++_g2;
 			const omission = omitted.get(file.path);
 			if (omission == null) {
 				included.push(file);
@@ -129,32 +117,100 @@ class RawBundlePlanner {
 			return Outcome.Failure(new RawBundlePlanProblem("requestInvalid"));
 		};
 		let emptyFolders = 0;
-		let _g6 = 0;
-		while (_g6 < directories.length) {
-			const directory = directories[_g6];
-			++_g6;
+		let _g3 = 0;
+		while (_g3 < directories.length) {
+			const directory = directories[_g3];
+			++_g3;
 			if (!occupied.exists(directory)) {
 				exclusions.push({"exclusionId": "folder-" + ++emptyFolders, "artifactId": artifactId, "relativePath": directory, "reason": "unsupported", "message": "This folder has no file in the backup, and the bundle format stores files only."});
 			};
 		};
-		const _g7 = [];
-		let _g8 = 0;
-		while (_g8 < included.length) {
-			const file = included[_g8];
-			++_g8;
-			_g7.push(file.sizeBytes);
+		const _g4 = [];
+		let _g5 = 0;
+		while (_g5 < included.length) {
+			const file = included[_g5];
+			++_g5;
+			_g4.push(file.sizeBytes);
 		};
-		const _g9 = BundleManifestCodec.totalPayloadBytes(_g7);
-		switch (_g9._hx_index) {
+		const _g6 = BundleManifestCodec.totalPayloadBytes(_g4);
+		switch (_g6._hx_index) {
 			case 0:
-				const totalBytes = _g9.value;
+				const totalBytes = _g6.value;
 				return RawBundlePlanner.assemble(request, files, directories, included, exclusions, totalBytes);
 				break
 			case 1:
-				const _g10 = _g9.error;
+				const _g7 = _g6.error;
 				return Outcome.Failure(new RawBundlePlanProblem("observationInvalid"));
 				break
 		};
+	}
+
+	/**
+	 * Tells whether `plan` is complete for this observation of its folder. An
+	 * older plan does not name a newer file, so a backup would omit that file and
+	 * not say so. A changed payload list could omit a file in the same way.
+	 */
+	static isPlanOf(plan, files, directories) {
+		if (plan.manifest.provenance.sourceObservationDigest != RawBundlePlanner.observationDigest(RawBundlePlanner.orderedFiles(files), RawBundlePlanner.orderedDirectories(directories))) {
+			return false;
+		};
+		const expected = RawBundlePlanner.payloadLocations(plan.manifest);
+		if (plan.payloads.length != expected.length) {
+			return false;
+		};
+		let _g = 0;
+		const _g1 = expected.length;
+		while (_g < _g1) {
+			const index = _g++;
+			if (plan.payloads[index].sourcePath != expected[index].sourcePath || plan.payloads[index].archivePath != expected[index].archivePath) {
+				return false;
+			};
+		};
+		return true;
+	}
+	static orderedFiles(values) {
+		const _g = [];
+		let _g1 = 0;
+		const _g2 = values.slice();
+		while (_g1 < _g2.length) {
+			const file = _g2[_g1];
+			++_g1;
+			_g.push({"path": file.path, "sizeBytes": file.sizeBytes, "sha256": file.sha256});
+		};
+		const files = _g;
+		files.sort(function (left, right) {
+			return ContractOrdering_Fields_.compareStrings(left.path, right.path);
+		});
+		return files;
+	}
+	static orderedDirectories(values) {
+		const directories = values.slice();
+		directories.sort(ContractOrdering_Fields_.compareStrings);
+		return directories;
+	}
+
+	/**
+	 * Both lists must be in order, so that one folder always has one digest.
+	 */
+	static observationDigest(files, directories) {
+		return "sha256:" + TextDigest_Fields_.sha256Hex(JSON.stringify({"format": "gamecarry.raw-bundle-observation@1", "files": files, "directories": directories}));
+	}
+	static payloadLocations(manifest) {
+		const _g = [];
+		let _g1 = 0;
+		const _g2 = manifest.artifacts;
+		while (_g1 < _g2.length) {
+			const artifact = _g2[_g1];
+			++_g1;
+			let _g3 = 0;
+			const _g4 = artifact.rawEntries;
+			while (_g3 < _g4.length) {
+				const entry = _g4[_g3];
+				++_g3;
+				_g.push({"sourcePath": entry.sourceRelativePath, "archivePath": entry.archivePath});
+			};
+		};
+		return _g;
 	}
 	static assemble(request, files, directories, included, exclusions, totalBytes) {
 		const creation = request.creation;
@@ -177,13 +233,13 @@ class RawBundlePlanner {
 		const source = {"installationId": request.source.installationId, "gameId": request.source.gameId, "edition": request.source.edition, "gameVersion": request.source.gameVersion, "channel": request.source.channel, "platform": request.source.platform};
 		const plugin = {"id": request.plugin.id, "version": request.plugin.version, "digest": request.plugin.digest};
 		const warnings = RawBundlePlanner.orderedWarnings(request.warnings);
-		const observationDigest = "sha256:" + Sha256.encode(JSON.stringify({"format": "gamecarry.raw-bundle-observation@1", "files": files, "directories": directories}));
-		const planDigest = "sha256:" + Sha256.encode(JSON.stringify({"format": "gamecarry.raw-bundle-plan@1", "sourceObservationDigest": observationDigest, "implementationDigest": creation.implementationDigest, "engineVersion": creation.engineVersion, "source": source, "plugin": plugin, "backupMode": request.backupMode, "artifact": artifact1, "exclusions": exclusions, "warnings": warnings}));
+		const sourceObservationDigest = RawBundlePlanner.observationDigest(files, directories);
+		const planDigest = "sha256:" + TextDigest_Fields_.sha256Hex(JSON.stringify({"format": "gamecarry.raw-bundle-plan@1", "sourceObservationDigest": sourceObservationDigest, "implementationDigest": creation.implementationDigest, "engineVersion": creation.engineVersion, "source": source, "plugin": plugin, "backupMode": request.backupMode, "artifact": artifact1, "exclusions": exclusions, "warnings": warnings}));
 		const _g2 = BundleManifestCodec.checkedCreationReceipt({"formatVersion": "gamecarry.bundle-creation-receipt@1", "receiptId": creation.creationReceiptId, "operationId": creation.operationId, "bundleId": creation.bundleId, "planDigest": planDigest, "startedAt": creation.createdAt, "finishedAt": creation.createdAt, "outcome": "emitted", "emittedEntryCount": entryCount, "emittedPayloadBytes": totalBytes, "warnings": []});
 		switch (_g2._hx_index) {
 			case 0:
 				const receipt = _g2.value;
-				return RawBundlePlanner.checked({"formatVersion": "gamecarry.bundle-manifest@2", "bundleId": creation.bundleId, "createdAt": creation.createdAt, "engineVersion": creation.engineVersion, "source": source, "plugin": plugin, "backupMode": request.backupMode, "artifacts": [artifact1], "exclusions": exclusions, "warnings": warnings, "provenance": {"planDigest": planDigest, "sourceObservationDigest": observationDigest, "implementationDigest": creation.implementationDigest}, "creationReceipt": {"receiptId": receipt.receiptId, "archivePath": "gamecarry/receipts/backup.json", "digest": BundleManifestCodec.creationReceiptDigest(receipt)}, "integrity": {"algorithm": "sha256", "payloadEntryCount": entryCount, "totalPayloadBytes": totalBytes}}, receipt);
+				return RawBundlePlanner.checked({"formatVersion": "gamecarry.bundle-manifest@2", "bundleId": creation.bundleId, "createdAt": creation.createdAt, "engineVersion": creation.engineVersion, "source": source, "plugin": plugin, "backupMode": request.backupMode, "artifacts": [artifact1], "exclusions": exclusions, "warnings": warnings, "provenance": {"planDigest": planDigest, "sourceObservationDigest": sourceObservationDigest, "implementationDigest": creation.implementationDigest}, "creationReceipt": {"receiptId": receipt.receiptId, "archivePath": "gamecarry/receipts/backup.json", "digest": BundleManifestCodec.creationReceiptDigest(receipt)}, "integrity": {"algorithm": "sha256", "payloadEntryCount": entryCount, "totalPayloadBytes": totalBytes}}, receipt);
 				break
 			case 1:
 				const _g3 = _g2.error;
@@ -200,26 +256,10 @@ class RawBundlePlanner {
 		switch (_g._hx_index) {
 			case 0:
 				const owned = _g.value;
-				const owned1 = owned.manifest;
-				const owned2 = owned.creationReceipt;
-				const _g1 = [];
-				let _g2 = 0;
-				const _g3 = owned.manifest.artifacts;
-				while (_g2 < _g3.length) {
-					const artifact = _g3[_g2];
-					++_g2;
-					let _g = 0;
-					const _g4 = artifact.rawEntries;
-					while (_g < _g4.length) {
-						const entry = _g4[_g];
-						++_g;
-						_g1.push({"sourcePath": entry.sourceRelativePath, "archivePath": entry.archivePath});
-					};
-				};
-				return Outcome.Success({"manifest": owned1, "creationReceipt": owned2, "payloads": _g1});
+				return Outcome.Success({"manifest": owned.manifest, "creationReceipt": owned.creationReceipt, "payloads": RawBundlePlanner.payloadLocations(owned.manifest)});
 				break
 			case 1:
-				const _g4 = _g.error;
+				const _g1 = _g.error;
 				return Outcome.Failure(new RawBundlePlanProblem("requestInvalid"));
 				break
 		};
@@ -303,7 +343,7 @@ class RawBundlePlanner {
 		return result;
 	}
 	static digest(text) {
-		return "sha256:" + Sha256.encode(text);
+		return "sha256:" + TextDigest_Fields_.sha256Hex(text);
 	}
 	static get __name__() {
 		return "gamecarry.engine.bundle.RawBundlePlanner"

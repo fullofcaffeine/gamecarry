@@ -38,7 +38,7 @@ import gamecarry.contracts.Common.SensitivityClass;
 import genes.ts.Unknown;
 import genes.ts.UnknownNarrow;
 import genes.ts.UnknownRecord;
-import haxe.crypto.Sha256 as Sha256Digest;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
 
 private typedef SourceWire = {
@@ -373,7 +373,7 @@ class BundleManifestCodec {
 
   /** Digest stored in `gamecarry/manifest.sha256`, outside `manifest.json`. */
   public static function manifestDigest(value:BundleManifest):String
-    return 'sha256:${Sha256Digest.encode(encodeManifest(value))}';
+    return digestText(encodeManifest(value));
 
   /** Canonical identity referenced by the manifest before the archive closes. */
   public static function creationReceiptDigest(value:BundleCreationReceipt):String
@@ -427,7 +427,7 @@ class BundleManifestCodec {
   }
 
   static inline function digestText(value:String):String
-    return 'sha256:${Sha256Digest.encode(value)}';
+    return 'sha256:${sha256Hex(value)}';
 
   static function decode<T>(json:String, reader:Unknown->String->T):ContractDecodeResult<T> {
     var parsed:Unknown;
