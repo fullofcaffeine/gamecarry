@@ -8,9 +8,16 @@ import js.lib.Object;
 import tink.core.Future;
 import tink.core.Outcome;
 
-/** Caller-owned identity for one verification attempt. */
+/** Caller-owned facts for one verification attempt. */
 typedef BundleVerificationRequest = {
   final receiptId:String;
+
+  /**
+   * Digest of the one manifest that the caller accepts. With another manifest,
+   * verification stops before it publishes a receipt. Leave it out to verify a
+   * bundle that the caller does not know yet.
+   */
+  final ?expectedManifestDigest:String;
 }
 
 typedef BundleVerificationClockResult = Outcome<String, BundleVerificationProblem>;
@@ -42,13 +49,14 @@ typedef BundleVerificationObservation = {
 }
 
 /** Closed, redacted failure vocabulary for the verification pipeline. */
-@:ts.type("'requestInvalid' | 'hostFailed' | 'archiveInvalid' | 'observationInvalid' | 'archiveChanged' | 'cancelled' | 'receiptPublicationFailed' | 'receiptPublicationMismatch'")
+@:ts.type("'requestInvalid' | 'hostFailed' | 'archiveInvalid' | 'observationInvalid' | 'archiveChanged' | 'unexpectedBundle' | 'cancelled' | 'receiptPublicationFailed' | 'receiptPublicationMismatch'")
 enum abstract BundleVerificationProblemKind(String) {
   final RequestInvalid = "requestInvalid";
   final HostFailed = "hostFailed";
   final ArchiveInvalid = "archiveInvalid";
   final ObservationInvalid = "observationInvalid";
   final ArchiveChanged = "archiveChanged";
+  final UnexpectedBundle = "unexpectedBundle";
   final Cancelled = "cancelled";
   final ReceiptPublicationFailed = "receiptPublicationFailed";
   final ReceiptPublicationMismatch = "receiptPublicationMismatch";
@@ -72,6 +80,7 @@ class BundleVerificationProblem {
       case ArchiveInvalid: "The source is not a valid Game Portable Bundle.";
       case ObservationInvalid: "The native verification observation is invalid.";
       case ArchiveChanged: "The bundle changed while verification was active.";
+      case UnexpectedBundle: "The file is not the bundle that the caller expected.";
       case Cancelled: "Bundle verification was cancelled.";
       case ReceiptPublicationFailed: "The verification receipt was not durably published.";
       case ReceiptPublicationMismatch: "Published receipt bytes do not match the verified candidate.";

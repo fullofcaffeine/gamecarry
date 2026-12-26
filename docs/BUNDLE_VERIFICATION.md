@@ -85,6 +85,11 @@ The verifier creates an expectation for each item:
 The verifier compares the exact entry set, order, size, and SHA-256 digest. A
 payload mismatch produces an `invalid` receipt with a stable issue code.
 
+A caller that knows the bundle can give its `expectedManifestDigest`. If the
+file contains another manifest, verification stops with `unexpectedBundle` and
+publishes no receipt. A receipt alone says only that a file agrees with its own
+manifest.
+
 A verified receipt binds the following values:
 
 - the bundle ID.
