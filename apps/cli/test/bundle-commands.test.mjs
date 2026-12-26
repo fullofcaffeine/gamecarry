@@ -269,10 +269,14 @@ test('a backup folder that is the world or is inside it is refused', async (t) =
 
 test('letter case does not hide the world', async (t) => {
   const files = await fixture(t);
-  const upper = join(dirname(files.world), WORLD.toUpperCase());
+  // `toUpperCase` changes ß to SS, and Windows sees that as another name.
+  const upper = join(
+    dirname(files.world),
+    WORLD.replace(/[a-z]/g, (letter) => letter.toUpperCase()),
+  );
   // Linux normally has other folders for other letters.
-  if (!(await readdir(upper).catch(() => null)))
-    return t.skip('case-sensitive disk');
+  if (process.platform === 'linux') return t.skip('case-sensitive disk');
+  assert.ok(await readdir(upper), 'the disk must find the world');
   await refuses(
     files,
     ['backup', files.world, '--to', upper],
