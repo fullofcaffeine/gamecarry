@@ -123,15 +123,16 @@ function useCheck():CheckControl {
   function stop():Void {
     final state = current();
     final operationId = state.operationId;
-    if (operationId == null || !CheckMachine.canStop(state))
+    final checkId = state.requestId;
+    if (operationId == null || checkId == null || !CheckMachine.canStop(state))
       return;
     feed(StopStarted);
     DesktopHost.cancelOperation({
       formatVersion: DesktopCancelRequestSchema.V1,
       requestId: requestIdentity("cancel"),
       operationId: operationId
-    }).then(response -> feed(StopAnswered(response))).catchError(_problem -> {
-      feed(StopFailed);
+    }).then(response -> feed(StopAnswered(checkId, response))).catchError(_problem -> {
+      feed(StopFailed(checkId));
       null;
     });
   }

@@ -91,8 +91,12 @@ function AppShell():Element {
 
   useEffect(moveFocus, deps(place.value));
 
+  // "Skip to content" is a button, not a link to "#main". A link changes the
+  // address of the page, and the main process accepts requests only from the
+  // exact address of the application.
+
   return <div className="app" data-place={place.value}>
-    <a className="skip-link" href="#main">Skip to content</a>
+    <button className="skip-link" type="button" onClick={() -> Page.focus("main")}>Skip to content</button>
     <header className="window-header">
       <span className="brand"><BrandMark /><strong>GameCarry</strong></span>
       <p className="window-place">

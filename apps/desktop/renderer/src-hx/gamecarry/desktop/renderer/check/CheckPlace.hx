@@ -1,11 +1,17 @@
 package gamecarry.desktop.renderer.check;
 
 import gamecarry.desktop.renderer.check.CheckControl;
+import gamecarry.desktop.renderer.check.CheckMachine.CheckActivity;
+import gamecarry.desktop.renderer.check.CheckMachine.CheckState;
 import gamecarry.desktop.renderer.check.CheckWords;
 import gamecarry.desktop.renderer.check.CheckWords.VerdictKind;
 import gamecarry.desktop.renderer.shell.Glyph;
+import gamecarry.desktop.renderer.shell.Page;
 import genes.react.Element;
 import genes.react.JSX.*;
+import genes.react.React.deps;
+import genes.react.React.useEffect;
+import genes.react.React.useRef;
 import uihx.dom.Button;
 import uihx.dom.Icon;
 
@@ -22,12 +28,55 @@ typedef CheckPlaceProps = {
  * the verifier reports. A square for each file and the list of files belong in
  * this column, above and below the stages, when the verifier sends an event
  * for each file. The window does not draw them before those events exist.
+ *
+ * Focus: a button that a person used becomes disabled while its action runs,
+ * and the browser then drops the keyboard focus. `used` remembers where the
+ * focus belongs. When a control there can be used again, the focus returns to
+ * it. The focus does not move if the person put it somewhere else.
  */
 @:genes.reactComponent
 function CheckPlace(props:CheckPlaceProps):Element {
   final state = props.control.state;
   final kind = CheckWords.kind(state);
   final chosen = state.sourceId != null;
+  // The places for the focus after the last action, in order of preference.
+  final used = useRef((null : Null<Array<String>>));
+  final primary = ".verdict-actions button";
+
+  function changeFile():Void {
+    used.current = [".check-file button", primary];
+    props.control.choose();
+  }
+
+  function chooseFile():Void {
+    used.current = [primary];
+    props.control.choose();
+  }
+
+  function startCheck():Void {
+    used.current = [primary];
+    props.control.start();
+  }
+
+  function stopCheck():Void {
+    // A refused request leaves "Cancel the check" in use. If the check ends,
+    // that button is gone and the first button takes the focus.
+    used.current = [primary + " + button", primary];
+    props.control.stop();
+  }
+
+  function keepFocus():Void {
+    final preferred = used.current;
+    if (preferred == null)
+      return;
+    if (Page.focusIsLost())
+      Page.focusFirstEnabledButton(preferred);
+    // The action ended. A later change must not move the focus again.
+    if (state.activity == Idle)
+      used.current = null;
+  }
+
+  useEffect(keepFocus, deps(state.activity, CheckMachine.canStop(state)));
   return <section className="place place-check" aria-labelledby="place-title">
     <div className="place-back"><Button label={props.backLabel} look={Quiet} icon={Back} onClick={props.onBack} /></div>
     <div className="place-head">
@@ -39,12 +88,12 @@ function CheckPlace(props:CheckPlaceProps):Element {
           <Glyph name={File} />
           <p><strong>{chosen ? "Selected .gpb backup" : "No file chosen"}</strong>
             <span>{chosen ? "The file name and folder are not shown here." : "A GameCarry backup file ends in .gpb."}</span></p>
-          {chosen ? <Button label="Change file" disabled={!CheckMachine.canChoose(state)} onClick={props.control.choose} /> : null}
+          {chosen ? <Button label="Change file" disabled={!CheckMachine.canChoose(state)} onClick={changeFile} /> : null}
         </div>
         <StageList stage={state.stage} />
         <p className="check-note">The check runs in a separate process and reads every byte. It reports these three stages. It does not report each file yet.</p>
       </div>
-      <Verdict control={props.control} kind={kind} />
+      <Verdict state={state} kind={kind} onChoose={chooseFile} onStart={startCheck} onStop={stopCheck} />
     </div>
   </section>;
 }
@@ -71,8 +120,11 @@ function StageList(props:StageListProps):Element
   </ol>;
 
 typedef VerdictProps = {
-  final control:CheckControl;
+  final state:CheckState;
   final kind:VerdictKind;
+  final onChoose:()->Void;
+  final onStart:()->Void;
+  final onStop:()->Void;
 }
 
 /**
@@ -84,11 +136,11 @@ typedef VerdictProps = {
  */
 @:genes.reactComponent
 function Verdict(props:VerdictProps):Element {
-  final state = props.control.state;
+  final state = props.state;
   final kind = props.kind;
   final receipt = CheckWords.receiptId(state);
   final codes = CheckWords.codes(state);
-  final notice = CheckWords.noticeText(state.notice);
+  final notice = CheckWords.shownNotice(state.notice);
   final hostReady = state.host == Connected;
   final busy = CheckMachine.isBusy(state);
   return <div className="verdict" data-kind={kind}>
@@ -106,10 +158,10 @@ function Verdict(props:VerdictProps):Element {
     {!hostReady ? null : <div className="verdict-actions">
       {state.sourceId == null
         ? <Button label="Choose a backup file" look={Primary} icon={Folder}
-            disabled={!CheckMachine.canChoose(state)} onClick={props.control.choose} />
+            disabled={!CheckMachine.canChoose(state)} onClick={props.onChoose} />
         : <Button label={kind == Ready || busy || kind == Choosing ? "Check this backup" : "Check again"} look={Primary}
-            disabled={!CheckMachine.canCheck(state)} onClick={props.control.start} />}
-      {busy ? <Button label="Cancel the check" disabled={!CheckMachine.canStop(state)} onClick={props.control.stop} /> : null}
+            disabled={!CheckMachine.canCheck(state)} onClick={props.onStart} />}
+      {busy ? <Button label="Cancel the check" disabled={!CheckMachine.canStop(state)} onClick={props.onStop} /> : null}
     </div>}
     {notice == "" ? null : <p className="verdict-notice">{notice}</p>}
   </div>;

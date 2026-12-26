@@ -176,9 +176,17 @@ class CheckWords {
       case PickerRefused: "The desktop host could not open that file.";
       case PickerInvalid: "The desktop host returned a file that the window cannot use.";
       case PickerSilent: "The file picker did not return a result.";
+      case FileChosen: "Backup file chosen. It is not checked yet.";
       case StopRefused: "The request to stop was refused. The check still runs.";
       case StopUnreachable: "The request to stop did not reach the desktop host. The check still runs.";
     };
+
+  /**
+   * The notice that the screen shows. The screen already shows a chosen file
+   * in its file row, so that notice is for a screen reader only.
+   */
+  public static function shownNotice(notice:Null<CheckNotice>):String
+    return notice == FileChosen ? "" : noticeText(notice);
 
   /** One sentence that a screen reader says when the check changes. */
   public static function announcement(state:CheckState):String {

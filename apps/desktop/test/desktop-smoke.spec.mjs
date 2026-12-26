@@ -127,6 +127,19 @@ test('selects a backup through Electron main before opening the workspace', asyn
     await expect(window.getByText('Checker ready')).toBeVisible();
     await expect(window.locator('.status-check')).toHaveText('No file chosen');
 
+    // "Skip to content" must not change the address of the page. Electron
+    // main accepts requests only from the exact address of the application,
+    // so the file picker and the check below prove that the window still has
+    // its authority.
+    const address = await window.evaluate(() => location.href);
+    await window.keyboard.press('Tab');
+    const skip = window.getByRole('button', { name: 'Skip to content' });
+    await expect(skip).toBeFocused();
+    await window.keyboard.press('Enter');
+    await expect(window.getByRole('main')).toBeFocused();
+    expect(await window.evaluate(() => location.href)).toBe(address);
+    expect(address).toBe('gamecarry-app://shell/index.html');
+
     // One click on the header button opens the check and the file picker.
     await window
       .getByRole('banner')

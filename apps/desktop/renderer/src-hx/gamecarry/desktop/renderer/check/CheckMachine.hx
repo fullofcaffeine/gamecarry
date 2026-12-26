@@ -30,6 +30,8 @@ enum abstract CheckNotice(String) to String {
   final PickerRefused = "picker-refused";
   final PickerInvalid = "picker-invalid";
   final PickerSilent = "picker-silent";
+  /** A person chose a file in the file picker. */
+  final FileChosen = "file-chosen";
   final StopRefused = "stop-refused";
   final StopUnreachable = "stop-unreachable";
 }
@@ -88,8 +90,9 @@ enum CheckInput {
   CheckAnswered(requestId:String, response:DesktopVerifyResponse);
   CheckFailed(requestId:String);
   StopStarted;
-  StopAnswered(response:DesktopCancelResponse);
-  StopFailed;
+  /** `requestId` is the identity of the check that the request must stop. */
+  StopAnswered(requestId:String, response:DesktopCancelResponse);
+  StopFailed(requestId:String);
 }
 
 /**
@@ -215,13 +218,15 @@ class CheckMachine {
           : finished(state, 0, null);
       case StopStarted:
         canStop(state) ? doing(state, Stopping, null) : state;
-      case StopAnswered(response):
+      case StopAnswered(requestId, response):
         // A refused request leaves the check running. An accepted request
         // changes nothing here: the answer to the check itself ends it.
-        state.activity == Stopping && response.issue != null
+        // An answer about an earlier check does not count for this one.
+        state.activity == Stopping && state.requestId == requestId
+          && response.issue != null
           ? doing(state, Running, StopRefused) : state;
-      case StopFailed:
-        state.activity == Stopping
+      case StopFailed(requestId):
+        state.activity == Stopping && state.requestId == requestId
           ? doing(state, Running, StopUnreachable) : state;
     };
 
@@ -239,7 +244,7 @@ class CheckMachine {
           // The old result belongs to the old file.
           response: null,
           silent: false,
-          notice: null,
+          notice: FileChosen,
           history: state.history
         };
       case DesktopSourceSelectDisposition.Cancelled:
@@ -259,6 +264,7 @@ class CheckMachine {
       case Verifying: 3;
       case _: 0;
     };
+    final advanced = reported > state.stage;
     return {
       host: state.host,
       sourceId: state.sourceId,
@@ -266,10 +272,12 @@ class CheckMachine {
       requestId: state.requestId,
       operationId: event.event.operationId,
       // A stage never goes back.
-      stage: reported > state.stage ? reported : state.stage,
+      stage: advanced ? reported : state.stage,
       response: state.response,
       silent: state.silent,
-      notice: state.notice,
+      // A new stage is newer than a notice about "stop". The notice must not
+      // hide the stage from a screen reader.
+      notice: advanced ? null : state.notice,
       history: state.history
     };
   }

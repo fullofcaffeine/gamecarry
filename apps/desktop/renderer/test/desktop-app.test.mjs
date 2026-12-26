@@ -683,7 +683,110 @@ for (const cancel of ['rejected', 'unreachable'])
       'Checking the backup',
     );
     await expect(button).toBeEnabled();
+    // The button was disabled while the request ran. The focus returns to it.
+    await expect(button).toBeFocused();
+
+    // A screen reader hears the notice, and then each later stage.
+    const spoken = page.locator('.app > [role="status"]');
+    await expect(spoken).toContainText('The check still runs.');
+    await page.evaluate(() => window.gamecarryEmit('hashing'));
+    await expect(spoken).toHaveText('Stage 2 of 3: Fingerprinting every file.');
+    await page.evaluate(() => window.gamecarryEmit('verifying'));
+    await expect(spoken).toHaveText(/^Stage 3 of 3: /u);
   });
+
+test('says a chosen file to a screen reader and keeps the focus on the button', async ({
+  page,
+}) => {
+  await installHost(page, { source: null });
+  await page.goto('/');
+  await openCheck(page);
+  const spoken = page.locator('.app > [role="status"]');
+  await expect(spoken).toHaveText('');
+
+  const choose = page.getByRole('button', { name: 'Choose a backup file' });
+  await choose.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Selected .gpb backup')).toBeVisible();
+  await expect(spoken).toHaveText('Backup file chosen. It is not checked yet.');
+  // The screen shows the chosen file in the file row, not as a notice.
+  await expect(page.locator('.verdict-notice')).toHaveCount(0);
+  // The same button now starts the check, and it still has the focus.
+  await expect(startButton(page)).toBeFocused();
+
+  // "Change file" keeps the focus too.
+  const change = page.getByRole('button', { name: 'Change file' });
+  await change.focus();
+  await page.keyboard.press('Enter');
+  await expect(change).toBeEnabled();
+  await expect(change).toBeFocused();
+});
+
+test('returns the focus after a check, but not when a person moved it', async ({
+  page,
+}) => {
+  await installHost(page, { controlled: true });
+  await page.goto('/');
+  await openCheck(page);
+
+  // A person starts the check with the keyboard and waits.
+  await startButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(startButton(page)).toBeDisabled();
+  await page.evaluate(() => window.gamecarryEmit('reading'));
+  await page.evaluate(() => window.gamecarryFinish({}));
+  await expect(verdict(page).getByRole('heading')).toHaveText(
+    'Backup verified',
+  );
+  await expect(startButton(page)).toBeFocused();
+
+  // A person starts the check, and then moves the focus to another control.
+  await page.keyboard.press('Enter');
+  await expect(startButton(page)).toBeDisabled();
+  const back = page.getByRole('button', { name: 'Library' }).last();
+  await back.focus();
+  await page.evaluate(() => window.gamecarryEmit('reading'));
+  await page.evaluate(() => window.gamecarryFinish({}));
+  await expect(startButton(page)).toBeEnabled();
+  await expect(back).toBeFocused();
+
+  // A cancelled check removes "Cancel the check". The focus goes to the
+  // button that stays.
+  await startButton(page).focus();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.gamecarryEmit('reading'));
+  const cancel = page.getByRole('button', { name: 'Cancel the check' });
+  await cancel.focus();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() =>
+    window.gamecarryFinish({
+      outcome: 'cancelled',
+      verificationReceipt: null,
+      bundleOutcome: null,
+    }),
+  );
+  await expect(verdict(page).getByRole('heading')).toHaveText(
+    'Check cancelled',
+  );
+  await expect(startButton(page)).toBeFocused();
+});
+
+test('moves to the content from "Skip to content" without a new address', async ({
+  page,
+}) => {
+  await installHost(page);
+  await page.goto('/');
+  await expect(placeTitle(page)).toHaveText('Library');
+  const address = page.url();
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('button', { name: 'Skip to content' });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  expect(page.url()).toBe(address);
+  // Nothing in the window is a link or a form, so nothing can navigate.
+  await expect(page.locator('a, form, [href]:not(link)')).toHaveCount(0);
+});
 
 test('reports a failed check and a silent host without a claim', async ({
   page,

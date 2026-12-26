@@ -14,6 +14,30 @@ class Page {
       target.focus();
   }
 
+  /**
+   * True when the keyboard focus is on nothing that a person can use: on the
+   * page itself, or on a control that became disabled.
+   *
+   * A browser drops the focus when the focused button becomes disabled.
+   */
+  public static function focusIsLost():Bool
+    return Browser.document.querySelector(":focus:not(:disabled)") == null;
+
+  /**
+   * Moves the focus to the first button that matches and is not disabled.
+   * `selectors` are in order of preference.
+   */
+  public static function focusFirstEnabledButton(selectors:Array<String>):Void {
+    for (selector in selectors)
+      for (index in 0...Browser.document.getElementsByTagName("button").length) {
+        final button:Null<js.html.Element> = Browser.document.getElementsByTagName("button").item(index);
+        if (button != null && button.matches(selector) && !button.matches(":disabled")) {
+          button.focus();
+          return;
+        }
+      }
+  }
+
   /** A modal dialog uses Escape to close itself. */
   public static function hasOpenDialog():Bool
     return Browser.document.querySelector("dialog[open]") != null;

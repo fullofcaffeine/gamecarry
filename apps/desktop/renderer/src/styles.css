@@ -108,10 +108,13 @@ ol {
   left: calc(var(--gc-rail) + 12px);
   z-index: 5;
   padding: 10px 14px;
+  border: 0;
   border-radius: var(--gc-radius-sm);
   background: var(--ui-accent);
   color: var(--ui-on-accent);
+  font: inherit;
   font-weight: 650;
+  cursor: pointer;
 }
 
 .skip-link:focus {

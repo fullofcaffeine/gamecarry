@@ -30,6 +30,8 @@ class CheckMachineTest {
     keepsTheResultAgainstLateAnswers();
     claimsNoStageWithoutACompletedCheck();
     handlesEachAnswerToStop();
+    bindsEachAnswerToStopToItsCheck();
+    announcesWhatChangedLast();
     keepsTheResultWhenThePickerCloses();
     saysOnlyWhatTheCheckProved();
   }
@@ -104,8 +106,8 @@ class CheckMachineTest {
       Progress(event("r1", Terminal)),
       CheckAnswered("r1", response(Failed, null)),
       CheckFailed("r1"),
-      StopAnswered(stopAnswer(true)),
-      StopFailed
+      StopAnswered("r1", stopAnswer(true)),
+      StopFailed("r1")
     ])
       assert(CheckMachine.step(shown, late) == shown,
         "a late answer must not change the result");
@@ -156,12 +158,12 @@ class CheckMachineTest {
     assert(stopping.activity == Stopping, "the check stops");
     assert(CheckMachine.step(stopping, StopStarted) == stopping,
       "one request to stop is enough");
-    assert(CheckMachine.step(stopping, StopAnswered(stopAnswer(false))) == stopping,
+    assert(CheckMachine.step(stopping, StopAnswered("r1", stopAnswer(false))) == stopping,
       "an accepted request waits for the answer to the check");
-    final refused = CheckMachine.step(stopping, StopAnswered(stopAnswer(true)));
+    final refused = CheckMachine.step(stopping, StopAnswered("r1", stopAnswer(true)));
     assert(refused.activity == Running && refused.notice == StopRefused,
       "a refused request leaves the check running");
-    assert(CheckMachine.step(stopping, StopFailed).notice == StopUnreachable,
+    assert(CheckMachine.step(stopping, StopFailed("r1")).notice == StopUnreachable,
       "an unreachable host leaves the check running");
     final cancelled = CheckMachine.step(stopping,
       CheckAnswered("r1", response(Cancelled, null)));
@@ -169,8 +171,75 @@ class CheckMachineTest {
       && CheckWords.kind(cancelled) == Cancelled,
       "the answer to the check ends it");
     // The answer to "stop" can arrive after the answer to the check.
-    assert(CheckMachine.step(cancelled, StopAnswered(stopAnswer(true))) == cancelled,
+    assert(CheckMachine.step(cancelled, StopAnswered("r1", stopAnswer(true))) == cancelled,
       "a late refusal must not start the finished check again");
+  }
+
+  /**
+   * Two checks, one after the other. The answer to "stop" of the first check
+   * arrives while the second check stops.
+   */
+  static function bindsEachAnswerToStopToItsCheck():Void {
+    final secondStopping = feed(connected("source"), [
+      CheckStarted("r1"),
+      Progress(event("r1", Reading)),
+      StopStarted,
+      CheckAnswered("r1", response(Cancelled, null)),
+      CheckStarted("r2"),
+      Progress(event("r2", Reading)),
+      StopStarted
+    ]);
+    assert(secondStopping.activity == Stopping && secondStopping.requestId == "r2",
+      "the second check stops");
+    assert(CheckMachine.step(secondStopping, StopAnswered("r1", stopAnswer(true))) == secondStopping,
+      "a refusal for the first check must not put the second check back to running");
+    assert(CheckMachine.step(secondStopping, StopFailed("r1")) == secondStopping,
+      "a failed request for the first check must not put the second check back to running");
+    final refused = CheckMachine.step(secondStopping, StopAnswered("r2", stopAnswer(true)));
+    assert(refused.activity == Running && refused.notice == StopRefused,
+      "a refusal for the second check counts");
+    assert(CheckMachine.step(secondStopping, StopFailed("r2")).notice == StopUnreachable,
+      "a failed request for the second check counts");
+  }
+
+  static function announcesWhatChangedLast():Void {
+    final refused = feed(connected("source"), [
+      CheckStarted("r1"),
+      Progress(event("r1", Reading)),
+      StopStarted,
+      StopAnswered("r1", stopAnswer(true))
+    ]);
+    final refusal = CheckWords.announcement(refused);
+    assert(refusal.indexOf("refused") >= 0, "a refused request to stop is announced");
+    assert(CheckWords.announcement(feed(refused, [Progress(event("r1", Reading))])) == refusal,
+      "the same stage again must not remove the notice");
+    final later = feed(refused, [Progress(event("r1", Hashing))]);
+    assert(later.notice == null && later.activity == Running
+      && CheckWords.announcement(later) == CheckWords.running(2),
+      "the next stage is announced after a refused request to stop");
+    final unreachable = feed(connected("source"), [
+      CheckStarted("r1"),
+      Progress(event("r1", Hashing)),
+      StopStarted,
+      StopFailed("r1"),
+      Progress(event("r1", Verifying))
+    ]);
+    assert(CheckWords.announcement(unreachable) == CheckWords.running(3),
+      "the next stage is announced after a request to stop that did not arrive");
+
+    final chosen = feed(connected(null), [
+      ChooseStarted,
+      ChooseAnswered(pickerAnswer(Selected, "source"))
+    ]);
+    assert(chosen.notice == FileChosen
+      && CheckWords.announcement(chosen).indexOf("Backup file chosen") == 0,
+      "a chosen file is announced");
+    assert(CheckWords.shownNotice(chosen.notice) == "",
+      "the file row already shows a chosen file");
+    assert(CheckWords.announcement(connected("source")) == "",
+      "a file that was chosen before the window opened is not announced");
+    assert(CheckWords.announcement(feed(chosen, [CheckStarted("r1")])) == CheckWords.running(0),
+      "a new check replaces the notice");
   }
 
   static function keepsTheResultWhenThePickerCloses():Void {
