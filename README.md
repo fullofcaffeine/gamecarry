@@ -59,6 +59,21 @@ names, the note with `#`, the colors, the typing, and the pauses.
 You can [try it with a copy of your world](docs/TRY_A_BACKUP.md). Do not make it
 your only backup yet.
 
+## Where this is going: one world, all your devices
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/journey/journey-still-dark.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/journey/journey-still-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/journey/journey-dark.svg">
+    <img src="assets/journey/journey-light.svg" alt="Simulation with a pretend game. A person builds a lighthouse on an Android tablet and shares the world with GameCarry (planned). The first transfer stops at 58 percent, and GameCarry on a Windows PC refuses the file. The complete file arrives, and GameCarry checks every byte. The world is imported (planned), the same lighthouse is there, and the person adds a windmill. The new backup is checked and goes to a Mac, which keeps it and checks it again." width="800">
+  </picture>
+</p>
+
+A simulation with a pretend game, not a recording. The checks, the refusal, and
+their result words come from a real run of the command-line tool with a made-up
+world. The export from the tablet and the import into the game are planned.
+
 ## Four rules
 
 GameCarry is built on four rules. The finished parts obey them today, and
@@ -117,8 +132,6 @@ exist. You cannot install a plugin yet, and Minecraft is the only real game in
 progress. A second game is planned, to prove that the design is not tied to
 Minecraft. Read [how plugins work](docs/PLUGIN_MANIFEST.md) and see
 [an example](packages/contracts-hx/examples/plugins/minimal-synthetic.json).
-
-<!-- An animation of a planned journey (Android, Windows, Mac) belongs here. Say in its caption that it is planned. -->
 
 ## Where it stands
 
