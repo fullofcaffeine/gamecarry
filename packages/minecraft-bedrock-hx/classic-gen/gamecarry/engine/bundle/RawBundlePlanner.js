@@ -3,6 +3,7 @@ import {StringMap} from "../../../haxe/ds/StringMap.js"
 import {BundleManifestCodec} from "../../contracts/BundleManifestCodec.js"
 import {ContractOrdering_Fields_} from "../../contracts/ContractOrdering.js"
 import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
+import {PortableNames} from "./PortableNames.js"
 import {HxOverrides} from "../../../HxOverrides.js"
 import {Register} from "../../../genes/Register.js"
 
@@ -269,12 +270,12 @@ class RawBundlePlanner {
 	 * Finds the first entry that no real, portable folder can have.
 	 */
 	static observationProblem(files, directories) {
-		const names = new ObservedNames();
+		const names = new PortableNames();
 		let _g = 0;
 		while (_g < files.length) {
 			const file = files[_g];
 			++_g;
-			const problem = names.addFile(file.path);
+			const problem = RawBundlePlanner.nameProblem(names.addFile(file.path));
 			if (problem != null) {
 				return problem;
 			};
@@ -295,7 +296,7 @@ class RawBundlePlanner {
 		const _g2 = directories.length;
 		while (_g1 < _g2) {
 			const index = _g1++;
-			const problem = names.addFolder(directories[index]);
+			const problem = RawBundlePlanner.nameProblem(names.addFolder(directories[index]));
 			if (problem != null) {
 				return problem;
 			};
@@ -304,6 +305,25 @@ class RawBundlePlanner {
 			};
 		};
 		return null;
+	}
+	static nameProblem(problem) {
+		if (problem == null) {
+			return null;
+		} else {
+			switch (problem._hx_index) {
+				case 0:
+					return new RawBundlePlanProblem("observationInvalid");
+					break
+				case 1:
+					const path = problem.path;
+					return new RawBundlePlanProblem("observationInvalid", path);
+					break
+				case 2:
+					const path1 = problem.path;
+					return new RawBundlePlanProblem("pathCollision", path1);
+					break
+			};
+		};
 	}
 	static markParents(path, occupied) {
 		let end = path.lastIndexOf("/");
@@ -356,66 +376,4 @@ class RawBundlePlanner {
 
 RawBundlePlanner.OBSERVATION_FORMAT = "gamecarry.raw-bundle-observation@1"
 RawBundlePlanner.PLAN_FORMAT = "gamecarry.raw-bundle-plan@1"
-/**
- * Every name in one folder, in one map.
- *
- * Some systems treat `Save` and `save` as one name. A bundle that has both can
- * lose data on such a system, for two files, two folders, or one of each. A
- * file also names its parent folders, so the map contains them too.
- */
-export const ObservedNames = Register.hxClasses()["gamecarry.engine.bundle._RawBundlePlanner.ObservedNames"] =
-class ObservedNames extends Register.inherits() {
-	[Register.new]() {
-		this.owners = new StringMap();
-	}
-	addFile(path) {
-		return this.add(path, false);
-	}
-
-	/**
-	 * The same folder can come from the folder list and from each of its files.
-	 */
-	addFolder(path) {
-		return this.add(path, true);
-	}
-	add(path, isFolder) {
-		const _g = BundleManifestCodec.archivePathAlias(path);
-		switch (_g._hx_index) {
-			case 0:
-				const alias = _g.value;
-				const owner = this.owners.get(alias);
-				if (owner != null && owner.path == path) {
-					if (isFolder && owner.isFolder) {
-						return null;
-					} else {
-						return new RawBundlePlanProblem("observationInvalid", path);
-					};
-				};
-				const end = path.lastIndexOf("/");
-				const parentProblem = (end < 0) ? null : this.addFolder(HxOverrides.substr(path, 0, end));
-				if (parentProblem != null) {
-					return parentProblem;
-				};
-				if (owner != null) {
-					return new RawBundlePlanProblem("pathCollision", path);
-				};
-				const v = {"path": path, "isFolder": isFolder};
-				this.owners.set(alias, v);
-				return null;
-				break
-			case 1:
-				const _g1 = _g.error;
-				return new RawBundlePlanProblem("observationInvalid");
-				break
-		};
-	}
-	static get __name__() {
-		return "gamecarry.engine.bundle._RawBundlePlanner.ObservedNames"
-	}
-	get __class__() {
-		return ObservedNames
-	}
-}
-ObservedNames.prototype.owners = null;
-
 //# sourceMappingURL=RawBundlePlanner.js.map
