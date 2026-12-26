@@ -15,6 +15,7 @@ import gamecarry.engine.bundle.BundleExtractionPlanner.BundleExtractionPlan;
 import gamecarry.engine.bundle.BundleExtractionPlanner.BundleExtractionProblem;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveReader;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblem;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionProblemKind;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionResult;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleInspector;
@@ -29,6 +30,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationResult;
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.storage.StorageTypes.StorageObjectRef;
 import gamecarry.storage.node.LocalFilesystemStore;
+import gamecarry.storage.node.StorageObjectNames;
 import haxe.ds.ReadOnlyArray;
 import js.lib.Promise;
 import js.node.Buffer;
@@ -128,6 +130,7 @@ typedef ExtractedFolder = {
 typedef ExtractionResult = Outcome<ExtractedFolder, ExtractionProblem>;
 
 typedef BundleExtractionRequest = {
+  /** A final bundle. A partial is refused. */
   final bundle:StorageObjectRef;
 
   /** Absolute path of the folder that the user selected as the destination. */
@@ -196,6 +199,10 @@ class BundleExtraction {
       cancellation: request.cancellation,
       seam: seam
     };
+    // A partial is a backup that did not end. The name tells more than the state,
+    // because the caller made this reference.
+    if (request.bundle.state != Final || !StorageObjectNames.validFinalName(request.bundle.objectId))
+      return stop(Prepare, Inspector(new BundleInspectionProblem(BundleInspectionProblemKind.SourceInvalid)));
     // The verifier checks this ID too, but only after the inspection.
     switch BundleManifestCodec.identifier(owned.receiptId) {
       case Rejected(_): return stop(Prepare, Verifier(new BundleVerificationProblem(RequestInvalid)));
