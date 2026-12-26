@@ -44,9 +44,38 @@ class ShelfThemeCss {
     return describe("light", ShelfTheme.theme.light)
       .concat(describe("dark", ShelfTheme.theme.dark));
 
-  public static function describe(name:String, palette:Palette):Array<String>
-    return [
+  /**
+   * The problems of one palette: the pairs that every `ui-hx` component
+   * needs, and the pairs that only the GameCarry applications use.
+   */
+  public static function describe(name:String, palette:Palette):Array<String> {
+    final found = [
       for (problem in Contrast.problems(palette))
-        '$name, ${problem.pair}: the ratio is ${Math.round(problem.ratio * 100) / 100}, and it must be ${problem.required} or more.'
+        sentence(name, problem.pair, problem.ratio, problem.required)
     ];
+    // GameCarry draws marks in the success and warning colors directly on
+    // the window: the dot of the status bar, and the ring and the line of a
+    // finished stage. A mark that carries meaning needs 3 to 1 (WCAG 1.4.11).
+    final marks = [
+      {name: "success", color: palette.success.text},
+      {name: "warning", color: palette.warning.text}
+    ];
+    final backgrounds = [
+      {name: "background", color: palette.background},
+      {name: "surface", color: palette.surface},
+      {name: "raised", color: palette.raised}
+    ];
+    for (mark in marks)
+      for (back in backgrounds) {
+        final ratio = Contrast.ratio(mark.color, back.color);
+        if (ratio < MARK)
+          found.push(sentence(name, '${mark.name} mark on ${back.name}', ratio, MARK));
+      }
+    return found;
+  }
+
+  static inline final MARK = 3.0;
+
+  static function sentence(name:String, pair:String, ratio:Float, required:Float):String
+    return '$name, $pair: the ratio is ${Math.round(ratio * 100) / 100}, and it must be $required or more.';
 }

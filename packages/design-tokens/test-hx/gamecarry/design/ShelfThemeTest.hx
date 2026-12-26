@@ -37,6 +37,31 @@ class ShelfThemeTest {
       fail("a pale text color must be reported on each of the three backgrounds, but the check found: "
         + found.join(" "));
 
+    // A pale green on its own pale surface passes no check. The component
+    // pair fails, and the mark fails on each of the three backgrounds.
+    final paleMark:Palette = {
+      background: light.background,
+      surface: light.surface,
+      raised: light.raised,
+      border: light.border,
+      controlBorder: light.controlBorder,
+      text: light.text,
+      mutedText: light.mutedText,
+      accent: light.accent,
+      onAccent: light.onAccent,
+      focus: light.focus,
+      success: {text: light.success.surface, surface: light.success.surface},
+      warning: light.warning,
+      danger: light.danger
+    };
+    final marks = [
+      for (problem in ShelfThemeCss.describe("control", paleMark))
+        if (problem.indexOf("success mark on ") >= 0) problem
+    ];
+    if (marks.length != 3)
+      fail("a pale success color must be reported as a mark on each of the three backgrounds, but the check found: "
+        + marks.join(" "));
+
     final css = ShelfThemeCss.render();
     for (expected in [
       "--ui-background: #e9ecf8;",
