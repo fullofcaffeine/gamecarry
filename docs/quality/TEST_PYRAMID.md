@@ -220,6 +220,7 @@ The current executable foundation uses:
 pnpm test:contracts          # contract goldens and manifest fixtures
 pnpm test:storage            # provider-neutral and Node filesystem suites
 pnpm --filter @gamecarry/cli test
+pnpm --filter @gamecarry/cli journey --seeds 200 # built CLI, mock game, many seeds
 pnpm test:strict-diagnostics # package-neutral Genes pressure fixture
 pnpm test:smoke:web          # built browser archive-workspace journey
 pnpm test:smoke:desktop      # built Electron window and visible interaction

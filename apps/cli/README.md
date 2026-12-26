@@ -6,9 +6,10 @@ and emitted as strict ESM TypeScript by Genes.
 ## Back up a world folder and get it back
 
 These commands work with one Minecraft: Bedrock Edition world folder that you
-name. They do not look for an installed game. Tests use invented worlds.
-[Try a backup](../../docs/TRY_A_BACKUP.md) has the steps for a person on a
-Windows PC.
+name. They do not look for an installed game. Tests use invented worlds. The
+[device journey](../../docs/DEVICE_JOURNEY.md) test uses `backup`, `verify`, and
+`extract` in one story. [Try a backup](../../docs/TRY_A_BACKUP.md) has the steps
+for a person on a Windows PC.
 
 ```console
 gamecarry backup <world-folder> --to <folder> [--name <file.gpb>]
