@@ -49,7 +49,8 @@ jobs:
   windows-storage:
     name: Windows storage
     # Windows has other rules for links, folder flushes, and locked files.
-    # This job runs the packages that read, store, and check a backup.
+    # This job runs the packages that read, store, and check a backup, and the
+    # command-line tool that uses them.
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -94,6 +95,11 @@ jobs:
       - name: Test storage, links, and locked files
         if: ${{ !cancelled() }}
         run: pnpm --filter @gamecarry/platform-node test
+
+      # These tests start the one program file that a person runs.
+      - name: Test the command-line tool
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @gamecarry/cli test
 
   secret-scan:
     name: Secret scan and file policy
