@@ -17,6 +17,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   BACKED_BY,
+  PLACES,
   gamecarry,
   planWorld,
   runJourney,
@@ -61,6 +62,12 @@ for (const seed of SEEDS)
   test(`mock game: a world travels to a second device (seed ${seed})`, async (t) => {
     t.diagnostic(`Tested with: ${BACKED_BY}`);
     const steps = await runJourney(seed);
+    const places = new Set(steps.map((step) => step.split(': ', 1)[0]));
+    assert.deepEqual(
+      [...places],
+      PLACES,
+      'the story visits the places in order',
+    );
     if (seed === SEEDS[0])
       assert.deepEqual(await runJourney(seed), steps, 'one seed, one story');
   });

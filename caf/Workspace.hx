@@ -11,6 +11,7 @@ import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryEnvironments;
 import caf.protocol.AuthoredDocument;
 import caf.schema.SchemaWireTools.schemaRef;
+import caf.simulation.GameCarryDeviceJourney;
 import caf.system.agentspec.AgentSpecSchema.policy;
 import caf.system.agentspec.AgentSpecSchema.policyRef;
 import caf.system.cafops.CafopsToolsetIntentSchema;
@@ -55,6 +56,8 @@ class Workspace {
 		}
 		for (craftDeclaration in desktopCraft)
 			declarations.push(craftDeclaration);
+		for (journeyDeclaration in GameCarryDeviceJourney.declarations())
+			declarations.push(journeyDeclaration);
 
 		return {
 			schema: schemaRef("caf.cml", 1),

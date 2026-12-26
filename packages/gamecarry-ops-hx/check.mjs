@@ -10,7 +10,13 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PLACES } from '../../apps/cli/test/journey/journey.mjs';
 import { verificationSelectionsFromPackageScripts } from '../../tools/verification/ci-parity.mjs';
+import {
+  readPackageScripts,
+  reviewedScripts,
+  undescribedScripts,
+} from '../../tools/verification/script-inventory.mjs';
 import {
   cafeteraClassPathArgs,
   projectRoot,
@@ -134,6 +140,48 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     /unsupported command/u,
     'An unmodeled verification command must fail closed.',
   );
+  assert.deepEqual(
+    verificationGolden.journeyPlaces,
+    PLACES,
+    'The device journey and its CML topology name other places.',
+  );
+  const packageScripts = await readPackageScripts(projectRoot);
+  const undescribed = (scripts, reviewed = reviewedScripts) =>
+    undescribedScripts(
+      scripts,
+      [
+        ...verificationGolden.nativeSelections,
+        ...verificationGolden.otherNativeSelections,
+      ],
+      reviewed,
+    );
+  assert.deepEqual(
+    undescribed(packageScripts),
+    [],
+    'A package script has no lane in caf/workflows/GameCarryVerification.hx ' +
+      'and no reason in tools/verification/script-inventory.mjs.',
+  );
+  // An invented script fails, also if it starts a described script too. A
+  // second name for a described script passes.
+  const invented = 'pnpm:@gamecarry/cli:invented';
+  for (const command of ['node invented.mjs', 'pnpm test && node invented.mjs'])
+    assert.deepEqual(
+      undescribed(new Map([...packageScripts, [invented, command]])),
+      [invented],
+    );
+  assert.deepEqual(
+    undescribed(new Map([...packageScripts, [invented, 'pnpm run test']])),
+    [],
+  );
+  for (const unnecessary of [invented, 'pnpm:@gamecarry/cli:test'])
+    assert.throws(
+      () =>
+        undescribed(packageScripts, {
+          ...reviewedScripts,
+          [unnecessary]: 'x',
+        }),
+      /need no entry/u,
+    );
   const testRunFirst = runMain(
     'gamecarry.ops.test.TestRunLifecycleCompileMain',
   );

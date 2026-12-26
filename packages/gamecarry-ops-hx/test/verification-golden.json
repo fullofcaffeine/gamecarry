@@ -1,7 +1,8 @@
 {
-  "catalogDigest": "sha256:b74daa9d5a80c171e8e2568d2f9983302c39568dc075d73693bea2c612e176fa",
+  "catalogDigest": "sha256:1cb5a5f7f5906541b902978d327a144ffe5af826410553e3df2e6c32cbc13d50",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
+  "journeyPlaces": ["first PC", "transfer", "second PC"],
   "laneCount": 34,
   "laneOrder": [
     "caf:test-lane:gamecarry:verify-checksums",
@@ -74,18 +75,27 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:cf4e2c6b710cdab5bbd4505410f3e98c044ccfbb42e884ca61d00d59f78b6c35",
-  "projectionHeadlessDigest": "sha256:5c12f8029e2fcff98de57bcfe5fd2c6c2c3f11f4bc54c4fcf545aa601befe26c",
-  "projectionResourceManifestDigest": "sha256:b0499a6b49a50a8fe2bceb848af76ff3a8860ad28402a8c6c91a6237cb609541",
-  "projectionSearchDigest": "sha256:9b8ee5ad988602b58e75163f4ce4c863e1a627dbc060b148ad6349e383918f2e",
+  "otherNativeSelections": [
+    "pnpm:root:ci:verify",
+    "pnpm:root:test:smoke:mobile:android",
+    "pnpm:root:test:smoke:desktop",
+    "pnpm:@gamecarry/cli:journey",
+    "pnpm:root:test:smoke:web"
+  ],
+  "planDigest": "sha256:5a7615cc7897266862171ecfa16736aa5e1970fb8ccb61a42bc1b35f0e4b50a9",
+  "projectionHeadlessDigest": "sha256:9bbae01147a2a9ae10667dd7ed8c22bfed089241aea93f6d8a763173be3bfbf2",
+  "projectionResourceManifestDigest": "sha256:6f4e6f8b950488c30dd808cdb24ba9e00caba4ac4d0b96e4ec62cab94d065019",
+  "projectionSearchDigest": "sha256:b601ab5fb4404f5db6e6b1ea836553abfdf26cbbaf5abe5efd1ff4d0a6536249",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",
-    "caf:test-lane:gamecarry:smoke:android"
+    "caf:test-lane:gamecarry:smoke:android",
+    "caf:test-lane:gamecarry:smoke:device-journey"
   ],
   "smokeNativeSelections": [
     "pnpm:root:test:smoke:web",
     "pnpm:root:test:smoke:desktop",
-    "pnpm:root:test:smoke:mobile:android"
+    "pnpm:root:test:smoke:mobile:android",
+    "pnpm:@gamecarry/cli:journey"
   ]
 }

@@ -17,6 +17,8 @@ import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
 import caf.system.headless.HeadlessReadModelCachePolicy;
 import caf.system.agentspec.AgentSpecSchema.policyFromWire;
+import caf.system.simulation.SimulationTopologySchema;
+import caf.system.simulation.SimulationWorldSchema;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
 import caf.system.test_strategy.TestLaneKind;
 import caf.system.test_strategy.TestStrategyProjection.build;
@@ -102,9 +104,14 @@ class VerificationCompileMain {
 			field("catalogDigest", StringValue(catalogArtifact.digest.toString())),
 			field("checkGateLane", StringValue(GameCarryVerification.CheckGateLane)),
 			field("executed", BoolValue(catalog.executed)),
+			field("journeyPlaces", ArrayValue([for (place in journeyPlaces(compiled.document.declarations)) StringValue(place)])),
 			field("laneCount", NumberValue(Std.string(plan.selectedLanes.length))),
 			field("laneOrder", ArrayValue([for (lane in plan.selectedLanes) StringValue(lane.lane)])),
 			field("nativeSelections", ArrayValue([for (selection in selections) StringValue(selection)])),
+			field("otherNativeSelections", ArrayValue([
+				for (lane in catalog.lanes)
+					if (selections.indexOf(lane.selection[0]) < 0) StringValue(lane.selection[0])
+			])),
 			field("planDigest", StringValue(planArtifact.digest.toString())),
 			field("projectionHeadlessDigest", StringValue(projection.headlessReadModel.readModelDigest.toString())),
 			field("projectionResourceManifestDigest", StringValue(projection.resourceManifest.digest.toString())),
@@ -122,6 +129,22 @@ class VerificationCompileMain {
 			case Ok(value): value;
 			case Err(diagnostics): throw "verification summary encoding failed: " + diagnosticSummary(diagnostics);
 		});
+	}
+
+	/**
+		Returns the devices and the transfer place of the device journey. Members
+		that run on a device are programs. The workspace compiler does not report a
+		topology without its world, so this function does.
+	**/
+	static function journeyPlaces(declarations:Array<CompiledDeclaration>):Array<String> {
+		final worldRef = SimulationWorldSchema.ref().id.toString();
+		final topologyRef = SimulationTopologySchema.ref().id.toString();
+		final worlds = [for (item in declarations) if (item.schema.id.toString() == worldRef) item.id.toString()];
+		final topologies = [for (item in declarations) if (item.schema.id.toString() == topologyRef)
+			require(SimulationTopologySchema.decode(item.value), "device journey topology")];
+		if (topologies.length != 1 || worlds.indexOf(topologies[0].worldRef.toString()) < 0)
+			throw "the device journey must have one topology and its world";
+		return [for (member in topologies[0].members) if (member.hostMemberId == null) member.title];
 	}
 
 	static function assertSmokeLanes(catalog:TestLaneCatalog):Void {
