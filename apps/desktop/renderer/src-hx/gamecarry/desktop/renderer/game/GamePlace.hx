@@ -66,7 +66,7 @@ function GamePlace(props:GamePlaceProps):Element
           <div><dt>Game</dt><dd>Minecraft: Bedrock Edition</dd></div>
           <div><dt>Platform</dt><dd>Windows</dd></div>
           <div><dt>Knows</dt><dd>Where the game keeps its data, and which files are worlds, packs, or data that must not be copied.</dd></div>
-          <div><dt>Kind</dt><dd>A description, not a program. It cannot run code.</dd></div>
+          <div><dt>Kind</dt><dd>A description of the game, and reviewed code that ships inside GameCarry.</dd></div>
           <div><dt>Tested with</dt><dd>Made-up data, not a real game.</dd></div>
         </dl>
       </section>

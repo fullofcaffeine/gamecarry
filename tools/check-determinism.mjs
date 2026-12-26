@@ -52,6 +52,8 @@ const outputs = [
   'apps/web-react-proof/src-gen',
   'apps/web-react-proof/dist',
   'apps/desktop/src-gen',
+  'apps/desktop/renderer/src-gen',
+  'apps/desktop/dist-renderer',
   'apps/desktop/dist-electron',
   'apps/mobile/src-gen',
   'apps/mobile/dist',

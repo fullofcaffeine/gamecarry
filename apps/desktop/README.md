@@ -84,9 +84,9 @@ renderer sends only a request ID. Electron main opens the picker, keeps the
 selected path private, and returns the logical ID `selected-backup`. Cancelling
 the picker does not change the current source or create a verification claim.
 
-The status bar at the bottom of the window is always visible. A connected host
-says `Host connected`. `Host unavailable` is reserved for a bridge or
-main-process failure.
+The status bar at the bottom of the window is always visible. It says
+`Checker ready` when the window can reach Electron main. It says
+`Checker unavailable` only for a bridge or main-process failure.
 
 The renderer can submit this exact request:
 
