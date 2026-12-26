@@ -53,16 +53,38 @@ The extraction uses the ZIP reader of the verification. There is no second one.
 A folder cannot appear with all its files in one step. A rename can show it in
 one step, because the temporary folder is on the same disk.
 
-A rename must not replace anything, and the systems differ:
+A rename must not replace the entry of another program. But Node has no rename
+that refuses every used name, and the disks differ:
 
-- On macOS and Linux, a rename of a folder fails if the target is a file, a
-  link, or a folder with content. But it silently replaces an empty folder. So
-  GameCarry first creates the wanted name with `mkdir`, which fails for every
-  existing entry. Then the rename replaces only that empty folder.
-- On Windows, a rename cannot replace a folder. So GameCarry renames directly.
-  It repeats the rename for up to three seconds, because a virus scanner can
-  hold a new file for a moment. The Windows CI job tests a folder and a file
-  that appear just before the rename.
+| Disk                                           | Empty folder with the name | Folder with content | File            |
+| ---------------------------------------------- | -------------------------- | ------------------- | --------------- |
+| macOS, Linux                                   | Replaced without a message | Refused             | Refused         |
+| Current Windows (seen on Windows Server 2025)  | Replaced without a message | Not confirmed       | Not confirmed   |
+| Older Windows rule, from Microsoft's documents | Refused                    | Refused             | Can be replaced |
+
+The platform tests write the rules of their disk to the log. The name of the
+system does not say which rule a disk has. So GameCarry uses one order of steps
+everywhere:
+
+1. Create the wanted name with `mkdir`. This fails for every existing entry,
+   also for an empty folder. The name is now reserved.
+2. Check that the reserved folder is still the created one, and empty.
+3. Rename the temporary folder over the reserved folder. On most disks, the
+   extraction is complete here.
+4. If the system refuses the rename, check the reserved folder again. An entry
+   of another program ends the extraction now, as `nameTaken`.
+5. Create a new empty folder in the temporary folder, and rename it over the
+   reserved folder. This shows which rule the disk has.
+   - The disk replaces it: a program holds a file for a moment. This often is a
+     virus scanner. The new folder is the reserved one now. Go to step 2 after
+     100 milliseconds.
+   - The disk refuses it: remove both empty folders with `rmdir`, and rename the
+     temporary folder directly.
+
+GameCarry tries up to 30 times, which is about three seconds. It checks the name
+before each try. So a used name ends the wait, and a retry does not replace the
+folder of another program. The tests play the older rule, because the hosted
+Windows does not use it.
 
 Each file and folder is synced before the rename, and the destination after it.
 A power loss should not show the wanted name without its files. How much a sync
@@ -96,7 +118,7 @@ If the process ends without a result, the destination shows how far it came:
 
 - Only a `.gamecarry-….extracting` folder: the extraction is not complete.
 - That folder and an empty folder with the wanted name: the process ended
-  between the two last calls. This state is possible on macOS and Linux only.
+  between the two last calls.
 - Only the wanted name: the files are complete.
 
 GameCarry does not clean up after an ended process yet. The name starts with a
@@ -114,7 +136,7 @@ dot, so macOS hides the folder.
 | A file and a folder with one name                         | `BundleExtractionPlanner`                        | Exclusive create           |
 | Names that only this disk treats as one, like `σ` and `ς` | Exclusive create                                 | None                       |
 | A link or a junction in the temporary folder              | Check of the folder chain around each create     | Final check                |
-| The wanted name appears during the extraction             | `mkdir`, or the rename on Windows                | None                       |
+| The wanted name appears during the extraction             | `mkdir`, and a check before each rename          | None                       |
 | A damaged bundle                                          | `BundleVerifier`, with an `invalid` receipt      | Digest of each file        |
 | A replaced bundle                                         | Digest of the reopened file                      | Digest of each file        |
 | Too many entries or bytes                                 | ZIP reader, codec, and `BundleExtractionPlanner` | Planned size of each file  |

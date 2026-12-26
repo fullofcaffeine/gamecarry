@@ -231,7 +231,8 @@ class BundleExtraction {
       plan:BundleExtractionPlan, bundleId:String, manifestDigest:String):Promise<ExtractionResult>
     return new Promise<BundleVerificationResult>((resolve, _reject) ->
       BundleVerifier.verify(source.verification, source.receipts, source.clock, request.bundle,
-        {receiptId: request.receiptId}, request.cancellation).handle(resolve)
+        // The plan comes from this manifest, so no other one is accepted.
+        {receiptId: request.receiptId, expectedManifestDigest: manifestDigest}, request.cancellation).handle(resolve)
     ).then(verified -> switch verified {
       case Failure(problem): stop(Verify, Verifier(problem));
       case Success(summary):
@@ -242,9 +243,6 @@ class BundleExtraction {
         };
         if (evidence.receipt.outcome != BundleVerificationOutcome.Verified)
           stop(Verify, ContentRefused(evidence));
-        else if (evidence.receipt.manifestDigest != manifestDigest)
-          // The plan comes from another manifest than the verified one.
-          stop(Verify, BundleReplaced);
         else {
           final seam = request.seam;
           if (seam != null)

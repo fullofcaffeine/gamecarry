@@ -78,7 +78,7 @@ enum abstract NewFolderState(String) {
 }
 
 /** Fixed points where a test can act like another program. */
-@:ts.type("'verified' | 'foldersCreated' | 'beforeFileOpen' | 'fileOpened' | 'beforeCheck' | 'beforeName' | 'beforeRename'")
+@:ts.type("'verified' | 'foldersCreated' | 'beforeFileOpen' | 'fileOpened' | 'beforeCheck' | 'beforeName' | 'beforeRename' | 'beforeDirectRename'")
 enum abstract ExtractionPoint(String) {
   final Verified = "verified";
   final FoldersCreated = "foldersCreated";
@@ -87,15 +87,19 @@ enum abstract ExtractionPoint(String) {
   final BeforeCheck = "beforeCheck";
   final BeforeName = "beforeName";
   final BeforeRename = "beforeRename";
+  final BeforeDirectRename = "beforeDirectRename";
 }
 
 typedef FileWrite = (descriptor:Int, buffer:Buffer, offset:Int, length:Int,
   callback:Null<NodeJsError>->Int->Buffer->Void) -> Void;
 
+typedef FolderRename = (from:String, to:String, callback:Null<NodeJsError>->Void) -> Void;
+
 /** Test seam. Only this package's tests can supply one. */
 typedef ExtractionSeam = {
   final onPoint:(point:ExtractionPoint, path:String) -> Void;
   final ?write:FileWrite;
+  final ?rename:FolderRename;
 }
 
 @:ts.type("bigint")
@@ -214,6 +218,8 @@ class NewFolderWriter {
   var temporaryName:Null<String> = null;
   var temporaryExists = false;
   var reserved:Null<EntryIdentity> = null;
+  /** True after this disk replaced an empty folder in a rename. */
+  var replacesFolders = false;
   var current:Null<OpenFile> = null;
   var state:NewFolderState = None;
 
@@ -468,36 +474,25 @@ class NewFolderWriter {
   }
 
   /**
-   * Gives the temporary folder its final name and never replaces anything.
+   * Gives the temporary folder its final name.
    *
-   * A `rename` on macOS and Linux silently replaces an empty folder. So there the
-   * writer first creates the final name with `mkdir`, which fails for every
-   * existing entry, and then replaces its own empty folder. If another program
-   * puts something in that folder, the `rename` fails.
+   * Node can only rename in a way that replaces something, and the systems
+   * differ in what. macOS, Linux, and a current Windows replace an empty folder
+   * without a message. An older Windows, or another file system there, refuses
+   * every folder, but can replace a file.
    *
-   * On Windows a `rename` cannot replace a folder, not even an empty one, so the
-   * first step would only be in the way.
+   * So the writer first creates the final name with `mkdir`, which fails for
+   * every existing entry, and then replaces only its own empty folder. No code
+   * here asks for the name of the system. If the rename is refused, a small
+   * test rename shows what this disk does, and only a disk that refuses folders
+   * gets a direct rename.
    */
   public function publish(done:Done):Void {
     reach(BeforeName, "");
-    checkFolders("", problem -> {
-      if (problem != null)
-        done(problem);
-      else if (js.Node.process.platform == "win32")
-        requireFreeName(taken -> {
-          if (taken != null)
-            done(taken);
-          else {
-            reach(BeforeRename, "");
-            renameOnWindows(RENAME_ATTEMPTS, done);
-          }
-        });
-      else
-        reserveThenRename(done);
-    });
+    checkFolders("", problem -> if (problem != null) done(problem) else reserve(done));
   }
 
-  function reserveThenRename(done:Done):Void {
+  function reserve(done:Done):Void {
     final target = finalPath();
     NewFs.mkdir(target, FOLDER_MODE, error -> {
       if (error != null) {
@@ -511,54 +506,183 @@ class NewFolderWriter {
           done(new NewFolderProblem(ChangedDuringWrite));
           return;
         }
-        final identity = identityOf(stats);
-        reserved = identity;
-        reach(BeforeRename, "");
-        checkFolders("", changed -> {
-          if (changed != null) {
-            done(changed);
+        reserved = identityOf(stats);
+        renameOverReserved(RENAME_ATTEMPTS, new NewFolderProblem(HostFailed), done);
+      });
+    });
+  }
+
+  /**
+   * Replaces the reserved folder. A virus scanner can hold a new file for a
+   * moment, and Windows then refuses to rename its folder, so this step repeats.
+   * Each round checks the reserved folder first. So an entry of another program
+   * stops the extraction at the next round, and not at the end of the wait.
+   */
+  function renameOverReserved(attempts:Int, last:NewFolderProblem, done:Done):Void {
+    reach(BeforeRename, "");
+    checkReserved(problem -> {
+      if (problem != null)
+        done(problem);
+      else if (attempts <= 0)
+        done(last);
+      else
+        hostRename(absolute(""), finalPath(), error -> {
+          if (error == null)
+            confirmName(done);
+          else if (!canPass(error))
+            done(nameProblem(error));
+          else {
+            final again = () -> haxe.Timer.delay(() ->
+              renameOverReserved(attempts - 1, nameProblem(error), done), RENAME_DELAY_MS);
+            if (replacesFolders)
+              again();
+            else
+              testRename(attempts, again, done);
+          }
+        });
+    });
+  }
+
+  /**
+   * The same error can mean a held file or a disk that refuses every folder as
+   * a target. This rename of a new empty folder has no file that somebody holds.
+   * If the disk replaces the reserved folder with it, the new folder is the
+   * reserved one from now on.
+   *
+   * The new folder is in the temporary folder until then. So a stopped
+   * extraction has no second place to clean up.
+   */
+  function testRename(attempts:Int, again:Void->Void, done:Done):Void {
+    final path = '.gamecarry-${NewCrypto.randomBytes(12).toString("hex")}.probe';
+    createFolder(path, createError -> {
+      if (createError != null) {
+        done(createError);
+        return;
+      }
+      checkReserved(changed -> {
+        if (changed != null) {
+          done(changed);
+          return;
+        }
+        hostRename(absolute(path), finalPath(), error -> {
+          if (error == null) {
+            reserved = folders[path];
+            replacesFolders = true;
+            forgetLastFolder(path);
+            again();
             return;
           }
-          checkFolder(target, identity, "", replaced -> {
-            if (replaced != null)
-              done(replaced);
-            else
-              NewFs.rename(absolute(""), target, renameError -> {
-                if (renameError != null)
-                  done(nameProblem(renameError));
-                else
-                  confirmName(done);
-              });
+          NewFs.rmdir(absolute(path), removeError -> {
+            if (removeError != null) {
+              // The final name must not appear with this folder in it.
+              done(hostProblem(removeError, ""));
+              return;
+            }
+            forgetLastFolder(path);
+            switch codeOf(error) {
+              case "EPERM" | "EACCES": releaseForDirectRename(attempts, again, done);
+              case _: again();
+            }
           });
         });
       });
     });
   }
 
-  /**
-   * A virus scanner can hold a new file for a moment, and Windows then refuses
-   * to rename its folder. So this step repeats for a short time.
-   */
-  function renameOnWindows(attempts:Int, done:Done):Void
-    NewFs.rename(absolute(""), finalPath(), error -> {
-      if (error == null) {
-        confirmName(done);
+  /** `rmdir` fails if another program put an entry in the reserved folder. */
+  function releaseForDirectRename(attempts:Int, again:Void->Void, done:Done):Void
+    checkReserved(problem -> {
+      if (problem != null) {
+        done(problem);
         return;
       }
-      final transient = switch codeOf(error) {
-        case "EPERM" | "EACCES" | "EBUSY": true;
-        case _: false;
-      };
-      // The same error can mean that the name is taken now.
-      requireFreeName(taken -> {
-        if (taken != null)
-          done(taken);
-        else if (!transient || attempts <= 1)
-          done(nameProblem(error));
-        else
-          haxe.Timer.delay(() -> renameOnWindows(attempts - 1, done), RENAME_DELAY_MS);
+      NewFs.rmdir(finalPath(), error -> {
+        if (error != null)
+          again();
+        else {
+          reserved = null;
+          renameDirectly(attempts, new NewFolderProblem(HostFailed), done);
+        }
       });
     });
+
+  /**
+   * Only for a disk that just refused to replace an empty folder. There a folder
+   * of another program makes the rename fail. A file that appears between the
+   * check and the rename can be lost. ADR 0013 describes this limit.
+   */
+  function renameDirectly(attempts:Int, last:NewFolderProblem, done:Done):Void {
+    final again = (problem:NewFolderProblem) ->
+      haxe.Timer.delay(() -> renameDirectly(attempts - 1, problem, done), RENAME_DELAY_MS);
+    reach(BeforeDirectRename, "");
+    checkFolders("", changed -> {
+      if (changed != null) {
+        done(changed);
+        return;
+      }
+      NewFs.lstat(finalPath(), {bigint: true}, (found, _) -> {
+        if (found == null)
+          done(new NewFolderProblem(NameTaken));
+        else if (attempts <= 0)
+          done(last);
+        else if (codeOf(found) != "ENOENT") {
+          // Windows can refuse the name for a moment after the `rmdir`.
+          if (canPass(found)) again(nameProblem(found)) else done(nameProblem(found));
+        } else
+          hostRename(absolute(""), finalPath(), error -> {
+            if (error == null)
+              confirmName(done);
+            else if (canPass(error))
+              again(nameProblem(error));
+            else
+              done(nameProblem(error));
+          });
+      });
+    });
+  }
+
+  /** The reserved folder must still be the one of this attempt, and empty. */
+  function checkReserved(done:Done):Void
+    checkFolders("", changed -> {
+      final identity = reserved;
+      if (changed != null || identity == null) {
+        done(changed ?? new NewFolderProblem(HostFailed));
+        return;
+      }
+      NewFs.lstat(finalPath(), {bigint: true}, (error, stats) -> {
+        if (error != null)
+          done(hostProblem(error, ""));
+        else if (!stats.isDirectory() || !same(identityOf(stats), identity))
+          done(new NewFolderProblem(NameTaken));
+        else
+          NewFs.readdir(finalPath(), (readError, names) ->
+            done(readError != null ? hostProblem(readError, "")
+              : names.length > 0 ? new NewFolderProblem(NameTaken) : null));
+      });
+    });
+
+  function hostRename(from:String, to:String, callback:Null<NodeJsError>->Void):Void {
+    final active = seam;
+    final replaced = active == null ? null : active.rename;
+    if (replaced == null)
+      NewFs.rename(from, to, callback);
+    else
+      replaced(from, to, callback);
+  }
+
+  /** Errors of a rename that can have another result a moment later. */
+  static function canPass(error:NodeJsError):Bool
+    return switch codeOf(error) {
+      case "EPERM" | "EACCES" | "EBUSY" | "EEXIST" | "ENOTEMPTY": true;
+      case _: false;
+    };
+
+  function forgetLastFolder(path:String):Void {
+    folders.remove(path);
+    folderOrder.pop();
+    final folder = parentOf(path);
+    children[folder] = (children[folder] ?? 1) - 1;
+  }
 
   function confirmName(done:Done):Void {
     temporaryName = null;

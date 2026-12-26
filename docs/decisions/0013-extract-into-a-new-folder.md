@@ -50,6 +50,22 @@ check. This has the following effect:
   opened file. So this file must be in the expected folder at that moment.
 - A program with the same rights can also change the files after the last check.
 
+The last rename has a gap too. Node checks a name and renames in two calls:
+
+- On a disk that replaces an empty folder, GameCarry replaces only its reserved
+  folder. Another program can remove that folder and create its own empty folder
+  between the two calls. Then the rename replaces the empty folder. macOS and
+  Linux refuse a file at this place. For a current Windows, this is not
+  confirmed.
+- On a disk with the older Windows rule, GameCarry must rename without a
+  reserved name. The disk refuses a folder. But it can replace a **file** that
+  another program creates with the same name between the two calls. That file is
+  lost. Node 22 has no call that prevents this.
+- GameCarry finds the older rule with a test rename of an empty folder. If
+  another program holds that new empty folder at this moment, GameCarry can take
+  a current disk for an older one. Then the first point applies without the
+  reserved folder.
+
 The clean-up has the same gap. It can delete an entry behind a link only if that
 entry has the file number of an entry that this attempt created. `rmdir` deletes
 only an empty folder.
@@ -72,10 +88,18 @@ different boundary.
 
 Rejected. After a crash, a half-written folder would look like a result.
 
-### Rename without a reserved name on macOS and Linux
+### Rename without a reserved name
 
-Rejected. A rename replaces an empty folder that another program created. Node
-does not offer the system calls that rename without replacing.
+Rejected as the normal way. A rename can replace an empty folder that another
+program created. An earlier version did this on Windows, because the documents
+of Microsoft say that `MoveFileExW` refuses an existing folder. Node 22.22.0
+calls exactly that function through libuv 1.51.0. The test on Windows Server
+2025 showed that the function replaces an empty folder there.
+
+### Select the steps by the name of the system
+
+Rejected. The rule depends on the Windows version and possibly on the file
+system. A test rename on the same disk gives the answer.
 
 ### Create the empty folders of the source
 

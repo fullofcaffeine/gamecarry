@@ -8,6 +8,7 @@ import gamecarry.bundle.node.BundleExtraction.ExtractionStep;
 import gamecarry.bundle.node.NewFolderWriter;
 import gamecarry.bundle.node.NewFolderWriter.ExtractionPoint;
 import gamecarry.bundle.node.NewFolderWriter.FileWrite;
+import gamecarry.bundle.node.NewFolderWriter.FolderRename;
 import gamecarry.bundle.node.NewFolderWriter.NewFolderProblem;
 import gamecarry.bundle.node.NewFolderWriter.NewFolderProblemKind;
 import gamecarry.bundle.node.NewFolderWriter.NewFolderState;
@@ -23,6 +24,10 @@ import gamecarry.engine.bundle.BundleExtractionPlanner.BundleExtractionLimits;
 import gamecarry.engine.bundle.BundleInspector;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellationToken;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservationResult;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReader;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteCancellationToken;
 import gamecarry.engine.bundle.RawBundlePlanner;
@@ -41,6 +46,7 @@ import js.node.Buffer;
 import js.node.Fs;
 import js.node.Os;
 import js.node.Path;
+import tink.core.Future;
 import tink.core.Outcome;
 
 /** Node 22 calls that the pinned externs do not describe. */
@@ -54,6 +60,31 @@ private extern class ExtractionFs {
 
   static function write(descriptor:Int, buffer:Buffer, offset:Int, length:Int,
     callback:Null<NodeJsError>->Int->Buffer->Void):Void;
+
+  static function rename(from:String, to:String, callback:Null<NodeJsError>->Void):Void;
+}
+
+/** Makes an error with the shape that Node gives to a callback. */
+@:native("Object")
+private extern class ErrorFields {
+  static function assign(error:Error, fields:{code:String}):NodeJsError;
+}
+
+/** Another program changes the bundle between the inspection and the check. */
+private class ChangingReader implements BundleVerificationReader {
+  final reader:BundleVerificationReader;
+  final change:Void->Void;
+
+  public function new(reader:BundleVerificationReader, change:Void->Void) {
+    this.reader = reader;
+    this.change = change;
+  }
+
+  public function observeVerification(source:BundleInspectionSource, cancellation:BundleVerificationCancellation,
+      ?progress:BundleVerificationProgressObserver):Future<BundleVerificationObservationResult> {
+    change();
+    return reader.observeVerification(source, cancellation, progress);
+  }
 }
 
 private typedef CraftedZipOptions = {
@@ -87,6 +118,8 @@ private typedef ExtractOptions = {
   final ?receiptId:String;
   final ?onPoint:(point:ExtractionPoint, path:String) -> Void;
   final ?write:FileWrite;
+  final ?rename:FolderRename;
+  final ?beforeVerify:Void->Void;
 }
 
 /**
@@ -125,6 +158,8 @@ class BundleExtractionTest {
       .then(_ -> verifyLinksDuringExtraction())
       .then(_ -> verifyOtherChangesDuringExtraction())
       .then(_ -> verifyNameTakenDuringExtraction())
+      .then(_ -> verifyRefusedRenames())
+      .then(_ -> verifyNameTakenAfterRefusedRename())
       .then(_ -> verifyCancellation())
       .then(_ -> verifyWriteError())
       .then(_ -> verifyHandlesAreReleased(handles))
@@ -338,6 +373,15 @@ class BundleExtractionTest {
         // The other bundle is good, but it is not the verified one.
         expectStop(result, Reopen, "extract.bundleReplaced", target, "");
         return craft(storage, BUNDLE, ["a.dat", "b/c.dat"]);
+      }).then(_ -> {
+        final receipts = names(storage).length;
+        return extract(storage, target, {
+          beforeVerify: () -> Fs.writeFileSync(path, Fs.readFileSync(Path.join(storage, "other.gpb")))
+        }).then(result -> {
+          expectStop(result, Verify, "bundle.verification.unexpectedBundle", target, "");
+          assert(names(storage).length == receipts, "a bundle that was not inspected must not get a receipt");
+          return craft(storage, BUNDLE, ["a.dat", "b/c.dat"]);
+        });
       }).then(_ -> extract(storage, target, {onPoint: at(Verified, () -> Fs.unlinkSync(path))})).then(result -> {
         expectStop(result, Reopen, "bundle.verification.hostFailed", target, "");
         return craft(storage, BUNDLE, ["a.dat", "b/c.dat"]);
@@ -544,12 +588,147 @@ class BundleExtractionTest {
         path -> Fs.readFileSync(path).toString() == "old"))
       .then(_ -> attempt(BeforeName, path -> ExtractionFs.symlinkSync(outside, path, "junction"), None,
         path -> Fs.lstatSync(path).isSymbolicLink() && names(outside).length == 0))
-      // The last moment. Windows has no reserved name, so the entry is new there.
-      .then(_ -> onWindows()
-        ? attempt(BeforeRename, path -> Fs.mkdirSync(path), None, isEmptyFolder)
-          .then(_ -> attempt(BeforeRename, path -> Fs.writeFileSync(path, "old"), None,
-            path -> Fs.readFileSync(path).toString() == "old"))
-        : attempt(BeforeRename, addNote, Reserved, hasNote));
+      // The last moment. The name is a reserved folder of this attempt now.
+      .then(_ -> attempt(BeforeRename, addNote, Reserved, hasNote))
+      .then(_ -> attempt(BeforeRename, path -> {
+        Fs.rmdirSync(path);
+        Fs.writeFileSync(path, "old");
+      }, None, path -> Fs.readFileSync(path).toString() == "old"))
+      .then(_ -> attempt(BeforeRename, path -> {
+        // Both folders exist for a moment, so they have different numbers.
+        Fs.mkdirSync('$path.other');
+        Fs.rmdirSync(path);
+        Fs.renameSync('$path.other', path);
+      }, None, isEmptyFolder));
+  }
+
+  /** The disk refuses a rename, but no other program uses the name. */
+  static function verifyRefusedRenames():Promise<StorageAck> {
+    final storage = newFolder("storage");
+    final attempt = (rename:Int->FolderRename, calls:Int, direct:Int) -> {
+      final target = newFolder("target");
+      var count = 0;
+      var directCount = 0;
+      return extract(storage, target, {
+        onPoint: (point, _) -> if (point == BeforeDirectRename) directCount++,
+        rename: (from, to, callback) -> rename(++count)(from, to, callback)
+      }).then(result -> {
+        requireSuccess(result);
+        assert(tree(target) == '$NAME(a.dat|b(c.dat))', 'only the new folder may exist, got ${tree(target)}');
+        assert(count == calls && directCount == direct,
+          'expected $calls renames and $direct direct rounds, got $count and $directCount');
+        return Done;
+      });
+    };
+    final held = refuse("EPERM");
+    traceRenameRules();
+    return craft(storage, BUNDLE, ["a.dat", "b/c.dat"])
+      // A disk with the older rule: the folder, the test folder, the direct rename.
+      .then(_ -> attempt(_ -> olderRename, 3, 1))
+      // The same disk, and a scanner holds a file during two direct renames.
+      .then(_ -> attempt(call -> call == 3 || call == 4 ? held : olderRename, 5, 3))
+      // The current rule: the test folder passes, so the name stays reserved.
+      .then(_ -> attempt(call -> call == 1 || call == 3 || call == 4 ? held : currentRename, 5, 0))
+      .then(_ -> attempt(call -> call < 3 ? refuse("EBUSY") : currentRename, 3, 0))
+      .then(_ -> {
+        // Somebody holds a file for the complete time.
+        final target = newFolder("target");
+        var count = 0;
+        return extract(storage, target, {rename: (from, to, callback) ->
+          (++count == 2 ? currentRename : held)(from, to, callback)
+        }).then(result -> {
+          expectFolder(result, MakeVisible, AccessDenied, null);
+          assert(count == 31 && names(target).length == 0, 'the wait must end with an empty destination, got $count');
+          return Done;
+        });
+      });
+  }
+
+  /** A retry must neither replace the entry of another program nor wait for it. */
+  static function verifyNameTakenAfterRefusedRename():Promise<StorageAck> {
+    final storage = newFolder("storage");
+    final attempt = (rename:FolderRename, wanted:Int, act:String->Void, calls:Int, state:NewFolderState,
+        content:String) -> {
+      final target = newFolder("target");
+      var count = 0;
+      return extract(storage, target, {rename: (from, to, callback) -> {
+        // The other program acts between the last check and the rename.
+        if (++count == wanted)
+          act(to);
+        rename(from, to, callback);
+      }}).then(result -> {
+        final problem = expectFolder(result, MakeVisible, NameTaken, null, false);
+        assert(problem.remains.temporaryFolder == null && problem.remains.newFolder == state,
+          'expected ${state}, got ${haxe.Json.stringify(problem.remains)}');
+        assert(tree(target) == content, 'the other entry must stay, got ${tree(target)}');
+        assert(count == calls, 'a used name must stop the renames at $calls, got $count');
+        return Done;
+      });
+    };
+    final addNote = (path:String) -> Fs.writeFileSync(Path.join(path, "note"), "x");
+    final makeFolder = (path:String) -> Fs.mkdirSync(path);
+    return craft(storage, BUNDLE, ["a.dat"])
+      .then(_ -> attempt(olderRename, 1, addNote, 1, Reserved, '$NAME(note)'))
+      .then(_ -> attempt(olderRename, 2, addNote, 2, Reserved, '$NAME(note)'))
+      .then(_ -> attempt(olderRename, 3, makeFolder, 3, None, '$NAME()'))
+      .then(_ -> attempt(refuse("EPERM"), 1, addNote, 1, Reserved, '$NAME(note)'))
+      .then(_ -> attempt(currentRename, 1, addNote, 1, Reserved, '$NAME(note)'))
+      .then(_ -> {
+        // The name is free again after the reserved folder is gone.
+        var checks = finished();
+        for (make in [makeFolder, path -> Fs.writeFileSync(path, "old")])
+          checks = checks.then(_ -> {
+            final target = newFolder("target");
+            return extract(storage, target, {
+              rename: olderRename,
+              onPoint: (point, _) -> if (point == BeforeDirectRename) make(Path.join(target, NAME))
+            }).then(result -> {
+              expectFolder(result, MakeVisible, NameTaken, null);
+              assert(names(target).join("|") == NAME, "the other entry must stay");
+              return Done;
+            });
+          });
+        return checks;
+      });
+  }
+
+  /**
+   * The rule of `MoveFileExW` on an older Windows: a folder is never a target.
+   * The hosted Windows does not use it, so this function plays its part.
+   */
+  static function olderRename(from:String, to:String, callback:Null<NodeJsError>->Void):Void
+    if (Fs.existsSync(to) && Fs.lstatSync(to).isDirectory())
+      callback(hostError("EPERM"));
+    else
+      ExtractionFs.rename(from, to, callback);
+
+  /** The rule of macOS and Linux, and of the hosted Windows of 2026. */
+  static function currentRename(from:String, to:String, callback:Null<NodeJsError>->Void):Void
+    ExtractionFs.rename(from, to, callback);
+
+  static function refuse(code:String):FolderRename
+    return (_from:String, _to:String, callback:Null<NodeJsError>->Void) -> callback(hostError(code));
+
+  static function hostError(code:String):NodeJsError
+    return ErrorFields.assign(new Error(code), {code: code});
+
+  /** Writes the real rules of this disk to the log. No check depends on them. */
+  static function traceRenameRules():Void {
+    final folder = newFolder("rules");
+    final rule = (name:String, make:String->Void) -> {
+      final source = Path.join(folder, '$name-source');
+      final target = Path.join(folder, name);
+      Fs.mkdirSync(source);
+      make(target);
+      return try {
+        Fs.renameSync(source, target);
+        '$name: replaced';
+      } catch (_:Error) '$name: refused';
+    };
+    final folderRule = rule("empty folder", path -> Fs.mkdirSync(path));
+    final fileRule = rule("file", path -> Fs.writeFileSync(path, "x"));
+    final filledRule = rule("filled folder", path -> put(path, "x", Buffer.from("x")));
+    trace('A folder renamed to a used name on this disk. $folderRule. $filledRule. $fileRule.');
   }
 
   static function verifyCancellation():Promise<StorageAck> {
@@ -655,12 +834,23 @@ class BundleExtractionTest {
         cancellation: options.cancellation ?? BundleVerificationCancellationToken.create()
       };
       final onPoint = options.onPoint;
-      final write = options.write;
-      if (onPoint == null && write == null)
+      final beforeVerify = options.beforeVerify;
+      if (onPoint == null && options.write == null && options.rename == null && beforeVerify == null)
         return BundleExtraction.run(store, request);
-      final act = onPoint == null ? (_point:ExtractionPoint, _path:String) -> {} : onPoint;
-      return BundleExtraction.runWith(BundleExtraction.sourceOf(store), request,
-        write == null ? {onPoint: act} : {onPoint: act, write: write});
+      final source = BundleExtraction.sourceOf(store);
+      return BundleExtraction.runWith({
+        inspection: source.inspection,
+        verification: beforeVerify == null
+          ? source.verification
+          : new ChangingReader(source.verification, beforeVerify),
+        entries: source.entries,
+        receipts: source.receipts,
+        clock: source.clock
+      }, request, {
+        onPoint: onPoint == null ? (_point:ExtractionPoint, _path:String) -> {} : onPoint,
+        write: options.write,
+        rename: options.rename
+      });
     }).then(result -> {
       final text = haxe.Json.stringify(result);
       // JSON escapes `\` in a Windows path, so the folder name is checked too.
