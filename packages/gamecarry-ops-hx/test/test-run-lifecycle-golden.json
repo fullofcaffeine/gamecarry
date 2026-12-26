@@ -1,13 +1,13 @@
 {
   "adapterKind": "caf.test-runner.node-script-compat",
   "adapterSupported": false,
-  "cleanActionId": "caf:test-run:request:722a4bfb31b477cf7b41ceb24b13aeb895c41f1ba28f76c61cf8d6ea2bb6a82e",
-  "cleanCandidateDigest": "sha256:71b14d739ff25742734f79623d0ad6595c5821d2f4992140023451058575255a",
+  "cleanActionId": "caf:test-run:request:16b60fa46e58e144250776ff17c21f459fbceb41138dadc0b67284654ec01f56",
+  "cleanCandidateDigest": "sha256:b1875e37c4dd8a1b791384fa9df526164fbd134f04ce404d7d60783c9629d2dc",
   "cleanSemanticResult": "not-reported",
-  "didNotStartCandidateDigest": "sha256:4837f4c92ca15c04aa161d8d1ae5cc5563eb615907c9a87c99723521a6c50b70",
-  "interruptedCandidateDigest": "sha256:fa1501e09c1e6fe2b1a86e4d293e473c3b2c3ceed4889ddda47b77783e1cfe32",
+  "didNotStartCandidateDigest": "sha256:a376e8bed5a90fba5399b13fc0780ddf63b3baeb642ac72c2eee9136f712db5b",
+  "interruptedCandidateDigest": "sha256:1d27c3450b039e5b6ae36fd57d2fe818bde4600d6fedb66062c5c494caf1cb38",
   "lane": "caf:test-lane:gamecarry:verify-checksums",
   "nativeExecutionAttempted": false,
   "receiptPublished": false,
-  "uncertainChildCandidateDigest": "sha256:e7e35dbb432d68ea2a588602a3d8ec5bc61bf4285d7d2e2a1617e115bc03e5d1"
+  "uncertainChildCandidateDigest": "sha256:713fd8830072f922b396eb2b03acab188c3664bff174938de8017f55f5d63c42"
 }

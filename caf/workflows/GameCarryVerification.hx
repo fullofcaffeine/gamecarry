@@ -30,6 +30,7 @@ class GameCarryVerification {
 	public static inline final WebSmokeLane:CmlHxCafId = "caf:test-lane:gamecarry:smoke:web";
 	public static inline final DesktopSmokeLane:CmlHxCafId = "caf:test-lane:gamecarry:smoke:desktop";
 	public static inline final AndroidSmokeLane:CmlHxCafId = "caf:test-lane:gamecarry:smoke:android";
+	public static inline final DeviceJourneyLane:CmlHxCafId = "caf:test-lane:gamecarry:smoke:device-journey";
 	public static inline final ChecksumsLane:CmlHxCafId = "caf:test-lane:gamecarry:verify-checksums";
 	public static inline final GenesToolingLane:CmlHxCafId = "caf:test-lane:gamecarry:verify-genes-tooling";
 	public static inline final LockLane:CmlHxCafId = "caf:test-lane:gamecarry:verify-lock";
@@ -114,7 +115,8 @@ class GameCarryVerification {
 		return [
 			lower(smokeMarkup(WebSmokeLane, "test:smoke:web", "pnpm:root:test:smoke:web", TestLaneExecutionPosture.ParallelCandidate)),
 			lower(smokeMarkup(DesktopSmokeLane, "test:smoke:desktop", "pnpm:root:test:smoke:desktop", TestLaneExecutionPosture.Exclusive)),
-			lower(androidSmokeMarkup())
+			lower(androidSmokeMarkup()),
+			lower(smokeMarkup(DeviceJourneyLane, "@gamecarry/cli journey", "pnpm:@gamecarry/cli:journey", TestLaneExecutionPosture.ParallelCandidate))
 		];
 	}
 
@@ -130,7 +132,7 @@ class GameCarryVerification {
 		return [for (lane in values) lane.selection[0]];
 	}
 
-	/** Returns the exact root-script selections for platform smoke work. **/
+	/** Returns the exact package-script selections of the smoke lanes. **/
 	public static function smokeNativeSelections():Array<String> {
 		return [for (lane in smokeLanes()) lane.selection[0]];
 	}

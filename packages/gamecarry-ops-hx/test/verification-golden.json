@@ -1,5 +1,5 @@
 {
-  "catalogDigest": "sha256:b74daa9d5a80c171e8e2568d2f9983302c39568dc075d73693bea2c612e176fa",
+  "catalogDigest": "sha256:ddb0e364c426756eacf207539904ae6c9e01928f84e159be404906835d587313",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "laneCount": 34,
@@ -74,18 +74,27 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:cf4e2c6b710cdab5bbd4505410f3e98c044ccfbb42e884ca61d00d59f78b6c35",
-  "projectionHeadlessDigest": "sha256:5c12f8029e2fcff98de57bcfe5fd2c6c2c3f11f4bc54c4fcf545aa601befe26c",
-  "projectionResourceManifestDigest": "sha256:b0499a6b49a50a8fe2bceb848af76ff3a8860ad28402a8c6c91a6237cb609541",
-  "projectionSearchDigest": "sha256:9b8ee5ad988602b58e75163f4ce4c863e1a627dbc060b148ad6349e383918f2e",
+  "otherNativeSelections": [
+    "pnpm:root:ci:verify",
+    "pnpm:root:test:smoke:mobile:android",
+    "pnpm:root:test:smoke:desktop",
+    "pnpm:@gamecarry/cli:journey",
+    "pnpm:root:test:smoke:web"
+  ],
+  "planDigest": "sha256:ab7521e13a3c489d1fab30caae5f17f2d5ff4a272374cac39de4b5a618d72312",
+  "projectionHeadlessDigest": "sha256:51e8c86f2c03a85da9846084ba7bba940f78e68941e6ba85e7b8eac1926253b1",
+  "projectionResourceManifestDigest": "sha256:5435397423167bf390d4634527fbb71e284ef61a71d73948d327ea9269877ca1",
+  "projectionSearchDigest": "sha256:d04020c2a4157dc6763b0f8128bc812944f015a0ca381a1855fde96a0cf623e4",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",
-    "caf:test-lane:gamecarry:smoke:android"
+    "caf:test-lane:gamecarry:smoke:android",
+    "caf:test-lane:gamecarry:smoke:device-journey"
   ],
   "smokeNativeSelections": [
     "pnpm:root:test:smoke:web",
     "pnpm:root:test:smoke:desktop",
-    "pnpm:root:test:smoke:mobile:android"
+    "pnpm:root:test:smoke:mobile:android",
+    "pnpm:@gamecarry/cli:journey"
   ]
 }

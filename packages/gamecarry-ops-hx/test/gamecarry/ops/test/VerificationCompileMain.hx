@@ -105,6 +105,10 @@ class VerificationCompileMain {
 			field("laneCount", NumberValue(Std.string(plan.selectedLanes.length))),
 			field("laneOrder", ArrayValue([for (lane in plan.selectedLanes) StringValue(lane.lane)])),
 			field("nativeSelections", ArrayValue([for (selection in selections) StringValue(selection)])),
+			field("otherNativeSelections", ArrayValue([
+				for (lane in catalog.lanes)
+					if (selections.indexOf(lane.selection[0]) < 0) StringValue(lane.selection[0])
+			])),
 			field("planDigest", StringValue(planArtifact.digest.toString())),
 			field("projectionHeadlessDigest", StringValue(projection.headlessReadModel.readModelDigest.toString())),
 			field("projectionResourceManifestDigest", StringValue(projection.resourceManifest.digest.toString())),
