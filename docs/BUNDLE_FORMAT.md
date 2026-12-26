@@ -156,7 +156,7 @@ Every payload path is relative and uses `/`. A path cannot contain these forms:
 - an empty segment;
 - a backslash or NUL value;
 - a Windows device name or alternate-data-stream alias;
-- a Windows-reserved character or C0 control;
+- a Windows-reserved character or a control character, also `DEL`;
 - a non-NFC Unicode segment; or
 - a segment that exceeds the UTF-8 or UTF-16 limit.
 

@@ -247,7 +247,15 @@ class BundleManifestCodec {
   static final IDENTIFIER = ~/^[A-Za-z0-9][A-Za-z0-9._-]*$/;
   static final DIGEST = ~/^sha256:[0-9a-f]{64}$/;
   static final UTC_TIMESTAMP = ~/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$/;
-  static final WINDOWS_DEVICE = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+  // Windows also reads the superscript digits 1, 2, and 3 as a port number.
+  static final WINDOWS_DEVICE = ~/^(con|conin\$|conout\$|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(\..*)?$/i;
+
+  /**
+   * True if Windows opens a device for this name, with or without an extension.
+   * The storage names and the folder reader use the same rule as the manifest.
+   */
+  public static function isWindowsDeviceName(name:String):Bool
+    return WINDOWS_DEVICE.match(name);
 
   public static function decodeManifest(json:String):ContractDecodeResult<BundleManifest>
     return decode(json, readManifest);
@@ -1678,10 +1686,10 @@ class BundleManifestCodec {
         reject("bundle.path.alternate-stream", path, "A path segment must not contain a colon.");
       if (hasWindowsForbiddenCharacter(segment, path))
         reject("bundle.path.windows-character", path,
-          "A portable path segment must not contain Windows-reserved characters or C0 controls.");
+          "A portable path segment must not contain Windows-reserved characters or control characters.");
       if (StringTools.endsWith(segment, ".") || StringTools.endsWith(segment, " "))
         reject("bundle.path.trailing-alias", path, "A path segment must not end with a dot or space.");
-      if (WINDOWS_DEVICE.match(segment))
+      if (isWindowsDeviceName(segment))
         reject("bundle.path.device-name", path, "A path segment must not use a Windows device name.");
     }
   }
@@ -1689,7 +1697,7 @@ class BundleManifestCodec {
   static function hasWindowsForbiddenCharacter(value:String, path:String):Bool {
     for (index in 0...value.length) {
       final unit = codeUnit(value, index, path);
-      if ((unit > 0 && unit < 0x20) || unit == "<".code || unit == ">".code || unit == '"'.code
+      if ((unit > 0 && unit < 0x20) || unit == 0x7f || unit == "<".code || unit == ">".code || unit == '"'.code
         || unit == "|".code || unit == "?".code || unit == "*".code)
         return true;
     }

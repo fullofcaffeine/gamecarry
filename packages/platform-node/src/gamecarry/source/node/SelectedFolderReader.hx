@@ -1,5 +1,6 @@
 package gamecarry.source.node;
 
+import gamecarry.contracts.BundleManifestCodec;
 import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleWriterTypes.BundlePayloadOpenResult;
 import gamecarry.engine.bundle.BundleWriterTypes.BundlePayloadReadResult;
@@ -335,7 +336,6 @@ class SelectedFolderReader {
   static inline final CHUNK_BYTES = 1048576;
 
   static final DECIMAL = ~/^(0|[1-9][0-9]{0,38})$/;
-  static final WINDOWS_RESERVED_NAME = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
   /** Limits for one Bedrock world: 4 GiB per file and 64 GiB in total. */
   public static function defaultLimits():SelectedFolderLimits
@@ -391,7 +391,7 @@ class SelectedFolderReader {
     if (FolderUnicodeNormalization.call(name, "NFC") != name)
       return NameRefused(NameNotNfc);
     if (raw.length == 0 || raw.length > MAX_NAME_BYTES || name == "." || name == ".."
-      || WINDOWS_RESERVED_NAME.match(name) || StringTools.endsWith(name, ".") || StringTools.endsWith(name, " "))
+      || BundleManifestCodec.isWindowsDeviceName(name) || StringTools.endsWith(name, ".") || StringTools.endsWith(name, " "))
       return NameRefused(NameNotPortable);
     for (index in 0...name.length) {
       final code = name.charCodeAt(index);
