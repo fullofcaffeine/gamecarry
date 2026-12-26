@@ -79,8 +79,8 @@ Only drawn:
 - the GameCarry windows. Today, the command-line program does these steps, and
   its text is not in a window. The desktop app can check a file;
 - the captions, "Checking every byte", "Only 58% of the file arrived.", "58%
-  arrived", "58% arrived", and all times. The real check of this small file
-  takes less than a second.
+  arrived", and all times. The real check of this small file takes less than a
+  second.
 
 The game does not run on the Mac in the picture, because the
 [capability matrix](../../docs/minecraft/BEDROCK_CAPABILITY_MATRIX.md) expects
