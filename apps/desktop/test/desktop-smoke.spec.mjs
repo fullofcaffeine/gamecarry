@@ -8,6 +8,16 @@ import {
   prepareDesktopWorkerFixture,
 } from './desktop-test-fixture.mjs';
 
+async function openCheck(window) {
+  await window
+    .getByRole('navigation', { name: 'Application' })
+    .getByRole('button', { name: 'Check' })
+    .click();
+  await expect(
+    window.getByRole('heading', { level: 1, name: 'Check a backup file' }),
+  ).toBeVisible();
+}
+
 test('verifies one admitted backup through the real Electron application', async () => {
   const sourceRoot = await mkdtemp(
     path.join(os.tmpdir(), 'gamecarry-desktop-playwright-source-'),
@@ -32,26 +42,34 @@ test('verifies one admitted backup through the real Electron application', async
 
     const window = await application.firstWindow();
     await expect(
-      window.getByRole('heading', {
-        level: 1,
-        name: 'Your backup workspace',
-      }),
+      window.getByRole('heading', { level: 1, name: 'Library' }),
     ).toBeVisible();
+    await expect(window.getByText('Host connected')).toBeVisible();
     await expect(
-      window.getByText('Selected .gpb backup').first(),
+      window.getByRole('button', { name: /Minecraft Bedrock/u }),
     ).toBeVisible();
-    await expect(window.getByText('Workspace ready')).toBeVisible();
+    // The page allows only style sheets from files. The theme must arrive.
+    await expect(window.locator('style')).toHaveCount(0);
+    const themeBackground = await window.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--ui-background')
+        .trim(),
+    );
+    expect(['#e9ecf8', '#10142b']).toContain(themeBackground);
 
-    await window
-      .getByRole('button', { name: 'Verify selected backup' })
-      .click();
+    await openCheck(window);
+    await expect(window.getByText('Selected .gpb backup')).toBeVisible();
+    await window.getByRole('button', { name: 'Check this backup' }).click();
 
     await expect(
-      window.locator('.result-panel').getByText('Backup verified'),
+      window.locator('.verdict').getByText('Backup verified'),
     ).toBeVisible({ timeout: 60_000 });
     await expect(
-      window.locator('.result-panel').getByText(/^Receipt /u),
+      window.locator('.verdict').getByText(/^Receipt /u),
     ).toBeVisible();
+    await expect(window.locator('.status-check')).toHaveText(
+      'Last check: Backup verified',
+    );
     await expect(window.locator('body')).not.toContainText(sourceRoot);
     await expect(window.locator('body')).not.toContainText(
       fixture.validObjectId,
@@ -60,16 +78,12 @@ test('verifies one admitted backup through the real Electron application', async
 
     await window.reload();
     await expect(
-      window.getByRole('heading', {
-        level: 1,
-        name: 'Your backup workspace',
-      }),
+      window.getByRole('heading', { level: 1, name: 'Library' }),
     ).toBeVisible();
-    await window
-      .getByRole('button', { name: 'Verify selected backup' })
-      .click();
+    await openCheck(window);
+    await window.getByRole('button', { name: 'Check this backup' }).click();
     await expect(
-      window.locator('.result-panel').getByText('Backup verified'),
+      window.locator('.verdict').getByText('Backup verified'),
     ).toBeVisible({ timeout: 60_000 });
   } finally {
     if (application !== null) await application.close();
@@ -108,19 +122,20 @@ test('selects a backup through Electron main before opening the workspace', asyn
 
     const window = await application.firstWindow();
     await expect(
-      window.getByRole('heading', { name: 'Open a backup with confidence.' }),
+      window.getByRole('heading', { level: 1, name: 'Library' }),
     ).toBeVisible();
     await expect(window.getByText('Host connected')).toBeVisible();
+    await expect(window.locator('.status-check')).toHaveText('No file chosen');
 
+    // One click on the header button opens the check and the file picker.
     await window
-      .getByRole('button', { name: 'Choose a backup bundle' })
+      .getByRole('banner')
+      .getByRole('button', { name: 'Check a backup file' })
       .click();
     await expect(
-      window.getByRole('heading', { name: 'Your backup workspace' }),
+      window.getByRole('heading', { level: 1, name: 'Check a backup file' }),
     ).toBeVisible();
-    await expect(
-      window.getByText('Selected .gpb backup').first(),
-    ).toBeVisible();
+    await expect(window.getByText('Selected .gpb backup')).toBeVisible();
     const selectedStatus = await window.evaluate(() =>
       window.gamecarryDesktop.status(),
     );
@@ -130,11 +145,9 @@ test('selects a backup through Electron main before opening the workspace', asyn
       fixture.validObjectId,
     );
 
-    await window
-      .getByRole('button', { name: 'Verify selected backup' })
-      .click();
+    await window.getByRole('button', { name: 'Check this backup' }).click();
     await expect(
-      window.locator('.result-panel').getByText('Backup verified'),
+      window.locator('.verdict').getByText('Backup verified'),
     ).toBeVisible({ timeout: 60_000 });
   } finally {
     if (application !== null) await application.close();
@@ -171,11 +184,10 @@ test('explains why a damaged backup is refused without private details', async (
     });
 
     const window = await application.firstWindow();
-    await window
-      .getByRole('button', { name: 'Verify selected backup' })
-      .click();
+    await openCheck(window);
+    await window.getByRole('button', { name: 'Check this backup' }).click();
 
-    const result = window.locator('.result-panel');
+    const result = window.locator('.verdict');
     await expect(result.getByText('Backup is not valid')).toBeVisible({
       timeout: 60_000,
     });

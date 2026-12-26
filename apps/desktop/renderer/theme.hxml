@@ -1,0 +1,8 @@
+-lib ui-hx
+-cp ../../packages/design-tokens/src-hx
+
+# The page allows only style sheets from its own files (style-src 'self'). So
+# the Shelf theme becomes a generated CSS file here, and no code injects a
+# style element. A color pair that fails the contrast check stops the build.
+--run gamecarry.design.ShelfThemeCss
+renderer/src-gen/shelf-theme.css
