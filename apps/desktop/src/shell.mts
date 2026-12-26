@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   app,
   BrowserWindow,
+  nativeTheme,
   net,
   protocol,
   session,
@@ -111,7 +112,10 @@ export async function createDesktopWindow(
   showWhenReady = true,
 ): Promise<BrowserWindow> {
   await prepareDesktopShell();
-  const window = new BrowserWindow(createMainWindowOptions(preloadPath));
+  // The window has the color of the page before the page draws.
+  const window = new BrowserWindow(
+    createMainWindowOptions(preloadPath, nativeTheme.shouldUseDarkColors),
+  );
   if (showWhenReady) window.once('ready-to-show', () => window.show());
   await window.loadURL(APP_ENTRY_URL);
   return window;
