@@ -16,6 +16,7 @@
     "build": "haxe build.hxml && tsc -p tsconfig.json && pnpm run build:bundle",
     "build:bundle": "node build-program.mjs",
     "build:dependencies": "pnpm --filter \"@gamecarry/cli^...\" --if-present run build",
+    "journey": "node test/journey/journey.mjs",
     "test": "pnpm run build && node --test test/*.test.mjs"
   },
   "devDependencies": {
