@@ -21,8 +21,8 @@ function StatusBar(props:StatusBarProps):Element {
   final state = props.state;
   final host = switch state.host {
     case Connecting: "Connecting";
-    case Connected: "Host connected";
-    case Unavailable: "Host unavailable";
+    case Connected: "Checker ready";
+    case Unavailable: "Checker unavailable";
   };
   final receipt = CheckWords.receiptId(state);
   return <footer className="status-bar">

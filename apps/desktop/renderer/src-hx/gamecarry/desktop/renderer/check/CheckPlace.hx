@@ -38,7 +38,7 @@ function CheckPlace(props:CheckPlaceProps):Element {
         <div className="check-file" data-chosen={chosen}>
           <Glyph name={File} />
           <p><strong>{chosen ? "Selected .gpb backup" : "No file chosen"}</strong>
-            <span>{chosen ? "This window does not see where the file is." : "A GameCarry backup file ends in .gpb."}</span></p>
+            <span>{chosen ? "The file name and folder are not shown here." : "A GameCarry backup file ends in .gpb."}</span></p>
           {chosen ? <Button label="Change file" disabled={!CheckMachine.canChoose(state)} onClick={props.control.choose} /> : null}
         </div>
         <StageList stage={state.stage} />

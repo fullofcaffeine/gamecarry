@@ -181,8 +181,8 @@ test('opens on the library and reaches a chosen backup in one click', async ({
   await page.goto('/');
 
   await expect(placeTitle(page)).toHaveText('Library');
-  await expect(page.getByText('Host connected')).toBeVisible();
-  await expect(page.getByText('Host unavailable')).toBeHidden();
+  await expect(page.getByText('Checker ready')).toBeVisible();
+  await expect(page.getByText('Checker unavailable')).toBeHidden();
   await expect(page.getByText('Local only. No account.')).toBeVisible();
   await expect(rail(page).getByRole('button')).toHaveText(['Library', 'Check']);
   await expect(
@@ -407,7 +407,7 @@ test('keeps unavailable, narrow, and reduced-motion states truthful', async ({
   await installHost(page, { source: null, statusFails: true });
   await page.goto('/');
 
-  await expect(page.locator('.status-host')).toHaveText('Host unavailable');
+  await expect(page.locator('.status-host')).toHaveText('Checker unavailable');
   await expect(page.locator('.tile .cover').first()).toHaveCSS(
     'transition-duration',
     '0s',
@@ -434,7 +434,7 @@ test('shows host unavailable when preload did not install the bridge', async ({
 }) => {
   await page.goto('/');
 
-  await expect(page.locator('.status-host')).toHaveText('Host unavailable');
+  await expect(page.locator('.status-host')).toHaveText('Checker unavailable');
   await openCheck(page);
   await expect(
     page.getByRole('heading', {

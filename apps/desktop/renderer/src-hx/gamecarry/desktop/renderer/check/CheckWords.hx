@@ -198,7 +198,7 @@ class CheckWords {
   public static function statusLine(state:CheckState):String
     return switch kind(state) {
       case Connecting: "Connecting";
-      case HostUnavailable: "Host unavailable";
+      case HostUnavailable: "Checker unavailable";
       case NoFile: "No file chosen";
       case Choosing: "File picker open";
       case Ready: "1 backup file chosen, not checked";

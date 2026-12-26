@@ -44,7 +44,7 @@ test('verifies one admitted backup through the real Electron application', async
     await expect(
       window.getByRole('heading', { level: 1, name: 'Library' }),
     ).toBeVisible();
-    await expect(window.getByText('Host connected')).toBeVisible();
+    await expect(window.getByText('Checker ready')).toBeVisible();
     await expect(
       window.getByRole('button', { name: /Minecraft Bedrock/u }),
     ).toBeVisible();
@@ -124,7 +124,7 @@ test('selects a backup through Electron main before opening the workspace', asyn
     await expect(
       window.getByRole('heading', { level: 1, name: 'Library' }),
     ).toBeVisible();
-    await expect(window.getByText('Host connected')).toBeVisible();
+    await expect(window.getByText('Checker ready')).toBeVisible();
     await expect(window.locator('.status-check')).toHaveText('No file chosen');
 
     // One click on the header button opens the check and the file picker.
