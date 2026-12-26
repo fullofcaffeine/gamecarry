@@ -41,7 +41,9 @@ function CheckPlace(props:CheckPlaceProps):Element {
   final chosen = state.sourceId != null;
   // The places for the focus after the last action, in order of preference.
   final used = useRef((null : Null<Array<String>>));
-  final primary = ".verdict-actions button";
+  // Only the first button. "Cancel the check" is the next one, and it must not
+  // take the focus after a start: a second Enter would cancel the new check.
+  final primary = ".verdict-actions button:first-child";
 
   function changeFile():Void {
     used.current = [".check-file button", primary];

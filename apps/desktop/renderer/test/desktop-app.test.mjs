@@ -722,6 +722,30 @@ test('says a chosen file to a screen reader and keeps the focus on the button', 
   await expect(change).toBeFocused();
 });
 
+test('a second Enter does not cancel the check that the first one started', async ({
+  page,
+}) => {
+  await installHost(page, { controlled: true, cancel: 'accepted' });
+  await page.goto('/');
+  await openCheck(page);
+  await startButton(page).focus();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.gamecarryEmit('reading'));
+
+  const cancel = page.getByRole('button', { name: 'Cancel the check' });
+  await expect(cancel).toBeEnabled();
+  await expect(cancel).not.toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.gamecarryEmit('hashing'));
+  await expect(page.locator('.app > [role="status"]')).toHaveText(
+    'Stage 2 of 3: Fingerprinting every file.',
+  );
+  await expect(cancel).toBeEnabled();
+
+  await page.evaluate(() => window.gamecarryFinish());
+  await expect(startButton(page)).toBeFocused();
+});
+
 test('returns the focus after a check, but not when a person moved it', async ({
   page,
 }) => {
