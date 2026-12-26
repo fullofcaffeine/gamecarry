@@ -205,13 +205,17 @@ tests, scans for secrets, checks formatting, and audits production dependencies.
 The exact gates, authority split, and safe cleanup scope are documented in
 [docs/CI.md](CI.md).
 
-Genes is pinned to the authoritative merge of
-[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136). That release
-uses one typed compiler plan for strict TypeScript array reads and indexed
-updates, including nullable receivers, without changing classic JavaScript
-behavior. It also retains the compiler-owned Haxe 4.3.7 JavaScript `Bytes`
-typing correction from
-[PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110) and
+Genes is pinned to the last merged commit of
+[PR #348](https://github.com/fullofcaffeine/genes-ts/pull/348), which is newer
+than release 2.9.1. The pin includes
+[PR #346](https://github.com/fullofcaffeine/genes-ts/pull/346). That change
+corrects the Haxe `EReg` class, so strict TypeScript accepts a program that
+calls `EReg.matchSub`. It also includes
+[PR #136](https://github.com/fullofcaffeine/genes-ts/pull/136), which uses one
+typed compiler plan for strict TypeScript array reads and indexed updates,
+including nullable receivers, without changing classic JavaScript behavior. It
+also retains the compiler-owned Haxe 4.3.7 JavaScript `Bytes` typing correction
+from [PR #110](https://github.com/fullofcaffeine/genes-ts/pull/110) and
 [PR #108](https://github.com/fullofcaffeine/genes-ts/pull/108), including normal
 field-level dead-code elimination when that module is packaged inside Genes. The
 override is selected automatically by `-lib genes-ts`; GameCarry does not patch

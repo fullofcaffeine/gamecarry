@@ -137,10 +137,10 @@ export class GameCarryCloudService extends Register.inherits() {
 		});
 	}
 	static receipt(input: DeleteArchiveInput, observation: CloudArchiveDeleteObservation): DeleteArchiveReceipt {
-		return {"formatVersion": "gamecarry.archive-delete-receipt@1", "operationId": observation.operationId, "idempotencyKey": input.idempotencyKey, "archiveId": input.archiveId, "expectedManifestDigest": input.expectedManifestDigest, "observedManifestDigest": observation.observedManifestDigest, "deleted": true, "finishedAt": observation.finishedAt};
+		return {"formatVersion": Register.unsafeCast<'gamecarry.archive-delete-receipt@1'>("gamecarry.archive-delete-receipt@1"), "operationId": observation.operationId, "idempotencyKey": input.idempotencyKey, "archiveId": input.archiveId, "expectedManifestDigest": input.expectedManifestDigest, "observedManifestDigest": observation.observedManifestDigest, "deleted": true, "finishedAt": observation.finishedAt};
 	}
 	static error(code: "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT", retry: "backoff" | "immediate" | "never" | "userAction"): RpcApplicationError {
-		return {"formatVersion": "gamecarry.rpc-error@1", "code": code, "message": "The cloud operation did not complete.", "retry": retry, "details": [], "issues": []};
+		return {"formatVersion": Register.unsafeCast<'gamecarry.rpc-error@1'>("gamecarry.rpc-error@1"), "code": code, "message": "The cloud operation did not complete.", "retry": retry, "details": [], "issues": []};
 	}
 	static get __name__(): string {
 		return "gamecarry.cloud.service.GameCarryCloudService"

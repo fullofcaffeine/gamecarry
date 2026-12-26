@@ -71,7 +71,35 @@ input is the future typed GameCarry change plan.
 On 2026-12-24 the fixture stopped covering infra profile, provider binding,
 action-host, operations-intent, Craft convention profile, and Cafops preview
 contracts. Those modules were removed upstream in current Cafetera, and
-GameCarry no longer uses them. The locked revision did not change.
+GameCarry no longer uses them. That change kept the old locked revision.
+
+A second change on the same day moved the lock from `8247c4944ddf` to
+`e6168e8a4c9c`. The fixture covers the same contracts. Its digest changed
+because Cafetera moved source folders and changed three public shapes. The
+2026-12-24 pin amendment of `docs/decisions/0008-gamecarry-ops-dogfood.md` lists
+each change.
+
+At the new revision the operations application first failed the strict
+TypeScript check in the generated `EReg.ts`. On 2026-12-26 the Genes pin moved
+from `c9a406bd4c93` to `5993901f3456`, which has the correction. The Genes move
+did not change this fixture, because the fixture runs in the Haxe interpreter.
+The same amendment lists the generated differences and the commands that
+verified them.
+
+## Cafetera source folders
+
+Cafetera keeps its Haxe source in many folders. A Haxe compile must name each
+folder that it reads. `source.mjs` exports the one list, `cafeteraClassPaths`,
+and the helper `cafeteraClassPathArgs`. This fixture,
+`packages/gamecarry-ops-hx` and `apps/gamecarry-ops` all use them.
+
+Cafetera has no list of these folders for consumers. When a later revision moves
+a module, Haxe reports `Type not found`. Find the type in the new tree, then
+edit the list in `source.mjs` and the paths in `surface-inventory.json`.
+
+The list does not contain `modules/system/simulation/src`, because GameCarry has
+no simulation declaration yet. That one folder is sufficient to compile
+`caf.system.simulation`.
 
 This is API compatibility evidence. Cafetera's own tests remain authoritative
 for codec, planner, evaluator, and conformance behavior; GameCarry does not copy

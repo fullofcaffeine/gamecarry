@@ -1,1 +1,1 @@
-{"sourceRoot":"","names":[],"mappings":";;;;;;;;;;;;;;;;;AAqBU;;;;;;;;;CAGT,eCHgB;;;;;;;;;CDOhB,SCPgB,SCwEmB;;;;;;;;;;;;;CFzDnC,WEwBmC,SDvCnB","version":3,"file":"EReg.d.ts","sources":["haxe://classpath/EReg.hx","haxe://classpath/String.hx","haxe://classpath/StdTypes.hx"]}
+{"sourceRoot":"","names":[],"mappings":";;;;;;;;;;;;;;;;;AA6BU;;;;;;;;;CAGR,eCXe;;;;;;;;;CDgBf,SChBe,SCwEmB;;;;;;;;;;;;;CFhDlC,WEekC,SDvCnB","version":3,"file":"EReg.d.ts","sources":["haxe://classpath/EReg.js.hx","haxe://classpath/String.hx","haxe://classpath/StdTypes.hx"]}

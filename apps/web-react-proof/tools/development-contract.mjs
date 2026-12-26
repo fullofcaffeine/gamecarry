@@ -1,4 +1,4 @@
-const genesCommit = 'c9a406bd4c9308fcb806c5033b40ffb3951d3624';
+const genesCommit = '5993901f3456b1442a66a46b89f8af0f5cdb16cd';
 const helderSetVersion = '0.3.1';
 
 export const developmentContract = Object.freeze({

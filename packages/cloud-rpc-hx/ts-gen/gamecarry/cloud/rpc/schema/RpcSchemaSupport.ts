@@ -99,14 +99,14 @@ export class RpcSchemaSupport {
 		const hour: number | null = Std.parseInt(RpcSchemaSupport.TIMESTAMP.matched(4));
 		const minute: number | null = Std.parseInt(RpcSchemaSupport.TIMESTAMP.matched(5));
 		const second: number | null = Std.parseInt(RpcSchemaSupport.TIMESTAMP.matched(6));
-		if (year == null || month == null || day == null || hour == null || minute == null || second == null || Register.unsafeCast<number>(month) < 1 || Register.unsafeCast<number>(month) > 12 || Register.unsafeCast<number>(day) < 1 || Register.unsafeCast<number>(day) > RpcSchemaSupport.daysInMonth(year, month) || Register.unsafeCast<number>(hour) > 23 || Register.unsafeCast<number>(minute) > 59 || Register.unsafeCast<number>(second) > 59) {
+		if (year == null || month == null || day == null || hour == null || minute == null || second == null || month < 1 || month > 12 || day < 1 || day > RpcSchemaSupport.daysInMonth(year, month) || hour > 23 || minute > 59 || second > 59) {
 			RpcSchemaSupport.reject("field.timestamp", path, "Expected a real calendar date and UTC clock time.");
 		};
 		return result;
 	}
 	static intRange(object: Readonly<Record<string, unknown>>, name: string, path: string, minimum: number, maximum: number): number {
 		const result: number | null = UnknownNarrow.int32(RpcSchemaSupport.required(object, name, path));
-		if (result == null || Register.unsafeCast<number>(result) < minimum || Register.unsafeCast<number>(result) > maximum) {
+		if (result == null || result < minimum || result > maximum) {
 			RpcSchemaSupport.reject("field.integer", "" + path + "." + name, "Expected an integer from " + minimum + " through " + maximum + ".");
 		};
 		return Register.unsafeCast<number>(result);
@@ -142,7 +142,7 @@ export class RpcSchemaSupport {
 				break;
 			}
 		};
-		if (length == null || Register.unsafeCast<number>(length) < 0 || Register.unsafeCast<number>(length) > maximumLength) {
+		if (length == null || length < 0 || length > maximumLength) {
 			RpcSchemaSupport.reject("field.array", fieldPath, "Expected an array with at most " + maximumLength + " items.");
 		};
 		const admitted: unknown[] = [];
@@ -209,7 +209,7 @@ export class RpcSchemaSupport {
 		while (_g_4 < _g1_2) {
 			const index: number = _g_4++;
 			const code: number | null = HxOverrides.cca(value, index);
-			if (code == null || Register.unsafeCast<number>(code) < 48 || Register.unsafeCast<number>(code) > 57) {
+			if (code == null || code < 48 || code > 57) {
 				return false;
 			};
 		};

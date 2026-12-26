@@ -1,6 +1,6 @@
 {
   "schema": "gamecarry.cafetera-surface-inventory@1",
-  "cafeteraRevision": "8247c4944ddf7bdaef7fbe1a61d6e4a875996e7e",
+  "cafeteraRevision": "e6168e8a4c9cdbe5e54679f4c098c9990629cefd",
   "surfaces": [
     {
       "id": "protocol-and-source-locks",
@@ -27,8 +27,8 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "src/caf/materialize/MaterializeFilesPlan.hx",
-        "src/caf/materialize/MaterializeFilesActionContract.hx"
+        "tools/support/src/caf/materialize/MaterializeFilesPlan.hx",
+        "tools/support/src/caf/materialize/MaterializeFilesActionContract.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/MaterializeFilesActionContractTest.hx"
@@ -56,7 +56,7 @@
       "implementationStatus": "implemented-no-effect-schemas",
       "documentationStatus": "partly-stale-first-implementation-posture",
       "sourceRefs": [
-        "modules/system/tool_plan/src/caf/system/tool_plan/ToolPlanSchema.hx"
+        "modules/system/workspace_layout/src/caf/system/tool_plan/ToolPlanSchema.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/ToolPlanModuleTest.hx"
@@ -89,7 +89,7 @@
       "implementationStatus": "implemented",
       "documentationStatus": "mismatched-spec-only-posture",
       "sourceRefs": [
-        "modules/system/generated_artifact_lineage/src/caf/system/generated_artifact_lineage/GeneratedArtifactLineageSchema.hx"
+        "modules/system/effect_policy/src/caf/system/generated_artifact_lineage/GeneratedArtifactLineageSchema.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/GeneratedArtifactLineageModuleTest.hx"
@@ -104,14 +104,14 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "modules/system/cafops/src/caf/system/cafops/CafopsAuthorityPlanner.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsToolIdentity.hx"
+        "modules/system/application_profile/src/caf/system/cafops/CafopsAuthorityPlanner.hx",
+        "modules/system/application_profile/src/caf/system/cafops/CafopsToolIdentity.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/CafopsAuthorityModuleTest.hx"
       ],
       "docRefs": [
-        "modules/system/cafops/README.md"
+        "modules/system/application_profile/README-cafops.md"
       ],
       "consumerDisposition": "Reuse the pure exact-identity comparison and complete observation digest. Keep concrete tool selections and native observation adapters in GameCarry."
     },
@@ -120,8 +120,8 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "modules/system/cafops/src/caf/system/cafops/CafopsToolsetIntentSchema.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsToolsetIntentHxxAuthoring.hx"
+        "modules/system/application_profile/src/caf/system/cafops/CafopsToolsetIntentSchema.hx",
+        "modules/system/application_profile/src/caf/system/cafops/CafopsToolsetIntentHxxAuthoring.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/CafopsIntentCmlTest.hx",
@@ -129,7 +129,7 @@
       ],
       "docRefs": [
         "docs/architecture/cafops-cml-authority-flow.md",
-        "modules/system/cafops/README.md"
+        "modules/system/application_profile/README-cafops.md"
       ],
       "consumerDisposition": "Reuse the closed CML-HX toolset-intent schema for stable desired tool authority. Keep GameCarry topology, versions, paths, commands, observations, policy, and outcomes in their existing product or native owners."
     },
@@ -138,15 +138,15 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "modules/system/cafops/src/caf/system/cafops/CafopsEnvironmentHxxAuthoring.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsEnvironmentModule.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsEnvironmentSchema.hx"
+        "modules/system/application_profile/src/caf/system/cafops/CafopsEnvironmentHxxAuthoring.hx",
+        "modules/system/application_profile/src/caf/system/cafops/CafopsEnvironmentModule.hx",
+        "modules/system/application_profile/src/caf/system/cafops/CafopsEnvironmentSchema.hx"
       ],
       "testRefs": [
-        "modules/system/cafops/tests/haxe/caf/system/cafops/tests/CafopsEnvironmentModuleTest.hx"
+        "modules/system/application_profile/tests/haxe/caf/system/cafops/tests/CafopsEnvironmentModuleTest.hx"
       ],
       "docRefs": [
-        "modules/system/cafops/README.md"
+        "modules/system/application_profile/README-cafops.md"
       ],
       "consumerDisposition": "Reuse the effect-free named-environment schema and graph projection. GameCarry owns its environment names and policy references. Native bindings, observations, change plans, Actions, effects, receipts, promotion, and state transfer remain separate later authorities."
     },
@@ -155,16 +155,16 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "modules/system/cafops/src/caf/system/cafops/CafopsPlanActionContract.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsPlanBundleBuilder.hx",
-        "modules/system/cafops/src/caf/system/cafops/CafopsPlanBundleSchema.hx"
+        "modules/system/application_profile/src/caf/system/cafops/CafopsPlanActionContract.hx",
+        "modules/system/application_profile/src/caf/system/cafops/CafopsPlanBundleBuilder.hx",
+        "modules/system/application_profile/src/caf/system/cafops/CafopsPlanBundleSchema.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/CafopsPlanBundleTest.hx"
       ],
       "docRefs": [
         "docs/architecture/cafops-cml-authority-flow.md",
-        "modules/system/cafops/README.md"
+        "modules/system/application_profile/README-cafops.md"
       ],
       "consumerDisposition": "Reuse the canonical machine-produced plan bundle and exact candidate Action. GameCarry owns operator enrollment and approval policy; adapters, events, receipts, and later convergence proof remain separate owners."
     },
@@ -173,17 +173,17 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "modules/system/process_adapter_runtime/src/caf/system/process_adapter_runtime/ProcessExecutionPort.hx",
-        "modules/system/process_adapter_runtime/src/caf/system/process_adapter_runtime/ProcessAttemptResult.hx",
-        "modules/system/process_adapter_runtime/native-src/caf/system/process_adapter_runtime/ProcessAttemptOperation.hx",
-        "modules/system/process_adapter_runtime/native-src/caf/system/process_adapter_runtime/internal/ProcessRuntimeComposer.hx"
+        "modules/system/effect_policy/src/caf/system/process_adapter_runtime/ProcessExecutionPort.hx",
+        "modules/system/effect_policy/src/caf/system/process_adapter_runtime/ProcessAttemptResult.hx",
+        "modules/system/effect_policy/native-src/caf/system/process_adapter_runtime/ProcessAttemptOperation.hx",
+        "modules/system/effect_policy/native-src/caf/system/process_adapter_runtime/internal/ProcessRuntimeComposer.hx"
       ],
       "testRefs": [
-        "modules/system/process_adapter_runtime/tests/check.mjs",
-        "modules/system/process_adapter_runtime/tests/public-haxe/caf/system/process_adapter_runtime/tests/ProcessExecutionPublicSurfaceMain.hx"
+        "modules/system/effect_policy/tests/check.mjs",
+        "modules/system/effect_policy/tests/public-haxe/caf/system/process_adapter_runtime/tests/ProcessExecutionPublicSurfaceMain.hx"
       ],
       "docRefs": [
-        "modules/system/process_adapter_runtime/README.md"
+        "modules/system/effect_policy/README-process_adapter_runtime.md"
       ],
       "consumerDisposition": "Keep this compile proof of the bounded process port and trusted host composer for a later fixed native adapter. No GameCarry code calls them after the nginx and Ansible preview tracer was removed. Do not add a second process runner or expose command selection through CML or Action input."
     },
@@ -215,8 +215,8 @@
         "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategyProjectionResult.hx",
         "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategySchema.hx",
         "modules/system/test_strategy/src/caf/system/test_strategy/TestStrategySearchLabel.hx",
-        "src/caf/test/TestArtifactContracts.hx",
-        "src/caf/test/TestResolveService.hx"
+        "tools/support/src/caf/test/TestArtifactContracts.hx",
+        "tools/support/src/caf/test/TestResolveService.hx"
       ],
       "testRefs": [
         "modules/system/test_strategy/tests/haxe/caf/system/test_strategy/tests/TestStrategyProjectionTest.hx",
@@ -234,18 +234,17 @@
       "implementationStatus": "implemented-narrow-contract",
       "documentationStatus": "current",
       "sourceRefs": [
-        "src/caf/test/TestRunActionContract.hx",
-        "src/caf/test/TestRunLifecycleContract.hx",
-        "src/caf/test/TestRunNativeAttemptArtifact.hx",
-        "src/caf/test/TestRunNativeAttemptObservation.hx"
+        "tools/support/src/caf/test/TestRunActionContract.hx",
+        "tools/support/src/caf/test/TestRunLifecycleContract.hx",
+        "tools/support/src/caf/test/TestRunNativeAttemptArtifact.hx",
+        "tools/support/src/caf/test/TestRunNativeAttemptObservation.hx"
       ],
       "testRefs": [
         "tests/unit/caf/tests/TestRunActionContractTest.hx",
         "tests/unit/caf/tests/TestRunLifecycleContractTest.hx"
       ],
       "docRefs": [
-        "docs/architecture/testing-v0.md",
-        "docs/oracle/test-run-lifecycle-evidence-disposition.md"
+        "docs/architecture/testing-v0.md"
       ],
       "consumerDisposition": "Reuse the exact invocation/run Action and pure native-attempt lifecycle contract. GameCarry must reserve identity before effects and supply its own typed native observation adapter. The returned artifact is an immutable candidate only; durable artifact publication, terminal receipt commit, restart recovery, and product result claims remain separate later authorities."
     },

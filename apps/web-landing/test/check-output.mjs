@@ -53,8 +53,8 @@ assert.doesNotMatch(
 );
 assert.match(
   chooser,
-  /useState\("Desktop"\)/,
-  'The platform chooser must remain native React state in generated TSX.',
+  /const \[platformState, setPlatformState\] = useState<string>\("Desktop"\);/,
+  'The platform chooser must remain one native, typed React state pair in generated TSX.',
 );
 assert.match(
   page,

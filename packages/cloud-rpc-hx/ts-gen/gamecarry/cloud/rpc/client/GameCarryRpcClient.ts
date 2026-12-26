@@ -134,7 +134,7 @@ export class GameCarryRpcClient extends Register.inherits() {
 					httpStatus: number,
 					requestId: string | null
 				} = _g1;
-				if (wire.code == "CLIENT_CLOSED_REQUEST") {
+				if (wire.code == Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("CLIENT_CLOSED_REQUEST")) {
 					return RpcCallError.Cancelled(procedure.id);
 				} else {
 					const wire_1: {
@@ -226,83 +226,83 @@ export class GameCarryRpcClient extends Register.inherits() {
 		const value: string = RpcSchemaSupport.boundedString(RpcSchemaSupport.required(data, "code", "$"), "$.code", 32);
 		switch (value) {
 			case "BAD_GATEWAY": {
-				return "BAD_GATEWAY";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("BAD_GATEWAY");
 				break;
 			}
 			case "BAD_REQUEST": {
-				return "BAD_REQUEST";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("BAD_REQUEST");
 				break;
 			}
 			case "CLIENT_CLOSED_REQUEST": {
-				return "CLIENT_CLOSED_REQUEST";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("CLIENT_CLOSED_REQUEST");
 				break;
 			}
 			case "CONFLICT": {
-				return "CONFLICT";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("CONFLICT");
 				break;
 			}
 			case "FORBIDDEN": {
-				return "FORBIDDEN";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("FORBIDDEN");
 				break;
 			}
 			case "GATEWAY_TIMEOUT": {
-				return "GATEWAY_TIMEOUT";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("GATEWAY_TIMEOUT");
 				break;
 			}
 			case "INTERNAL_SERVER_ERROR": {
-				return "INTERNAL_SERVER_ERROR";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("INTERNAL_SERVER_ERROR");
 				break;
 			}
 			case "METHOD_NOT_SUPPORTED": {
-				return "METHOD_NOT_SUPPORTED";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("METHOD_NOT_SUPPORTED");
 				break;
 			}
 			case "NOT_FOUND": {
-				return "NOT_FOUND";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("NOT_FOUND");
 				break;
 			}
 			case "NOT_IMPLEMENTED": {
-				return "NOT_IMPLEMENTED";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("NOT_IMPLEMENTED");
 				break;
 			}
 			case "PARSE_ERROR": {
-				return "PARSE_ERROR";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("PARSE_ERROR");
 				break;
 			}
 			case "PAYLOAD_TOO_LARGE": {
-				return "PAYLOAD_TOO_LARGE";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("PAYLOAD_TOO_LARGE");
 				break;
 			}
 			case "PAYMENT_REQUIRED": {
-				return "PAYMENT_REQUIRED";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("PAYMENT_REQUIRED");
 				break;
 			}
 			case "PRECONDITION_FAILED": {
-				return "PRECONDITION_FAILED";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("PRECONDITION_FAILED");
 				break;
 			}
 			case "SERVICE_UNAVAILABLE": {
-				return "SERVICE_UNAVAILABLE";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("SERVICE_UNAVAILABLE");
 				break;
 			}
 			case "TIMEOUT": {
-				return "TIMEOUT";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("TIMEOUT");
 				break;
 			}
 			case "TOO_MANY_REQUESTS": {
-				return "TOO_MANY_REQUESTS";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("TOO_MANY_REQUESTS");
 				break;
 			}
 			case "UNAUTHORIZED": {
-				return "UNAUTHORIZED";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("UNAUTHORIZED");
 				break;
 			}
 			case "UNPROCESSABLE_CONTENT": {
-				return "UNPROCESSABLE_CONTENT";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("UNPROCESSABLE_CONTENT");
 				break;
 			}
 			case "UNSUPPORTED_MEDIA_TYPE": {
-				return "UNSUPPORTED_MEDIA_TYPE";
+				return Register.unsafeCast<import('@trpc/server').TRPC_ERROR_CODE_KEY>("UNSUPPORTED_MEDIA_TYPE");
 				break;
 			}
 			default: {

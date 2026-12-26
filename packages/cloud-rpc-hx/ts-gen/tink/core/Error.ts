@@ -21,7 +21,7 @@ export class TypedError<T> extends Register.inherits() {
 		if (code == null) {
 			code = 500;
 		};
-		this.code = Register.unsafeCast<number>(code);
+		this.code = code;
 		this.message = message;
 		this.pos = pos;
 		this.exceptionStack = [];

@@ -160,23 +160,12 @@ test('keeps the complete desktop RPC bridge in Haxe and Genes output', async () 
       /Register\.unsafeCast<DesktopSharedOperationEvent>/g,
     ) ?? [];
   assert.equal(reviewedNullableProjection.length, 1);
-  const reviewedNullableReceipt =
-    supervisorModule.match(
-      /Register\.unsafeCast<BundleVerificationReceipt \| null>/g,
-    ) ?? [];
-  assert.equal(reviewedNullableReceipt.length, 1);
-  assert.doesNotMatch(
-    supervisorModule.replace(
-      /Register\.unsafeCast<BundleVerificationReceipt \| null>/u,
-      '',
-    ),
-    /\bunsafeCast\b/,
-  );
   for (const output of [
     bridgeModule,
     ipcMainModule,
     ipcEntryModule,
     utilityProcessModule,
+    supervisorModule,
     workerModule,
     preloadModule,
   ])

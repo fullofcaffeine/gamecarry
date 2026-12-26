@@ -1737,7 +1737,7 @@ class BundleManifestCodec {
 			const leftDigit = (leftIndex >= 0) ? BundleManifestCodec.decimalDigit(left, leftIndex) : 0;
 			const rightDigit = (rightIndex >= 0) ? BundleManifestCodec.decimalDigit(right, rightIndex) : 0;
 			const sum = leftDigit + rightDigit + carry;
-			reversed.push(String.fromCodePoint(48 + sum % 10));
+			reversed.push(String.fromCodePoint((48 + sum % 10)));
 			carry = sum / 10 | 0;
 			--leftIndex;
 			--rightIndex;

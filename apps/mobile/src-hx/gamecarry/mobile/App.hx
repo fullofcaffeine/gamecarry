@@ -125,9 +125,8 @@ function App():Element {
   });
 
   function selectBackup(_event:PressEvent):Void {
-    final operationId = operationSequence.current == null
-      ? 1
-      : operationSequence.current + 1;
+    final previousId = operationSequence.current;
+    final operationId = previousId == null ? 1 : previousId + 1;
     operationSequence.current = operationId;
     handoff.update(current -> MobileHandoffWorkflow.reduce(
       current,

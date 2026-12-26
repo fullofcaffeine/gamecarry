@@ -28,7 +28,7 @@ export class RpcApplicationErrorRpcSchema extends Register.inherits() {
 	static readValue(raw: unknown): RpcApplicationError {
 		const object: Readonly<Record<string, unknown>> = RpcSchemaSupport.record(raw, "$");
 		RpcSchemaSupport.exactString(object, "formatVersion", "$", "gamecarry.rpc-error@1");
-		return {"formatVersion": "gamecarry.rpc-error@1", "code": RpcApplicationErrorRpcSchema.readCode(object), "message": RpcSchemaSupport.boundedString(RpcSchemaSupport.required(object, "message", "$"), "$.message", 256), "retry": RpcApplicationErrorRpcSchema.readRetry(object), "details": RpcApplicationErrorRpcSchema.readDetails(object), "issues": RpcApplicationErrorRpcSchema.readIssues(object)};
+		return {"formatVersion": Register.unsafeCast<'gamecarry.rpc-error@1'>("gamecarry.rpc-error@1"), "code": RpcApplicationErrorRpcSchema.readCode(object), "message": RpcSchemaSupport.boundedString(RpcSchemaSupport.required(object, "message", "$"), "$.message", 256), "retry": RpcApplicationErrorRpcSchema.readRetry(object), "details": RpcApplicationErrorRpcSchema.readDetails(object), "issues": RpcApplicationErrorRpcSchema.readIssues(object)};
 	}
 	static readCode(object: Readonly<Record<string, unknown>>): "ARCHIVE_ACCESS_DENIED" | "ARCHIVE_DELETE_FAILED" | "ARCHIVE_DIGEST_CONFLICT" | "ARCHIVE_IDEMPOTENCY_CONFLICT" | "ARCHIVE_NOT_FOUND" | "AUTH_REQUIRED" | "CATALOG_UNAVAILABLE" | "INTERNAL" | "INVALID_INPUT" {
 		const raw: string = RpcSchemaSupport.boundedString(RpcSchemaSupport.required(object, "code", "$"), "$.code", 64);
