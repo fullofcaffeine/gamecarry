@@ -2,7 +2,8 @@
 
 > **The visual direction changed.** [The Shelf design](shelf/README.md) replaces
 > the colors, layout, and mockups on this page. The product status language
-> still applies. The current application still uses the older look.
+> still applies. The desktop application uses the Shelf design. The mobile
+> application and the web page still use the older look.
 
 ## Why this exists
 
