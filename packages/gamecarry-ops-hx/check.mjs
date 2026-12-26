@@ -10,6 +10,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PLACES } from '../../apps/cli/test/journey/journey.mjs';
 import { verificationSelectionsFromPackageScripts } from '../../tools/verification/ci-parity.mjs';
 import {
   readPackageScripts,
@@ -138,6 +139,11 @@ await withSelectedCafetera(async (cafeteraRoot) => {
       }),
     /unsupported command/u,
     'An unmodeled verification command must fail closed.',
+  );
+  assert.deepEqual(
+    verificationGolden.journeyPlaces,
+    PLACES,
+    'The device journey and its CML topology name other places.',
   );
   const packageScripts = await readPackageScripts(projectRoot);
   const undescribed = (scripts, reviewed = reviewedScripts) =>

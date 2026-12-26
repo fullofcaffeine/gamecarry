@@ -34,6 +34,13 @@ export const BACKED_BY =
   'mock game (not Minecraft); folders on the real file system instead of ' +
   `devices; host ${process.platform} ${release()}, Node ${process.version}`;
 
+/**
+ * The places of the story, in its order. The Caf description of this world,
+ * `caf/simulation/GameCarryDeviceJourneyTopologySpec.hx`, has the same list, and
+ * `packages/gamecarry-ops-hx/check.mjs` compares the two.
+ */
+export const PLACES = ['first PC', 'transfer', 'second PC'];
+
 const NAME_PARTS =
   'World|Größe|世界|🧱|cache|100%|(1)|a.b|Tom’s|#1|& co|$HOME|-5|~|naïve';
 // The bytes around the chunk size of the program, and very small files.
@@ -200,7 +207,7 @@ async function story(seed, root, processes, record) {
   const random = seededRandom(seed);
   const plan = planWorld(random);
   const run = (args, during) => gamecarry(processes, args, during);
-  const [firstPc, transfer, secondPc] = ['first PC', 'transfer', 'second PC'];
+  const [firstPc, transfer, secondPc] = PLACES;
   const backups = join(root, firstPc, 'backups');
   const worlds = join(root, firstPc, 'worlds');
   const returned = join(root, secondPc, 'worlds');

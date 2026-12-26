@@ -121,15 +121,18 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 48 authored declarations:
+`caf/Workspace.hx` composes 53 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera devbox profile;
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
 - one Cafetera environment set that names five environments;
-- 32 ordered Test Strategy leaf lanes;
+- 33 ordered Test Strategy leaf lanes;
 - one aggregate `ci:verify` gate;
-- three platform smoke lanes that are not part of `ci:verify`;
+- three platform smoke lanes and the device journey lane, which are not part of
+  `ci:verify`;
+- the simulated world of the device journey, its topology, and its coverage
+  link;
 - one AgentSpec policy that refers to the aggregate gate by identity; and
 - six desktop Craft declarations.
 
@@ -148,6 +151,10 @@ download the pinned Gradle dependencies. The web and desktop smoke lanes do not
 need that authority. The fixture also proves that an unsupported native command
 fails closed. Every adapter remains unsupported, and the output cannot claim
 execution, process output, an exit code, or a receipt.
+
+The check also reads the scripts of the root package and of each package in
+`apps/` and `packages/`. It fails if a script has no lane, is not started by a
+lane, and has no reason in `tools/verification/script-inventory.mjs`.
 
 The test-run consumer fixture then selects the real GameCarry checksum lane. It
 builds Caf's version-3 Action from the exact plan and native-binding digests. It

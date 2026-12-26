@@ -71,6 +71,7 @@ export const cafeteraClassPaths = Object.freeze([
   'modules/system/effect_policy/src',
   'modules/system/effect_policy/native-src',
   'modules/system/headless/src',
+  'modules/system/simulation/src',
   'modules/system/test_strategy/src',
   'modules/system/workspace_layout/src',
 ]);

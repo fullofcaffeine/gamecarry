@@ -54,6 +54,10 @@ The files are in `apps/cli/test`:
   world.
 - `device-journey.test.mjs` runs the fixed seeds and tests the mock itself.
 
+`caf/simulation/` describes the places, the programs, and the links of this
+world in CML. The description does not run the test, and the test does not need
+it. A check compares the names and the order of the places in both.
+
 ## What a seed repeats
 
 A seed is a number. It decides the names, the content, the number of saves, the

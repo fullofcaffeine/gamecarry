@@ -10,6 +10,8 @@ The files have intentionally separate owners:
 - `infra/` names the GameCarry environments and the thin operations selection;
 - `workspace/` supplies the desired development-tool posture and the concrete
   GameCarry values for Cafetera's reusable Cafops tool-intent schema;
+- `simulation/` describes the world of the device journey test. The test runs
+  without Caf;
 - `policies/` names product policy refs but grants no effect; and
 - `modules/` selects schema handlers from the exact locked Cafetera source.
 
@@ -90,9 +92,11 @@ AgentSpec can tell an agent to use that workflow, but it does not own the test
 topology.
 
 `workflows/GameCarryVerification.hx` now describes the current `pnpm ci:verify`
-topology with Cafetera's Test Strategy CML. It defines 32 ordered leaf lanes and
+topology with Cafetera's Test Strategy CML. It defines 33 ordered leaf lanes and
 one aggregate gate. A fail-closed parity check proves that the native package
-scripts still select the same lanes in the same order.
+scripts still select the same lanes in the same order. The same check reads the
+scripts of every package. A new script needs a lane, or a short reason in
+`tools/verification/script-inventory.mjs`.
 
 Each lane now selects Caf's `action-backed-run-v1` evidence profile. This
 profile requires process, stream, effect, artifact-commit, and receipt-commit
@@ -135,9 +139,9 @@ The direct desktop workflow does not depend on Craft output. See
 comparison, removal path, and possible later extraction.
 
 The GameCarry compatibility proof now calls Cafetera's reviewed Test Strategy
-projection with the real compiled workspace, 37-lane catalog, and 34-lane
-aggregate plan. The three extra lanes describe web, desktop, and Android smoke
-tests. They do not join `ci:verify`.
+projection with the real compiled workspace, 38-lane catalog, and 34-lane
+aggregate plan. The four extra lanes describe web, desktop, and Android smoke
+tests, and the device journey. They do not join `ci:verify`.
 
 `GameCarryVerification.hx` imports Caf's public Test Strategy CML-HX tags. Caf's
 typed IDs, lane kinds, execution postures, effects, and evidence profiles check

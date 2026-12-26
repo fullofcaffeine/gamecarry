@@ -532,7 +532,7 @@ have it. A temporary program, which is not in this repository, lowered one
 `<simTopology>` and compiled it together with the complete GameCarry workspace.
 A second temporary program passed the strict TypeScript check and ran in Node.
 
-GameCarry has no simulation declaration yet. A real one needs these steps:
+GameCarry had no simulation declaration then. A real one needs these steps:
 
 1. Add `modules/system/simulation/src` to `cafeteraClassPaths`. This changes the
    fixture digest in `source.lock.json`.
@@ -542,3 +542,45 @@ GameCarry has no simulation declaration yet. A real one needs these steps:
    other GameCarry declarations do. The Genes build stops without it.
 4. Declare the `<simWorld>` that `worldRef` names. The workspace compiler does
    not report a missing world.
+
+## Amendment 2026-12-26: The device journey has a description
+
+The script `journey` in `apps/cli/package.json` had no CML description, and all
+checks passed. The parity check read only the root `package.json`.
+
+The check now reads the scripts of every package. A script passes in one of
+three ways:
+
+- a declared lane selects it, or a script of a lane starts it;
+- it only starts such scripts, so it is another name for them; or
+- `tools/verification/script-inventory.mjs` has a short reviewed reason.
+
+A new script fails until somebody makes that choice. An entry that is no longer
+necessary fails too. The check compares names, not commands: a listed script can
+change its command without an error. It compiles against the private Cafetera
+source, so the hosted jobs do not run it.
+
+`caf/simulation/` declares one `<simWorld>`, one `<simTopology>`, and one
+`<testCoverage>` that links them to the lane of the script. Plain Node still
+runs `journey.mjs`, and Caf does not. Two facts are in both places: the names of
+the three places, and their order. The check compares them, and a test compares
+the program with its own list.
+
+### What the present tags cannot express
+
+| Tag             | What is missing                                                                                      | Example from the journey                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `<simTopology>` | Steps: an order, an action, and an expected result.                                                  | A refused backup, then a good backup, then the transfer.                                 |
+| `<worldLink>`   | A fault on a link: its kind, its amount, and how the seed selects it.                                | `stopped-transfer` loses the last byte, 22 bytes, or 1 to 100 percent.                   |
+| `<worldLink>`   | A closed list for `protocol`, and the artifact that moves.                                           | `protocol="file"` is free text. No field names the backup file.                          |
+| `<simWorld>`    | A seed and the range of seeds.                                                                       | `--seed 7` repeats one world. The tests use seeds 1 to 4.                                |
+| `<simWorld>`    | An optional `environmentSetRef`.                                                                     | The journey uses no environment, but it must name `environment-set:main`.                |
+| `<simSeat>`     | An optional `nextOwnerAct` for a seat that stays simulated.                                          | The value is the text `None`.                                                            |
+| `<simMember>`   | A `substrate` for a normal process and for a folder on the host.                                     | `in-process` is not correct for a child process, but it claims the least.                |
+| `<simMember>`   | A `kind` for a device. `host-node` permits programs on it, but it reads as a server.                 | `first PC` is a folder that stands for a computer.                                       |
+| `<simMember>`   | A `determinism` value for "the same seed gives the same results, but not the same bytes or moments". | A backup contains times and random numbers, so each member says `external-uncontrolled`. |
+| `<simTopology>` | A check that the world in `worldRef` exists.                                                         | GameCarry tests this itself in `VerificationCompileMain.hx`.                             |
+
+The scenario tags (`<scenarios>`) can hold a condition, an action, and a result.
+We did not use them. They have no order and no link to a topology, and they
+would repeat the table in `docs/DEVICE_JOURNEY.md` without a check.

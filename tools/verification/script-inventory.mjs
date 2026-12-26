@@ -6,7 +6,8 @@ import path from 'node:path';
  *
  * Add a script here only if it starts a described check in another way, or if
  * it only builds, starts, or sets up something for a person. A new simulation,
- * test, or deployment needs a declaration in `caf/` instead.
+ * test, or deployment needs a declaration in `caf/` instead. The three checks
+ * that have "no lane yet" are older than this rule.
  */
 export const reviewedScripts = Object.freeze({
   'pnpm:root:ci:verify:public': 'ci:verify without the private source',
