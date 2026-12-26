@@ -5,9 +5,11 @@ import gamecarry.contracts.BundleManifestCodec;
 import gamecarry.engine.bundle.BundleWriterPlanner;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
+import gamecarry.minecraft.bedrock.BedrockDataFolder.isInBedrockDataFolder;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockObservedFile;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupProblem;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupProblemKind;
+import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.bedrockWorldLock;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.planBedrockWorldBackup;
 import gamecarry.minecraft.bedrock.BedrockWorldCoherence.analyzeBedrockWorldCoherence;
 import gamecarry.contracts.TextDigest.sha256Hex;
@@ -26,6 +28,8 @@ class BedrockWorldBackupPlannerTest {
     verifyRequiredFiles();
     verifyContentThatMustNotBeCopied();
     verifyLockAndEmptyFolders();
+    verifyWorldLock();
+    verifyDataFolder();
     verifyPackWarnings();
     verifyUnicodeNames();
     verifyStableOutput();
@@ -125,6 +129,23 @@ class BedrockWorldBackupPlannerTest {
   }
 
   /** An unusual pack is still copied exactly, so it is a warning and not a refusal. */
+  static function verifyWorldLock():Void {
+    assert(bedrockWorldLock(requirePlan(plain(), ["db", "db/lost"])) == null, "an empty folder is not a lock");
+    assert(bedrockWorldLock(requirePlan(plain().concat([file("World.LOCK", "")]), ["db"])) == "World.LOCK",
+      "the caller must see the lock of the world with its real name");
+  }
+
+  static function verifyDataFolder():Void {
+    for (path in [
+      "C:/Users/a/AppData/Roaming/Minecraft Bedrock/users/shared/games/com.mojang",
+      "C:/Users/a/AppData/Roaming/Minecraft Bedrock/users/1/games/COM.MOJANG/minecraftWorlds/x",
+      "C:/Users/a/AppData/Local/Packages/Microsoft.MinecraftUWP_8wekyb3d8bbwe/LocalState/games/com.mojang"
+    ])
+      assert(isInBedrockDataFolder(path.split("/")), 'a documented data folder was not recognized: $path');
+    for (path in ["D:/Backups", "D:/com.mojang.copy/x", "D:/minecraftWorlds/x"])
+      assert(!isInBedrockDataFolder(path.split("/")), 'an ordinary folder was called game data: $path');
+  }
+
   static function verifyPackWarnings():Void {
     final missing = requirePlan(plain().concat([
       file("world_resource_packs.json", '[{"pack_id":"$RESOURCE","version":[1,0,0]}]')
