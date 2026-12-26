@@ -4,6 +4,7 @@
 -cp ../../packages/contracts-hx/src
 -cp ../../packages/engine-hx/src
 -cp src-hx
+-cp renderer/src-hx
 -cp test-hx
 --main gamecarry.desktop.test.Main
 

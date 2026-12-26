@@ -8,7 +8,8 @@
   "scripts": {
     "build": "pnpm build:renderer && pnpm build:shell",
     "build:dependencies": "pnpm --filter '@gamecarry/desktop^...' --if-present run build",
-    "build:renderer": "haxe renderer/build.hxml && tsc -p renderer/tsconfig.json --noEmit && vite build --config renderer/vite.config.mjs",
+    "build:theme": "haxe renderer/theme.hxml",
+    "build:renderer": "haxe renderer/build.hxml && pnpm build:theme && tsc -p renderer/tsconfig.json --noEmit && vite build --config renderer/vite.config.mjs",
     "build:haxe": "haxe build.hxml && haxe build-main.hxml && haxe build-worker.hxml",
     "build:ipc-main": "tsc -p tsconfig.worker.json && esbuild src/main.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/main.mjs && esbuild src-gen/worker/desktop-utility-worker.ts --bundle --platform=node --format=cjs --external:electron --sourcemap --outfile=dist-electron/utility-worker.cjs && esbuild src/security-policy.mts --bundle --platform=node --format=esm --external:electron --sourcemap --outfile=dist-electron/security-policy.mjs",
     "build:contract-test": "haxe build-contract-test.hxml && esbuild contract-test-gen/index.ts --bundle --platform=node --format=esm --sourcemap --outfile=dist-electron/contract-test.mjs",

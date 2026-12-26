@@ -1,6 +1,6 @@
 package gamecarry.desktop.renderer;
 
-import gamecarry.desktop.renderer.VerificationApp.VerificationApp;
+import gamecarry.desktop.renderer.shell.AppShell;
 import genes.react.JSX.*;
 import js.Browser;
 
@@ -10,6 +10,6 @@ class Main {
     final container:Null<js.html.Element> = Browser.document.getElementById("root");
     if (container == null)
       throw "GameCarry desktop renderer requires #root";
-    ReactDomClient.createRoot(container).render(<VerificationApp />);
+    ReactDomClient.createRoot(container).render(<AppShell />);
   }
 }

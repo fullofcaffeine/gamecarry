@@ -1,0 +1,4 @@
+# @install: lix --silent download "gh://github.com/fullofcaffeine/ui-hx#af13d3bc7a37abe1c6964038ab67cc794b5cc88d" into ui-hx/0.1.0/github/af13d3bc7a37abe1c6964038ab67cc794b5cc88d
+-lib genes-ts
+-cp ${HAXE_LIBCACHE}/ui-hx/0.1.0/github/af13d3bc7a37abe1c6964038ab67cc794b5cc88d/src
+-D ui-hx=0.1.0

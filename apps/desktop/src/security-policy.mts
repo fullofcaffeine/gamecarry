@@ -24,8 +24,22 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * The color of the window before the page draws.
+ *
+ * These are the two window backgrounds of the Shelf theme
+ * (`gamecarry.design.ShelfTheme`). Electron main cannot read the Haxe theme,
+ * so `test/security-policy.test.mjs` compares these values with the generated
+ * theme style sheet.
+ */
+export const WINDOW_BACKGROUND = Object.freeze({
+  light: '#e9ecf8',
+  dark: '#10142b',
+});
+
 export function createMainWindowOptions(
   preloadPath: string,
+  dark = false,
 ): BrowserWindowConstructorOptions {
   return {
     width: 1280,
@@ -33,7 +47,7 @@ export function createMainWindowOptions(
     minWidth: 960,
     minHeight: 640,
     show: false,
-    backgroundColor: '#f0eee5',
+    backgroundColor: dark ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light,
     webPreferences: {
       preload: preloadPath,
       nodeIntegration: false,

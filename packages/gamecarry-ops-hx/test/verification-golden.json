@@ -1,8 +1,8 @@
 {
-  "catalogDigest": "sha256:46bf47d4e99a4d1e9de06e95f0296faf4de725f81aac4b5f9d775857699356ab",
+  "catalogDigest": "sha256:f698e3ef013395385e9bd344fd6d3a8f935550b6f30823a8682330ff7b3ad0b2",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
-  "laneCount": 33,
+  "laneCount": 34,
   "laneOrder": [
     "caf:test-lane:gamecarry:verify-checksums",
     "caf:test-lane:gamecarry:verify-genes-tooling",
@@ -13,6 +13,7 @@
     "caf:test-lane:gamecarry:test-bootstrap",
     "caf:test-lane:gamecarry:test-cafetera-contract",
     "caf:test-lane:gamecarry:test-contracts-hx",
+    "caf:test-lane:gamecarry:test-design-tokens",
     "caf:test-lane:gamecarry:test-engine-hx",
     "caf:test-lane:gamecarry:test-minecraft-bedrock-hx",
     "caf:test-lane:gamecarry:test-native-tree-helper",
@@ -48,6 +49,7 @@
     "pnpm:root:test:bootstrap",
     "pnpm:root:test:cafetera-contract",
     "pnpm:@gamecarry/contracts-hx:test",
+    "pnpm:@gamecarry/design-tokens:test",
     "pnpm:@gamecarry/engine-hx:test",
     "pnpm:@gamecarry/minecraft-bedrock-hx:test",
     "pnpm:@gamecarry/native-tree-helper:test",
@@ -72,10 +74,10 @@
     "pnpm:root:format:check",
     "pnpm:root:audit:dependencies"
   ],
-  "planDigest": "sha256:cfc78881ed77bc4263c076b400491d27d5142baa21acb036e8bb5eeefdac48c8",
-  "projectionHeadlessDigest": "sha256:e754996faee8869804f264052e08cd4f7ddce4e7a1783fdc857dd5c8042d1306",
-  "projectionResourceManifestDigest": "sha256:7dde61dcd3e2c8da49977c12dd57bdcda478b2ef6564bb83f99f1074c0e5afc2",
-  "projectionSearchDigest": "sha256:ce15c260acf5c932b1f6266e69aaa301fda076055f7f3af50d92182ac889d6e2",
+  "planDigest": "sha256:cf4117f5ad64578c7ce5c1559321d76767ccaa7776ba8c9bebdf0becd6dfa990",
+  "projectionHeadlessDigest": "sha256:4d900fb6e81cf7ebc77b3dd4efb2b2d35e727e7f1630aae12f92e860a94e907e",
+  "projectionResourceManifestDigest": "sha256:36956c5fff698c0c1bf80287284f8cc5ecc39986354fc62438e3d7e8d65bd6ac",
+  "projectionSearchDigest": "sha256:c2f339f77124588595d950121c44a2c92b9604f7ca690b592f9b55a09edf9e1a",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",

@@ -153,7 +153,7 @@ async function runSmoke(): Promise<void> {
       });
       stopEvents();
       return {
-        heading: document.querySelector('#workspace-title')?.textContent ?? null,
+        heading: document.querySelector('#place-title')?.textContent ?? null,
         processType: typeof window.process,
         requireType: typeof window.require,
         bridgeKeys: typeof bridge === 'object' && bridge !== null

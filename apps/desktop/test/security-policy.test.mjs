@@ -8,6 +8,7 @@ import {
   APP_ENTRY_URL,
   CONTENT_SECURITY_POLICY,
   createMainWindowOptions,
+  WINDOW_BACKGROUND,
   isAllowedTopLevelNavigation,
   isPathInside,
   resolveRendererAsset,
@@ -211,6 +212,32 @@ test('creates one explicitly hardened renderer configuration', () => {
     experimentalFeatures: false,
     webviewTag: false,
   });
+});
+
+test('gives the window the background color of the Shelf theme', async () => {
+  // The build writes the theme from the Haxe value. Electron main keeps its
+  // own copy of two colors, so this test fails if the two differ.
+  const theme = await readFile(
+    path.join(packageRoot, 'renderer/src-gen/shelf-theme.css'),
+    'utf8',
+  );
+  const backgrounds = [
+    ...theme.matchAll(/--ui-background: (#[0-9a-f]{6});/gu),
+  ].map((match) => match[1]);
+  assert.equal(backgrounds[0], WINDOW_BACKGROUND.light);
+  assert.deepEqual(
+    [...new Set(backgrounds.slice(1))],
+    [WINDOW_BACKGROUND.dark],
+    'Every dark rule of the theme has the dark window background.',
+  );
+  assert.equal(
+    createMainWindowOptions('/private/preload.cjs').backgroundColor,
+    WINDOW_BACKGROUND.light,
+  );
+  assert.equal(
+    createMainWindowOptions('/private/preload.cjs', true).backgroundColor,
+    WINDOW_BACKGROUND.dark,
+  );
 });
 
 test('allows only the exact application entry as top-level navigation', () => {

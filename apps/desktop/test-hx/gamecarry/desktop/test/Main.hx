@@ -52,6 +52,7 @@ class Main {
     testSupervisorStopsAtTheConfiguredEventLimit();
     testSupervisorRetainsForkFailure();
     testSupervisorReplacesTheIdleSource();
+    CheckMachineTest.run();
   }
 
   static function validatesMainOwnedShellStatus():Void {

@@ -1,5 +1,6 @@
 -lib genes-ts
 -lib electron-hx
+-lib ui-hx
 -cp ../../packages/contracts-hx/src
 -cp src-hx
 -cp renderer/src-hx
