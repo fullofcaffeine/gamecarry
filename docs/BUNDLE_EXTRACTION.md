@@ -4,10 +4,11 @@ GameCarry can write the files of one verified bundle into one new folder.
 
 This is not a restore. The operation does not look for a game, does not know a
 game, and does not change a game folder on its own. The caller selects the
-destination. No command or button starts the operation yet.
+destination. The command [`gamecarry extract`](../apps/cli/README.md#extract)
+starts the operation.
 
-The code is `BundleExtraction` in `packages/platform-node`. It is a library with
-tests on invented files.
+The code is `BundleExtraction` in `packages/platform-node`. Its tests use
+invented files.
 
 ## The practical problem
 
