@@ -5,6 +5,7 @@ import gamecarry.cli.bundle.BackupCommand;
 import gamecarry.cli.bundle.BundleCommands;
 import gamecarry.cli.bundle.CommandOutput;
 import gamecarry.cli.bundle.CommandOutput.bytes;
+import gamecarry.cli.bundle.CommandOutput.count;
 import gamecarry.cli.bundle.CommandOutput.printable;
 import gamecarry.cli.bundle.CommandResult;
 import gamecarry.cli.bundle.CommandResult.CommandProblem;
@@ -107,7 +108,7 @@ final class GameCarryCli {
       "backup: done. Every byte of the file was read again and is correct.",
       '  File:    ${printable(Path.join(Path.resolve(folder), done.file))}',
       '  Size:    ${done.sizeBytes == null ? "unknown" : bytes(done.sizeBytes)}',
-      '  World:   ${done.worldFiles} files, ${bytes(done.worldBytes)}',
+      '  World:   ${count(Std.string(done.worldFiles), "file")}, ${bytes(done.worldBytes)}',
       '  Receipt: ${done.receiptFile}',
       '  SHA-256: ${done.bundleDigest.substr(7)}'
     ].concat(CommandOutput.notes("Please note:", done.warnings))
@@ -128,7 +129,7 @@ final class GameCarryCli {
       '  Made at: ${printable(listing.createdAt)}',
       '  Made by: GameCarry ${printable(listing.programVersion)}, program ${listing.programDigest}'
     ].concat([for (item in listing.items) '  Item:    ${printable(item.name)} (${printable(item.kind)})'])
-      .concat(['Files: ${listing.files.length}, ${bytes(listing.totalBytes)}'])
+      .concat(['Content: ${count(Std.string(listing.files.length), "file")}, ${bytes(listing.totalBytes)}'])
       .concat([for (file in listing.files) '  ${printable(file.path)} (${bytes(file.sizeBytes)})'])
       .concat(CommandOutput.notes("Please note:", listing.warnings))
       .concat(CommandOutput.notes("Not in the backup:", listing.notIncluded))
@@ -144,7 +145,7 @@ final class GameCarryCli {
     return long(work -> BundleCommands.verify(paths[0], work), "verify", done -> [
       "verify: the backup is good. Every byte matches the list in the file.",
       '  File:    ${printable(done.file)}, ${bytes(done.sizeBytes)}',
-      '  Content: ${done.entries} files, ${bytes(done.payloadBytes)}',
+      '  Content: ${count(done.entries, "file")}, ${bytes(done.payloadBytes)}',
       '  Receipt: ${done.receiptFile}',
       '  SHA-256: ${done.bundleDigest.substr(7)}',
       "This check does not start Minecraft. It does not prove that Minecraft can open the world."
@@ -163,7 +164,7 @@ final class GameCarryCli {
     return long(work -> BundleCommands.extract({file: paths[0], to: parent, name: folder}, work), "extract", done -> [
       "extract: done. The files are in a new folder.",
       '  Folder:  ${printable(Path.join(Path.resolve(parent), done.folder))}',
-      '  Content: ${done.files} files in ${done.folders} folders, ${bytes(done.totalBytes)}',
+      '  Content: ${count(Std.string(done.files), "file")} in ${count(Std.string(done.folders), "folder")}, ${bytes(done.totalBytes)}',
       '  Receipt: ${done.receiptFile}'
     ].concat(CommandOutput.notes("Not in the backup, so not in the folder:", done.notIncluded))
       .concat([

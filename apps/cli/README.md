@@ -72,6 +72,10 @@ another program.
 The first Ctrl+C removes the unfinished file and says what is left. The second
 Ctrl+C stops at once.
 
+If the reader of the output closes early, as in
+`gamecarry backup ... | head -3`, GameCarry drops the rest of the text. The work
+continues to its end, and the exit code is still the result of the command.
+
 ### JSON
 
 With `--json`, a command prints one object: `schemaVersion` (for example

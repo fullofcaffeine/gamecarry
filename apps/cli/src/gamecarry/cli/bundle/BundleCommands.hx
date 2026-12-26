@@ -212,7 +212,7 @@ class BundleCommands {
     return {providerId: file.object.providerId, objectId: file.object.objectId};
 
   static function issues(receipt:BundleVerificationReceipt):Array<CommandDetail>
-    return [for (issue in receipt.issues) {path: null, text: issue.message}];
+    return [for (issue in receipt.issues) {path: null, text: issue.code}];
 
   static function omissions(values:ReadOnlyArray<gamecarry.contracts.BundleManifest.BundleExclusion>):ReadOnlyArray<BundleNote>
     return [for (value in values) {path: value.relativePath, message: value.message}];

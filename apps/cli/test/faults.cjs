@@ -17,6 +17,11 @@ function linkFails(applies, code) {
       : link(source, target, callback);
 }
 
+/** Progress is for a terminal only, and a test has none on every system. */
+function pretendTerminal() {
+  require('node:tty').isatty = () => true;
+}
+
 /** Runs `action` once, when the program has created the backup's own partial. */
 function whenPartialExists(action) {
   const open = fs.open;
@@ -53,6 +58,13 @@ switch (fault) {
       process.emit('SIGINT');
       process.emit('SIGINT');
     });
+    break;
+  case 'terminal':
+    pretendTerminal();
+    break;
+  case 'terminalInterrupt':
+    pretendTerminal();
+    whenPartialExists(() => process.emit('SIGINT'));
     break;
   default:
     throw new Error(`unknown test fault: ${fault}`);

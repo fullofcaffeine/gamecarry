@@ -25,7 +25,11 @@ const faults = fileURLToPath(new URL('./faults.cjs', import.meta.url));
 const windows = process.platform === 'win32';
 const WORLD = 'Größe 世界 🧱';
 
-function run(args, { fault, file, program = builtTool, ...options } = {}) {
+/** `closed` lists the outputs whose reader goes away before the first text. */
+function run(
+  args,
+  { fault, file, program = builtTool, closed = [], ...options } = {},
+) {
   const child = spawn(
     process.execPath,
     [...(fault ? ['--require', faults] : []), program, ...args],
@@ -43,6 +47,7 @@ function run(args, { fault, file, program = builtTool, ...options } = {}) {
   let stderr = '';
   child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));
   child.stderr.setEncoding('utf8').on('data', (text) => (stderr += text));
+  for (const name of closed) child[name].destroy();
   return new Promise((resolve, reject) => {
     child.on('error', reject);
     child.on('close', (code) => resolve({ code, stdout, stderr }));
@@ -420,6 +425,9 @@ test('a damaged file has its own exit code and is not extracted', async (t) => {
     const checked = await runJson(['verify', file]);
     assert.equal(checked.code, 5, checked.stdout);
     assert.equal(checked.report.status, 'damaged');
+    const shown = await run(['verify', file]);
+    assert.equal(shown.code, 5);
+    assert.ok(!/canonical|mismatch/.test(shown.stdout), shown.stdout);
     const extracted = await runJson([
       'extract',
       file,
@@ -451,6 +459,35 @@ test('Ctrl+C removes the unfinished file, and a second Ctrl+C stops at once', as
   assert.equal(second.code, 130);
   assert.match(second.stderr, /can have an unfinished file/);
   assert.equal(second.stdout, '');
+});
+
+test('a reader that closes early changes neither the work nor the exit code', async (t) => {
+  for (const closed of [['stdout'], ['stderr'], ['stdout', 'stderr']])
+    for (const fault of [undefined, 'terminal']) {
+      const files = await fixture(t);
+      const label = `${closed} ${fault}`;
+      const made = await run(backup(files), { closed, fault });
+      assert.equal(made.code, 0, `${label}\n${made.stdout}${made.stderr}`);
+      assert.ok(!/EPIPE|Error/.test(made.stdout + made.stderr), made.stderr);
+      if (fault && !closed.includes('stderr'))
+        assert.match(made.stderr, /Writing the backup\./);
+      assert.equal((await run(['verify', files.bundle])).code, 0, label);
+      const names = await readdir(files.backups);
+      assert.ok(!names.some((name) => name.endsWith('.partial')), label);
+
+      const refused = await run(backup(files), { closed, fault });
+      assert.equal(refused.code, 3, `${label}\n${refused.stderr}`);
+      const usage = await run(['restore'], { closed });
+      assert.equal(usage.code, 2, `${label}\n${usage.stderr}`);
+    }
+
+  const files = await fixture(t);
+  const stopped = await run(backup(files), {
+    closed: ['stdout', 'stderr'],
+    fault: 'terminalInterrupt',
+  });
+  assert.equal(stopped.code, 130);
+  assert.deepEqual(await readdir(files.backups), []);
 });
 
 test('a wrong command line has exit code 2 and never waits for an answer', async (t) => {
@@ -509,4 +546,7 @@ test('text from a changed file cannot send commands to the terminal', async () =
   );
   assert.equal(CommandOutput.printable('a\u001b[2Jb\u202ec\r\n'), 'a?[2Jb?c??');
   assert.equal(CommandOutput.bytes('1234567'), '1,234,567 bytes');
+  assert.equal(CommandOutput.bytes('1'), '1 byte');
+  assert.equal(CommandOutput.count('0', 'file'), '0 files');
+  assert.equal(CommandOutput.count('1', 'folder'), '1 folder');
 });

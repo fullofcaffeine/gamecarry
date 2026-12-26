@@ -29,6 +29,7 @@ private class NoPrompt implements Prompt {
 
 final class Main {
   public static function main():Void {
+    StandardOutput.allowClosedReader();
     final commands = new GameCarryCli();
     final args = switch Arguments.repair(Sys.args(), Node.process.platform) {
       case Failure(message):

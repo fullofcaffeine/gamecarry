@@ -35,8 +35,11 @@ class CommandOutput {
       '$command: ${headline(problem.status)}',
       printable(problem.message)
     ];
-    for (line in limited([for (detail in problem.details) detailLine(detail.path, detail.text)]))
-      lines.push(line);
+    // The details of a damaged file are codes for a program. The message above
+    // already says in plain words what is wrong.
+    if (problem.status != Damaged)
+      for (line in limited([for (detail in problem.details) detailLine(detail.path, detail.text)]))
+        lines.push(line);
     if (problem.left.length > 0) {
       lines.push("Still on the disk:");
       for (entry in problem.left) {
@@ -83,13 +86,17 @@ class CommandOutput {
     return UNPRINTABLE.replace(text, "?");
 
   /** Writes unsigned decimal text as `1,234,567 bytes`. */
-  public static function bytes(value:String):String {
+  public static function bytes(value:String):String
+    return count(value, "byte");
+
+  /** Writes unsigned decimal text and a noun, for example `1 file` or `1,200 files`. */
+  public static function count(value:String, noun:String):String {
     var result = "";
     for (index in 0...value.length) {
       if (index > 0 && (value.length - index) % 3 == 0)
         result += ",";
       result += value.charAt(index);
     }
-    return '$result bytes';
+    return '$result $noun${value == "1" ? "" : "s"}';
   }
 }
