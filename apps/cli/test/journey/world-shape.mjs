@@ -8,7 +8,7 @@
 // becomes `(other)`, and packs are left out. Read the text before you share it.
 
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RECORD = new URL('./real-world-shape.json', import.meta.url);
@@ -19,12 +19,17 @@ const KNOWN = [
   /^db\/(CURRENT|LOCK|LOG|LOG\.old|MANIFEST-#+|#+\.(ldb|log|sst))$/,
 ];
 
+/** Every file below a folder, as a relative path with `/` on each system. */
+export function filesBelow(folder) {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
+    .map((file) => file.split(sep).join('/'));
+}
+
 /** The sorted, redacted names of all files that do not belong to a pack. */
 export function shapeOf(folder) {
-  const shapes = readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name))
-    .map((file) => file.slice(folder.length + 1).replaceAll('\\', '/'))
+  const shapes = filesBelow(folder)
     .filter((file) => !/^(behavior|resource)_packs\//.test(file))
     .map((file) => file.replace(/\d+/g, '#'))
     .map((file) => (KNOWN.some((name) => name.test(file)) ? file : '(other)'));
@@ -55,9 +60,17 @@ export function realWorldRecord() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const shapes = shapeOf(resolve(process.argv[2]));
-  const facts = { gameVersion: 'write it here', system: process.platform };
-  console.log(
-    JSON.stringify({ schemaVersion: SCHEMA, ...facts, shapes }, null, 2),
-  );
+  const folder = process.argv[2];
+  if (folder) {
+    const shapes = shapeOf(folder);
+    const facts = { gameVersion: 'write it here', system: process.platform };
+    console.log(
+      JSON.stringify({ schemaVersion: SCHEMA, ...facts, shapes }, null, 2),
+    );
+  } else {
+    console.error(
+      'The folder is missing. Use: node world-shape.mjs "<copy of a world>"',
+    );
+    process.exitCode = 2;
+  }
 }

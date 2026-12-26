@@ -48,25 +48,34 @@ export function seededRandom(seed) {
   };
 }
 
-const put = (folder, path, content) => {
-  const target = join(folder, ...path.split('/'));
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, content);
-};
-
-/** On Windows, a file that another program reads can refuse a change for a moment. */
-function whenFree(change, attempts = 200) {
-  for (;;)
+/**
+ * On Windows, a file that another program uses can refuse a change for a moment.
+ * So the mock tries again for about two seconds. Then the error is permanent.
+ */
+function whenFree(path, change) {
+  for (let attempt = 1; ; attempt++)
     try {
       return change();
     } catch (error) {
-      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || --attempts < 1)
-        throw error;
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      if (attempt === 200)
+        throw new Error(
+          `The mock game could not use ${path} after ${attempt} attempts ` +
+            `(${error.code}).`,
+          { cause: error },
+        );
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }
 }
 
-const remove = (path) => whenFree(() => rmSync(path));
+const remove = (path) => whenFree(path, () => rmSync(path));
+
+const put = (folder, path, content) => {
+  const target = join(folder, ...path.split('/'));
+  mkdirSync(dirname(target), { recursive: true });
+  // A second attempt writes the complete file again.
+  whenFree(target, () => writeFileSync(target, content));
+};
 
 /** `level.dat`: two numbers of four bytes, and then text of the mock. */
 function writeLevel(folder, save, chain) {
@@ -82,9 +91,8 @@ function writeDatabaseList(folder, list) {
   const name = `MANIFEST-${numbered(list.journal + 1)}`;
   put(folder, `db/${name}`, JSON.stringify(list));
   put(folder, 'db/CURRENT.tmp', `${name}\n`);
-  whenFree(() =>
-    renameSync(join(folder, 'db/CURRENT.tmp'), join(folder, 'db/CURRENT')),
-  );
+  const current = join(folder, 'db/CURRENT');
+  whenFree(current, () => renameSync(`${current}.tmp`, current));
 }
 
 /** Creates a closed world with no save. `plan` comes from the seed of the test. */
@@ -212,7 +220,8 @@ class OpenMockWorld {
     join(this.folder, `db/${numbered(this.list.journal)}.log`);
 
   openJournal() {
-    this.journal = openSync(this.journalPath(), 'a');
+    const path = this.journalPath();
+    this.journal = whenFree(path, () => openSync(path, 'a'));
   }
 
   /** First the journal, then `level.dat`. `half` stops between the two. */
@@ -232,7 +241,7 @@ class OpenMockWorld {
     const { list } = this;
     closeSync(this.journal);
     const old = this.journalPath();
-    const content = readFileSync(old);
+    const content = whenFree(old, () => readFileSync(old));
     const file = `${numbered(list.journal + 2)}.ldb`;
     put(this.folder, `db/${file}`, content);
     this.list = {
@@ -258,20 +267,33 @@ class OpenMockWorld {
 function serve() {
   let world = null;
   let timer = null;
+  let failure = null;
   const work = {
     open({ folder, lock = false }) {
       world = new OpenMockWorld(folder, { lock });
       return { saved: world.saved, name: world.name };
     },
     save: (request) => world.save(request),
-    /** Saves again and again, and asks nobody. */
+    /**
+     * Saves again and again, and asks nobody. A save runs to its end before
+     * the process does anything else, so two saves, or a save and `close`, never
+     * overlap. A failed save ends the row, and `close` reports it to the test.
+     */
     keepSaving({ data, everyMs }) {
-      timer = setInterval(() => world.save({ data }), everyMs);
+      timer = setInterval(() => {
+        try {
+          world.save({ data });
+        } catch (error) {
+          clearInterval(timer);
+          failure = error;
+        }
+      }, everyMs);
     },
     close() {
       clearInterval(timer);
       world.close();
       world = null;
+      if (failure) throw failure;
     },
   };
   process.on('message', ({ id, name, request }) => {

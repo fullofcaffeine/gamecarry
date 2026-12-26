@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { checkMockWorld, createMockWorld, seededRandom } from './mock-game.mjs';
+import { filesBelow } from './world-shape.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const PROGRAM = path('../../dist/gamecarry.cjs');
@@ -75,17 +76,10 @@ export function planWorld(random) {
 /** Every file below a folder with the SHA-256 of its bytes. */
 async function filesOf(folder) {
   const result = {};
-  const entries = await readdir(folder, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  for (const entry of entries)
-    if (entry.isFile()) {
-      const file = join(entry.parentPath, entry.name);
-      const hash = createHash('sha256').update(await readFile(file));
-      const relative = file.slice(folder.length + 1).replaceAll('\\', '/');
-      result[relative] = hash.digest('hex');
-    }
+  for (const file of filesBelow(folder)) {
+    const content = await readFile(join(folder, ...file.split('/')));
+    result[file] = createHash('sha256').update(content).digest('hex');
+  }
   return result;
 }
 
@@ -166,6 +160,20 @@ export async function gamecarry(processes, args, during) {
   return report;
 }
 
+/**
+ * Stops the processes, waits until each one has ended, and then deletes the
+ * folder. Windows cannot delete a file that a process still has open.
+ */
+export async function stopAndDelete(processes, root) {
+  for (const child of processes)
+    if (child.exitCode === null && child.signalCode === null) {
+      const ended = once(child, 'exit');
+      child.kill();
+      await ended;
+    }
+  await rm(root, { recursive: true, force: true, maxRetries: 10 });
+}
+
 /** Runs the complete story once. The result is its list of steps. */
 export async function runJourney(seed) {
   const steps = [];
@@ -182,14 +190,7 @@ export async function runJourney(seed) {
       `Repeat it: pnpm --filter @gamecarry/cli journey --seed ${seed}`;
     throw new Error(message, { cause: error });
   } finally {
-    // Windows cannot delete the folder while a stopped process still ends.
-    for (const child of processes)
-      if (child.exitCode === null && child.signalCode === null) {
-        const ended = once(child, 'exit');
-        child.kill();
-        await ended;
-      }
-    await rm(root, { recursive: true, force: true, maxRetries: 10 });
+    await stopAndDelete(processes, root);
   }
 }
 

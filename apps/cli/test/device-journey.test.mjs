@@ -1,21 +1,27 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import {
   mkdir,
   mkdtemp,
   readdir,
   readFile,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   BACKED_BY,
   gamecarry,
   planWorld,
   runJourney,
   startMockGame,
+  stopAndDelete,
 } from './journey/journey.mjs';
 import {
   checkMockWorld,
@@ -35,7 +41,9 @@ const SEEDS = [1, 2, 3, 4];
 /** One world with a pack and a table, in a folder that the test deletes. */
 async function mockWorld(t) {
   const root = await mkdtemp(join(tmpdir(), 'gamecarry mock '));
-  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  // One hook does both, because hooks run in the order of their registration.
+  const processes = new Set();
+  t.after(() => stopAndDelete(processes, root));
   const pack = {
     kind: 'behavior',
     folder: 'mock pack',
@@ -46,7 +54,7 @@ async function mockWorld(t) {
   const plan = { ...planWorld(seededRandom(1)), tableSizes: [100] };
   const world = join(root, 'world');
   createMockWorld(world, { ...plan, packs: [pack] });
-  return { root, world };
+  return { root, world, processes };
 }
 
 for (const seed of SEEDS)
@@ -58,10 +66,8 @@ for (const seed of SEEDS)
   });
 
 test('the check of the mock game sees damage in every file of a save', async (t) => {
-  const { world } = await mockWorld(t);
-  const processes = new Set();
+  const { world, processes } = await mockWorld(t);
   const game = startMockGame(processes);
-  t.after(() => processes.forEach((child) => child.kill()));
   await game.open({ folder: world });
   await game.save({ data: 'one', compact: true });
   await game.save({ data: 'two' });
@@ -86,12 +92,59 @@ test('the check of the mock game sees damage in every file of a save', async (t)
   assert.throws(() => checkMockWorld(world), /pack .* is missing/);
 });
 
+test('the mock game waits for a busy file, but not for ever', async (t) => {
+  const { root } = await mockWorld(t);
+  const plan = planWorld(seededRandom(1));
+  const write = fs.writeFileSync;
+  let refusals = 0;
+  /** Lets each file refuse its first `count` writes, as Windows can do. */
+  const busy = (count) => {
+    const attempts = new Map();
+    fs.writeFileSync = (path, content) => {
+      const attempt = (attempts.get(path) ?? 0) + 1;
+      attempts.set(path, attempt);
+      if (attempt > count) return write(path, content);
+      refusals++;
+      throw Object.assign(new Error('simulated'), { code: 'EBUSY' });
+    };
+    // Named imports of `node:fs` see the replacement only after this call.
+    syncBuiltinESMExports();
+  };
+  try {
+    busy(1);
+    createMockWorld(join(root, 'busy'), plan);
+    assert.ok(refusals > 0);
+    checkMockWorld(join(root, 'busy'));
+    busy(Infinity);
+    assert.throws(
+      () => createMockWorld(join(root, 'blocked'), plan),
+      /could not use .* after 200 attempts \(EBUSY\)/,
+    );
+  } finally {
+    fs.writeFileSync = write;
+    syncBuiltinESMExports();
+  }
+});
+
+test('a save that fails without the test is reported when the game closes', async (t) => {
+  const { world, processes } = await mockWorld(t);
+  const game = startMockGame(processes);
+  await game.open({ folder: world });
+  // A folder with this name is an error that no second attempt can repair.
+  await rm(join(world, 'level.dat'));
+  await mkdir(join(world, 'level.dat'));
+  await game.keepSaving({ data: 'x', everyMs: 1 });
+  // The world has one table, so its journal has the number 2. Each save writes
+  // the journal first, and `close` cannot start before that save has ended.
+  const journal = join(world, 'db', '000002.log');
+  while ((await stat(journal)).size === 0);
+  await assert.rejects(game.close(), /EISDIR|EPERM|EACCES/);
+});
+
 test('known limit: a silent open game gives a backup with a warning', async (t) => {
   t.diagnostic(`Tested with: ${BACKED_BY}`);
-  const { root, world } = await mockWorld(t);
-  const processes = new Set();
+  const { root, world, processes } = await mockWorld(t);
   const game = startMockGame(processes);
-  t.after(() => processes.forEach((child) => child.kill()));
   await mkdir(join(root, 'backups'));
   await game.open({ folder: world });
   // The game stops in the middle of one save, and there is no lock file.
@@ -118,6 +171,14 @@ test('the shape check finds another name and does not show it', async (t) => {
     onlyInMock: [],
     onlyInReal: ['(other)'],
   });
+  // A separator at the end must not cut the first letter of each name.
+  assert.deepEqual(shapeOf(world + sep), shapeOf(world));
+  const command = fileURLToPath(
+    new URL('./journey/world-shape.mjs', import.meta.url),
+  );
+  const { status, stderr } = spawnSync(process.execPath, [command]);
+  assert.equal(status, 2);
+  assert.match(String(stderr), /^The folder is missing\. Use: /);
 });
 
 test('the mock world has the file names of a real world', async (t) => {
