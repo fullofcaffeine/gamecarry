@@ -21,6 +21,27 @@ Beads remains authoritative for task state and durable cross-agent memory.
 > source of truth; don't `bd import` during normal operation; don't
 > reach for third-party Dolt hosting before trying the default).
 
+## Use the Caf description first
+
+GameCarry describes its applications, environments, tools, and checks in
+`caf/` (read `caf/README.md`). Before you build a new world, workflow, surface,
+or tool, a simulated device or a test world included:
+
+1. Find the existing piece in `caf/` and in Cafetera. Reuse it or extend it.
+2. Write its description in `caf/` first, or record in the task why none
+   applies. A description needs no runner.
+3. If the pinned Cafetera (`tools/cafetera-contract/source.lock.json`) does not
+   have the part, say so in the task and in the plan before you build a local
+   replacement.
+4. If a part is not specific to GameCarry, propose it to Cafetera through its
+   coordinator before you build it here.
+5. Put steps 1 to 4 in every brief that you give to a worker agent. A worker
+   can miss each rule that its brief does not contain.
+
+Public tests must still run with plain pnpm and Node. That limits the tests. It
+does not remove step 2. An outside contributor without access to Cafetera can
+skip steps 1 to 4 and say so in the pull request.
+
 ## Working on Genes from GameCarry
 
 Genes is the Haxe-to-TypeScript/JavaScript compiler used by GameCarry. When a
