@@ -439,6 +439,11 @@ context, and error mapping. It does not define a second protocol or application
 implementation. Each side warms up for 1,000 calls, measures 10,000 calls in a
 separate Node process, and reports the median of three samples.
 
+The compile comparison takes five samples of each side in alternating order and
+compares the fastest sample of each side. Other work on a shared computer can
+only make a compile slower, so the fastest sample contains the least noise.
+`test/compile-time-gate.test.mjs` checks this rule against recorded samples.
+
 The cold-compile comparison copies the same package source and removes only the
 router projection from the baseline. It measures the complete strict build: Haxe
 and Genes generate TypeScript, then TypeScript checks that output with the

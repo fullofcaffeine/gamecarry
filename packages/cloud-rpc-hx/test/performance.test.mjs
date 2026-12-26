@@ -13,6 +13,8 @@ import { performance } from 'node:perf_hooks';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { compareCompileTimes } from './compile-time-gate.mjs';
+
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const repositoryRoot = path.resolve(packageRoot, '../..');
 const haxeExecutable = path.join(repositoryRoot, 'node_modules/.bin/haxe');
@@ -193,15 +195,18 @@ try {
       await baseline();
     }
   }
-  const generatedCompileMs = median(compileTimes.generated);
-  const baselineCompileMs = median(compileTimes.baseline);
+  const {
+    generatedMs: generatedCompileMs,
+    baselineMs: baselineCompileMs,
+    withinLimit,
+  } = compareCompileTimes(compileTimes);
   const compileReport = JSON.stringify({
     generatedSamplesMs: compileTimes.generated,
     baselineSamplesMs: compileTimes.baseline,
   });
   assert.ok(
-    generatedCompileMs <= baselineCompileMs * 1.15,
-    `generated cold compile ${generatedCompileMs} ms exceeded baseline ${baselineCompileMs} ms by more than 15%: ${compileReport}`,
+    withinLimit,
+    `fastest generated cold compile ${generatedCompileMs} ms exceeded fastest baseline ${baselineCompileMs} ms by more than 15%: ${compileReport}`,
   );
 
   process.stdout.write(
