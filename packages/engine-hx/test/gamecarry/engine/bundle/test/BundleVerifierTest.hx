@@ -53,6 +53,7 @@ class BundleVerifierTest {
   public static function run():Void {
     verifyPublishedSuccess();
     verifyInvalidPayloadIsPublishedTruthfully();
+    verifyExpectedManifest();
     verifyObservedManifestDigestIsTruthful();
     verifyEntrySetMismatchIsPublishedTruthfully();
     verifyMalformedObservationFailsBeforePublication();
@@ -321,6 +322,26 @@ class BundleVerifierTest {
       new FakeVerificationClock(),
       SOURCE, request(), BundleVerificationCancellationToken.create())), ReceiptPublicationMismatch,
       "wrong receipt read-back digest");
+  }
+
+  static function verifyExpectedManifest():Void {
+    final attempt = (expected:String, publisher:FakeVerificationPublisher) ->
+      immediate(BundleVerifier.verify(new FakeVerificationReader(validObservation()), publisher,
+        new FakeVerificationClock(), SOURCE, {receiptId: "verification-1", expectedManifestDigest: expected},
+        BundleVerificationCancellationToken.create()));
+    final accepted = new FakeVerificationPublisher();
+    final manifestDigest = switch immediate(BundleVerifier.verify(new FakeVerificationReader(validObservation()),
+        new FakeVerificationPublisher(), new FakeVerificationClock(), SOURCE, request(),
+        BundleVerificationCancellationToken.create())) {
+      case Failure(problem): throw 'valid verification failed with ${problem.code}';
+      case Success(summary): summary.receipt().manifestDigest;
+    };
+    assert(attempt(manifestDigest, accepted).match(Success(_)) && accepted.calls == 1,
+      "the expected manifest must be verified");
+    final other = new FakeVerificationPublisher();
+    assertFailure(attempt('sha256:${StringTools.lpad("", "0", 64)}', other), UnexpectedBundle, "another manifest");
+    assertFailure(attempt("not a digest", other), RequestInvalid, "invalid expected digest");
+    assert(other.calls == 0, "a bundle that the caller did not expect must not get a receipt");
   }
 
   static function verifyInvalidClockStopsBeforePublication():Void {

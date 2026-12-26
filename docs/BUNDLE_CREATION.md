@@ -155,12 +155,16 @@ folder. It adds no second writer, verifier, or path rule.
 
 The steps run in this order:
 
-1. **Prepare.** Check the plan, the sources, and the cancellation request.
-   Create the partial file. A final name that exists stops the backup here.
+1. **Prepare.** Check the plan, the sources, and the cancellation request. The
+   plan must come from this exact observation of the folder, and its payload
+   list must agree with its manifest. If not, a new file could be missing from
+   the backup without a statement. Then create the partial file. A final name
+   that exists stops the backup here.
 2. **Write.** `NodeBundleWriter` copies each file and compares its size and
    digest with the plan.
-3. **Verify.** `BundleVerifier` reads the closed partial file again. The
-   manifest digest must also be the digest that the writer reported.
+3. **Verify.** `BundleVerifier` reads the closed partial file again. It gets the
+   manifest digest that the writer reported. A bundle with another manifest is
+   refused and gets no receipt.
 4. **Publish the receipt.** The receipt becomes a durable file.
 5. **Make visible.** The store gives the same file its final name, and never
    replaces a file. Then it syncs the folder.
@@ -179,7 +183,7 @@ The caller gets a `VerifiedBackup` only after step 5. A stopped backup gives a
 | Write               | `Nothing`                            | The incomplete partial is deleted               |
 | Write, delete fails | `IncompletePartial`                  | An incomplete partial                           |
 | Verify, no result   | `UnverifiedPartial`                  | A closed partial, no receipt                    |
-| Verify, refused     | `RefusedPartial`                     | A closed partial and its receipt                |
+| Verify, refused     | `RefusedPartial`                     | A damaged partial and its `invalid` receipt     |
 | Publish the receipt | `UnverifiedPartial`                  | A closed partial; a receipt file can also exist |
 | Make visible        | `VerifiedPartial` or `VerifiedFinal` | The verified file and its receipt               |
 

@@ -10,6 +10,7 @@ import gamecarry.contracts.Common.SensitivityClass;
 import gamecarry.engine.bundle.BundleWriterPlanner;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
 import gamecarry.engine.bundle.RawBundlePlanner;
+import gamecarry.engine.bundle.RawBundlePlanner.BundlePayloadLocation;
 import gamecarry.engine.bundle.RawBundlePlanner.ObservedBundleFile;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundleOmission;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
@@ -25,6 +26,7 @@ class RawBundlePlannerTest {
     verifyAcceptedInput();
     verifyEveryEntryIsStated();
     verifyStableOutput();
+    verifyPlanBelongsToFolder();
     verifyRefusals();
   }
 
@@ -88,6 +90,20 @@ class RawBundlePlannerTest {
     assert(changed.manifest.provenance.planDigest != first.manifest.provenance.planDigest
       && changed.manifest.provenance.sourceObservationDigest != first.manifest.provenance.sourceObservationDigest,
       "a different folder must have different digests");
+  }
+
+  static function verifyPlanBelongsToFolder():Void {
+    final files = [file("a.dat", "1"), file("y.lock", "0")];
+    final plan = requirePlan(request(files, ["m", "n"], [omission("y.lock")], []));
+    assert(RawBundlePlanner.isPlanOf(plan, [files[1], files[0]], ["n", "m"]), "the order must not matter");
+    assert(!RawBundlePlanner.isPlanOf(plan, files.concat([file("b.dat", "1")]), ["m", "n"]), "a file was added");
+    assert(!RawBundlePlanner.isPlanOf(plan, [files[0]], ["m", "n"]), "an omitted file was removed");
+    assert(!RawBundlePlanner.isPlanOf(plan, [file("a.dat", "2"), files[1]], ["m", "n"]), "a file changed");
+    assert(!RawBundlePlanner.isPlanOf(plan, files, ["m"]), "a folder was removed");
+    final withPayloads = (payloads:Array<BundlePayloadLocation>) -> RawBundlePlanner.isPlanOf(
+      {manifest: plan.manifest, creationReceipt: plan.creationReceipt, payloads: payloads}, files, ["m", "n"]);
+    assert(!withPayloads([]), "a payload was removed");
+    assert(!withPayloads([{sourcePath: "y.lock", archivePath: "raw/save/a.dat"}]), "a payload has another source");
   }
 
   static function verifyRefusals():Void {

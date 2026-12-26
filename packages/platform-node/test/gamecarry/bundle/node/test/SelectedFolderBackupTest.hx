@@ -25,6 +25,7 @@ import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteCancellation;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteCancellationToken;
+import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
 import gamecarry.source.node.test.SelectedWorldBackupPlanTest;
 import gamecarry.storage.StorageError;
 import gamecarry.storage.StorageResults;
@@ -82,6 +83,7 @@ private typedef BackupOptions = {
   final ?change:BackupDestination->BackupDestination;
   final ?cancellation:BundleWriteCancellation;
   final ?bundleId:String;
+  final ?changePlan:RawBundlePlan->RawBundlePlan;
   /** Runs after the plan is ready and before the backup starts. */
   final ?beforeBackup:Void->Void;
 }
@@ -111,11 +113,14 @@ class SelectedFolderBackupTest {
     final handles = openHandles();
     return verifyCompleteBackup()
       .then(_ -> verifyChangedSources())
+      .then(_ -> verifyStalePlan())
+      .then(_ -> verifyIncompletePayloadList())
       .then(_ -> verifyExistingName())
       .then(_ -> verifyNameTakenDuringBackup())
       .then(_ -> verifyDamage())
       .then(_ -> verifyOtherBundleIsRefused())
       .then(_ -> verifyCancellation())
+      .then(_ -> verifyLateCancellation())
       .then(_ -> verifyReceiptFailure())
       .then(_ -> verifyFolderSyncFailure())
       .then(_ -> verifyInvalidReceiptId())
@@ -236,6 +241,32 @@ class SelectedFolderBackupTest {
     });
   }
 
+  /** A plan of an older observation would omit the new file without a word. */
+  static function verifyStalePlan():Promise<StorageAck> {
+    final storage = newFolder("storage");
+    final world = newWorld();
+    return SelectedWorldBackupPlanTest.read(world).then(older -> {
+      final stale = SelectedWorldBackupPlanTest.requirePlan(SelectedWorldBackupPlanTest.planWorld(older));
+      Fs.writeFileSync(Path.join(world, "db", "000006.ldb"), "invented table");
+      return backup(world, storage, {changePlan: _ -> stale});
+    }).then(result -> {
+      expectStop(result, Prepare, "backup.planMismatch", storage, []);
+      return Done;
+    });
+  }
+
+  static function verifyIncompletePayloadList():Promise<StorageAck> {
+    final storage = newFolder("storage");
+    return backup(newWorld(), storage, {changePlan: plan -> {
+      manifest: plan.manifest,
+      creationReceipt: plan.creationReceipt,
+      payloads: plan.payloads.slice(1)
+    }}).then(result -> {
+      expectStop(result, Prepare, "backup.planMismatch", storage, []);
+      return Done;
+    });
+  }
+
   static function verifyExistingName():Promise<StorageAck> {
     final storage = newFolder("storage");
     Fs.writeFileSync(Path.join(storage, NAME), "an older file");
@@ -301,8 +332,8 @@ class SelectedFolderBackupTest {
         Fs.writeFileSync(Path.join(storage, partials(storage)[0]), Fs.readFileSync(Path.join(other, NAME)))));
       return backup(world, storage, {change: change});
     }).then(result -> {
-      final problem = expectStop(result, Verify, "backup.contentRefused", storage, null);
-      assert(problem.remains.match(RefusedPartial(_, _)), "the other bundle must stay a refused partial");
+      expectUnverified(expectStop(result, Verify, "bundle.verification.unexpectedBundle", storage, null), storage);
+      assert(names(storage).length == 1, "a bundle of another plan must not get a receipt");
       return Done;
     });
   }
@@ -334,6 +365,20 @@ class SelectedFolderBackupTest {
     }).then(result -> {
       requireSuccess(result);
       assert(partials(storage).length == 1, "a new backup must not delete the partial of an earlier attempt");
+      return Done;
+    });
+  }
+
+  /** Only the name is missing when the receipt is published, so the backup finishes. */
+  static function verifyLateCancellation():Promise<StorageAck> {
+    final storage = newFolder("storage");
+    final token = BundleWriteCancellationToken.create();
+    final change = (real:BackupDestination) -> withReceipts(real, new HookedReceipts(real.receipts, _ ->
+      token.requestCancellation()));
+    return backup(newWorld(), storage, {cancellation: token, change: change}).then(result -> {
+      final done = requireSuccess(result);
+      assert(token.isRequested() && Fs.existsSync(Path.join(storage, done.bundle.objectId)),
+        "a cancellation after the receipt starts must not stop the backup");
       return Done;
     });
   }
@@ -391,9 +436,11 @@ class SelectedFolderBackupTest {
   static function backup(world:String, storage:String, options:BackupOptions):Promise<BackupResult>
     return SelectedWorldBackupPlanTest.read(world).then(snapshot -> open(storage).then(store -> {
       final bundleId = options.bundleId ?? "bundle-1";
+      final planned = SelectedWorldBackupPlanTest.requirePlan(SelectedWorldBackupPlanTest.planWorld(snapshot, bundleId));
+      final changePlan = options.changePlan;
       final request:SelectedFolderBackupRequest = {
         snapshot: snapshot,
-        plan: SelectedWorldBackupPlanTest.requirePlan(SelectedWorldBackupPlanTest.planWorld(snapshot, bundleId)),
+        plan: changePlan == null ? planned : changePlan(planned),
         compression: BundleCompression.Store,
         finalName: NAME,
         verificationReceiptId: RECEIPT,

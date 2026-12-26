@@ -65,8 +65,13 @@ class BundleVerifier {
       providerId: source.providerId,
       objectId: source.objectId
     };
-    final ownedRequest:BundleVerificationRequest = {receiptId: request.receiptId};
+    final expectedManifestDigest = request.expectedManifestDigest;
+    final ownedRequest:BundleVerificationRequest = {
+      receiptId: request.receiptId,
+      expectedManifestDigest: expectedManifestDigest
+    };
     if (!BundleInspector.sourceIsValid(ownedSource)
+      || (expectedManifestDigest != null && !DIGEST.match(expectedManifestDigest))
       || switch BundleManifestCodec.identifier(ownedRequest.receiptId) {
         case Rejected(_): true;
         case Decoded(_): false;
@@ -121,6 +126,13 @@ class BundleVerifier {
     final observedManifestDigest = observedDigest(observation.entries, BundleInspector.MANIFEST_PATH);
     if (observedManifestDigest == null) {
       trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+      return;
+    }
+    // A receipt says only that a file agrees with its own manifest. So a file
+    // with another manifest must stop here, before a receipt can exist.
+    final expectedManifestDigest = request.expectedManifestDigest;
+    if (expectedManifestDigest != null && observedManifestDigest != expectedManifestDigest) {
+      trigger.trigger(Failure(new BundleVerificationProblem(UnexpectedBundle)));
       return;
     }
     final observedCount = observedPayloadCount(observation.entries);

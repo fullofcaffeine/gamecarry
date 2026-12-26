@@ -19,6 +19,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundleWritePlan;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblem;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblemKind;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteResult;
+import gamecarry.engine.bundle.RawBundlePlanner;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderProblem;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderSnapshot;
@@ -57,6 +58,9 @@ enum BackupProblemCause {
   Storage(problem:StorageError);
   Verifier(problem:BundleVerificationProblem);
 
+  /** The plan was made from another observation, or its payload list changed. */
+  PlanMismatch;
+
   /** Verification finished, and the stored bytes are not the planned backup. */
   ContentRefused;
 }
@@ -72,10 +76,13 @@ enum BackupRemains {
   /** The file is not a complete bundle, and GameCarry could not delete it. */
   IncompletePartial(partial:StorageObjectRef);
 
-  /** The file is closed, but no receipt says whether it is good. */
+  /**
+   * The file is closed, but this attempt has no receipt that says it is good.
+   * It can also be a file of another plan.
+   */
   UnverifiedPartial(partial:StorageObjectRef);
 
-  /** Verification refused the file. The evidence says why. */
+  /** The file is damaged. The receipt says `invalid` and lists the issues. */
   RefusedPartial(partial:StorageObjectRef, evidence:BackupReceiptEvidence);
 
   /** The file is verified, but it did not get its final name. */
@@ -113,6 +120,9 @@ class BackupProblem {
       case Verifier(problem):
         this.code = problem.code;
         this.message = problem.message;
+      case PlanMismatch:
+        this.code = "backup.planMismatch";
+        this.message = "The backup plan does not match the folder. Read the folder and plan the backup again.";
       case ContentRefused:
         this.code = "backup.contentRefused";
         this.message = "The stored file does not match the planned backup.";
@@ -200,6 +210,9 @@ class SelectedFolderBackup {
       case Failure(problem): return stop(Prepare, Writer(problem), Nothing);
       case Success(value): value;
     };
+    final observation = request.snapshot.observation();
+    if (!RawBundlePlanner.isPlanOf(request.plan, observation.files, observation.directories))
+      return stop(Prepare, PlanMismatch, Nothing);
     final sources = switch request.snapshot.payloadSources(request.plan.payloads, cancellation) {
       case Failure(problem): return stop(Prepare, SelectedFolder(problem), Nothing);
       case Success(value): value;
@@ -243,7 +256,10 @@ class SelectedFolderBackup {
       receiptId:String, cancellation:BundleWriteCancellation):Promise<BackupResult>
     return new Promise<BundleVerificationResult>((resolve, _reject) ->
       BundleVerifier.verify(destination.reader, destination.receipts, destination.clock,
-        {providerId: partial.providerId, objectId: partial.objectId}, {receiptId: receiptId}, cancellation)
+        {providerId: partial.providerId, objectId: partial.objectId},
+        // The verifier compares a file with the manifest inside that file. The
+        // digest from the writer makes it accept only the manifest of this plan.
+        {receiptId: receiptId, expectedManifestDigest: manifestDigest}, cancellation)
         .handle(resolve)
     ).then(verified -> switch verified {
       case Failure(problem):
@@ -258,10 +274,7 @@ class SelectedFolderBackup {
           receiptSource: summary.receiptSource(),
           receiptDigest: summary.receiptDigest()
         };
-        // The verifier compares a file with the manifest inside that file. The
-        // digest from the writer proves that it is the manifest of this plan.
-        if (evidence.receipt.outcome != BundleVerificationOutcome.Verified
-          || evidence.receipt.manifestDigest != manifestDigest)
+        if (evidence.receipt.outcome != BundleVerificationOutcome.Verified)
           stop(Verify, ContentRefused, RefusedPartial(partial, evidence));
         else
           makeVisible(destination, partial, evidence);

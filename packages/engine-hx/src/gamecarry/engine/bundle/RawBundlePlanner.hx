@@ -152,12 +152,8 @@ class RawBundlePlanner {
   static inline final PLAN_FORMAT = "gamecarry.raw-bundle-plan@1";
 
   public static function plan(request:RawBundlePlanRequest):RawBundlePlanResult {
-    final files:Array<ObservedBundleFile> = [
-      for (file in request.files.copy()) {path: file.path, sizeBytes: file.sizeBytes, sha256: file.sha256}
-    ];
-    files.sort((left, right) -> compareStrings(left.path, right.path));
-    final directories = request.directories.copy();
-    directories.sort(compareStrings);
+    final files = orderedFiles(request.files);
+    final directories = orderedDirectories(request.directories);
 
     final problem = observationProblem(files, directories);
     if (problem != null)
@@ -209,6 +205,57 @@ class RawBundlePlanner {
     };
   }
 
+  /**
+   * Tells whether `plan` is complete for this observation of its folder. An
+   * older plan does not name a newer file, so a backup would omit that file and
+   * not say so. A changed payload list could omit a file in the same way.
+   */
+  public static function isPlanOf(plan:RawBundlePlan,
+      @:ts.type("readonly ObservedBundleFile[]") files:ReadOnlyArray<ObservedBundleFile>,
+      @:ts.type("readonly string[]") directories:ReadOnlyArray<String>):Bool {
+    if (plan.manifest.provenance.sourceObservationDigest
+      != observationDigest(orderedFiles(files), orderedDirectories(directories)))
+      return false;
+    final expected = payloadLocations(plan.manifest);
+    if (plan.payloads.length != expected.length)
+      return false;
+    for (index in 0...expected.length)
+      if (plan.payloads[index].sourcePath != expected[index].sourcePath
+        || plan.payloads[index].archivePath != expected[index].archivePath)
+        return false;
+    return true;
+  }
+
+  static function orderedFiles(
+      @:ts.type("readonly ObservedBundleFile[]") values:ReadOnlyArray<ObservedBundleFile>):Array<ObservedBundleFile> {
+    final files:Array<ObservedBundleFile> = [
+      for (file in values.copy()) {path: file.path, sizeBytes: file.sizeBytes, sha256: file.sha256}
+    ];
+    files.sort((left, right) -> compareStrings(left.path, right.path));
+    return files;
+  }
+
+  static function orderedDirectories(
+      @:ts.type("readonly string[]") values:ReadOnlyArray<String>):Array<String> {
+    final directories = values.copy();
+    directories.sort(compareStrings);
+    return directories;
+  }
+
+  /** Both lists must be in order, so that one folder always has one digest. */
+  static function observationDigest(files:Array<ObservedBundleFile>, directories:Array<String>):String
+    return digest(haxe.Json.stringify({
+      format: OBSERVATION_FORMAT,
+      files: files,
+      directories: directories
+    }));
+
+  static function payloadLocations(manifest:BundleManifest):Array<BundlePayloadLocation>
+    return [for (artifact in manifest.artifacts) for (entry in artifact.rawEntries) {
+      sourcePath: entry.sourceRelativePath,
+      archivePath: entry.archivePath
+    }];
+
   static function assemble(request:RawBundlePlanRequest, files:Array<ObservedBundleFile>, directories:Array<String>,
       included:Array<ObservedBundleFile>, exclusions:Array<BundleExclusion>, totalBytes:String):RawBundlePlanResult {
     final creation = request.creation;
@@ -251,16 +298,12 @@ class RawBundlePlanner {
       digest: request.plugin.digest
     };
     final warnings = orderedWarnings(request.warnings);
-    final observationDigest = digest(haxe.Json.stringify({
-      format: OBSERVATION_FORMAT,
-      files: files,
-      directories: directories
-    }));
+    final sourceObservationDigest = observationDigest(files, directories);
     // This digest names the decisions, not the attempt. It leaves out the bundle
     // identity and the time, so two plans of one unchanged folder share it.
     final planDigest = digest(haxe.Json.stringify({
       format: PLAN_FORMAT,
-      sourceObservationDigest: observationDigest,
+      sourceObservationDigest: sourceObservationDigest,
       implementationDigest: creation.implementationDigest,
       engineVersion: creation.engineVersion,
       source: source,
@@ -302,7 +345,7 @@ class RawBundlePlanner {
           warnings: warnings,
           provenance: {
             planDigest: planDigest,
-            sourceObservationDigest: observationDigest,
+            sourceObservationDigest: sourceObservationDigest,
             implementationDigest: creation.implementationDigest
           },
           creationReceipt: {
@@ -332,10 +375,7 @@ class RawBundlePlanner {
         Success({
           manifest: owned.manifest,
           creationReceipt: owned.creationReceipt,
-          payloads: [for (artifact in owned.manifest.artifacts) for (entry in artifact.rawEntries) {
-            sourcePath: entry.sourceRelativePath,
-            archivePath: entry.archivePath
-          }]
+          payloads: payloadLocations(owned.manifest)
         });
     };
 
