@@ -22,8 +22,10 @@ saves, prove that the copy is complete, and put them back when you need them.
 It is made for many games. Each game is added with a plugin, and Minecraft:
 Bedrock Edition is the first.
 
-> **Status: early development.** There is no download, and you cannot back up or
-> restore a world with GameCarry yet. See [Where it stands](#where-it-stands).
+> **Status: early development.** There is no download. A command-line tool,
+> built from source, can back up a world folder and give the files back in a new
+> folder. It cannot restore a world into the game yet. See
+> [Where it stands](#where-it-stands).
 
 <p align="center">
   <img src="assets/screenshots/desktop-verify.gif" alt="Animation of the GameCarry desktop app. A person selects a sample backup and presses the button Verify selected backup. The app shows its progress and then the text Backup verified with a receipt number. The person selects a damaged copy and checks it. The app shows the text Backup is not valid, with the reason." width="800">
@@ -84,13 +86,15 @@ Minecraft. Read [how plugins work](docs/PLUGIN_MANIFEST.md) and see
 
 ## Where it stands
 
-- **Works today.** The backup file format (`.gpb`, a "bundle") and the code that
-  writes a bundle, checks every byte, and stores it without replacing a file. A
-  desktop app, run from source, checks a bundle that exists. Automated tests
-  cover these parts.
-- **Being built now.** A command-line tool. On Windows, it will back up, verify,
-  and restore a world of an installed game. On a Mac, it will work with a world
-  folder that you copied there, and with bundles: check, keep, and extract.
+- **Works today, from source.** A command-line tool copies one Minecraft:
+  Bedrock Edition world folder into a backup file (`.gpb`, a "bundle") and
+  checks every byte. It can list, check, and extract a bundle, and it never
+  replaces a file. A desktop app checks a bundle that exists. Automated tests
+  cover these parts with made-up worlds. You can
+  [try it with a copy of a world](docs/TRY_A_BACKUP.md).
+- **Being built now.** The first release of the command-line tool. On Windows,
+  it will also find the worlds of an installed game and restore them. On a Mac,
+  it works with a world folder that you copied there, and with bundles.
 - **Later.** Plugins that you can install, and a second game. An Android
   assistant that hands a world file to Minecraft, because Android does not let
   one app read the files of another app. Possibly iOS. An optional cloud storage

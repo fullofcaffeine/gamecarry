@@ -115,8 +115,8 @@ private inline final ANALYSIS_ROOT = "minecraftWorlds/world";
 
 private inline final ARTIFACT_ID = "world";
 
-/** Minecraft cannot open a world without these files. */
-private final REQUIRED_FILES = ["level.dat", "db/CURRENT"];
+/** Minecraft cannot open a world without these files. A folder with all of them is a world. */
+final BEDROCK_WORLD_FILES:ReadOnlyArray<String> = ["level.dat", "db/CURRENT"];
 
 /**
  * Plans the backup of one selected Minecraft Bedrock world.
@@ -161,7 +161,7 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
   }
 
   final observed:Map<String, Bool> = [for (file in files) file.path => true];
-  final missing = REQUIRED_FILES.filter(path -> !observed.exists(path));
+  final missing = BEDROCK_WORLD_FILES.filter(path -> !observed.exists(path));
   if (missing.length > 0)
     return refuse(WorldIncomplete, [for (path in missing) {path: path, reason: null}]);
   if (coherence.worldGroups.length != 1)
@@ -228,6 +228,19 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
         case RawBundlePlanProblemKind.PathCollision: PathCollision;
       }, path == null ? [] : [{path: path, reason: null}]);
   };
+}
+
+/**
+ * The lock file of the world itself, or `null`. The file can mean that Minecraft
+ * has the world open. The planner reads no process list, so the caller decides
+ * if the backup stops.
+ */
+function bedrockWorldLock(plan:RawBundlePlan):Null<String> {
+  // `lockOmission` is the only source of this reason in a Bedrock plan.
+  for (exclusion in plan.manifest.exclusions)
+    if (exclusion.reason == BundleExclusionReason.PolicyExcluded)
+      return exclusion.relativePath;
+  return null;
 }
 
 private function pluginManifest():Null<PluginManifest> {

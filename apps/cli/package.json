@@ -5,13 +5,22 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "dependencies": {
-    "@gamecarry/contracts-hx": "workspace:*"
+    "@gamecarry/contracts-hx": "workspace:*",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
   },
   "bin": {
-    "gamecarry": "dist/index.js"
+    "gamecarry": "dist/gamecarry.cjs"
   },
   "scripts": {
-    "build": "haxe build.hxml && tsc -p tsconfig.json",
-    "test": "node --test test/*.test.mjs"
+    "build": "haxe build.hxml && tsc -p tsconfig.json && pnpm run build:bundle",
+    "build:bundle": "node build-program.mjs",
+    "build:dependencies": "pnpm --filter \"@gamecarry/cli^...\" --if-present run build",
+    "test": "pnpm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
+    "esbuild": "catalog:"
   }
 }

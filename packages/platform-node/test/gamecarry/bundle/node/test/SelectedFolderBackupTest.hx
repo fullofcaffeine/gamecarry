@@ -86,6 +86,7 @@ private typedef BackupOptions = {
   final ?changePlan:RawBundlePlan->RawBundlePlan;
   /** Runs after the plan is ready and before the backup starts. */
   final ?beforeBackup:Void->Void;
+  final ?onStep:BackupStep->Void;
 }
 
 /**
@@ -171,8 +172,10 @@ class SelectedFolderBackupTest {
     final change = (real:BackupDestination) -> withReader(real, new HookedReader(real.reader, () ->
       assert(names(storage).length == 1 && partials(storage).length == 1,
         "verification must read a partial, and no file may have the final name yet")));
-    return backup(world, storage, {change: change}).then(result -> {
+    final steps:Array<BackupStep> = [];
+    return backup(world, storage, {change: change, onStep: step -> steps.push(step)}).then(result -> {
       final done = requireSuccess(result);
+      assert(steps.join("|") == "write|verify|makeVisible", 'unexpected steps: ${steps.join("|")}');
       assert(done.bundle.objectId == NAME && done.leftoverPartial == null, "the backup must have its final name");
       assert(done.evidence.receipt.outcome == BundleVerificationOutcome.Verified
         && done.evidence.receipt.receiptId == RECEIPT, "the result must carry the verified receipt");
@@ -444,7 +447,8 @@ class SelectedFolderBackupTest {
         compression: BundleCompression.Store,
         finalName: NAME,
         verificationReceiptId: RECEIPT,
-        cancellation: options.cancellation ?? BundleWriteCancellationToken.create()
+        cancellation: options.cancellation ?? BundleWriteCancellationToken.create(),
+        onStep: options.onStep
       };
       final beforeBackup = options.beforeBackup;
       if (beforeBackup != null)

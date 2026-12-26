@@ -56,6 +56,8 @@ gamecarry/engine/plugin/PluginDiscoveryPlanner.js
 gamecarry/engine/plugin/PluginDiscoveryPlanner.js.map
 gamecarry/minecraft/bedrock/BedrockArtifactInventory.js
 gamecarry/minecraft/bedrock/BedrockArtifactInventory.js.map
+gamecarry/minecraft/bedrock/BedrockDataFolder.js
+gamecarry/minecraft/bedrock/BedrockDataFolder.js.map
 gamecarry/minecraft/bedrock/BedrockDiscoveryPlan.js
 gamecarry/minecraft/bedrock/BedrockDiscoveryPlan.js.map
 gamecarry/minecraft/bedrock/BedrockInstallationDiscovery.js

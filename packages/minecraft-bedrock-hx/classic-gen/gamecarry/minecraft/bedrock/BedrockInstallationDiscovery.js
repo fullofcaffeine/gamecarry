@@ -1,3 +1,4 @@
+import {BedrockDataFolder_Fields_} from "./BedrockDataFolder.js"
 import {BedrockDiscoveryPlan_Fields_} from "./BedrockDiscoveryPlan.js"
 import {TreeObservationCodec} from "../../contracts/TreeObservationCodec.js"
 import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
@@ -272,7 +273,7 @@ class BedrockInstallationDiscovery_Fields_ {
 
 BedrockInstallationDiscovery_Fields_.USERS = BedrockInstallationDiscovery_Fields_.asciiHex("users")
 BedrockInstallationDiscovery_Fields_.GAMES = BedrockInstallationDiscovery_Fields_.asciiHex("games")
-BedrockInstallationDiscovery_Fields_.COM_MOJANG = BedrockInstallationDiscovery_Fields_.asciiHex("com.mojang")
+BedrockInstallationDiscovery_Fields_.COM_MOJANG = BedrockInstallationDiscovery_Fields_.asciiHex(BedrockDataFolder_Fields_.BEDROCK_DATA_FOLDER)
 BedrockInstallationDiscovery_Fields_.SHARED = BedrockInstallationDiscovery_Fields_.asciiHex("shared")
 export const discoverBedrockInstallation = BedrockInstallationDiscovery_Fields_.discoverBedrockInstallation
 

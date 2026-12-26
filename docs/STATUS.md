@@ -1,27 +1,28 @@
 # Project status
 
-GameCarry is in early development. You cannot back up or restore a world with it
-yet, and there is no download. This page says what exists, what is being built,
-and what comes later.
+GameCarry is in early development. There is no download. A command-line tool,
+built from source, can back up one world folder and give the files back in a new
+folder. It cannot restore a world into the game yet. This page says what exists,
+what is being built, and what comes later.
 
 ## Works today
 
 Automated tests cover each item in this table. No item is a finished product for
 players.
 
-| Part                                  | What it does today                                                                                                                                                                                                                                                                |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bundle format (`.gpb`)                | A ZIP archive with your files and a manifest. The manifest lists each file with its size and SHA-256 fingerprint. See [the format](BUNDLE_FORMAT.md).                                                                                                                             |
-| Bundle writer                         | Creates a closed bundle from a list of files without loading large files into memory. See [creation](BUNDLE_CREATION.md).                                                                                                                                                         |
-| Backup of one world folder            | Reads a world folder that you select, writes the bundle, checks it, and only then gives it its final name. The code is a library with tests on made-up worlds. No command or button starts it yet. See [the complete backup](BUNDLE_CREATION.md#the-complete-backup).             |
-| Extraction into a new folder          | Checks a bundle and writes its files into a folder that did not exist before. It does not replace a file, and it is not a restore into a game. The code is a library with tests on made-up files. No command or button starts it yet. See [the extraction](BUNDLE_EXTRACTION.md). |
-| Bundle inspection and verification    | Reads a bundle safely, checks every byte, and writes a receipt. See [inspection](BUNDLE_INSPECTION.md) and [verification](BUNDLE_VERIFICATION.md).                                                                                                                                |
-| Local storage                         | Stores a finished bundle in a folder that you select. It does not replace an existing file. See [the Node adapter](../packages/platform-node/README.md).                                                                                                                          |
-| Plugin format                         | Describes a game in a JSON file that cannot run code. A strict checker refuses unsafe or unknown content, and a test kit tries a plugin against made-up files. You cannot install a plugin yet. See [plugins](PLUGIN_MANIFEST.md).                                                |
-| Minecraft Bedrock rules for Windows   | Describes where a current Bedrock installation keeps its data, and sorts files into worlds, packs, and data that must not be copied. Tests use made-up data, not a real game.                                                                                                     |
-| Desktop app (run from source)         | Lets you select one `.gpb` file and check it. The check runs in a separate process. The window cannot read your files directly. See [the desktop app](../apps/desktop/README.md).                                                                                                 |
-| Command-line tool (`gamecarry`)       | Has three commands: `version`, `doctor`, and `operationEvent`. It has no backup, verify, or restore command yet. See [the CLI](../apps/cli/README.md).                                                                                                                            |
-| Mobile app and web page (from source) | Early screens only. They contain no finished backup, import, or restore flow.                                                                                                                                                                                                     |
+| Part                                  | What it does today                                                                                                                                                                                                                                             |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bundle format (`.gpb`)                | A ZIP archive with your files and a manifest. The manifest lists each file with its size and SHA-256 fingerprint. See [the format](BUNDLE_FORMAT.md).                                                                                                          |
+| Bundle writer                         | Creates a closed bundle from a list of files without loading large files into memory. See [creation](BUNDLE_CREATION.md).                                                                                                                                      |
+| Backup of one world folder            | Reads a world folder that you select, writes the bundle, checks it, and only then gives it its final name. The command `gamecarry backup` starts it. Tests use made-up worlds. See [the complete backup](BUNDLE_CREATION.md#the-complete-backup).              |
+| Extraction into a new folder          | Checks a bundle and writes its files into a folder that did not exist before. It does not replace a file, and it is not a restore into a game. The command `gamecarry extract` starts it. Tests use made-up files. See [the extraction](BUNDLE_EXTRACTION.md). |
+| Bundle inspection and verification    | Reads a bundle safely, checks every byte, and writes a receipt. See [inspection](BUNDLE_INSPECTION.md) and [verification](BUNDLE_VERIFICATION.md).                                                                                                             |
+| Local storage                         | Stores a finished bundle in a folder that you select. It does not replace an existing file. See [the Node adapter](../packages/platform-node/README.md).                                                                                                       |
+| Plugin format                         | Describes a game in a JSON file that cannot run code. A strict checker refuses unsafe or unknown content, and a test kit tries a plugin against made-up files. You cannot install a plugin yet. See [plugins](PLUGIN_MANIFEST.md).                             |
+| Minecraft Bedrock rules for Windows   | Describes where a current Bedrock installation keeps its data, and sorts files into worlds, packs, and data that must not be copied. Tests use made-up data, not a real game.                                                                                  |
+| Desktop app (run from source)         | Lets you select one `.gpb` file and check it. The check runs in a separate process. The window cannot read your files directly. See [the desktop app](../apps/desktop/README.md).                                                                              |
+| Command-line tool (`gamecarry`)       | Backs up one world folder, and lists, checks, and extracts a bundle. It does not find an installed game, and it has no restore command. It was tested with made-up worlds only. See [the CLI](../apps/cli/README.md) and [how to try it](TRY_A_BACKUP.md).     |
+| Mobile app and web page (from source) | Early screens only. They contain no finished backup, import, or restore flow.                                                                                                                                                                                  |
 
 ## How the four rules stand in the code
 
@@ -56,8 +57,9 @@ The bundle writer calculates the size and fingerprint of each file while it
 copies. If a file does not match the recorded values, the writer stops and
 reports `bundle.write.sourceChanged`. This works today.
 
-The check that Minecraft is closed before a backup starts is designed. It is not
-connected to a real installation yet.
+The command-line tool refuses a world with a `world.lock` file, because the game
+may be running. It does not look for a running game itself. That check is
+designed, but it is not connected to a real installation yet.
 
 ### No account
 
@@ -66,13 +68,13 @@ service is planned as an option. It is not available.
 
 ## Being built now
 
-A command-line tool is the first release.
+The command-line tool is the first release. Today it works with a world folder
+that you name.
 
-- **On Windows**, it will back up, verify, and restore a world of an installed
-  Minecraft: Bedrock Edition game.
-- **On a Mac**, it will not look for an installed game. It will work with a
-  world folder that you copied to the Mac, and with bundles: check a bundle,
-  keep it, and extract it.
+- **On Windows**, it will also find the worlds of an installed Minecraft:
+  Bedrock Edition game and restore them.
+- **On a Mac**, it will not look for an installed game. It works with a world
+  folder that you copied to the Mac, and with bundles.
 
 Restore on Windows will be called complete only after a test on a real
 installation succeeds.

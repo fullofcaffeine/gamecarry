@@ -7,6 +7,7 @@ import gamecarry.contracts.TreeObservation.StoredTreeObservationV1;
 import gamecarry.contracts.TreeObservation.TreeObservationEntryV1;
 import gamecarry.contracts.TreeObservationCodec;
 import gamecarry.engine.plugin.PluginDiscoveryPlanner.DiscoveryPlanningResult;
+import gamecarry.minecraft.bedrock.BedrockDataFolder.BEDROCK_DATA_FOLDER;
 import gamecarry.minecraft.bedrock.BedrockDiscoveryPlan.bedrockDiscoveryPlan;
 import gamecarry.contracts.TextDigest.sha256Hex;
 import haxe.ds.ReadOnlyArray;
@@ -99,7 +100,7 @@ private typedef CandidateInventory = {
 
 private final USERS = asciiHex("users");
 private final GAMES = asciiHex("games");
-private final COM_MOJANG = asciiHex("com.mojang");
+private final COM_MOJANG = asciiHex(BEDROCK_DATA_FOLDER);
 private final SHARED = asciiHex("shared");
 
 /** Interprets one bounded host attempt without performing an effect. */

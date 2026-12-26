@@ -130,7 +130,7 @@ class BedrockWorldBackupPlanner_Fields_ {
 		const observed = _g2;
 		const _g4 = [];
 		let _g5 = 0;
-		const _g6 = BedrockWorldBackupPlanner_Fields_.REQUIRED_FILES;
+		const _g6 = BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES;
 		while (_g5 < _g6.length) {
 			const v = _g6[_g5];
 			++_g5;
@@ -233,6 +233,24 @@ class BedrockWorldBackupPlanner_Fields_ {
 				return BedrockWorldBackupPlanner_Fields_.refuse(tmp, (path == null) ? [] : [{"path": path, "reason": null}]);
 				break
 		};
+	}
+
+	/**
+	 * The lock file of the world itself, or `null`. The file can mean that Minecraft
+	 * has the world open. The planner reads no process list, so the caller decides
+	 * if the backup stops.
+	 */
+	static bedrockWorldLock(plan) {
+		let _g = 0;
+		const _g1 = plan.manifest.exclusions;
+		while (_g < _g1.length) {
+			const exclusion = _g1[_g];
+			++_g;
+			if (exclusion.reason == "policyExcluded") {
+				return exclusion.relativePath;
+			};
+		};
+		return null;
 	}
 	static pluginManifest() {
 		const source = Resource.getString("minecraft-bedrock-manifest");
@@ -341,7 +359,9 @@ class BedrockWorldBackupPlanner_Fields_ {
 
 BedrockWorldBackupPlanner_Fields_.ANALYSIS_ROOT = "minecraftWorlds/world"
 BedrockWorldBackupPlanner_Fields_.ARTIFACT_ID = "world"
-BedrockWorldBackupPlanner_Fields_.REQUIRED_FILES = ["level.dat", "db/CURRENT"]
+BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES = ["level.dat", "db/CURRENT"]
+export const BEDROCK_WORLD_FILES = BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES
 export const planBedrockWorldBackup = BedrockWorldBackupPlanner_Fields_.planBedrockWorldBackup
+export const bedrockWorldLock = BedrockWorldBackupPlanner_Fields_.bedrockWorldLock
 
 //# sourceMappingURL=BedrockWorldBackupPlanner.js.map

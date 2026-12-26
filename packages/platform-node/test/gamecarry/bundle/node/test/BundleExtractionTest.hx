@@ -122,6 +122,7 @@ private typedef ExtractOptions = {
   final ?identify:(path:String, identity:EntryIdentity) -> EntryIdentity;
   final ?state:StorageObjectState;
   final ?beforeVerify:Void->Void;
+  final ?onStep:ExtractionStep->Void;
 }
 
 /**
@@ -180,6 +181,7 @@ class BundleExtractionTest {
 
   /** Reads an invented Minecraft world, plans, backs up, extracts, and compares. */
   static function verifyWorldRoundTrip():Promise<StorageAck> {
+    final steps:Array<ExtractionStep> = [];
     final world = newFolder("world");
     final storage = newFolder("storage");
     final target = newFolder("target");
@@ -187,8 +189,9 @@ class BundleExtractionTest {
     return SelectedWorldBackupPlanTest.read(world).then(snapshot ->
       backup(snapshot, SelectedWorldBackupPlanTest.requirePlan(SelectedWorldBackupPlanTest.planWorld(snapshot)),
         storage, BundleCompression.Deflate)
-    ).then(_ -> extract(storage, target, {})).then(result -> {
+    ).then(_ -> extract(storage, target, {onStep: step -> steps.push(step)})).then(result -> {
       final done = requireSuccess(result);
+      assert(steps.join("|") == "verify|reopen|writeFiles|makeVisible", 'unexpected steps: ${steps.join("|")}');
       assert([for (exclusion in done.exclusions) exclusion.relativePath].join("|") == "db/lost|world.lock",
         "the result must say what the backup left out");
       assert(!Fs.existsSync(Path.join(target, NAME, "db", "lost")), "an empty folder must not be created");
@@ -938,7 +941,8 @@ class BundleExtractionTest {
         folderName: options.name ?? NAME,
         limits: options.limits ?? BundleExtractionPlanner.defaultLimits(),
         verificationReceiptId: options.receiptId ?? "extract-1",
-        cancellation: options.cancellation ?? BundleVerificationCancellationToken.create()
+        cancellation: options.cancellation ?? BundleVerificationCancellationToken.create(),
+        onStep: options.onStep
       };
       final onPoint = options.onPoint;
       final beforeVerify = options.beforeVerify;

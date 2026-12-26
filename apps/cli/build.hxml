@@ -1,11 +1,22 @@
 -lib genes-ts
 -lib hxnodejs
+-lib tink_chunk
 -lib tink_cli
+-lib tink_core
 -cp src
 -cp ../../packages/contracts-hx/src
+-cp ../../packages/cloud-core-hx/src
+-cp ../../packages/engine-hx/src
+-cp ../../packages/minecraft-bedrock-hx/src
+-cp ../../packages/platform-node/src
+-resource ../../packages/minecraft-bedrock-hx/manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
 --main gamecarry.cli.Main
 
 # Genes compiles on the Haxe JS platform while emitting split ESM TypeScript.
+# `build:bundle` then joins the compiled modules into the one file that ships.
 -js src-gen/index.ts
 -D genes.ts
 -debug
+# tink_cli loads the Haxe macro types also outside a macro. The program does not
+# use them, and their generated TypeScript hides the standard `Function` type.
+--macro exclude('haxe.macro', false)

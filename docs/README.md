@@ -2,6 +2,8 @@
 
 - [Project status](STATUS.md) — what works today, what is being built, and what
   comes later.
+- [Try a backup on a Windows PC](TRY_A_BACKUP.md) — exact commands for a test
+  with a copy of a world.
 - [Development guide](DEVELOPMENT.md) — tools, setup, checks, maintained
   dependency forks, and a tour of each package.
 - [Application UI foundation](design/GAMECARRY_UI_FOUNDATION.md)

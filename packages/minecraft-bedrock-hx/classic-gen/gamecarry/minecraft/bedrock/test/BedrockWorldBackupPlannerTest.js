@@ -2,10 +2,11 @@ import {Std} from "../../../../Std.js"
 import {BundleWriterPlanner} from "../../../engine/bundle/BundleWriterPlanner.js"
 import {Exception} from "../../../../haxe/Exception.js"
 import {BedrockWorldCoherence_Fields_} from "../BedrockWorldCoherence.js"
+import {BedrockWorldBackupPlanner_Fields_} from "../BedrockWorldBackupPlanner.js"
+import {BedrockDataFolder_Fields_} from "../BedrockDataFolder.js"
 import {Bytes} from "../../../../haxe/io/Bytes.js"
 import {TextDigest_Fields_} from "../../../contracts/TextDigest.js"
 import {StringTools} from "../../../../StringTools.js"
-import {BedrockWorldBackupPlanner_Fields_} from "../BedrockWorldBackupPlanner.js"
 import {BundleManifestCodec} from "../../../contracts/BundleManifestCodec.js"
 import {Register} from "../../../../genes/Register.js"
 
@@ -23,6 +24,8 @@ class BedrockWorldBackupPlannerTest {
 		BedrockWorldBackupPlannerTest.verifyRequiredFiles();
 		BedrockWorldBackupPlannerTest.verifyContentThatMustNotBeCopied();
 		BedrockWorldBackupPlannerTest.verifyLockAndEmptyFolders();
+		BedrockWorldBackupPlannerTest.verifyWorldLock();
+		BedrockWorldBackupPlannerTest.verifyDataFolder();
 		BedrockWorldBackupPlannerTest.verifyPackWarnings();
 		BedrockWorldBackupPlannerTest.verifyUnicodeNames();
 		BedrockWorldBackupPlannerTest.verifyStableOutput();
@@ -142,6 +145,24 @@ class BedrockWorldBackupPlannerTest {
 	/**
 	 * An unusual pack is still copied exactly, so it is a warning and not a refusal.
 	 */
+	static verifyWorldLock() {
+		BedrockWorldBackupPlannerTest.assert(BedrockWorldBackupPlanner_Fields_.bedrockWorldLock(BedrockWorldBackupPlannerTest.requirePlan(BedrockWorldBackupPlannerTest.plain(), ["db", "db/lost"])) == null, "an empty folder is not a lock");
+		BedrockWorldBackupPlannerTest.assert(BedrockWorldBackupPlanner_Fields_.bedrockWorldLock(BedrockWorldBackupPlannerTest.requirePlan(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("World.LOCK", "")]), ["db"])) == "World.LOCK", "the caller must see the lock of the world with its real name");
+	}
+	static verifyDataFolder() {
+		const path = "C:/Users/a/AppData/Roaming/Minecraft Bedrock/users/shared/games/com.mojang";
+		BedrockWorldBackupPlannerTest.assert(BedrockDataFolder_Fields_.isInBedrockDataFolder(path.split("/")), "a documented data folder was not recognized: " + path);
+		const path1 = "C:/Users/a/AppData/Roaming/Minecraft Bedrock/users/1/games/COM.MOJANG/minecraftWorlds/x";
+		BedrockWorldBackupPlannerTest.assert(BedrockDataFolder_Fields_.isInBedrockDataFolder(path1.split("/")), "a documented data folder was not recognized: " + path1);
+		const path2 = "C:/Users/a/AppData/Local/Packages/Microsoft.MinecraftUWP_8wekyb3d8bbwe/LocalState/games/com.mojang";
+		BedrockWorldBackupPlannerTest.assert(BedrockDataFolder_Fields_.isInBedrockDataFolder(path2.split("/")), "a documented data folder was not recognized: " + path2);
+		const path3 = "D:/Backups";
+		BedrockWorldBackupPlannerTest.assert(!BedrockDataFolder_Fields_.isInBedrockDataFolder(path3.split("/")), "an ordinary folder was called game data: " + path3);
+		const path4 = "D:/com.mojang.copy/x";
+		BedrockWorldBackupPlannerTest.assert(!BedrockDataFolder_Fields_.isInBedrockDataFolder(path4.split("/")), "an ordinary folder was called game data: " + path4);
+		const path5 = "D:/minecraftWorlds/x";
+		BedrockWorldBackupPlannerTest.assert(!BedrockDataFolder_Fields_.isInBedrockDataFolder(path5.split("/")), "an ordinary folder was called game data: " + path5);
+	}
 	static verifyPackWarnings() {
 		const missing = BedrockWorldBackupPlannerTest.requirePlan(BedrockWorldBackupPlannerTest.plain().concat([BedrockWorldBackupPlannerTest.file("world_resource_packs.json", "[{\"pack_id\":\"" + "22222222-2222-4222-8222-222222222222" + "\",\"version\":[1,0,0]}]")]), []);
 		BedrockWorldBackupPlannerTest.assertText(BedrockWorldBackupPlannerTest.warningCodes(missing), "minecraft.pack-not-in-folder|minecraft.source-not-checked", "a pack that is stored outside the world must not block the backup");

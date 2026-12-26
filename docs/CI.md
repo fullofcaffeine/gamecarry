@@ -31,9 +31,9 @@ The main hosted job uses a macOS runner because the desktop tests start a real
 Electron application, which needs a display session.
 
 A second hosted job, **Windows storage**, runs the contract, engine, Minecraft
-Bedrock, native helper, and Node platform tests on Windows. Windows has other
-rules for links, folder flushes, and locked files. This job does not start the
-desktop app or a real game.
+Bedrock, native helper, Node platform, and command-line tests on Windows.
+Windows has other rules for links, folder flushes, locked files, and quotation
+marks in a command. This job does not start the desktop app or a real game.
 
 ## Where the workflow meaning lives
 

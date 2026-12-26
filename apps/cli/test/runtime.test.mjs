@@ -8,7 +8,9 @@ import test from 'node:test';
 import { DoctorService } from '../dist/gamecarry/cli/doctor/DoctorService.js';
 
 const execFileAsync = promisify(execFile);
-const entrypoint = fileURLToPath(new URL('../dist/index.js', import.meta.url));
+const entrypoint = fileURLToPath(
+  new URL('../dist/gamecarry.cjs', import.meta.url),
+);
 const toolchain = JSON.parse(
   await readFile(
     new URL('../../../config/toolchain.json', import.meta.url),
