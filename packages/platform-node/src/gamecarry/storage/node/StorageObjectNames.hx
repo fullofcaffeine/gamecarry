@@ -1,5 +1,6 @@
 package gamecarry.storage.node;
 
+import gamecarry.contracts.BundleManifestCodec;
 import js.node.Buffer;
 
 /**
@@ -13,7 +14,6 @@ import js.node.Buffer;
 class StorageObjectNames {
   static final PARTIAL = ~/^\.gamecarry-[0-9a-f]{24}-(.+)\.partial$/;
   static final INVALID_FILENAME = ~/[<>:"\/\\|?*\x00-\x1f\x7f]/;
-  static final WINDOWS_DEVICE = ~/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
   // Leaves room under common 255-byte filesystem limits for the partial-file
   // prefix, 96-bit nonce, and suffix that the store adds.
   static inline final MAX_NAME_BYTES = 180;
@@ -36,6 +36,6 @@ class StorageObjectNames {
       || StringTools.endsWith(name, ".")
       || StringTools.endsWith(name, " "))
       return false;
-    return !WINDOWS_DEVICE.match(name);
+    return !BundleManifestCodec.isWindowsDeviceName(name);
   }
 }

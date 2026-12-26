@@ -5,6 +5,7 @@ import gamecarry.storage.node.HostIdentity;
 import gamecarry.storage.node.NodeJsError;
 import gamecarry.storage.node.PinnedOpen;
 import gamecarry.storage.node.StorageObjectNames;
+import genes.ts.Undefinable;
 import haxe.ds.ReadOnlyArray;
 import js.node.Buffer;
 import tink.core.Outcome;
@@ -71,7 +72,7 @@ enum abstract NewFolderState(String) {
   /** An empty folder of this attempt that could not be removed. */
   final Reserved = "reserved";
 
-  /** All files are there. The system did not confirm that the name survives a power loss. */
+  /** The rename was done, but the last check of the folder or the last sync failed. */
   final Unconfirmed = "unconfirmed";
 
   final Complete = "complete";
@@ -93,13 +94,23 @@ enum abstract ExtractionPoint(String) {
 typedef FileWrite = (descriptor:Int, buffer:Buffer, offset:Int, length:Int,
   callback:Null<NodeJsError>->Int->Buffer->Void) -> Void;
 
-typedef FolderRename = (from:String, to:String, callback:Null<NodeJsError>->Void) -> Void;
+/** Throws a Node error, like `fs.renameSync`. */
+typedef FolderRename = (from:String, to:String) -> Void;
+
+/** The numbers that name one entry of a disk. */
+typedef EntryIdentity = {
+  final dev:String;
+  final ino:String;
+}
 
 /** Test seam. Only this package's tests can supply one. */
 typedef ExtractionSeam = {
   final onPoint:(point:ExtractionPoint, path:String) -> Void;
   final ?write:FileWrite;
   final ?rename:FolderRename;
+
+  /** Plays a disk with other numbers. The path is a host path. */
+  final ?identify:(path:String, identity:EntryIdentity) -> EntryIdentity;
 }
 
 @:ts.type("bigint")
@@ -137,7 +148,11 @@ private extern class NewFs {
   static function fsync(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
   static function close(descriptor:Int, callback:Null<NodeJsError>->Void):Void;
   static function readdir(path:String, callback:Null<NodeJsError>->Array<String>->Void):Void;
-  static function rename(from:String, to:String, callback:Null<NodeJsError>->Void):Void;
+  static function lstatSync(path:String, options:{bigint:Bool, throwIfNoEntry:Bool}):Undefinable<NewStats>;
+  static function mkdirSync(path:String, mode:Int):Void;
+  static function readdirSync(path:String):Array<String>;
+  static function renameSync(from:String, to:String):Void;
+  static function rmdirSync(path:String):Void;
   static function unlink(path:String, callback:Null<NodeJsError>->Void):Void;
   static function rmdir(path:String, callback:Null<NodeJsError>->Void):Void;
 }
@@ -153,11 +168,6 @@ private extern class NewPath {
 @:jsRequire("node:crypto")
 private extern class NewCrypto {
   static function randomBytes(size:Int):Buffer;
-}
-
-private typedef EntryIdentity = {
-  final dev:String;
-  final ino:String;
 }
 
 private typedef CreatedFile = {
@@ -176,6 +186,15 @@ private typedef OpenFile = {
 }
 
 private typedef Done = Null<NewFolderProblem>->Void;
+
+/** The result of one try to give the folder its final name. */
+private enum NameTry {
+  Named;
+  Refused(problem:NewFolderProblem);
+
+  /** A program can hold a file for a moment, so another try can succeed. */
+  Held(problem:NewFolderProblem);
+}
 
 /**
  * Makes one new folder with exact files, and never changes anything else.
@@ -202,8 +221,8 @@ class NewFolderWriter {
   /** Owner access only, like the files of the storage folder. */
   static inline final FOLDER_MODE = 448;
   static inline final FILE_MODE = 384;
-  static inline final RENAME_ATTEMPTS = 30;
-  static inline final RENAME_DELAY_MS = 100;
+  static inline final NAME_ATTEMPTS = 30;
+  static inline final NAME_DELAY_MS = 100;
 
   public final name:String;
   final parent:String;
@@ -218,8 +237,6 @@ class NewFolderWriter {
   var temporaryName:Null<String> = null;
   var temporaryExists = false;
   var reserved:Null<EntryIdentity> = null;
-  /** True after this disk replaced an empty folder in a rename. */
-  var replacesFolders = false;
   var current:Null<OpenFile> = null;
   var state:NewFolderState = None;
 
@@ -304,14 +321,17 @@ class NewFolderWriter {
             done(new NewFolderProblem(ChangedDuringWrite, path));
             return;
           }
-          folders[path] = identityOf(stats);
+          final identity = seen(target, stats);
+          final foreign = foreignProblem(identity, path);
+          if (foreign != null) {
+            done(foreign);
+            return;
+          }
+          folders[path] = identity;
           folderOrder.push(path);
           if (path != "")
             countChild(path);
-          if (usable(stats))
-            checkFolders(path, done);
-          else
-            done(new NewFolderProblem(IdentityUnavailable, path));
+          checkFolders(path, done);
         });
       });
     });
@@ -340,7 +360,12 @@ class NewFolderWriter {
             done(hostProblem(statError, path));
             return;
           }
-          final identity = identityOf(stats);
+          final identity = seen(target, stats);
+          final foreign = foreignProblem(identity, path);
+          if (foreign != null) {
+            done(foreign);
+            return;
+          }
           files.push({path: path, identity: identity, facts: null});
           countChild(path);
           reach(FileOpened, path);
@@ -350,7 +375,7 @@ class NewFolderWriter {
               return;
             }
             NewFs.lstat(target, {bigint: true}, (checkError, found) ->
-              done(checkError != null || !found.isFile() || !same(identityOf(found), identity)
+              done(checkError != null || !found.isFile() || !same(seen(target, found), identity)
                 ? new NewFolderProblem(ChangedDuringWrite, path)
                 : null));
           });
@@ -413,7 +438,7 @@ class NewFolderWriter {
         }
         final created = files[files.length - 1];
         NewFs.lstat(absolute(file.path), {bigint: true}, (statError, stats) -> {
-          if (statError != null || !stats.isFile() || !same(identityOf(stats), created.identity)
+          if (statError != null || !stats.isFile() || !same(seen(absolute(file.path), stats), created.identity)
             || stats.size.toString() != file.sizeBytes)
             done(new NewFolderProblem(ChangedDuringWrite, file.path));
           else {
@@ -434,7 +459,7 @@ class NewFolderWriter {
       }
       final file = files[index];
       NewFs.lstat(absolute(file.path), {bigint: true}, (error, stats) -> {
-        if (error != null || !stats.isFile() || !same(identityOf(stats), file.identity)
+        if (error != null || !stats.isFile() || !same(seen(absolute(file.path), stats), file.identity)
           || factsOf(stats) != file.facts)
           done(new NewFolderProblem(ChangedDuringWrite, file.path));
         else
@@ -476,213 +501,145 @@ class NewFolderWriter {
   /**
    * Gives the temporary folder its final name.
    *
-   * Node can only rename in a way that replaces something, and the systems
-   * differ in what. macOS, Linux, and a current Windows replace an empty folder
-   * without a message. An older Windows, or another file system there, refuses
-   * every folder, but can replace a file.
+   * Node can only rename in a way that replaces something, and the disks differ
+   * in what. macOS and Linux replace an empty folder and refuse a file. Windows
+   * refuses every folder and replaces a file. The tests print the rule of their
+   * disk.
    *
-   * So the writer first creates the final name with `mkdir`, which fails for
-   * every existing entry, and then replaces only its own empty folder. No code
-   * here asks for the name of the system. If the rename is refused, a small
-   * test rename shows what this disk does, and only a disk that refuses folders
-   * gets a direct rename.
+   * So each try first reserves the name with `mkdir`, which fails for every
+   * existing entry, and renames over its own empty folder. If the disk refuses
+   * that, the try removes its folder and renames to the free name at once.
+   *
+   * A try has no callback between its calls. So this program cannot be the reason
+   * for a delay between the last check and the rename. ADR 0013 describes the gap
+   * that stays.
    */
   public function publish(done:Done):Void {
     reach(BeforeName, "");
-    checkFolders("", problem -> if (problem != null) done(problem) else reserve(done));
+    tryName(NAME_ATTEMPTS, done);
   }
 
-  function reserve(done:Done):Void {
+  /**
+   * A virus scanner can hold a new file for a moment, and Windows then refuses to
+   * rename its folder. An entry of another program ends the next try at once.
+   */
+  function tryName(attempts:Int, done:Done):Void {
+    final result = try takeName(attempts < NAME_ATTEMPTS) catch (error:NodeJsError)
+      canPass(error) ? Held(nameProblem(error)) : Refused(nameProblem(error));
+    switch result {
+      case Named: confirmName(done);
+      case Refused(problem): done(problem);
+      case Held(problem):
+        if (attempts <= 1)
+          done(problem);
+        else
+          haxe.Timer.delay(() -> tryName(attempts - 1, done), NAME_DELAY_MS);
+    }
+  }
+
+  function takeName(again:Bool):NameTry {
     final target = finalPath();
-    NewFs.mkdir(target, FOLDER_MODE, error -> {
-      if (error != null) {
-        done(nameProblem(error));
-        return;
-      }
-      NewFs.lstat(target, {bigint: true}, (statError, stats) -> {
-        if (statError != null || !stats.isDirectory()) {
-          if (statError != null && codeOf(statError) != "ENOENT")
-            state = Reserved;
-          done(new NewFolderProblem(ChangedDuringWrite));
-          return;
-        }
-        reserved = identityOf(stats);
-        renameOverReserved(RENAME_ATTEMPTS, new NewFolderProblem(HostFailed), done);
-      });
-    });
-  }
-
-  /**
-   * Replaces the reserved folder. A virus scanner can hold a new file for a
-   * moment, and Windows then refuses to rename its folder, so this step repeats.
-   * Each round checks the reserved folder first. So an entry of another program
-   * stops the extraction at the next round, and not at the end of the wait.
-   */
-  function renameOverReserved(attempts:Int, last:NewFolderProblem, done:Done):Void {
+    final own = folders[""];
+    if (own == null || !isFolderNow(parent, parentIdentity) || !isFolderNow(absolute(""), own))
+      return Refused(new NewFolderProblem(ChangedDuringWrite));
+    if (reserved == null) {
+      final failed = reserve(target, again);
+      if (failed != null)
+        return failed;
+    }
     reach(BeforeRename, "");
-    checkReserved(problem -> {
-      if (problem != null)
-        done(problem);
-      else if (attempts <= 0)
-        done(last);
-      else
-        hostRename(absolute(""), finalPath(), error -> {
-          if (error == null)
-            confirmName(done);
-          else if (!canPass(error))
-            done(nameProblem(error));
-          else {
-            final again = () -> haxe.Timer.delay(() ->
-              renameOverReserved(attempts - 1, nameProblem(error), done), RENAME_DELAY_MS);
-            if (replacesFolders)
-              again();
-            else
-              testRename(attempts, again, done);
-          }
-        });
-    });
-  }
+    final before = reservedProblem(target);
+    if (before != null)
+      return Refused(before);
+    final refused = hostRename(target);
+    if (refused == null)
+      return Named;
+    if (!canPass(refused))
+      return Refused(nameProblem(refused));
 
-  /**
-   * The same error can mean a held file or a disk that refuses every folder as
-   * a target. This rename of a new empty folder has no file that somebody holds.
-   * If the disk replaces the reserved folder with it, the new folder is the
-   * reserved one from now on.
-   *
-   * The new folder is in the temporary folder until then. So a stopped
-   * extraction has no second place to clean up.
-   */
-  function testRename(attempts:Int, again:Void->Void, done:Done):Void {
-    final path = '.gamecarry-${NewCrypto.randomBytes(12).toString("hex")}.probe';
-    createFolder(path, createError -> {
-      if (createError != null) {
-        done(createError);
-        return;
-      }
-      checkReserved(changed -> {
-        if (changed != null) {
-          done(changed);
-          return;
-        }
-        hostRename(absolute(path), finalPath(), error -> {
-          if (error == null) {
-            reserved = folders[path];
-            replacesFolders = true;
-            forgetLastFolder(path);
-            again();
-            return;
-          }
-          NewFs.rmdir(absolute(path), removeError -> {
-            if (removeError != null) {
-              // The final name must not appear with this folder in it.
-              done(hostProblem(removeError, ""));
-              return;
-            }
-            forgetLastFolder(path);
-            switch codeOf(error) {
-              case "EPERM" | "EACCES": releaseForDirectRename(attempts, again, done);
-              case _: again();
-            }
-          });
-        });
-      });
-    });
-  }
-
-  /** `rmdir` fails if another program put an entry in the reserved folder. */
-  function releaseForDirectRename(attempts:Int, again:Void->Void, done:Done):Void
-    checkReserved(problem -> {
-      if (problem != null) {
-        done(problem);
-        return;
-      }
-      NewFs.rmdir(finalPath(), error -> {
-        if (error != null)
-          again();
-        else {
-          reserved = null;
-          renameDirectly(attempts, new NewFolderProblem(HostFailed), done);
-        }
-      });
-    });
-
-  /**
-   * Only for a disk that just refused to replace an empty folder. There a folder
-   * of another program makes the rename fail. A file that appears between the
-   * check and the rename can be lost. ADR 0013 describes this limit.
-   */
-  function renameDirectly(attempts:Int, last:NewFolderProblem, done:Done):Void {
-    final again = (problem:NewFolderProblem) ->
-      haxe.Timer.delay(() -> renameDirectly(attempts - 1, problem, done), RENAME_DELAY_MS);
+    // The same error can mean a held file, a used name, or the rule of the disk.
+    final after = reservedProblem(target);
+    if (after != null)
+      return Refused(after);
+    try NewFs.rmdirSync(target) catch (error:NodeJsError) return Held(nameProblem(error));
+    reserved = null;
     reach(BeforeDirectRename, "");
-    checkFolders("", changed -> {
-      if (changed != null) {
-        done(changed);
-        return;
-      }
-      NewFs.lstat(finalPath(), {bigint: true}, (found, _) -> {
-        if (found == null)
-          done(new NewFolderProblem(NameTaken));
-        else if (attempts <= 0)
-          done(last);
-        else if (codeOf(found) != "ENOENT") {
-          // Windows can refuse the name for a moment after the `rmdir`.
-          if (canPass(found)) again(nameProblem(found)) else done(nameProblem(found));
-        } else
-          hostRename(absolute(""), finalPath(), error -> {
-            if (error == null)
-              confirmName(done);
-            else if (canPass(error))
-              again(nameProblem(error));
-            else
-              done(nameProblem(error));
-          });
-      });
-    });
+    if (statNow(target) != null)
+      return Refused(new NewFolderProblem(NameTaken));
+    final direct = hostRename(target);
+    if (direct == null)
+      return Named;
+    // If the name is taken now, the `mkdir` of the next try finds it.
+    return canPass(direct) ? Held(nameProblem(direct)) : Refused(nameProblem(direct));
+  }
+
+  /** Creates the final name as an empty folder, and records it as own. */
+  function reserve(target:String, again:Bool):Null<NameTry> {
+    try {
+      NewFs.mkdirSync(target, FOLDER_MODE);
+    } catch (error:NodeJsError) {
+      // After its own `rmdir`, Windows can refuse the name for a moment.
+      return again && codeOf(error) != "EEXIST" && canPass(error)
+        ? Held(nameProblem(error))
+        : Refused(nameProblem(error));
+    }
+    // Until the numbers are known, this folder must stay.
+    state = Reserved;
+    final stats = statNow(target);
+    if (stats == null || !stats.isDirectory()) {
+      state = None;
+      return Refused(new NewFolderProblem(ChangedDuringWrite));
+    }
+    final identity = seen(target, stats);
+    final foreign = foreignProblem(identity, "");
+    if (foreign != null)
+      return Refused(foreign);
+    state = None;
+    reserved = identity;
+    return null;
   }
 
   /** The reserved folder must still be the one of this attempt, and empty. */
-  function checkReserved(done:Done):Void
-    checkFolders("", changed -> {
-      final identity = reserved;
-      if (changed != null || identity == null) {
-        done(changed ?? new NewFolderProblem(HostFailed));
-        return;
-      }
-      NewFs.lstat(finalPath(), {bigint: true}, (error, stats) -> {
-        if (error != null)
-          done(hostProblem(error, ""));
-        else if (!stats.isDirectory() || !same(identityOf(stats), identity))
-          done(new NewFolderProblem(NameTaken));
-        else
-          NewFs.readdir(finalPath(), (readError, names) ->
-            done(readError != null ? hostProblem(readError, "")
-              : names.length > 0 ? new NewFolderProblem(NameTaken) : null));
-      });
-    });
-
-  function hostRename(from:String, to:String, callback:Null<NodeJsError>->Void):Void {
-    final active = seam;
-    final replaced = active == null ? null : active.rename;
-    if (replaced == null)
-      NewFs.rename(from, to, callback);
-    else
-      replaced(from, to, callback);
+  function reservedProblem(target:String):Null<NewFolderProblem> {
+    final identity = reserved;
+    final stats = statNow(target);
+    if (identity == null || stats == null)
+      return new NewFolderProblem(ChangedDuringWrite);
+    if (!stats.isDirectory() || !same(seen(target, stats), identity) || NewFs.readdirSync(target).length > 0)
+      return new NewFolderProblem(NameTaken);
+    return null;
   }
 
-  /** Errors of a rename that can have another result a moment later. */
+  function isFolderNow(target:String, identity:EntryIdentity):Bool {
+    final stats = statNow(target);
+    return stats != null && stats.isDirectory() && same(seen(target, stats), identity);
+  }
+
+  /** `null` means that nothing has the name. It does not follow a link. */
+  static function statNow(target:String):Null<NewStats>
+    return NewFs.lstatSync(target, {bigint: true, throwIfNoEntry: false}).orNull();
+
+  /** Returns the refusal of the system, or `null` after the rename. */
+  function hostRename(target:String):Null<NodeJsError> {
+    final active = seam;
+    final replaced = active == null ? null : active.rename;
+    try {
+      if (replaced == null)
+        NewFs.renameSync(absolute(""), target);
+      else
+        replaced(absolute(""), target);
+    } catch (error:NodeJsError) {
+      return error;
+    }
+    return null;
+  }
+
+  /** Errors that can have another result a moment later. */
   static function canPass(error:NodeJsError):Bool
     return switch codeOf(error) {
       case "EPERM" | "EACCES" | "EBUSY" | "EEXIST" | "ENOTEMPTY": true;
       case _: false;
     };
-
-  function forgetLastFolder(path:String):Void {
-    folders.remove(path);
-    folderOrder.pop();
-    final folder = parentOf(path);
-    children[folder] = (children[folder] ?? 1) - 1;
-  }
 
   function confirmName(done:Done):Void {
     temporaryName = null;
@@ -766,7 +723,7 @@ class NewFolderWriter {
       }
       final target = absolute(file.path);
       NewFs.lstat(target, {bigint: true}, (error, stats) -> {
-        if (error != null || !stats.isFile() || !same(identityOf(stats), file.identity))
+        if (error != null || !stats.isFile() || !same(seen(absolute(file.path), stats), file.identity))
           done(false);
         else
           NewFs.unlink(target, unlinkError -> if (unlinkError != null) done(false) else removeFiles(index - 1, done));
@@ -817,9 +774,9 @@ class NewFolderWriter {
     });
 
   /** Node reports a symbolic link and a junction as a link, not as a folder. */
-  static function checkFolder(target:String, identity:EntryIdentity, path:String, done:Done):Void
+  function checkFolder(target:String, identity:EntryIdentity, path:String, done:Done):Void
     NewFs.lstat(target, {bigint: true}, (error, stats) ->
-      done(error != null || !stats.isDirectory() || !same(identityOf(stats), identity)
+      done(error != null || !stats.isDirectory() || !same(seen(target, stats), identity)
         ? new NewFolderProblem(ChangedDuringWrite, path)
         : null));
 
@@ -867,8 +824,27 @@ class NewFolderWriter {
   static function identityOf(stats:NewStats):EntryIdentity
     return {dev: stats.dev.toString(), ino: stats.ino.toString()};
 
+  /** The numbers of an entry, also when a test plays another disk. */
+  function seen(target:String, stats:NewStats):EntryIdentity {
+    final active = seam;
+    final identify = active == null ? null : active.identify;
+    final identity = identityOf(stats);
+    return identify == null ? identity : identify(target, identity);
+  }
+
+  /**
+   * The clean-up deletes an entry only if its numbers are the recorded ones. So
+   * numbers that prove nothing, or that belong to another disk, are never
+   * recorded, and such an entry stays.
+   */
+  function foreignProblem(identity:EntryIdentity, path:String):Null<NewFolderProblem>
+    return !HostIdentity.usable(identity.dev, identity.ino)
+      ? new NewFolderProblem(IdentityUnavailable, path)
+      : identity.dev != parentIdentity.dev ? new NewFolderProblem(ChangedDuringWrite, path) : null;
+
+  /** Two numbers that prove nothing are never the same entry. */
   static function same(left:EntryIdentity, right:EntryIdentity):Bool
-    return HostIdentity.same(left.dev, left.ino, right.dev, right.ino);
+    return HostIdentity.usable(left.dev, left.ino) && HostIdentity.same(left.dev, left.ino, right.dev, right.ino);
 
   static function usable(stats:NewStats):Bool
     return HostIdentity.usable(stats.dev.toString(), stats.ino.toString());

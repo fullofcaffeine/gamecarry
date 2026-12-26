@@ -468,11 +468,12 @@ class BundleManifestCodecTest {
       fixture.artifacts[0].rawEntries[0].sourceRelativePath = "level" + String.fromCharCode(0) + ".dat");
     assertManifestMutation(json, "bundle.path.normalization", "non-NFC path", fixture ->
       fixture.artifacts[0].rawEntries[0].sourceRelativePath = "le\u0301vel.dat");
-    assertManifestMutation(json, "bundle.path.device-name", "Windows device path", fixture ->
-      fixture.artifacts[0].rawEntries[0].sourceRelativePath = "CON");
+    for (device in ["CON", "conin$", "CONOUT$.txt", "com\u00b9", "LPT\u00b3.dat"])
+      assertManifestMutation(json, "bundle.path.device-name", "Windows device path", fixture ->
+        fixture.artifacts[0].rawEntries[0].sourceRelativePath = device);
     assertManifestMutation(json, "bundle.path.alternate-stream", "alternate data stream path", fixture ->
       fixture.artifacts[0].rawEntries[0].sourceRelativePath = "level.dat:stream");
-    for (forbidden in ["<", ">", '"', "|", "?", "*", String.fromCharCode(1)])
+    for (forbidden in ["<", ">", '"', "|", "?", "*", String.fromCharCode(1), String.fromCharCode(0x7f)])
       assertManifestMutation(json, "bundle.path.windows-character", "Windows-forbidden path character", fixture ->
         fixture.artifacts[0].rawEntries[0].sourceRelativePath = 'level$forbidden.dat');
     assertManifestMutation(json, "bundle.path.role", "raw role prefix", fixture ->

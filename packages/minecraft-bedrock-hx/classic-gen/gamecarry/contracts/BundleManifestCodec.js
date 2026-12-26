@@ -22,6 +22,14 @@ const $global = Register.$global
  */
 export const BundleManifestCodec = Register.hxClasses()["gamecarry.contracts.BundleManifestCodec"] =
 class BundleManifestCodec {
+
+	/**
+	 * True if Windows opens a device for this name, with or without an extension.
+	 * The storage names and the folder reader use the same rule as the manifest.
+	 */
+	static isWindowsDeviceName(name) {
+		return BundleManifestCodec.WINDOWS_DEVICE.match(name);
+	}
 	static decodeManifest(json) {
 		return BundleManifestCodec.decode(json, BundleManifestCodec.readManifest);
 	}
@@ -1528,12 +1536,12 @@ class BundleManifestCodec {
 				BundleManifestCodec.reject("bundle.path.alternate-stream", path, "A path segment must not contain a colon.");
 			};
 			if (BundleManifestCodec.hasWindowsForbiddenCharacter(segment, path)) {
-				BundleManifestCodec.reject("bundle.path.windows-character", path, "A portable path segment must not contain Windows-reserved characters or C0 controls.");
+				BundleManifestCodec.reject("bundle.path.windows-character", path, "A portable path segment must not contain Windows-reserved characters or control characters.");
 			};
 			if (segment.endsWith(".") || segment.endsWith(" ")) {
 				BundleManifestCodec.reject("bundle.path.trailing-alias", path, "A path segment must not end with a dot or space.");
 			};
-			if (BundleManifestCodec.WINDOWS_DEVICE.match(segment)) {
+			if (BundleManifestCodec.isWindowsDeviceName(segment)) {
 				BundleManifestCodec.reject("bundle.path.device-name", path, "A path segment must not use a Windows device name.");
 			};
 		};
@@ -1544,7 +1552,7 @@ class BundleManifestCodec {
 		while (_g < _g1) {
 			const index = _g++;
 			const unit = BundleManifestCodec.codeUnit(value, index, path);
-			if (unit > 0 && unit < 32 || unit == 60 || unit == 62 || unit == 34 || unit == 124 || unit == 63 || unit == 42) {
+			if (unit > 0 && unit < 32 || unit == 127 || unit == 60 || unit == 62 || unit == 34 || unit == 124 || unit == 63 || unit == 42) {
 				return true;
 			};
 		};
@@ -1778,7 +1786,7 @@ BundleManifestCodec.MAX_SEGMENT_UTF16_UNITS = 255
 BundleManifestCodec.IDENTIFIER = new EReg("^[A-Za-z0-9][A-Za-z0-9._-]*$", "")
 BundleManifestCodec.DIGEST = new EReg("^sha256:[0-9a-f]{64}$", "")
 BundleManifestCodec.UTC_TIMESTAMP = new EReg("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$", "")
-BundleManifestCodec.WINDOWS_DEVICE = new EReg("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?$", "i")
+BundleManifestCodec.WINDOWS_DEVICE = new EReg("^(con|conin\\$|conout\\$|prn|aux|nul|com[1-9\\u00b9\\u00b2\\u00b3]|lpt[1-9\\u00b9\\u00b2\\u00b3])(\\..*)?$", "i")
 export const BundleDecodeAbort = Register.hxClasses()["gamecarry.contracts._BundleManifestCodec.BundleDecodeAbort"] =
 class BundleDecodeAbort extends Register.inherits() {
 	[Register.new](error) {

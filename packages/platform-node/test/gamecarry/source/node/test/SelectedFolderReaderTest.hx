@@ -392,6 +392,11 @@ class SelectedFolderReaderTest {
       case NameAccepted(name): assertEqual(name, "niveau-\u00e9.dat", "a composed name must be accepted unchanged");
       case NameRefused(kind): throw 'a canonical name was refused as $kind';
     }
+    for (name in ["NUL", "conin$", "CONOUT$.log", "com\u00b2", "del\x7f"])
+      switch SelectedFolderReader.checkName(Buffer.from(name, "utf8")) {
+        case NameAccepted(_): throw 'a name that Windows cannot store was accepted';
+        case NameRefused(kind): assert(kind == NameNotPortable, 'the name was refused as $kind');
+      }
 
     final decomposed = world(base, "name-nfd", false);
     put(decomposed, "db/e\u0301.log", LOG);

@@ -25,7 +25,8 @@ So an extraction must not:
 ## The steps
 
 1. **Prepare.** Check the name, the destination, and the cancellation request.
-   Nothing may have the wanted name, not even an empty folder.
+   Only a final bundle is accepted, not a `.partial` file. Nothing may have the
+   wanted name, not even an empty folder.
 2. **Inspect.** Read the manifest. Refuse an unsafe path, two names that meet,
    and a bundle above the limits, before the long read.
 3. **Verify.** `BundleVerifier` reads every byte and publishes its receipt in
@@ -55,37 +56,37 @@ A folder cannot appear with all its files in one step. A rename can show it in
 one step, because the temporary folder is on the same disk.
 
 A rename must not replace the entry of another program. But Node has no rename
-that refuses every used name, and the disks differ:
+that refuses every used name, and the disks differ. The platform tests print the
+rule of their disk. These are the measured rules:
 
-| Disk                                           | Empty folder with the name | Folder with content | File            |
-| ---------------------------------------------- | -------------------------- | ------------------- | --------------- |
-| macOS, Linux                                   | Replaced without a message | Refused             | Refused         |
-| Current Windows (seen on Windows Server 2025)  | Replaced without a message | Not confirmed       | Not confirmed   |
-| Older Windows rule, from Microsoft's documents | Refused                    | Refused             | Can be replaced |
+| System                            | Empty folder with the name | Folder with content | File     |
+| --------------------------------- | -------------------------- | ------------------- | -------- |
+| macOS, APFS                       | Replaced                   | Refused             | Refused  |
+| Windows Server 2025, Node 22.22.0 | Refused                    | Refused             | Replaced |
 
-The platform tests write the rules of their disk to the log. The name of the
-system does not say which rule a disk has. So GameCarry uses one order of steps
-everywhere:
+The Linux manual gives the same rule as macOS. GameCarry does not guess the rule
+of a disk. Each try has the same steps on every system:
 
 1. Create the wanted name with `mkdir`. This fails for every existing entry,
    also for an empty folder. The name is now reserved.
 2. Check that the reserved folder is still the created one, and empty.
-3. Rename the temporary folder over the reserved folder. On most disks, the
+3. Rename the temporary folder over the reserved folder. On macOS and Linux, the
    extraction is complete here.
 4. If the system refuses the rename, check the reserved folder again. An entry
-   of another program ends the extraction now, as `nameTaken`.
-5. Create a new empty folder in the temporary folder, and rename it over the
-   reserved folder. This shows which rule the disk has.
-   - The disk replaces it: a program holds a file for a moment. This often is a
-     virus scanner. The new folder is the reserved one now. Go to step 2 after
-     100 milliseconds.
-   - The disk refuses it: remove both empty folders with `rmdir`, and rename the
-     temporary folder directly.
+   of another program ends the extraction as `nameTaken`.
+5. Remove the reserved folder with `rmdir`, which fails for a folder with
+   content. Check that nothing has the name now, and rename directly. On
+   Windows, the extraction is complete here.
 
-GameCarry tries up to 30 times, which is about three seconds. It checks the name
-before each try. So a used name ends the wait, and a retry does not replace the
-folder of another program. The tests play the older rule, because the hosted
-Windows does not use it.
+A virus scanner can hold a new file for a moment, and Windows then refuses the
+rename. So GameCarry tries again after 100 milliseconds, up to 30 times. Each
+try starts at step 1. So a used name ends the wait, and does not make it longer.
+
+These steps are direct calls without a callback between them. GameCarry itself
+is then never the reason for a pause between the last check and the rename. A
+small gap stays between two calls of step 5: on Windows, a file that another
+program creates there with the same name is lost.
+[ADR 0013](decisions/0013-extract-into-a-new-folder.md) explains this.
 
 Each file and folder is synced before the rename, and the destination after it.
 A power loss should not show the wanted name without its files. How much a sync
@@ -111,15 +112,15 @@ of the folder.
 
 `reserved` means that the wanted name is a folder that this attempt created, and
 that it could not be removed. Another program can have put an entry in it.
-`unconfirmed` means that every file is there, but the last check or sync failed.
+`unconfirmed` means that the rename was done, but the last check or sync failed.
 
 From step 3 on, the receipt of the verification stays in the storage folder.
 
 If the process ends without a result, the destination shows how far it came:
 
 - Only a `.gamecarry-….extracting` folder: the extraction is not complete.
-- That folder and an empty folder with the wanted name: the process ended
-  between the two last calls.
+- That folder and an empty folder with the wanted name: the process ended during
+  the last step.
 - Only the wanted name: the files are complete.
 
 GameCarry does not clean up after an ended process yet. The name starts with a

@@ -21,8 +21,9 @@ and its protocol has messages for reading only.
 **one destination that the user explicitly selected**.
 
 1. **New entries only.** The operation creates folders with `mkdir` and files
-   with an exclusive create. It never opens an existing file for writing. The
-   only entry that it can replace is an empty folder that it created itself.
+   with an exclusive create. It never opens an existing file for writing. It
+   replaces only an empty folder that it created itself, except in the gap that
+   the next section describes.
 2. **Verified content only.** The bundle passes the verifier first. The
    extraction reads from one opened file with the verified digest.
 3. **No path from a plugin.** The bundle gives relative paths, and the manifest
@@ -52,19 +53,19 @@ check. This has the following effect:
 
 The last rename has a gap too. Node checks a name and renames in two calls:
 
-- On a disk that replaces an empty folder, GameCarry replaces only its reserved
-  folder. Another program can remove that folder and create its own empty folder
-  between the two calls. Then the rename replaces the empty folder. macOS and
-  Linux refuse a file at this place. For a current Windows, this is not
-  confirmed.
-- On a disk with the older Windows rule, GameCarry must rename without a
-  reserved name. The disk refuses a folder. But it can replace a **file** that
-  another program creates with the same name between the two calls. That file is
-  lost. Node 22 has no call that prevents this.
-- GameCarry finds the older rule with a test rename of an empty folder. If
-  another program holds that new empty folder at this moment, GameCarry can take
-  a current disk for an older one. Then the first point applies without the
-  reserved folder.
+- **On Windows, a file of another program can be lost.** There a rename never
+  replaces a folder, so GameCarry must remove its reserved folder first. Then it
+  checks the name and renames. If another program creates a **file** with
+  exactly this name between the check and the rename, Windows replaces that
+  file. A folder is safe: Windows refuses the rename.
+- **On macOS and Linux, an empty folder can be lost.** Another program can
+  remove the reserved folder and create its own empty folder after the check.
+  Then the rename replaces it. A file and a folder with content are safe.
+
+GameCarry makes the gap as small as Node permits. The check and the rename are
+two synchronous calls, one directly after the other. No documented function of
+`node:fs` in Node 22 closes the gap. `rename` has no option that refuses a used
+name, `link` does not work for a folder, and `cp` copies in many steps.
 
 The clean-up has the same gap. It can delete an entry behind a link only if that
 entry has the file number of an entry that this attempt created. `rmdir` deletes
@@ -90,16 +91,28 @@ Rejected. After a crash, a half-written folder would look like a result.
 
 ### Rename without a reserved name
 
-Rejected as the normal way. A rename can replace an empty folder that another
-program created. An earlier version did this on Windows, because the documents
-of Microsoft say that `MoveFileExW` refuses an existing folder. Node 22.22.0
-calls exactly that function through libuv 1.51.0. The test on Windows Server
-2025 showed that the function replaces an empty folder there.
+Rejected. On macOS and Linux, a rename replaces an empty folder that another
+program created. Node 22.22.0 does not offer the system calls that rename
+without replacing.
 
-### Select the steps by the name of the system
+### Keep the reserved folder and only repeat the rename
 
-Rejected. The rule depends on the Windows version and possibly on the file
-system. A test rename on the same disk gives the answer.
+Rejected. The test on Windows Server 2025 shows that Windows refuses this rename
+each time. The extraction would never end there. Node 22.22.0 uses libuv 1.51.0,
+which calls `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING`. Microsoft documents
+that this call gives an error for an existing folder.
+
+### Move the files one by one into the reserved folder
+
+Rejected. This has no gap for the name. But after a crash, a folder with a part
+of the files would have the final name.
+
+### Start a Windows program that renames without replacing
+
+Not used now. For example, `Directory.Move` in PowerShell refuses every used
+name. This closes the gap without native code of GameCarry. But it needs another
+program, which a computer can block, and it then needs the same direct rename as
+a second way. The native helper is the better place for this call.
 
 ### Create the empty folders of the source
 
