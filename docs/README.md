@@ -34,6 +34,8 @@
   contract carries truthful progress across CLI, Electron, and mobile.
 - [Test trophy and platform conformance](quality/TEST_PYRAMID.md) — proof
   layers, synthetic fixtures, platform lanes, and required Bead gates.
+- [Device journey test](DEVICE_JOURNEY.md) — one world travels between simulated
+  devices with a mock game, how to repeat a seed, and what this does not prove.
 - [Minecraft Bedrock capability matrix](minecraft/BEDROCK_CAPABILITY_MATRIX.md)
   — source-backed discovery, backup, restore, import-handoff, version, and
   platform limitations for the first-party plugin.
