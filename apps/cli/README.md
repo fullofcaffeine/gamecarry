@@ -89,11 +89,22 @@ gamecarry backup <world-folder> --to <folder> [--name <file.gpb>]
 gamecarry inspect <file.gpb>
 gamecarry verify <file.gpb>
 gamecarry extract <file.gpb> --to <parent-folder> --name <new-folder>
-gamecarry deletePartial <file.partial>
+gamecarry delete-partial <file.partial>
 ```
 
 Put quotation marks around a path with spaces. The folder after `--to` must
 exist. GameCarry never replaces a file or a folder.
+
+### Help and version
+
+```console
+gamecarry --help          # all commands, the options, and the limits
+gamecarry help backup     # one command. gamecarry backup --help is the same.
+gamecarry --version       # the same as gamecarry version
+```
+
+If a name has a small error, the message suggests the command: after
+`gamecarry verfy`, it asks `Did you mean gamecarry verify?`.
 
 ### backup
 
@@ -130,7 +141,7 @@ The command checks the bundle and puts its files into one new folder. This is
 not a restore: it does not put a world into Minecraft. The rules for the folder
 after `--to` are the same as for a backup.
 
-### deletePartial
+### delete-partial
 
 If a backup stops late, a complete or damaged file can stay with a name that
 ends with `.partial`. The message shows its name and size and says what it is.
@@ -150,12 +161,26 @@ If the reader of the output closes early, as in
 `gamecarry backup ... | head -3`, GameCarry drops the rest of the text. The work
 continues to its end, and the exit code is still the result of the command.
 
+### Color
+
+On a terminal, the first line of a result has a color. Green is for complete
+work. Yellow is for work that did not start, or that you stopped. Red is for
+work that did not finish, a damaged file, and an error in GameCarry. The
+headings of the help are bold. The text is the same with and without color.
+
+A file or another program gets no color, and JSON never has one. To turn color
+off on a terminal, set the environment variable `NO_COLOR` to a value such as
+`1`.
+
 ### JSON
 
 With `--json`, a command prints one object: `schemaVersion` (for example
 `gamecarry.backup@1`), `status`, `exitCode`, `result`, and `problem`. It has
 file names and paths relative to the world, but no other path. If the options
-themselves are wrong, `schemaVersion` can be `gamecarry.commandLine@1`.
+themselves are wrong, `schemaVersion` can be `gamecarry.commandLine@1`. For
+`delete-partial`, it is `gamecarry.deletePartial@1`, and its problem codes start
+with `deletePartial.`. These names are older than the present name of the
+command, and they do not change.
 
 ### Exit codes of these commands
 
@@ -238,8 +263,9 @@ host message into the report.
 
 ## Operation event formatting
 
-`gamecarry operationEvent <json>` accepts one shared operation event. The CLI
-validates every known field before it prints any value.
+`gamecarry operation-event <json>` accepts one shared operation event. The CLI
+validates every known field before it prints any value. This command is for
+developers, so the help does not list it.
 
 Use `--json` to print the canonical wire object. Without `--json`, the command
 prints one human progress line. Invalid input returns exit code `2` and a stable

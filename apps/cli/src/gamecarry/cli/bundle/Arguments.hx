@@ -17,8 +17,8 @@ import tink.core.Outcome;
  */
 class Arguments {
   public static function repair(args:Array<String>, platform:String):Outcome<Array<String>, String> {
-    // `operationEvent` takes JSON text, where a quotation mark is normal.
-    if (platform != "win32" || args.length == 0 || args[0] == "operationEvent")
+    // `operation-event` takes JSON text, where a quotation mark is normal.
+    if (platform != "win32" || args.length == 0 || args[0] == "operation-event")
       return Success(args);
     final result = args.copy();
     final last = result.length - 1;

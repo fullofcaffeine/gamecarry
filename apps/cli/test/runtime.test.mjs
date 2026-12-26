@@ -18,7 +18,7 @@ function gamecarry(...args) {
   });
 }
 
-// `operationEvent` takes JSON text. The quotation marks in it do not go through
+// `operation-event` takes JSON text. The quotation marks in it do not go through
 // a Windows command line without a change, so these tests start Node directly.
 const entrypoint = PROGRAM;
 const toolchain = JSON.parse(
@@ -52,12 +52,12 @@ test('operation-event consumes the shared canonical event contract', async () =>
   };
   const jsonRun = await execFileAsync(
     process.execPath,
-    [entrypoint, 'operationEvent', JSON.stringify(event), '--json'],
+    [entrypoint, 'operation-event', JSON.stringify(event), '--json'],
     { encoding: 'utf8' },
   );
   const humanRun = await execFileAsync(
     process.execPath,
-    [entrypoint, 'operationEvent', JSON.stringify(event)],
+    [entrypoint, 'operation-event', JSON.stringify(event)],
     { encoding: 'utf8' },
   );
 
@@ -70,7 +70,7 @@ test('operation-event consumes the shared canonical event contract', async () =>
   await assert.rejects(
     execFileAsync(
       process.execPath,
-      [entrypoint, 'operationEvent', '{"phase":"completed"}', '--json'],
+      [entrypoint, 'operation-event', '{"phase":"completed"}', '--json'],
       { encoding: 'utf8' },
     ),
     (error) => {

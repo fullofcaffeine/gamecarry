@@ -39,17 +39,23 @@ final class Main {
         return;
       case Success(value): value;
     };
-    if (args.indexOf("--help") >= 0) {
-      commands.help([]);
+    // `gamecarry backup --help` is a question about `backup`, so the command
+    // itself must not start. The first word that is not an option is the topic.
+    if (args.indexOf("--help") >= 0 || args.indexOf("-h") >= 0) {
+      final words = [for (word in args) if (!StringTools.startsWith(word, "-")) word];
+      commands.help(words.length > 1 && words[0] == "help" ? words : ["help"].concat(words));
       end(commands);
       return;
     }
-    Cli.process(args, commands, new NoPrompt()).handle(result -> switch result {
+    // Most tools know `--version`, so a person tries it first.
+    final line = args[0] == "--version" ? ["version"].concat(args.slice(1)) : args;
+    Cli.process(line, commands, new NoPrompt()).handle(result -> switch result {
       case Success(_): end(commands);
       case Failure(_):
-        commands.json = args.indexOf("--json") >= 0;
+        final topic = Help.find(line[0]);
+        commands.json = line.indexOf("--json") >= 0;
         commands.refuse("An option or an argument is not known, or one is missing.",
-          "Use gamecarry --help to see every command.");
+          topic == null ? "Use gamecarry --help to see every command." : 'Use gamecarry help ${topic.name} to see the options of this command.');
         end(commands);
     });
   }

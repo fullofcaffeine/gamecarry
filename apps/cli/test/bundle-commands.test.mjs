@@ -69,7 +69,9 @@ async function runJson(args, options) {
   const report = JSON.parse(result.stdout);
   assert.equal(result.stdout.trim().split('\n').length, 1);
   assert.equal(report.exitCode, result.code);
-  assert.equal(report.schemaVersion, `gamecarry.${args[0]}@1`);
+  // The JSON name of `delete-partial` has the older spelling.
+  const name = args[0] === 'delete-partial' ? 'deletePartial' : args[0];
+  assert.equal(report.schemaVersion, `gamecarry.${name}@1`);
   return { ...result, report };
 }
 
@@ -420,16 +422,16 @@ test('a complete unfinished file is named, and only a request deletes it', async
     fault: 'finalNameFails',
   });
   assert.match(shown.stdout, /Still on the disk:\n {2}\.gamecarry-.*bytes\)/);
-  assert.match(shown.stdout, /gamecarry deletePartial/);
+  assert.match(shown.stdout, /gamecarry delete-partial /);
 
   const names = await readdir(files.backups);
   const receipt = names.find((name) => name.startsWith('verification-'));
-  const kept = await runJson(['deletePartial', join(files.backups, receipt)]);
+  const kept = await runJson(['delete-partial', join(files.backups, receipt)]);
   assert.equal(kept.report.problem.code, 'deletePartial.notUnfinished');
   assert.deepEqual(await readdir(files.backups), names);
 
   assert.equal((await run(['verify', partial])).code, 0);
-  const deleted = await runJson(['deletePartial', partial]);
+  const deleted = await runJson(['delete-partial', partial]);
   assert.equal(deleted.code, 0, deleted.stdout);
   const after = await readdir(files.backups);
   assert.ok(!after.includes(left.name));
@@ -553,7 +555,7 @@ test('a wrong command line has exit code 2 and never waits for an answer', async
     ['backup', files.world, '--to', files.backups, '--name', `a${sep}b.gpb`],
     ['extract', files.bundle, '--to', files.root],
     ['inspect', files.bundle, '--to', files.root],
-    ['operationEvent'],
+    ['operation-event'],
     ['restore', files.bundle],
   ]) {
     const result = await run(args);
@@ -563,14 +565,125 @@ test('a wrong command line has exit code 2 and never waits for an answer', async
   assert.deepEqual(await readdir(files.backups), []);
   const help = await run(['--help']);
   assert.equal(help.code, 0);
-  for (const name of [
-    'backup',
-    'inspect',
-    'verify',
-    'extract',
-    'deletePartial',
+  for (const name of PUBLIC_COMMANDS)
+    assert.match(help.stdout, new RegExp(`^  ${name} +[A-Z]`, 'm'));
+  // An unknown option of a known command points to the help of that command.
+  const option = await run([...backup(files), '--force', '--json']);
+  assert.equal(
+    JSON.parse(option.stdout).problem.advice,
+    'Use gamecarry help backup to see the options of this command.',
+  );
+});
+
+const PUBLIC_COMMANDS = [
+  'backup',
+  'inspect',
+  'verify',
+  'extract',
+  'delete-partial',
+  'doctor',
+  'version',
+  'help',
+];
+
+test('the help has one text for all commands and one for each command', async (t) => {
+  const general = await run(['--help']);
+  assert.equal(general.code, 0);
+  assert.equal(general.stderr, '');
+  // The command for developers is not in the help, in no spelling.
+  assert.ok(!/operation/i.test(general.stdout), general.stdout);
+  // The limits stay in the first text that a person reads.
+  assert.match(general.stdout, /made-up worlds only/);
+  assert.match(general.stdout, /cannot put a world back into\s+Minecraft/);
+  for (const args of [[], ['help'], ['-h'], ['help', 'no-such-command']])
+    assert.equal((await run(args)).stdout, general.stdout, args.join(' '));
+
+  for (const name of PUBLIC_COMMANDS) {
+    const asked = await run(['help', name]);
+    assert.equal(asked.code, 0, name);
+    assert.match(asked.stdout, new RegExp(`Usage:\n  gamecarry ${name}`));
+    assert.notEqual(asked.stdout, general.stdout);
+    assert.equal((await run([name, '--help'])).stdout, asked.stdout, name);
+  }
+  assert.match((await run(['help', 'extract'])).stdout, /not a restore/);
+
+  // A question about a command does not start the command.
+  const files = await fixture(t);
+  const asked = await run([...backup(files), '--help']);
+  assert.equal(asked.stdout, (await run(['help', 'backup'])).stdout);
+  assert.deepEqual(await readdir(files.backups), []);
+});
+
+test('--version is the command version, and a mistyped command gets a suggestion', async () => {
+  const word = await run(['version']);
+  assert.deepEqual(await run(['--version']), word);
+  assert.deepEqual(word, { code: 0, stdout: 'GameCarry 0.0.0\n', stderr: '' });
+  assert.deepEqual(
+    await run(['--version', '--json']),
+    await run(['version', '--json']),
+  );
+
+  const advice = async (typed) => {
+    const result = await run([typed, '--json']);
+    const report = JSON.parse(result.stdout);
+    assert.equal(result.code, 2, typed);
+    assert.equal(report.problem.code, 'command.usage');
+    assert.equal(report.problem.message, 'This command does not exist.');
+    return report.problem.advice;
+  };
+  const all = 'Use gamecarry --help to see every command.';
+  for (const [typed, meant] of [
+    ['verfy', 'verify'],
+    ['BACKUP', 'backup'],
+    ['insp', 'inspect'],
+    // The name of this command before it got its present spelling.
+    ['deletePartial', 'delete-partial'],
   ])
-    assert.ok(help.stdout.includes(name), name);
+    assert.equal(
+      await advice(typed),
+      `Did you mean gamecarry ${meant}? ${all}`,
+    );
+  // No guess for a name that is far from each command, or near two of them.
+  for (const typed of ['restore', 'ver', 'x', 'operationEvent'])
+    assert.equal(await advice(typed), all);
+});
+
+test('color is only for a terminal, and NO_COLOR turns it off', async (t) => {
+  const files = await fixture(t);
+  // The test has no terminal on every system, so a fault file pretends one.
+  const terminal = (args, env) =>
+    run(args, {
+      fault: 'terminal',
+      env: { NO_COLOR: '', TERM: 'xterm', ...env },
+    });
+  const made = await terminal(backup(files));
+  assert.equal(made.code, 0, made.stdout);
+  assert.ok(made.stdout.startsWith('\x1b[1;32mbackup: done.'), made.stdout);
+  const refused = await terminal(backup(files));
+  assert.match(refused.stdout, /^\x1b\[1;33mbackup: not started\.\x1b\[0m\n/);
+  assert.match(
+    refused.stdout,
+    /\x1b\[2mCode: storage\.alreadyExists\x1b\[0m\n$/,
+  );
+  assert.match(
+    (await terminal(['--help'])).stdout,
+    /\x1b\[1mCommands:\x1b\[0m/,
+  );
+
+  const plain = await run(['verify', files.bundle]);
+  for (const result of [
+    await terminal(['verify', files.bundle], { NO_COLOR: '1' }),
+    await terminal(['verify', files.bundle], { TERM: 'dumb' }),
+  ]) {
+    assert.ok(!result.stdout.includes('\x1b'), result.stdout);
+    // Each run stores a new receipt, so only the other lines are equal.
+    const lines = (text) =>
+      text.split('\n').filter((line) => !/Receipt/.test(line));
+    assert.deepEqual(lines(result.stdout), lines(plain.stdout));
+  }
+  const json = await terminal(['verify', files.bundle, '--json']);
+  assert.ok(!json.stdout.includes('\x1b'));
+  assert.equal(JSON.parse(json.stdout).status, 'done');
 });
 
 /** The search path for programs, without the folders that can have Node. */
@@ -704,7 +817,16 @@ test('Ctrl+C reaches the program through the command', async (t) => {
   let stdout = '';
   child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));
   // The program waits. The signal goes to the process that the test started.
-  child.once('message', () => child.kill('SIGINT'));
+  // If that process is not the program, the program gets no signal and waits
+  // for ever. The test then ends it, and the exit code below is wrong.
+  let patience;
+  child.once('message', () => {
+    child.kill('SIGINT');
+    patience = setTimeout(() => {
+      child.disconnect();
+      child.kill('SIGKILL');
+    }, 30_000);
+  });
   let stderr = '';
   child.stderr.setEncoding('utf8').on('data', (text) => {
     const waiting = !stderr.includes('GameCarry is stopping');
@@ -716,6 +838,7 @@ test('Ctrl+C reaches the program through the command', async (t) => {
     child.on('error', reject);
     child.on('close', resolve);
   });
+  clearTimeout(patience);
   assert.equal(code, 130, stdout + stderr);
   assert.match(stdout, /^backup: cancelled\./);
   assert.deepEqual(await readdir(files.backups), []);

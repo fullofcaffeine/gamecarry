@@ -1,5 +1,6 @@
 package gamecarry.cli;
 
+import gamecarry.cli.Help.HelpTopic;
 import gamecarry.cli.OperationEventFormatter.OperationEventFormatResult;
 import gamecarry.cli.bundle.BackupCommand;
 import gamecarry.cli.bundle.BundleCommands;
@@ -15,9 +16,9 @@ import gamecarry.cli.doctor.DoctorFormatter;
 import gamecarry.cli.doctor.DoctorService;
 import gamecarry.cli.doctor.NodeDoctorProbe;
 import haxe.Json;
+import js.Node;
 import js.lib.Promise as JsPromise;
 import js.node.Path;
-import tink.Cli;
 import tink.cli.Rest;
 import tink.core.Noise;
 import tink.core.Promise;
@@ -29,13 +30,8 @@ typedef VersionReport = {
 }
 
 /**
- * GameCarry makes a checked backup of one Minecraft Bedrock world folder and
- * gives its files back.
- *
- * gamecarry backup "C:\path\to\world" --to "D:\Backups"
- * gamecarry inspect "D:\Backups\world.gpb"
- * gamecarry verify "D:\Backups\world.gpb"
- * gamecarry extract "D:\Backups\world.gpb" --to "D:\Returned" --name "World"
+ * The commands of GameCarry. `Help` has the text that a person reads about
+ * them, and it lists only the commands for a person.
  */
 @:alias(false)
 final class GameCarryCli {
@@ -51,6 +47,14 @@ final class GameCarryCli {
   /** Print this text. */
   @:flag("help")
   public var showHelp:Bool = false;
+
+  /**
+   * The JSON names that differ from the name for a person. A script can
+   * depend on a JSON name, so `gamecarry.deletePartial@1` keeps the older
+   * spelling of `delete-partial`. `commandLine` is the name for a line that
+   * has no command.
+   */
+  static final NAMES = ["deletePartial" => "delete-partial", "commandLine" => "gamecarry"];
 
   var requestedExitCode:Int = 0;
 
@@ -84,8 +88,8 @@ final class GameCarryCli {
     requestedExitCode = report.exitCode;
   }
 
-  /** Validates and renders one shared operation event. */
-  @:command
+  /** For developers, and not in the help: validates and renders one shared operation event. */
+  @:command("operation-event")
   public function operationEvent(eventJson:String):Void {
     switch OperationEventFormatter.format(eventJson) {
       case Formatted(canonicalJson, human):
@@ -101,7 +105,7 @@ final class GameCarryCli {
   public function backup(paths:Rest<String>):Promise<Noise> {
     final folder = to;
     final fileName = name;
-    final usage = wrongPaths(paths, "backup <world-folder> --to <folder> [--name <file.gpb>]", folder != null);
+    final usage = wrongPaths(paths, Help.BACKUP, folder != null);
     if (usage != null || folder == null)
       return finish("backup", Problem(usage ?? Problems.internal()), _ -> []);
     return long(work -> BackupCommand.run({world: paths[0], to: folder, name: fileName}, work), "backup", done -> [
@@ -120,7 +124,7 @@ final class GameCarryCli {
   /** List the content of a backup file. This does not check it. */
   @:command
   public function inspect(paths:Rest<String>):Promise<Noise> {
-    final usage = wrongPaths(paths, "inspect <file.gpb>", noOptions());
+    final usage = wrongPaths(paths, Help.INSPECT, noOptions());
     if (usage != null)
       return finish("inspect", Problem(usage), _ -> []);
     return guard(() -> BundleCommands.inspect(paths[0]), "inspect", listing -> [
@@ -139,7 +143,7 @@ final class GameCarryCli {
   /** Check every byte of a backup file, and store a receipt next to it. */
   @:command
   public function verify(paths:Rest<String>):Promise<Noise> {
-    final usage = wrongPaths(paths, "verify <file.gpb>", noOptions());
+    final usage = wrongPaths(paths, Help.VERIFY, noOptions());
     if (usage != null)
       return finish("verify", Problem(usage), _ -> []);
     return long(work -> BundleCommands.verify(paths[0], work), "verify", done -> [
@@ -157,8 +161,7 @@ final class GameCarryCli {
   public function extract(paths:Rest<String>):Promise<Noise> {
     final parent = to;
     final folder = name;
-    final usage = wrongPaths(paths, "extract <file.gpb> --to <parent-folder> --name <new-folder>",
-      parent != null && folder != null);
+    final usage = wrongPaths(paths, Help.EXTRACT, parent != null && folder != null);
     if (usage != null || parent == null || folder == null)
       return finish("extract", Problem(usage ?? Problems.internal()), _ -> []);
     return long(work -> BundleCommands.extract({file: paths[0], to: parent, name: folder}, work), "extract", done -> [
@@ -175,21 +178,22 @@ final class GameCarryCli {
   }
 
   /** Delete one unfinished file of GameCarry. Its name ends with .partial. */
-  @:command
+  @:command("delete-partial")
   public function deletePartial(paths:Rest<String>):Promise<Noise> {
-    final usage = wrongPaths(paths, "deletePartial <file.partial>", noOptions());
+    final usage = wrongPaths(paths, Help.DELETE_PARTIAL, noOptions());
     if (usage != null)
       return finish("deletePartial", Problem(usage), _ -> []);
     return guard(() -> BundleCommands.deletePartial(paths[0]), "deletePartial", done ->
-      ['deletePartial: deleted ${printable(done.file)} (${bytes(done.sizeBytes)}).']);
+      ['delete-partial: deleted ${printable(done.file)} (${bytes(done.sizeBytes)}).']);
   }
 
+  /** `gamecarry`, `gamecarry help`, and `gamecarry help <command>`. Each other first word is not a command. */
   @:defaultCommand
-  public function help(unknown:Rest<String>):Void {
-    if (unknown.length > 0 && unknown[0] != "help")
-      refuse("This command does not exist.", "Use gamecarry --help to see every command.");
+  public function help(words:Rest<String>):Void {
+    if (words.length > 0 && words[0] != "help")
+      refuse("This command does not exist.", Help.adviceAfterUnknown(words[0]));
     else
-      Sys.println(Cli.getDoc(this));
+      Sys.println(Help.text(words.length > 1 ? words[1] : null, DoctorService.VERSION, Node.process.platform == "win32", Style.ofOutput()));
   }
 
   /** Reports a command line that the parser refused. */
@@ -200,8 +204,8 @@ final class GameCarryCli {
     return to == null && name == null;
 
   /** One path is right. Two or more usually mean a path with spaces and no quotation marks. */
-  function wrongPaths(paths:Rest<String>, form:String, optionsFit:Bool):Null<CommandProblem> {
-    final expected = 'Use: gamecarry $form';
+  function wrongPaths(paths:Rest<String>, topic:HelpTopic, optionsFit:Bool):Null<CommandProblem> {
+    final expected = 'Use: gamecarry ${topic.form}';
     if (paths.length > 1)
       return Problems.usage("The command has more than one path.", 'Put quotation marks around a path with spaces. $expected');
     for (value in [to, name])
@@ -235,9 +239,18 @@ final class GameCarryCli {
       case Completed(_): 0;
       case Problem(problem): problem.status.exitCode();
     };
-    Sys.println(json ? CommandOutput.json('gamecarry.$command@1', result) : switch result {
-      case Completed(value): human(value).join("\n");
-      case Problem(problem): CommandOutput.problem(command, problem).join("\n");
+    if (json) {
+      Sys.println(CommandOutput.json('gamecarry.$command@1', result));
+      return Noise;
+    }
+    final style = Style.ofOutput();
+    Sys.println(switch result {
+      case Completed(value):
+        final lines = human(value);
+        // `inspect` checks nothing, so its first line is not green.
+        lines[0] = command == "inspect" ? style.strong(lines[0]) : style.good(lines[0]);
+        lines.join("\n");
+      case Problem(problem): CommandOutput.problem(NAMES[command] ?? command, problem, style).join("\n");
     });
     return Noise;
   }
