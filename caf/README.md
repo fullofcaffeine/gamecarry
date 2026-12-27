@@ -7,6 +7,8 @@ canonical document is listed by the root.
 The files have intentionally separate owners:
 
 - `apps/` owns product applications, deployables, hostname, and routes;
+- `cli/` describes the command `gamecarry mcworld`. The older commands have no
+  description yet;
 - `infra/` names the GameCarry environments and the thin operations selection;
 - `workspace/` supplies the desired development-tool posture and the concrete
   GameCarry values for Cafetera's reusable Cafops tool-intent schema;

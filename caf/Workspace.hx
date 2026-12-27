@@ -6,6 +6,7 @@ import caf.GameCarryCmlSupport.projectScope;
 import caf.GameCarryCmlSupport.source;
 import caf.agents.GameCarryVerificationPolicy;
 import caf.apps.GameCarryApps;
+import caf.cli.GameCarryMcworldCommand;
 import caf.craft.GameCarryDesktopCraft;
 import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryEnvironments;
@@ -58,6 +59,7 @@ class Workspace {
 			declarations.push(craftDeclaration);
 		for (journeyDeclaration in GameCarryDeviceJourney.declarations())
 			declarations.push(journeyDeclaration);
+		declarations.push(GameCarryMcworldCommand.declarationOf());
 
 		return {
 			schema: schemaRef("caf.cml", 1),
