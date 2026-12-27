@@ -816,17 +816,6 @@ test('Ctrl+C reaches the program through the command', async (t) => {
   });
   let stdout = '';
   child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));
-  // The program waits. The signal goes to the process that the test started.
-  // If that process is not the program, the program gets no signal and waits
-  // for ever. The test then ends it, and the exit code below is wrong.
-  let patience;
-  child.once('message', () => {
-    child.kill('SIGINT');
-    patience = setTimeout(() => {
-      child.disconnect();
-      child.kill('SIGKILL');
-    }, 30_000);
-  });
   let stderr = '';
   child.stderr.setEncoding('utf8').on('data', (text) => {
     const waiting = !stderr.includes('GameCarry is stopping');
@@ -837,8 +826,19 @@ test('Ctrl+C reaches the program through the command', async (t) => {
   const code = await new Promise((resolve, reject) => {
     child.on('error', reject);
     child.on('close', resolve);
+    // The program waits. The signal goes to the process that the test started.
+    // If that process is not the program, the program gets no signal and
+    // waits for ever. The test then ends both.
+    child.once('message', () => {
+      child.kill('SIGINT');
+      const patience = setTimeout(() => {
+        child.disconnect();
+        child.kill('SIGKILL');
+        resolve('no exit: the signal did not reach the program');
+      }, 30_000);
+      child.once('close', () => clearTimeout(patience));
+    });
   });
-  clearTimeout(patience);
   assert.equal(code, 130, stdout + stderr);
   assert.match(stdout, /^backup: cancelled\./);
   assert.deepEqual(await readdir(files.backups), []);
