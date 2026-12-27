@@ -21,6 +21,7 @@ import gamecarry.storage.StorageTypes.StorageObjectRef;
 import gamecarry.storage.StorageWriteSession;
 import gamecarry.storage.node.LocalFilesystemStore;
 import gamecarry.storage.node.StorageObjectNames;
+import haxe.ds.ReadOnlyArray;
 import js.lib.Date;
 import js.lib.Error;
 import js.lib.Promise;
@@ -159,7 +160,8 @@ typedef BundleZipExportRequest = {
  * which files belong into the ZIP and which name each one has.
  *
  * What: the new file has exactly the planned files, and nothing about
- * GameCarry. Equal plans and equal bytes give an equal ZIP file.
+ * GameCarry. Equal plans give the same names, contents, and order on each
+ * system. The compressed bytes can differ between two versions of Node.js.
  *
  * How: the bundle is verified, and then opened once more as for an extraction.
  * The digest of the opened file must be the digest of the receipt, and the
@@ -233,8 +235,8 @@ class BundleZipExport {
       return stop(Write, ArchiveFailed, Nothing);
     report(request, Check);
     return new Promise<BundleVerificationObservationResult>((resolve, _reject) ->
-      destination.bundleVerificationReader().observeVerification(
-        {providerId: partial.providerId, objectId: partial.objectId}, request.cancellation).handle(resolve)
+      destination.bundleEntryReader().readEntries({providerId: partial.providerId, objectId: partial.objectId},
+        request.cancellation, new SizeLimit(request.plan.files)).handle(resolve)
     ).then(read -> switch read {
       case Failure(problem):
         receiver.discard(Check, problem.kind == Cancelled ? Verifier(problem) : ResultRefused);
@@ -286,6 +288,36 @@ class BundleZipExport {
   }
 }
 
+/**
+ * Stops the second read when an entry has more bytes than its planned file.
+ *
+ * A few damaged bytes of DEFLATE data can become a very large content, and the
+ * list of the damaged ZIP can agree with it. So only the plan gives the limit.
+ */
+private class SizeLimit implements BundleEntryReceiver {
+  final sizes:Map<String, Float>;
+  var remaining = 0.0;
+
+  public function new(files:ReadOnlyArray<BundleExtractionFile>)
+    sizes = [for (file in files) file.path => Std.parseFloat(file.sizeBytes)];
+
+  public function begin(_:String, done:Bool->Void):Void
+    done(true);
+
+  public function openEntry(path:String, done:Bool->Void):Void {
+    remaining = sizes[path] ?? 0.0;
+    done(true);
+  }
+
+  public function writeEntry(bytes:Buffer, done:Bool->Void):Void {
+    remaining -= bytes.length;
+    done(remaining >= 0);
+  }
+
+  public function closeEntry(_:String, _:String, done:Bool->Void):Void
+    done(true);
+}
+
 /** Puts each planned payload into the ZIP, and owns the unfinished file. */
 private class ZipReceiver implements BundleEntryReceiver {
   static inline final CLASSIC_ZIP_FIELD_MAX = 4294967294.0;
@@ -294,7 +326,7 @@ private class ZipReceiver implements BundleEntryReceiver {
   /**
    * ZIP times have no time zone, and the library writes the local time. It
    * replaces each time before 1980 with the first local minute of 1980. So only
-   * such a time gives equal bytes on two computers.
+   * such a time does not depend on the time zone.
    */
   static final BEFORE_1980 = new Date(0.0);
 
@@ -407,10 +439,11 @@ private class ZipReceiver implements BundleEntryReceiver {
       zip.addReadStreamLazy(planned.path, {
         mtime: BEFORE_1980,
         mode: FILE_MODE,
-        // Compressed bytes can differ between two processors or two versions of
-        // Node.js. Stored bytes cannot. The price is a larger file.
-        compress: false,
-        compressionLevel: 0,
+        // The size of a streamed file is after its content. A program that reads
+        // from the front, such as `ZipInputStream` of Java, then needs the end mark
+        // of DEFLATE. It refuses stored content. This applies to an empty file too.
+        compress: true,
+        compressionLevel: 6,
         forceZip64Format: size > CLASSIC_ZIP_FIELD_MAX,
         forceDosTimestamp: true,
         fileComment: "",

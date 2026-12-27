@@ -213,10 +213,13 @@ of each entry. `planBedrockWorldFile` makes the plan for a `.mcworld` file.
 The new file is a derived file, as in
 [ADR 0004](../../docs/decisions/0004-raw-and-portable-payloads.md). The write
 goes through the storage adapter, so it can never replace a file. The bundle
-reader reads the closed file again before it gets its name. The entries are
-stored without compression and with one fixed time, so equal files give equal
-bytes on each system and in each time zone. A stopped export deletes its
-unfinished file.
+reader reads the closed file again before it gets its name. That read stops when
+an entry has more bytes than the plan says.
+
+The entries use DEFLATE, so a program that reads only from the front can read
+the file too. They have one fixed time. Equal files give the same names,
+contents, and order on each system. Only the same version of GameCarry and
+Node.js gives the same bytes. A stopped export deletes its unfinished file.
 
 ## Opening a stored bundle
 

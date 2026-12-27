@@ -11,6 +11,7 @@ import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleExtractionPlanner;
 import gamecarry.engine.bundle.BundleExtractionPlanner.BundleExtractionFile;
 import gamecarry.engine.bundle.BundleExtractionPlanner.BundleExtractionPlan;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellationToken;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationObservationResult;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
@@ -49,6 +50,7 @@ private typedef ExportOptions = {
 
   /** Cancels when `at` starts. */
   final ?cancel:Bool;
+  final ?cancellation:BundleVerificationCancellation;
 }
 
 /** Makes `.mcworld` files from one real bundle of an invented world. */
@@ -109,9 +111,37 @@ class BundleZipExportTest {
           export(prepared, {}).then(again -> {
             assert(requireSuccess(again).fileDigest == first.fileDigest
               && Fs.readFileSync(Path.join(output, NAME)).equals(bytes), "two exports must have equal bytes");
-            return Done;
+            return verifySizeLimit(prepared);
           });
       });
+    });
+  }
+
+  /** The second read stops at the planned size, and not at the size that the ZIP names. */
+  static function verifySizeLimit(prepared:Prepared):Promise<StorageAck> {
+    final files = prepared.plan.files.copy();
+    final large = [for (index in 0...files.length) if (files[index].path == "db/000005.log") index][0];
+    final small:BundleExtractionFile = {
+      archivePath: files[large].archivePath, path: files[large].path, sizeBytes: "10", sha256: files[large].sha256
+    };
+    var checking = false;
+    var questions = 0;
+    // The reader asks for a cancellation before each block.
+    final cancellation:BundleVerificationCancellation = {
+      requestCancellation: () -> {},
+      isRequested: () -> {
+        if (checking)
+          questions++;
+        return false;
+      }
+    };
+    return export(prepared, {plan: withFiles(prepared.plan, files), at: Check, cancellation: cancellation, action: () -> {
+      files[large] = small;
+      checking = true;
+    }}).then(result -> {
+      // The digest of the complete file needs 97 blocks, and all entries need more than 1500.
+      assert(questions < 300, 'the read must stop at the planned size, but it asked $questions times');
+      return expectStop(result, Check, "export.resultRefused");
     });
   }
 
@@ -177,6 +207,16 @@ class BundleZipExportTest {
         return export(prepared, {plan: withFiles(prepared.plan, files), at: Check, action: () -> files[last] = other});
       })
       .then(result -> expectStop(result, Check, "export.resultRefused"))
+      .then(_ -> {
+        // The planned names and sizes, but another content.
+        final files = prepared.plan.files.copy();
+        final last = files.length - 1;
+        final other:BundleExtractionFile = {
+          archivePath: files[last].archivePath, path: files[last].path, sizeBytes: files[last].sizeBytes, sha256: files[0].sha256
+        };
+        return export(prepared, {plan: withFiles(prepared.plan, files), at: Check, action: () -> files[last] = other});
+      })
+      .then(result -> expectStop(result, Check, "export.resultRefused"))
       // Another program takes the name during the work.
       .then(_ -> export(prepared, {at: MakeVisible, action: () -> Fs.writeFileSync(Path.join(output, NAME), "other")}))
       .then(result -> {
@@ -198,13 +238,28 @@ class BundleZipExportTest {
       .then(result -> expectStop(result, Verify, "export.contentRefused"));
   }
 
+  /** The same bytes in each run. DEFLATE cannot make them smaller, so both sides of the export are large. */
+  static function writeNoise(path:String, bytes:Int):Void {
+    final block = Buffer.alloc(1024 * 1024);
+    var value = 1;
+    for (index in 0...block.length) {
+      value = (value * 16807) % 2147483647;
+      block[index] = (value >> 8) & 0xff;
+    }
+    final descriptor = Fs.openSync(path, "w");
+    var left = bytes;
+    while (left > 0)
+      left -= Fs.writeSync(descriptor, block, 0, left < block.length ? left : block.length);
+    Fs.closeSync(descriptor);
+  }
+
   /** Makes one backup of an invented world whose journal has `bytes` bytes. */
   static function prepare(kind:String, bytes:Int):Promise<Prepared> {
     final world = Path.join(base, '$kind world');
     final backups = Path.join(base, '$kind backups');
     Fs.mkdirSync(backups);
     SelectedWorldBackupPlanTest.writeWorld(world);
-    Fs.truncateSync(Path.join(world, "db", "000005.log"), bytes);
+    writeNoise(Path.join(world, "db", "000005.log"), bytes);
     return SelectedWorldBackupPlanTest.read(world).then(snapshot -> {
       final plan = SelectedWorldBackupPlanTest.requirePlan(SelectedWorldBackupPlanTest.planWorld(snapshot));
       return open(backups).then(store -> SelectedFolderBackup.run(store, {
@@ -236,7 +291,7 @@ class BundleZipExportTest {
   static function export(prepared:Prepared, options:ExportOptions):Promise<ZipExportResult> {
     output = Path.join(base, 'output-${++outputs}');
     Fs.mkdirSync(output);
-    final cancellation = BundleVerificationCancellationToken.create();
+    final cancellation = options.cancellation ?? BundleVerificationCancellationToken.create();
     final action = options.action;
     return open(output).then(destination -> BundleZipExport.run(prepared.store, destination, {
       bundle: {providerId: PROVIDER, objectId: BUNDLE, displayName: BUNDLE, state: options.state ?? StorageObjectState.Final},
