@@ -163,8 +163,11 @@ the backup.
 - Before the file gets its name, the command reads it again completely. It
   compares each path, size, and SHA-256 with the list in the backup. The
   complete file must also have the same bytes that the command wrote.
-- The same world files give a file with the same bytes. For this reason, the
-  file is not compressed, and it can be larger than the backup.
+- The same world files give the same names, contents, and order on each system.
+  Only the same version of GameCarry and Node.js gives a file with the same
+  bytes.
+- The file is a ZIP file with normal compression. A program can read it from the
+  front to the back, without the list at the end of the file.
 - Without `--name`, the file gets the name of the backup.
 - A backup of a pack, of another game, or of an incomplete world is refused.
 

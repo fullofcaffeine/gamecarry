@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, parse, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { ZipFile } from 'yazl';
 
 import {
   WORLD_FILES,
   backedUp,
+  backup,
+  fixture,
   put,
   refuses,
   run,
@@ -19,12 +22,7 @@ import {
   tree,
 } from './world-fixture.mjs';
 
-/**
- * The SHA-256 of the `.mcworld` file of the invented world in the fixture. It
- * is the same on each system, and in each time zone.
- */
-const EXPECTED =
-  'sha256:3d1812fc8babd5b0c767e94d1ec4f7baa2313765c54a0750cfa682a9f8375f82';
+const sha256 = (content) => createHash('sha256').update(content).digest('hex');
 
 const mcworld = (files, ...more) => [
   'mcworld',
@@ -62,9 +60,13 @@ function readZip(bytes) {
       name,
     );
     const data = start + 30 + localName + bytes.readUInt16LE(start + 28);
-    const stored = bytes.subarray(data, data + bytes.readUInt32LE(at + 20));
+    const packed = bytes.subarray(data, data + bytes.readUInt32LE(at + 20));
     const method = bytes.readUInt16LE(at + 10);
-    const content = method === 0 ? stored : inflateRawSync(stored);
+    // A program that reads from the front finds the end of an entry only in the
+    // DEFLATE data, because the size is after the content.
+    assert.equal(method, 8, `${name} must use DEFLATE`);
+    assert.equal(bytes.readUInt16LE(start + 8), 8, name);
+    const content = inflateRawSync(packed);
     assert.equal(content.length, bytes.readUInt32LE(at + 24));
     entries.push({ name, method, content });
     at += 46 + length + bytes.readUInt16LE(at + 30);
@@ -117,9 +119,7 @@ test('mcworld writes the world files at the root of one ZIP, and nothing else', 
     assert.ok(content.equals(Buffer.from(WORLD_FILES[name])), name);
 
   const { result } = made.report;
-  const digest = createHash('sha256').update(bytes).digest('hex');
-  assert.equal(result.fileDigest, `sha256:${digest}`);
-  assert.equal(result.fileDigest, EXPECTED);
+  assert.equal(result.fileDigest, `sha256:${sha256(bytes)}`);
   assert.equal(result.sizeBytes, String(bytes.length));
   assert.equal(result.worldFiles, entries.length);
   assert.deepEqual(result.left, []);
@@ -146,18 +146,49 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     Object.fromEntries(
       Object.entries(WORLD_FILES).map(([name, content]) => [
         name,
-        createHash('sha256').update(content).digest('hex'),
+        sha256(content),
       ]),
     ),
   );
 });
 
-test('the bytes do not depend on the time, the time zone, or the backup', async (t) => {
+test('a program that reads only from the front reads every file', async (t) => {
+  const java = spawnSync('java', ['--list-modules'], { encoding: 'utf8' });
+  if (java.status !== 0 || !java.stdout.includes('jdk.compiler'))
+    return t.skip('this computer has no Java development kit');
+  const files = await fixture(t);
+  // Bytes that DEFLATE cannot make smaller, as in the database of a world.
+  const large = Buffer.concat(Array(96).fill(randomBytes(1024 * 1024)));
+  await put(files.world, 'db/000007.ldb', large);
+  assert.equal((await run(backup(files))).code, 0);
+  const made = await run(['mcworld', files.bundle, '--to', files.root]);
+  assert.equal(made.code, 0, made.stdout);
+
+  const program = fileURLToPath(new URL('./FrontToBack.java', import.meta.url));
+  const read = spawnSync('java', [program], {
+    encoding: 'utf8',
+    input: await readFile(join(files.root, 'world.mcworld')),
+  });
+  assert.equal(read.status, 0, read.stderr);
+  const world = { ...WORLD_FILES, 'db/000007.ldb': large };
+  assert.deepEqual(
+    read.stdout.trim().split(/\r?\n/),
+    Object.keys(world)
+      .sort()
+      .map((name) => `${sha256(world[name])} ${name}`),
+  );
+});
+
+test('the file does not depend on the time, the time zone, or the backup', async (t) => {
+  // Only one version of Node.js on one computer gives the same bytes.
+  const digests = [];
   for (const TZ of ['Asia/Tokyo', 'America/Los_Angeles', 'UTC']) {
     const files = await prepared(t);
     const made = await runJson(mcworld(files), { env: { TZ } });
-    assert.equal(made.report.result?.fileDigest, EXPECTED, `${TZ}`);
+    digests.push(made.report.result?.fileDigest);
   }
+  assert.match(digests[0], /^sha256:[0-9a-f]{64}$/);
+  assert.deepEqual(digests, Array(3).fill(digests[0]));
 });
 
 test('the text says what GameCarry does not know', async (t) => {
