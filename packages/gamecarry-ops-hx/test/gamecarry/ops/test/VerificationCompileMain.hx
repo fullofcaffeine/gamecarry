@@ -2,6 +2,10 @@ package gamecarry.ops.test;
 
 import caf.Workspace;
 import caf.agents.GameCarryVerificationPolicy;
+import caf.craft.GameCarryMobileCraft;
+import caf.craft.spec.GameCarryMobileApplicationSpec;
+import caf.craft.spec.GameCarryMobileConformanceSpec;
+import caf.craft.spec.GameCarryMobileCoverageSpec;
 import caf.modules.CafeteraSources;
 import caf.protocol.AuthorityClass;
 import caf.protocol.CafId;
@@ -15,10 +19,19 @@ import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
+import caf.simulation.GameCarryDeviceJourney;
+import caf.simulation.GameCarryPhoneHandoff;
+import caf.system.application_contract.ApplicationContractMarkupAuthoring.conformanceCaseFromMarkup;
+import caf.system.application_profile.ApplicationProfileMarkupAuthoring.profileFromMarkup;
+import caf.system.test_strategy.TestCoverageMarkupAuthoring.testCoverageFromMarkup;
+import caf.system.test_strategy.TestCoverageSpec;
 import caf.system.headless.HeadlessReadModelCachePolicy;
 import caf.system.agentspec.AgentSpecSchema.policyFromWire;
+import caf.system.application_target_profile.ApplicationTargetProfileSchema;
+import caf.system.simulation.SimulationTopology.SimulationTopologySpec;
 import caf.system.simulation.SimulationTopologySchema;
 import caf.system.simulation.SimulationWorldSchema;
+import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
 import caf.system.test_strategy.TestLaneKind;
 import caf.system.test_strategy.TestStrategyProjection.build;
@@ -100,7 +113,10 @@ class VerificationCompileMain {
 		}
 		assertMissingDependencyRejected(catalog);
 
+		assertPlannedMobileCases();
+
 		final summary:WireValue = ObjectValue([
+			field("androidRefs", ArrayValue([for (ref in androidRefs(compiled.document.declarations)) StringValue(ref)])),
 			field("catalogDigest", StringValue(catalogArtifact.digest.toString())),
 			field("checkGateLane", StringValue(GameCarryVerification.CheckGateLane)),
 			field("executed", BoolValue(catalog.executed)),
@@ -133,18 +149,73 @@ class VerificationCompileMain {
 
 	/**
 		Returns the devices and the transfer place of the device journey. Members
-		that run on a device are programs. The workspace compiler does not report a
-		topology without its world, so this function does.
+		that run on a device are programs.
 	**/
-	static function journeyPlaces(declarations:Array<CompiledDeclaration>):Array<String> {
+	static function journeyPlaces(declarations:Array<CompiledDeclaration>):Array<String>
+		return [
+			for (member in topology(declarations, GameCarryDeviceJourney.TopologyId).members)
+				if (member.hostMemberId == null) member.title
+		];
+
+	/**
+		Returns the references that hold the facts of the Android test: the package
+		of the application, the values of the phone, and the tools. `check.mjs`
+		compares them with the files that the test reads.
+	**/
+	static function androidRefs(declarations:Array<CompiledDeclaration>):Array<String> {
+		final refs:Array<CafId> = [];
+		for (member in topology(declarations, GameCarryPhoneHandoff.TopologyId).members)
+			for (ref in member.extensionRefs)
+				refs.push(ref);
+		for (item in declarations) {
+			if (item.id.toString() == GameCarryMobileCraft.TargetId) {
+				final target = require(ApplicationTargetProfileSchema.decodeProfile(item.value), "Android target");
+				for (ref in target.mobileExpectationRefs)
+					refs.push(ref);
+				refs.push(cafId(target.adapterFamilyId.toString() + ":" + target.adapterFamilyVersion));
+			}
+			if (item.schema.id.toString() == ToolPlanSchema.devboxProfileRef().id.toString())
+				for (ref in require(ToolPlanSchema.decodeDevboxProfile(item.value), "devbox profile").expectedToolFamilyRefs)
+					if (~/:(java|android|maestro)-/.match(ref.toString())) refs.push(ref);
+		}
+		final names = [for (ref in refs) ref.toString()];
+		final unique = [for (index in 0...names.length) if (names.indexOf(names[index]) == index) names[index]];
+		unique.sort(Reflect.compare);
+		return unique;
+	}
+
+	/** The workspace compiler does not report a topology without its world, so this function does. **/
+	static function topology(declarations:Array<CompiledDeclaration>, id:String):SimulationTopologySpec {
 		final worldRef = SimulationWorldSchema.ref().id.toString();
 		final topologyRef = SimulationTopologySchema.ref().id.toString();
 		final worlds = [for (item in declarations) if (item.schema.id.toString() == worldRef) item.id.toString()];
-		final topologies = [for (item in declarations) if (item.schema.id.toString() == topologyRef)
-			require(SimulationTopologySchema.decode(item.value), "device journey topology")];
+		final topologies = [for (item in declarations) if (item.schema.id.toString() == topologyRef && item.id.toString() == id)
+			require(SimulationTopologySchema.decode(item.value), id)];
 		if (topologies.length != 1 || worlds.indexOf(topologies[0].worldRef.toString()) < 0)
-			throw "the device journey must have one topology and its world";
-		return [for (member in topologies[0].members) if (member.hostMemberId == null) member.title];
+			throw "a topology needs its world: " + id;
+		return topologies[0];
+	}
+
+	/** A planned journey that a lane covers, or a finished one without a lane, must fail. **/
+	static function assertPlannedMobileCases():Void {
+		final application = require(profileFromMarkup(GameCarryMobileApplicationSpec.markup()), "mobile profile");
+		final cases = [for (markup in GameCarryMobileConformanceSpec.cases()) require(conformanceCaseFromMarkup(markup), "mobile case")];
+		final coverage = require(testCoverageFromMarkup(GameCarryMobileCoverageSpec.markup()), "mobile coverage");
+		GameCarryMobileCraft.validateLinks(application, cases, coverage);
+		for (refs in [cases.map(item -> item.id), []]) {
+			final changed:TestCoverageSpec = {
+				id: coverage.id,
+				laneRef: coverage.laneRef,
+				coveredRefs: refs,
+				provenance: coverage.provenance
+			};
+			final accepted = try {
+				GameCarryMobileCraft.validateLinks(application, cases, changed);
+				true;
+			} catch (_:String) false;
+			if (accepted)
+				throw "a mobile journey changed its status without its lane";
+		}
 	}
 
 	static function assertSmokeLanes(catalog:TestLaneCatalog):Void {

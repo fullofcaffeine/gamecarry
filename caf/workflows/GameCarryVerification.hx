@@ -298,7 +298,10 @@ class GameCarryVerification {
 			</testLane>;
 	}
 
-	/** Declares the network ceiling required by a cold Gradle dependency resolution. **/
+	/**
+		The Android test creates, starts, and stops its own emulator. It needs the
+		network for a cold Gradle dependency resolution, and not for the phone.
+	**/
 	static function androidSmokeMarkup():TestLaneMarkup {
 		return
 			<testLane suite={SmokeSuiteId} lane={AndroidSmokeLane} laneKind={TestLaneKind.Smoke} owner={Owner} executionPosture={TestLaneExecutionPosture.Exclusive} runner="caf.capability.test-runner" action="caf.action.run-test-lane" evidenceProfile={EvidenceProfile} command="pnpm" hxml="test:smoke:mobile:android">

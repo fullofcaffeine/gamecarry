@@ -12,8 +12,10 @@ The files have intentionally separate owners:
 - `infra/` names the GameCarry environments and the thin operations selection;
 - `workspace/` supplies the desired development-tool posture and the concrete
   GameCarry values for Cafetera's reusable Cafops tool-intent schema;
-- `simulation/` describes the world of the device journey test. The test runs
-  without Caf;
+- `craft/` describes what a person does in the desktop application and in the
+  Android application, and which test covers it;
+- `simulation/` describes the world of the device journey test, and the world of
+  an Android phone and a PC. The tests run without Caf;
 - `policies/` names product policy refs but grants no effect; and
 - `modules/` selects schema handlers from the exact locked Cafetera source.
 
@@ -156,6 +158,28 @@ same lane graph node, every VFS descriptor stays portable and mutation-free, and
 the query does not advertise an unproved `SearchLabels` backend. This is a real
 consumer proof of the generic Caf contract. It is not a search service or test
 result.
+
+## The Android application
+
+`craft/GameCarryMobileCraft.hx` describes the Android application as a target,
+and five journeys of a person. One journey works: a person cancels the choice of
+a backup. The Android smoke test covers it. The other four are planned: check a
+backup, hand a world to Minecraft, save or share a backup, and accept a shared
+world. A journey must be planned or covered by a test lane. The check fails when
+it is both or neither, so a new test must also change the description.
+
+`simulation/GameCarryPhoneHandoff.hx` describes the world: an Android phone in
+an emulator with GameCarry and a mock game, a PC with the GameCarry command, and
+the files between them. The test of today makes only the phone with GameCarry.
+
+`GameCarryDevboxSelections` names the tools of the test with their versions.
+They are not requirements of the convergence plan, because a person who does not
+run the Android test does not need them.
+
+Caf has no field for an image, a memory size, or an Android package. The names
+of references hold these values. `packages/gamecarry-ops-hx/check.mjs` compares
+them with `apps/mobile/test/smoke/android-device.json`, `app.json`, and the Expo
+pin, and fails when they differ.
 
 ## Cafops extraction boundary
 

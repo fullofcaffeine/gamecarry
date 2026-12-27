@@ -97,10 +97,6 @@ Cafetera has no list of these folders for consumers. When a later revision moves
 a module, Haxe reports `Type not found`. Find the type in the new tree, then
 edit the list in `source.mjs` and the paths in `surface-inventory.json`.
 
-The list does not contain `modules/system/simulation/src`, because GameCarry has
-no simulation declaration yet. That one folder is sufficient to compile
-`caf.system.simulation`.
-
 This is API compatibility evidence. Cafetera's own tests remain authoritative
 for codec, planner, evaluator, and conformance behavior; GameCarry does not copy
 those suites into this repository.

@@ -8,11 +8,13 @@ import caf.agents.GameCarryVerificationPolicy;
 import caf.apps.GameCarryApps;
 import caf.cli.GameCarryMcworldCommand;
 import caf.craft.GameCarryDesktopCraft;
+import caf.craft.GameCarryMobileCraft;
 import caf.infra.GameCarryOperations;
 import caf.infra.GameCarryEnvironments;
 import caf.protocol.AuthoredDocument;
 import caf.schema.SchemaWireTools.schemaRef;
 import caf.simulation.GameCarryDeviceJourney;
+import caf.simulation.GameCarryPhoneHandoff;
 import caf.system.agentspec.AgentSpecSchema.policy;
 import caf.system.agentspec.AgentSpecSchema.policyRef;
 import caf.system.cafops.CafopsToolsetIntentSchema;
@@ -57,7 +59,9 @@ class Workspace {
 		}
 		for (craftDeclaration in desktopCraft)
 			declarations.push(craftDeclaration);
-		for (journeyDeclaration in GameCarryDeviceJourney.declarations())
+		for (mobileDeclaration in GameCarryMobileCraft.declarations())
+			declarations.push(mobileDeclaration);
+		for (journeyDeclaration in GameCarryDeviceJourney.declarations().concat(GameCarryPhoneHandoff.declarations()))
 			declarations.push(journeyDeclaration);
 		declarations.push(GameCarryMcworldCommand.declarationOf());
 

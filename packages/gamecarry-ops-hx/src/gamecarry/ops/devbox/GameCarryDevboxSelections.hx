@@ -29,6 +29,7 @@ class GameCarryDevboxSelections {
 	public static inline final CargoCommit = "30a34c6821b57de0aaec83a901aca39f88f6778c";
 	public static inline final RustIdentity = "rustc " + RustVersion + " (" + RustCompilerCommit + ") / cargo " + CargoVersion + " (" + CargoCommit + ")";
 	public static inline final BeadsIdentity = "bd version 1.1.0 (c3e600c94)";
+	public static inline final AndroidSystemImageRef = "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8";
 
 	public static function profileRef():CafId {
 		return id("caf:gamecarry:devbox-profile:default");
@@ -38,6 +39,12 @@ class GameCarryDevboxSelections {
 		return id("caf:gamecarry:devbox-requirement:" + name);
 	}
 
+	/**
+		The first seven families are for all work, and `build` makes a requirement
+		of each. The others are only for the Android smoke test: a person who does
+		not run it does not need them, and the convergence plan does not ask for
+		them. The versions are the ones that ran the test.
+	**/
 	public static function expectedToolFamilyRefs():Array<CafId> {
 		return [
 			id("caf:gamecarry:tool-family:node-22-22-0"),
@@ -46,7 +53,13 @@ class GameCarryDevboxSelections {
 			id("caf:gamecarry:tool-family:haxe-4-3-7"),
 			id("caf:gamecarry:tool-family:rust-1-96-0-ac68faa20"),
 			id("caf:gamecarry:tool-family:git"),
-			id("caf:gamecarry:tool-family:beads-1-1-0-c3e600c94")
+			id("caf:gamecarry:tool-family:beads-1-1-0-c3e600c94"),
+			id("caf:gamecarry:tool-family:java-temurin-17-0-20-1"),
+			id("caf:gamecarry:tool-family:android-command-line-tools-12-0"),
+			id("caf:gamecarry:tool-family:android-platform-tools-35-0-2"),
+			id("caf:gamecarry:tool-family:android-emulator-35-2-10"),
+			id(AndroidSystemImageRef),
+			id("caf:gamecarry:tool-family:maestro-2-1-0")
 		];
 	}
 

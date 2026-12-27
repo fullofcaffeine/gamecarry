@@ -121,7 +121,7 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 53 authored declarations:
+`caf/Workspace.hx` composes 64 authored declarations:
 
 - the GameCarry system and thin operations selection;
 - one Cafetera devbox profile;
@@ -133,8 +133,14 @@ publication, and postcondition evidence.
   `ci:verify`;
 - the simulated world of the device journey, its topology, and its coverage
   link;
-- one AgentSpec policy that refers to the aggregate gate by identity; and
-- six desktop Craft declarations.
+- the simulated world of an Android phone and a PC, and its topology;
+- one AgentSpec policy that refers to the aggregate gate by identity;
+- six desktop Craft declarations;
+- one description of the command `gamecarry mcworld`; and
+- eight Craft declarations of the Android application.
+
+The check compares the values of the Android test in the CML with the files that
+the test reads. It also changes each value and proves that the comparison fails.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates

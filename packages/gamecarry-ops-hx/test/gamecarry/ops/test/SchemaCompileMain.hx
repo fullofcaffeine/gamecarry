@@ -3,6 +3,7 @@ package gamecarry.ops.test;
 import caf.Workspace;
 import caf.apps.GameCarryApps;
 import caf.craft.GameCarryDesktopCraft;
+import caf.craft.GameCarryMobileCraft;
 import caf.infra.GameCarryEnvironments;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
@@ -17,6 +18,8 @@ import caf.system.application_contract.ApplicationContractModule;
 import caf.system.application_contract.ApplicationContractGraphRefs.applicationConformanceCaseCardNodeId;
 import caf.system.application_profile.ApplicationProfileModule;
 import caf.system.application_profile.ApplicationProfileGraphRefs.applicationProfileCardNodeId;
+import caf.system.application_target_profile.ApplicationTargetProfileModule;
+import caf.system.application_target_profile.ApplicationTargetProfileGraphRefs.applicationTargetProfileCardNodeId;
 import caf.system.cafops.CafopsIntentHeadlessProjection;
 import caf.system.cafops.CafopsEnvironmentGraphRefs.environmentCardId;
 import caf.system.cafops.CafopsEnvironmentGraphRefs.environmentFollowsPolicyRelation;
@@ -49,8 +52,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 54) {
-			throw "expected sixteen product declarations and thirty-eight verification lanes";
+		if (artifact.document.declarations.length != 64) {
+			throw "expected twenty-six product declarations and thirty-eight verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -166,6 +169,7 @@ class SchemaCompileMain {
 		final graph = switch GraphProjection.build(artifact, [
 			{owner: moduleBuild(ApplicationContractModule.manifest()), projector: ApplicationContractModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ApplicationProfileModule.manifest()), projector: ApplicationProfileModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(ApplicationTargetProfileModule.manifest()), projector: ApplicationTargetProfileModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsEnvironmentModule.manifest()), projector: CafopsEnvironmentModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector},
@@ -184,10 +188,14 @@ class SchemaCompileMain {
 			applicationProfileCardNodeId(cafId("caf:application:profile:gamecarry-desktop")),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryDesktopCraft.FirstRunCaseId.toString())),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryDesktopCraft.ReturningCaseId.toString())),
-			coverageNodeId(cafId("caf:test-coverage:gamecarry:desktop-onboarding"))
+			coverageNodeId(cafId("caf:test-coverage:gamecarry:desktop-onboarding")),
+			applicationProfileCardNodeId(cafId("caf:application:profile:gamecarry-mobile")),
+			applicationTargetProfileCardNodeId(cafId(GameCarryMobileCraft.TargetId)),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.CancelCaseId.toString())),
+			coverageNodeId(cafId("caf:test-coverage:gamecarry:mobile-android"))
 		]) {
 			if (!hasNode(graph.snapshot.nodes, expectedNode.toString()))
-				throw "desktop Craft declaration is missing from the derived graph: " + expectedNode.toString();
+				throw "Craft declaration is missing from the derived graph: " + expectedNode.toString();
 		}
 		for (environment in environments.environments) {
 			final environmentNode = environmentCardId(environmentDeclaration.id, environment.id);

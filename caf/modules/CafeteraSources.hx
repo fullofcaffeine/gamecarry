@@ -5,6 +5,7 @@ import caf.system.agentspec.AgentSpecSchema.policy;
 import caf.system.application_contract.ApplicationContractSchema;
 import caf.system.application_profile.ApplicationProfileSchema;
 import caf.system.application_surface.ApplicationSurfaceSchema;
+import caf.system.application_target_profile.ApplicationTargetProfileSchema;
 import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsEnvironmentModule;
 import caf.system.cafops.CafopsToolsetIntentSchema;
@@ -32,6 +33,7 @@ class CafeteraSources {
 			ApplicationContractSchema.conformanceCaseHandler(),
 			ApplicationProfileSchema.profileHandler(),
 			ApplicationSurfaceSchema.surfaceHandler(),
+			ApplicationTargetProfileSchema.profileHandler(),
 			CafopsPlanBundleSchema.handler(),
 			CafopsEnvironmentModule.schemaContributions()[0].handler,
 			CafopsToolsetIntentSchema.intentHandler(),
