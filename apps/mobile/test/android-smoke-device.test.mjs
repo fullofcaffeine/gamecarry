@@ -5,6 +5,7 @@ import {
   androidReleaseBuildArguments,
   isAndroidReady,
   isPackageServiceReady,
+  maestroArguments,
   requireSelectedDeviceStillSole,
   selectOnlineDeviceId,
   selectReactNativeArchitecture,
@@ -15,8 +16,10 @@ emulator-5554\tdevice product:sdk_gphone64_arm64
 emulator-5566\toffline
 physical-device\tdevice usb:1-2
 `;
+const twoEmulators =
+  'List of devices attached\nemulator-5554\tdevice\nemulator-5556\tdevice\n';
 
-test('ignores stale ADB transports and selects the only online device', () => {
+test('ignores stale ADB transports and selects the only online emulator', () => {
   assert.equal(
     selectOnlineDeviceId(
       'List of devices attached\nemulator-5554\tdevice\nemulator-5566\toffline\n',
@@ -25,11 +28,36 @@ test('ignores stale ADB transports and selects the only online device', () => {
   );
 });
 
-test('rejects ambiguous online device sets', () => {
+test('never selects a phone, alone or next to an emulator', () => {
+  for (const phone of [
+    'R5CT1234ABC',
+    '192.168.1.20:5555',
+    'adb-R5CT1234ABC-x1y2z3._adb-tls-connect._tcp',
+    'emulator-5554.example',
+  ])
+    assert.throws(
+      () =>
+        selectOnlineDeviceId(`List of devices attached\n${phone}\tdevice\n`),
+      /exactly one online emulator\. Found: none/u,
+    );
+  assert.equal(selectOnlineDeviceId(mixedDevices), 'emulator-5554');
+});
+
+test('rejects more than one online emulator', () => {
   assert.throws(
-    () => selectOnlineDeviceId(mixedDevices),
-    /needs exactly one online device/u,
+    () => selectOnlineDeviceId(twoEmulators),
+    /needs exactly one online emulator/u,
   );
+});
+
+test('gives Maestro the selected device', () => {
+  assert.deepEqual(maestroArguments('emulator-5554', 'flow.yaml'), [
+    '--device=emulator-5554',
+    'test',
+    '-e',
+    'APP_ID=co.f12.gamecarry',
+    'flow.yaml',
+  ]);
 });
 
 test('rechecks the same sole device before Maestro starts', () => {
@@ -44,13 +72,13 @@ test('rechecks the same sole device before Maestro starts', () => {
     () =>
       requireSelectedDeviceStillSole(
         'emulator-5554',
-        'List of devices attached\nphysical-device\tdevice\n',
+        'List of devices attached\nemulator-5556\tdevice\n',
       ),
-    /only online device is now physical-device/u,
+    /only online emulator is now emulator-5556/u,
   );
   assert.throws(
-    () => requireSelectedDeviceStillSole('emulator-5554', mixedDevices),
-    /needs exactly one online device/u,
+    () => requireSelectedDeviceStillSole('emulator-5554', twoEmulators),
+    /needs exactly one online emulator/u,
   );
 });
 
