@@ -57,7 +57,7 @@ class BackupCommand {
     if (programDigest == null)
       return stop(Problems.make(Refused, "program.notOneFile",
         "GameCarry cannot identify itself, because it does not run from its one program file.",
-        "Run the file gamecarry.cjs."));
+        "Start GameCarry with the command gamecarry."));
     final platform = switch js.Node.process.platform {
       case "win32": BundlePlatform.Windows;
       case "darwin": BundlePlatform.Macos;
@@ -205,7 +205,7 @@ class BackupCommand {
       message:String):Promise<CommandResult<BackupDone>>
     return size(store, partial).then(sizeBytes -> {
       final explained = Problems.after(cause, [entry(partial, kind, sizeBytes, message)]);
-      final advice = 'GameCarry does not delete this file by itself. To delete it, use gamecarry deletePartial with its path.';
+      final advice = 'GameCarry does not delete this file by itself. To delete it, use gamecarry delete-partial with its path.';
       return stop(Problems.make(explained.status, explained.code, explained.message,
         explained.advice == "" ? advice : '${explained.advice} $advice', explained.details, explained.left));
     });

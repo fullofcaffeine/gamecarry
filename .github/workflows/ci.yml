@@ -96,7 +96,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm --filter @gamecarry/platform-node test
 
-      # These tests start the one program file that a person runs.
+      # These tests start the command `gamecarry` that a person runs.
       - name: Test the command-line tool
         if: ${{ !cancelled() }}
         run: pnpm --filter @gamecarry/cli test

@@ -4,6 +4,7 @@ import gamecarry.cli.bundle.CommandResult.BundleNote;
 import gamecarry.cli.bundle.CommandResult.CommandProblem;
 import gamecarry.cli.bundle.CommandResult.CommandReport;
 import gamecarry.cli.bundle.CommandResult.CommandStatus;
+import gamecarry.cli.Style;
 import haxe.ds.ReadOnlyArray;
 
 /** Turns one typed result into JSON or into lines for a person. */
@@ -30,9 +31,16 @@ class CommandOutput {
     return haxe.Json.stringify(report);
   }
 
-  public static function problem(command:String, problem:CommandProblem):Array<String> {
+  /** `style` adds color for a terminal. Without it, the lines are plain text. */
+  public static function problem(command:String, problem:CommandProblem, ?style:Style):Array<String> {
+    final look = style ?? Style.plain;
+    final first = '$command: ${headline(problem.status)}';
     final lines = [
-      '$command: ${headline(problem.status)}',
+      switch problem.status {
+        case Done: look.good(first);
+        case Usage | Refused | Cancelled: look.caution(first);
+        case Stopped | Damaged | InternalFailure: look.bad(first);
+      },
       printable(problem.message)
     ];
     // The details of a damaged file are codes for a program. The message above
@@ -41,7 +49,7 @@ class CommandOutput {
       for (line in limited([for (detail in problem.details) detailLine(detail.path, detail.text)]))
         lines.push(line);
     if (problem.left.length > 0) {
-      lines.push("Still on the disk:");
+      lines.push(look.strong("Still on the disk:"));
       for (entry in problem.left) {
         final size = entry.sizeBytes == null ? "" : ' (${bytes(entry.sizeBytes)})';
         lines.push('  ${printable(entry.name)}$size');
@@ -51,8 +59,8 @@ class CommandOutput {
     if (problem.status == Cancelled && problem.left.length == 0)
       lines.push("No unfinished file is left on the disk.");
     if (problem.advice != "")
-      lines.push('What to do: ${problem.advice}');
-    lines.push('Code: ${problem.code}');
+      lines.push('${look.strong("What to do:")} ${problem.advice}');
+    lines.push(look.faint('Code: ${problem.code}'));
     return lines;
   }
 

@@ -9,9 +9,6 @@
     "yauzl": "3.4.0",
     "yazl": "3.3.1"
   },
-  "bin": {
-    "gamecarry": "dist/gamecarry.cjs"
-  },
   "scripts": {
     "build": "haxe build.hxml && tsc -p tsconfig.json && pnpm run build:bundle",
     "build:bundle": "node build-program.mjs",

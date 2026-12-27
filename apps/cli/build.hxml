@@ -13,7 +13,7 @@
 --main gamecarry.cli.Main
 
 # Genes compiles on the Haxe JS platform while emitting split ESM TypeScript.
-# `build:bundle` then joins the compiled modules into the one file that ships.
+# `build:bundle` then joins the compiled modules into the one program file.
 -js src-gen/index.ts
 -D genes.ts
 -debug

@@ -23,10 +23,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { checkMockWorld, createMockWorld, seededRandom } from './mock-game.mjs';
+import { PROGRAM, command, commandEnvironment } from '../command.mjs';
 import { filesBelow } from './world-shape.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
-const PROGRAM = path('../../dist/gamecarry.cjs');
 const BUNDLE = 'world.gpb';
 
 /** Each result shows this text, so nobody reads it as a test with Minecraft. */
@@ -123,31 +123,34 @@ export function startMockGame(processes) {
 }
 
 /**
- * Runs the built program. With `during`, the program stops just before it opens
- * `during.file` for the `during.count`-th time, `during.act` runs to its end,
- * and then the program continues. The first time is the reading of the world,
- * and the second time is the writing of the backup.
+ * Runs GameCarry. Without `during`, it starts the command `gamecarry`, as a
+ * person does.
+ *
+ * With `during`, the program stops just before it opens `during.file` for the
+ * `during.count`-th time, `during.act` runs to its end, and then the program
+ * continues. The first time is the reading of the world, and the second time is
+ * the writing of the backup. A file that Node loads before the program does
+ * this. The command has no way to load it, so these runs start Node with the
+ * program file.
  */
 export async function gamecarry(processes, args, during) {
-  const child = spawn(
-    process.execPath,
-    [
-      ...(during ? ['--require', path('../faults.cjs')] : []),
-      PROGRAM,
-      ...args,
-      '--json',
-    ],
-    {
-      timeout: 120_000,
-      stdio: ['ignore', 'pipe', 'inherit', ...(during ? ['ipc'] : [])],
-      env: {
-        ...process.env,
-        GAMECARRY_TEST_FAULT: during ? 'askBeforeOpening' : '',
-        GAMECARRY_TEST_FILE: during?.file ?? '',
-        GAMECARRY_TEST_COUNT: String(during?.count ?? ''),
-      },
+  const start = during
+    ? {
+        file: process.execPath,
+        args: ['--require', path('../faults.cjs'), PROGRAM, ...args, '--json'],
+      }
+    : command([...args, '--json']);
+  const child = spawn(start.file, start.args, {
+    timeout: 120_000,
+    stdio: ['ignore', 'pipe', 'inherit', ...(during ? ['ipc'] : [])],
+    env: {
+      ...commandEnvironment(),
+      GAMECARRY_TEST_FAULT: during ? 'askBeforeOpening' : '',
+      GAMECARRY_TEST_FILE: during?.file ?? '',
+      GAMECARRY_TEST_COUNT: String(during?.count ?? ''),
     },
-  );
+    ...start.options,
+  });
   processes.add(child);
   let stdout = '';
   child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));

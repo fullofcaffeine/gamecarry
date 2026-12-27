@@ -30,8 +30,8 @@ that fits the reader.
 1. `sample.mjs` makes an invented world in the empty folder
    `/tmp/gamecarry-demo`. No file in it comes from a game. The script stops if
    the folder exists, and deletes the folder at the end.
-2. It copies `gamecarry.cjs` into the folder and runs each command there. It
-   keeps the output. A wrong exit code stops the script.
+2. It runs each command in the folder, with the built command `gamecarry` of
+   `apps/cli/dist/bin`. It keeps the output. A wrong exit code stops the script.
 3. It makes a copy of the backup with one changed byte.
 4. `terminal.mjs` draws the commands and the output in an empty Electron window.
 5. The script starts the real desktop app and checks the same two files with its

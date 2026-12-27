@@ -47,7 +47,8 @@ writes `world.lock`.
 The files are in `apps/cli/test`:
 
 - `journey/journey.mjs` has the story and the command. It starts the built
-  `dist/gamecarry.cjs` as a process.
+  command `gamecarry` as a process. The steps with a save during a backup start
+  the program file with Node, because they load `faults.cjs` first.
 - `journey/mock-game.mjs` is the mock game. It runs as its own process, and its
   check of a world uses no GameCarry code.
 - `journey/world-shape.mjs` compares the file names of the mock with a real

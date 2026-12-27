@@ -18,7 +18,10 @@ import js.node.Fs;
  * have no `__filename`. One of them is not the complete program, so it gets no
  * digest, and a backup with it is refused.
  *
- * Limit: the digest does not cover Node itself.
+ * Limit: the digest does not cover Node itself. It also does not cover the
+ * launcher, the small file with the name `gamecarry` that starts Node with
+ * this program. The launcher is not loaded into the program, and it gives the
+ * arguments to the program without a change.
  */
 class ProgramIdentity {
   public static function digest():Null<String>

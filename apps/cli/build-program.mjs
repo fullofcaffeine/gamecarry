@@ -1,12 +1,13 @@
-// Joins the compiled modules into dist/gamecarry.cjs, the one file that ships,
-// and writes the notices of all libraries in it beside it.
+// Makes dist/bin, the folder that ships. It joins the compiled modules into the
+// one program file, gamecarry.cjs, and writes the notices of all libraries in it.
+// It also copies the two launchers, so that a person types `gamecarry`.
 //
 // No library is listed here by hand. esbuild says which files are in the program.
 // For compiled Haxe, the source maps say which Haxe files each one comes from,
 // and the pinned Haxe tools say which library holds that file. A file without a
 // known library, or a library without a license text, stops the build.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,7 @@ import { build } from 'esbuild';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(here, '../..');
-const program = 'dist/gamecarry.cjs';
+const program = 'dist/bin/gamecarry.cjs';
 const text = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const json = (path) => JSON.parse(text(path));
 
@@ -144,7 +145,7 @@ for (const [module, { bytesInOutput }] of Object.entries(
 
 const line = '='.repeat(72);
 writeFileSync(
-  join(here, 'dist/THIRD_PARTY_NOTICES.txt'),
+  join(here, 'dist/bin/THIRD_PARTY_NOTICES.txt'),
   [
     `${basename(program)} contains code from these libraries. The build writes this file.`,
     'GameCarry itself has the license GPL-3.0.',
@@ -153,3 +154,18 @@ writeFileSync(
       .map(([title, terms]) => `${line}\n${title}\n${line}\n\n${terms}`),
   ].join('\n\n') + '\n',
 );
+
+// The launchers get their line ends here, and not from the Git settings of the
+// computer: the Windows command prompt needs CRLF, and a shell needs LF. A file
+// copy on Windows has no executable mode, so `chmod` does nothing there.
+for (const [name, lineEnd] of [
+  ['gamecarry', '\n'],
+  ['gamecarry.cmd', '\r\n'],
+]) {
+  const target = join(here, 'dist/bin', name);
+  writeFileSync(
+    target,
+    text(join(here, 'launcher', name)).replaceAll('\n', lineEnd),
+  );
+  chmodSync(target, 0o755);
+}

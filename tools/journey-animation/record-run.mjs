@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { release, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { command, commandEnvironment } from '../../apps/cli/test/command.mjs';
 
 import {
   gamecarry,
@@ -28,9 +29,6 @@ import {
   createMockWorld,
 } from '../../apps/cli/test/journey/mock-game.mjs';
 
-const program = fileURLToPath(
-  new URL('../../apps/cli/dist/gamecarry.cjs', import.meta.url),
-);
 const output = fileURLToPath(new URL('./run.json', import.meta.url));
 
 const SUBJECT = 'Lighthouse Bay';
@@ -62,8 +60,11 @@ const app = (...args) => gamecarry(processes, args);
  */
 async function check(file) {
   const report = await app('verify', file);
-  const shown = spawnSync(process.execPath, [program, 'verify', file], {
+  const start = command(['verify', file]);
+  const shown = spawnSync(start.file, start.args, {
     encoding: 'utf8',
+    env: commandEnvironment(),
+    ...start.options,
   });
   assert.equal(shown.status, report.exitCode);
   return {
