@@ -12,6 +12,26 @@ import {Register} from "../../../genes/Register.js"
 
 const $global = Register.$global
 
+/**
+ * What the program read. The manifest says it, because a world file proves less than a folder.
+ */
+export const BedrockWorldSource =
+Register.hxEnums()["gamecarry.minecraft.bedrock.BedrockWorldSource"] =
+{
+	__ename__: "gamecarry.minecraft.bedrock.BedrockWorldSource",
+	/**
+	 * A world folder that the user selected.
+	 */
+	SelectedFolder: {_hx_name: "SelectedFolder", _hx_index: 0, __enum__: "gamecarry.minecraft.bedrock.BedrockWorldSource"},
+	/**
+	 * One `.mcworld` file from the user. Another program made it. It names no
+	 * device, no installation, and no game version.
+	 */
+	WorldFile: {_hx_name: "WorldFile", _hx_index: 1, __enum__: "gamecarry.minecraft.bedrock.BedrockWorldSource"}
+}
+BedrockWorldSource.__constructs__ = [BedrockWorldSource.SelectedFolder, BedrockWorldSource.WorldFile]
+BedrockWorldSource.__empty_constructs__ = [BedrockWorldSource.SelectedFolder, BedrockWorldSource.WorldFile]
+
 export const BedrockWorldBackupProblemKind = Register.hxClasses()["gamecarry.minecraft.bedrock._BedrockWorldBackupPlanner.BedrockWorldBackupProblemKind"] =
 class BedrockWorldBackupProblemKind {
 	static value(this1) {
@@ -99,6 +119,8 @@ class BedrockWorldBackupPlanner_Fields_ {
 	 * The function reads no file and makes no claim that a backup exists.
 	 */
 	static planBedrockWorldBackup(request) {
+		const requestedSource = request.worldSource;
+		const worldSource = (requestedSource == null) ? BedrockWorldSource.SelectedFolder : requestedSource;
 		const plugin = BedrockWorldBackupPlanner_Fields_.pluginManifest();
 		if (plugin == null) {
 			return BedrockWorldBackupPlanner_Fields_.refuse("requestInvalid");
@@ -197,9 +219,9 @@ class BedrockWorldBackupPlanner_Fields_ {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentUnknown", unknown);
 		};
 		const request1 = request.creation;
-		const _g17 = {"installationId": "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
+		const _g17 = {"installationId": (worldSource == BedrockWorldSource.WorldFile) ? "user-selected-mcworld-file" : "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
 		const _g18 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + TextDigest_Fields_.sha256Hex(ContractCodec.encodePluginManifest(plugin))};
-		const _g19 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": "selected-folder"};
+		const _g19 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": (worldSource == BedrockWorldSource.WorldFile) ? "mcworld-file" : "selected-folder"};
 		const request2 = request.observation.directories;
 		const _g20 = [];
 		let _g21 = 0;
@@ -209,7 +231,7 @@ class BedrockWorldBackupPlanner_Fields_ {
 			++_g21;
 			_g20.push(BedrockWorldBackupPlanner_Fields_.lockOmission(BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path)));
 		};
-		const _g23 = RawBundlePlanner.plan({"creation": request1, "source": _g17, "plugin": _g18, "backupMode": "selected", "artifact": _g19, "files": files, "directories": request2, "omissions": _g20, "warnings": BedrockWorldBackupPlanner_Fields_.backupWarnings(group, inventory)});
+		const _g23 = RawBundlePlanner.plan({"creation": request1, "source": _g17, "plugin": _g18, "backupMode": "selected", "artifact": _g19, "files": files, "directories": request2, "omissions": _g20, "warnings": BedrockWorldBackupPlanner_Fields_.backupWarnings(group, inventory, worldSource)});
 		switch (_g23._hx_index) {
 			case 0:
 				const plan = _g23.data;
@@ -314,7 +336,7 @@ class BedrockWorldBackupPlanner_Fields_ {
 	/**
 	 * Turns the analysis result into text that a user can act on.
 	 */
-	static backupWarnings(group, inventory) {
+	static backupWarnings(group, inventory, worldSource) {
 		const _g = new StringMap();
 		let _g1 = 0;
 		const _g2 = inventory.inventory;
@@ -324,7 +346,7 @@ class BedrockWorldBackupPlanner_Fields_ {
 			_g.set(artifact.id, artifact.rootPath);
 		};
 		const rootById = _g;
-		const result = [BedrockWorldBackupPlanner_Fields_.warning("minecraft.source-not-checked", "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")];
+		const result = [(worldSource == BedrockWorldSource.WorldFile) ? BedrockWorldBackupPlanner_Fields_.warning("minecraft.source-world-file", "This backup comes from a .mcworld file, and not from the game. GameCarry does not know which program, device, or game version made that file. The platform is the system that read it.") : BedrockWorldBackupPlanner_Fields_.warning("minecraft.source-not-checked", "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")];
 		let _g3 = 0;
 		const _g4 = group.warnings;
 		while (_g3 < _g4.length) {

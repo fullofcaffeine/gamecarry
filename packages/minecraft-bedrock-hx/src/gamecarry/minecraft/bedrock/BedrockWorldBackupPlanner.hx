@@ -49,9 +49,25 @@ typedef BedrockWorldObservation = {
   final directories:ReadOnlyArray<String>;
 }
 
+/** What the program read. The manifest says it, because a world file proves less than a folder. */
+enum BedrockWorldSource {
+  /** A world folder that the user selected. */
+  SelectedFolder;
+
+  /**
+   * One `.mcworld` file from the user. Another program made it. It names no
+   * device, no installation, and no game version.
+   */
+  WorldFile;
+}
+
 typedef BedrockWorldBackupRequest = {
   final observation:BedrockWorldObservation;
-  /** The system on which the folder was read. */
+
+  /** Leave it out for a selected folder. */
+  final ?worldSource:BedrockWorldSource;
+
+  /** The system on which the folder or the file was read. */
   final platform:BundlePlatform;
   final creation:BundleCreationFacts;
 }
@@ -137,6 +153,8 @@ final BEDROCK_WORLD_FILES:ReadOnlyArray<String> = ["level.dat", "db/CURRENT"];
  * The function reads no file and makes no claim that a backup exists.
  */
 function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldBackupResult {
+  final requestedSource = request.worldSource;
+  final worldSource = requestedSource == null ? SelectedFolder : requestedSource;
   final plugin = pluginManifest();
   if (plugin == null)
     return refuse(RequestInvalid);
@@ -188,8 +206,8 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
   return switch RawBundlePlanner.plan({
     creation: request.creation,
     source: {
-      // The user selected a folder. No installation or game version was observed.
-      installationId: "user-selected-folder",
+      // No installation and no game version was observed.
+      installationId: worldSource == WorldFile ? "user-selected-mcworld-file" : "user-selected-folder",
       gameId: plugin.game.id,
       edition: "bedrock",
       gameVersion: null,
@@ -212,12 +230,12 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
         ? PortabilityClass.SameGameFamily
         : PortabilityClass.Unknown,
       sensitivity: SensitivityClass.Personal,
-      logicalRootId: "selected-folder"
+      logicalRootId: worldSource == WorldFile ? "mcworld-file" : "selected-folder"
     },
     files: files,
     directories: request.observation.directories,
     omissions: [for (entry in inventory.excluded) lockOmission(selectedPath(entry.path))],
-    warnings: backupWarnings(group, inventory)
+    warnings: backupWarnings(group, inventory, worldSource)
   }) {
     case Success(plan): Success(plan);
     case Failure(problem):
@@ -280,13 +298,17 @@ private function lockOmission(path:String):RawBundleOmission
   };
 
 /** Turns the analysis result into text that a user can act on. */
-private function backupWarnings(group:BedrockWorldGroup, inventory:BedrockArtifactInventory):Array<BundleWarning> {
+private function backupWarnings(group:BedrockWorldGroup, inventory:BedrockArtifactInventory,
+    worldSource:BedrockWorldSource):Array<BundleWarning> {
   final rootById:Map<String, String> = [
     for (artifact in inventory.inventory) artifact.id => artifact.rootPath
   ];
   final result:Array<BundleWarning> = [
-    warning("minecraft.source-not-checked",
-      "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")
+    worldSource == WorldFile
+      ? warning("minecraft.source-world-file",
+        "This backup comes from a .mcworld file, and not from the game. GameCarry does not know which program, device, or game version made that file. The platform is the system that read it.")
+      : warning("minecraft.source-not-checked",
+        "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")
   ];
   for (item in group.warnings) {
     final root = rootById[item.artifactId];

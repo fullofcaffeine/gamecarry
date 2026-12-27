@@ -1,8 +1,8 @@
 import {Std} from "../../../../Std.js"
 import {BundleWriterPlanner} from "../../../engine/bundle/BundleWriterPlanner.js"
 import {Exception} from "../../../../haxe/Exception.js"
+import {BedrockWorldSource, BedrockWorldBackupPlanner_Fields_} from "../BedrockWorldBackupPlanner.js"
 import {BedrockWorldCoherence_Fields_} from "../BedrockWorldCoherence.js"
-import {BedrockWorldBackupPlanner_Fields_} from "../BedrockWorldBackupPlanner.js"
 import {BedrockDataFolder_Fields_} from "../BedrockDataFolder.js"
 import {Bytes} from "../../../../haxe/io/Bytes.js"
 import {TextDigest_Fields_} from "../../../contracts/TextDigest.js"
@@ -19,6 +19,7 @@ export const BedrockWorldBackupPlannerTest = Register.hxClasses()["gamecarry.min
 class BedrockWorldBackupPlannerTest {
 	static run() {
 		BedrockWorldBackupPlannerTest.verifyNormalWorld();
+		BedrockWorldBackupPlannerTest.verifyWorldFileSource();
 		BedrockWorldBackupPlannerTest.verifyNestedPacks();
 		BedrockWorldBackupPlannerTest.verifyCopiedWorldElsewhere();
 		BedrockWorldBackupPlannerTest.verifyRequiredFiles();
@@ -60,6 +61,46 @@ class BedrockWorldBackupPlannerTest {
 				throw Exception.thrown("the writer planner refused a normal world with " + problem.code);
 				break
 		};
+	}
+
+	/**
+	 * The manifest must not say that a person selected a folder when it was a file.
+	 */
+	static verifyWorldFileSource() {
+		const folder = BedrockWorldBackupPlannerTest.requirePlan(BedrockWorldBackupPlannerTest.plain(), ["db"]);
+		let file;
+		const _g = BedrockWorldBackupPlannerTest.plan(BedrockWorldBackupPlannerTest.plain(), ["db"], "bundle-1", BedrockWorldSource.WorldFile);
+		switch (_g._hx_index) {
+			case 0:
+				const value = _g.data;
+				file = value;
+				break
+			case 1:
+				const problem = _g.failure;
+				throw Exception.thrown("expected a plan, got " + problem.code);
+				break
+		};
+		BedrockWorldBackupPlannerTest.assertText(folder.manifest.source.installationId, "user-selected-folder", "a folder must stay a folder");
+		BedrockWorldBackupPlannerTest.assertText(file.manifest.source.installationId, "user-selected-mcworld-file", "a world file must be named as the source");
+		BedrockWorldBackupPlannerTest.assertText(BedrockWorldBackupPlannerTest.warningCodes(file), "minecraft.source-world-file", "a world file has its own warning");
+		const _g1 = [];
+		let _g2 = 0;
+		const _g3 = file.payloads;
+		while (_g2 < _g3.length) {
+			const payload = _g3[_g2];
+			++_g2;
+			_g1.push(payload.archivePath);
+		};
+		const tmp = _g1.join("|");
+		const _g4 = [];
+		let _g5 = 0;
+		const _g6 = folder.payloads;
+		while (_g5 < _g6.length) {
+			const payload = _g6[_g5];
+			++_g5;
+			_g4.push(payload.archivePath);
+		};
+		BedrockWorldBackupPlannerTest.assertText(tmp, _g4.join("|"), "the source must not change the content");
 	}
 	static verifyNestedPacks() {
 		const plan = BedrockWorldBackupPlannerTest.requirePlan(BedrockWorldBackupPlannerTest.withPacks(), []);
@@ -253,12 +294,12 @@ class BedrockWorldBackupPlannerTest {
 		};
 		return _g;
 	}
-	static plan(files, directories, bundleId) {
+	static plan(files, directories, bundleId, worldSource) {
 		if (bundleId == null) {
 			bundleId = "bundle-1";
 		};
 		const tmp = "sha256:" + StringTools.rpad("", "a", 64);
-		return BedrockWorldBackupPlanner_Fields_.planBedrockWorldBackup({"observation": {"files": files, "directories": directories}, "platform": "windows", "creation": {"bundleId": bundleId, "operationId": "operation-1", "creationReceiptId": "creation-1", "createdAt": "2026-01-02T03:04:05Z", "engineVersion": "0.1.0", "implementationDigest": tmp}});
+		return BedrockWorldBackupPlanner_Fields_.planBedrockWorldBackup({"observation": {"files": files, "directories": directories}, "worldSource": worldSource, "platform": "windows", "creation": {"bundleId": bundleId, "operationId": "operation-1", "creationReceiptId": "creation-1", "createdAt": "2026-01-02T03:04:05Z", "engineVersion": "0.1.0", "implementationDigest": tmp}});
 	}
 	static requirePlan(files, directories) {
 		const _g = BedrockWorldBackupPlannerTest.plan(files, directories);
