@@ -29,14 +29,17 @@ Bedrock Edition is the first.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-check-dark.gif">
-    <img src="assets/screenshots/desktop-check-light.gif" alt="Animation of the GameCarry desktop app. The library shows one game, Minecraft Bedrock, and a space for more games that come through plugins. A person opens the check, selects a backup file, and starts the check. Three stages finish, and the app shows: Backup verified. The person selects a changed copy. The app shows: Backup is not valid. The library then lists both results." width="800">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/journey/journey-still-dark.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/journey/journey-still-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/journey/journey-dark.svg">
+    <img src="assets/journey/journey-light.svg" alt="Simulation with a pretend game. A person builds a lighthouse on an Android tablet and shares the world with GameCarry (planned). The first transfer stops at 58 percent, and GameCarry on a Windows PC refuses the file. The complete file arrives, and GameCarry checks every byte. The world is imported (planned), the same lighthouse is there, and the person adds a windmill. The new backup is checked and goes to a Mac, which keeps it and checks it again." width="800">
   </picture>
 </p>
 
-The real desktop app, run from source. It checks a good backup, and then a copy
-with one changed byte. The world in the backup is made up. A short step stays on
-the screen longer than in the app.
+A simulation with a pretend game, not a recording. **The steps marked "planned"
+do not work yet:** the export from the tablet and the import into the game. The
+checks, the refusal, and their result words come from a real run of the
+command-line tool with a made-up world.
 
 ## What you can do today
 
@@ -61,18 +64,10 @@ your only backup yet.
 
 ## Where this is going: one world, all your devices
 
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/journey/journey-still-dark.svg">
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/journey/journey-still-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="assets/journey/journey-dark.svg">
-    <img src="assets/journey/journey-light.svg" alt="Simulation with a pretend game. A person builds a lighthouse on an Android tablet and shares the world with GameCarry (planned). The first transfer stops at 58 percent, and GameCarry on a Windows PC refuses the file. The complete file arrives, and GameCarry checks every byte. The world is imported (planned), the same lighthouse is there, and the person adds a windmill. The new backup is checked and goes to a Mac, which keeps it and checks it again." width="800">
-  </picture>
-</p>
-
-A simulation with a pretend game, not a recording. The checks, the refusal, and
-their result words come from a real run of the command-line tool with a made-up
-world. The export from the tablet and the import into the game are planned.
+The goal is the journey at the top of this page: build on a tablet, continue on
+a PC, and keep a copy on a Mac. The finished parts are the backup, the check,
+and the files in a new folder. The way out of the tablet and the way into the
+game come next.
 
 ## Four rules
 
@@ -85,12 +80,14 @@ day you need it.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-check-damaged-dark.png">
-    <img src="assets/screenshots/desktop-check-damaged-light.png" alt="The desktop app after a check of a changed copy. The three stages are complete. The result says: Backup is not valid. A file in this backup does not match its fingerprint. Do not rely on this copy." width="720">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-check-dark.gif">
+    <img src="assets/screenshots/desktop-check-light.gif" alt="Animation of the GameCarry desktop app. The library shows one game, Minecraft Bedrock, and a space for more games that come through plugins. A person opens the check, selects a backup file, and starts the check. Three stages finish, and the app shows: Backup verified. The person selects a changed copy. The app shows: Backup is not valid. The library then lists both results." width="800">
   </picture>
 </p>
 
-One changed byte is enough. The app says what is wrong and what to do.
+The real desktop app, run from source. It checks a good backup, and then a copy
+with one changed byte. The world in the backup is made up. A short step stays on
+the screen longer than in the app.
 
 **Nothing replaced without your decision.** GameCarry does not overwrite a
 backup or a world silently. If something is in the way, it stops and tells you.
