@@ -89,6 +89,7 @@ gamecarry backup <world-folder> --to <folder> [--name <file.gpb>]
 gamecarry inspect <file.gpb>
 gamecarry verify <file.gpb>
 gamecarry extract <file.gpb> --to <parent-folder> --name <new-folder>
+gamecarry mcworld <file.gpb> --to <folder> [--name <file.mcworld>]
 gamecarry delete-partial <file.partial>
 ```
 
@@ -141,6 +142,35 @@ The command checks the bundle and puts its files into one new folder. This is
 not a restore: it does not put a world into Minecraft. The rules for the folder
 after `--to` are the same as for a backup. An unfinished file, with a name that
 ends with `.partial`, is refused.
+
+### mcworld
+
+The command makes a `.mcworld` file from a backup of one world. Minecraft
+imports a world from such a file. It is a ZIP file that starts with the content
+of the world folder.
+
+This file is for the import in Minecraft. GameCarry did not import it, and
+cannot see whether Minecraft accepts it. Nobody has opened a file from this
+command in a real Minecraft yet. Test it with a throwaway world first, and keep
+the backup.
+
+- The command checks every byte of the backup. Then it opens the backup again,
+  compares its fingerprint with the check, and writes the files from the same
+  open file.
+- The new file has every world file of the backup, and no other file. A backup
+  never has `world.lock`. The file `db/LOCK` belongs to the database of the
+  world, so it stays if the backup has it.
+- Before the file gets its name, the command reads it again completely. It
+  compares each path, size, and SHA-256 with the list in the backup. The
+  complete file must also have the same bytes that the command wrote.
+- The same world files give a file with the same bytes. For this reason, the
+  file is not compressed, and it can be larger than the backup.
+- Without `--name`, the file gets the name of the backup.
+- A backup of a pack, of another game, or of an incomplete world is refused.
+
+The rules for the folder after `--to` are the same as for a backup, and the disk
+must support hard links. If the work stops, the command deletes its unfinished
+file.
 
 ### delete-partial
 

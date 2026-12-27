@@ -12,6 +12,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblem;
 import gamecarry.minecraft.bedrock.BedrockArtifactInventory.BedrockExclusionReason;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupProblem;
+import gamecarry.minecraft.bedrock.BedrockWorldFilePlanner.BedrockWorldFileProblem;
 import gamecarry.source.node.SelectedFolderReader.SelectedFolderProblem;
 import gamecarry.storage.StorageError;
 import haxe.ds.ReadOnlyArray;
@@ -135,7 +136,7 @@ class Problems {
       "This disk cannot give a finished file its name in one safe step (a hard link). "
       + "Disks with the format exFAT or FAT32 usually cannot do this. Many USB sticks have one of these formats.",
       "Use a folder on a disk with the format NTFS, for example an internal disk of a Windows computer. "
-      + 'You can copy the finished backup to the other disk afterwards. The disk answered: ${problem.code}.',
+      + 'You can copy the finished file to the other disk afterwards. The disk answered: ${problem.code}.',
       [], left);
 
   public static function nameTaken():CommandProblem
@@ -211,6 +212,18 @@ class Problems {
   public static function extractionPlan(problem:BundleExtractionProblem):CommandProblem
     return make(Refused, problem.code, problem.message, "This version cannot extract the file. Keep the file, and report the code.",
       problem.path == null ? [] : [{path: problem.path, text: null}]);
+
+  public static function worldFile(problem:BedrockWorldFileProblem):CommandProblem {
+    final advice = switch problem.kind {
+      case NotOneWorld: "Only a backup of one world can become a .mcworld file. To get the files of this backup, use gamecarry extract.";
+      case WorldIncomplete: "Make a new backup of the complete world.";
+      case ContentNotAllowed: "To get all files of this backup, use gamecarry extract.";
+      case Layout: "This version cannot make a .mcworld file from this backup. Keep the backup, and report the code.";
+    };
+    return make(Refused, problem.code, problem.message, advice, [
+      for (path in problem.paths) {path: path, text: problem.kind == WorldIncomplete ? "is missing" : null}
+    ]);
+  }
 
   public static function newFolder(problem:NewFolderProblem):CommandProblem {
     final advice = switch problem.kind {

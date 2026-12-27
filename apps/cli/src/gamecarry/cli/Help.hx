@@ -103,6 +103,31 @@ class Help {
     ]
   };
 
+  public static final MCWORLD:HelpTopic = {
+    name: "mcworld",
+    form: "mcworld <file.gpb> --to <folder> [--name <file.mcworld>]",
+    summary: "Make a file for the import in Minecraft from a backup.",
+    more: [
+      "A .mcworld file is the file that Minecraft imports as a world. GameCarry checks",
+      "the backup, writes its world files into the new file, and reads every byte of",
+      "the new file again. It never replaces a file.",
+      "GameCarry does not import the file, and it cannot see whether Minecraft accepts",
+      "it. Nobody has tried such a file in a real Minecraft yet. Test a throwaway world",
+      "first, and keep the backup."
+    ],
+    options: [
+      {form: "--to <folder>", text: "The existing folder that receives the file."},
+      {form: "--name <file.mcworld>", text: "The name of the file. Without it: the name of the backup."},
+      JSON
+    ],
+    examples: [
+      {
+        windows: 'gamecarry mcworld "D:\\Backups\\world.gpb" --to "D:\\Returned"',
+        other: "gamecarry mcworld backups/world.gpb --to returned"
+      }
+    ]
+  };
+
   public static final DELETE_PARTIAL:HelpTopic = {
     name: "delete-partial",
     form: "delete-partial <file.partial>",
@@ -144,7 +169,7 @@ class Help {
   };
 
   /** Every command for a person, in the order of the list. */
-  public static final TOPICS:ReadOnlyArray<HelpTopic> = [BACKUP, INSPECT, VERIFY, EXTRACT, DELETE_PARTIAL, DOCTOR, VERSION, HELP];
+  public static final TOPICS:ReadOnlyArray<HelpTopic> = [BACKUP, INSPECT, VERIFY, EXTRACT, MCWORLD, DELETE_PARTIAL, DOCTOR, VERSION, HELP];
 
   public static function find(name:Null<String>):Null<HelpTopic> {
     for (topic in TOPICS)
@@ -162,7 +187,7 @@ class Help {
   static function general(version:String, windows:Bool, style:Style):Array<String> {
     final lines = [
       'GameCarry $version makes a checked backup file of one Minecraft: Bedrock Edition',
-      "world folder, and gives the files back in a new folder.",
+      "world folder. It gives the files back in a new folder, or as a .mcworld file.",
       "",
       style.strong("Usage:"),
       "  gamecarry <command> [options]",
@@ -179,7 +204,7 @@ class Help {
       "",
       style.strong("Examples:")
     ]);
-    for (topic in [BACKUP, VERIFY, EXTRACT])
+    for (topic in [BACKUP, VERIFY, EXTRACT, MCWORLD])
       for (example in topic.examples)
         lines.push("  " + (windows ? example.windows : example.other));
     return lines.concat([
