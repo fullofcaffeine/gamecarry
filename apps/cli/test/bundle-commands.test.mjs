@@ -19,7 +19,13 @@ import { delimiter, dirname, join, parse, relative, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { COMMAND_FILES, COMMAND_FOLDER, PROGRAM, command } from './command.mjs';
+import {
+  COMMAND_FILES,
+  COMMAND_FOLDER,
+  PROGRAM,
+  command,
+  commandEnvironment,
+} from './command.mjs';
 
 const faults = fileURLToPath(new URL('./faults.cjs', import.meta.url));
 const windows = process.platform === 'win32';
@@ -45,7 +51,7 @@ function run(
   const child = spawn(start.file, start.args, {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
-      ...process.env,
+      ...commandEnvironment(),
       GAMECARRY_TEST_FAULT: fault ?? '',
       GAMECARRY_TEST_FILE: file ?? '',
       ...env,
@@ -644,7 +650,7 @@ test('--version is the command version, and a mistyped command gets a suggestion
       `Did you mean gamecarry ${meant}? ${all}`,
     );
   // No guess for a name that is far from each command, or near two of them.
-  for (const typed of ['restore', 'ver', 'x', 'operationEvent'])
+  for (const typed of ['restore', 'ver', 'verin', 'x', 'operationEvent'])
     assert.equal(await advice(typed), all);
 });
 
@@ -681,6 +687,11 @@ test('color is only for a terminal, and NO_COLOR turns it off', async (t) => {
       text.split('\n').filter((line) => !/Receipt/.test(line));
     assert.deepEqual(lines(result.stdout), lines(plain.stdout));
   }
+  for (const args of [
+    ['--help', '--json'],
+    ['help', 'backup', '--json'],
+  ])
+    assert.ok(!(await terminal(args)).stdout.includes('\x1b'), args.join(' '));
   const json = await terminal(['verify', files.bundle, '--json']);
   assert.ok(!json.stdout.includes('\x1b'));
   assert.equal(JSON.parse(json.stdout).status, 'done');
@@ -688,11 +699,56 @@ test('color is only for a terminal, and NO_COLOR turns it off', async (t) => {
 
 /** The search path for programs, without the folders that can have Node. */
 function searchPath(...folders) {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !/^path$/i.test(name)),
-  );
   const system = windows ? [join(process.env.SystemRoot, 'System32')] : [];
-  return { ...env, PATH: [...folders, ...system].join(delimiter) };
+  return { PATH: [...folders, ...system].join(delimiter) };
+}
+
+/**
+ * A folder with a command `node` that is not a good Node.js 22.
+ *
+ * - `old`: the real Node of the test, but it says that it is version 20. So the
+ *   check of the launcher really runs, and gets the answer of an old Node.js.
+ * - `banner`: a wrapper that prints a line before each answer about itself, as
+ *   some tools for more than one Node.js do. Then it starts the real Node.
+ * - `fails`: a broken wrapper. It prints an error and has the exit code 1.
+ * - `failsQuietly`: the same, but with the exit code 0.
+ */
+async function fakeNode(parent, kind) {
+  const folder = join(parent, kind);
+  await mkdir(folder);
+  const real = process.execPath;
+  const override = join(folder, 'old.cjs');
+  await writeFile(
+    override,
+    "Object.defineProperty(process, 'versions', " +
+      "{ value: { ...process.versions, node: '20.19.0' } });\n",
+  );
+  const banner = 'Active code page: 65001';
+  const error = 'Error: broken wrapper v99.0.0';
+  const text = windows
+    ? {
+        old: `@"${real}" -r "${override}" %*\r\n`,
+        banner:
+          '@echo off\r\n' +
+          `if "%~1"=="-e" echo ${banner}\r\n` +
+          `if "%~1"=="--version" echo ${banner}\r\n` +
+          `"${real}" %*\r\n`,
+        fails: `@echo ${error}\r\n@exit /b 1\r\n`,
+        failsQuietly: `@echo ${error}\r\n@exit /b 0\r\n`,
+      }
+    : {
+        old: `#!/bin/sh\nexec "${real}" -r "${override}" "$@"\n`,
+        banner:
+          '#!/bin/sh\n' +
+          `case $1 in -e | --version) echo "${banner}" ;; esac\n` +
+          `exec "${real}" "$@"\n`,
+        fails: `#!/bin/sh\necho "${error}"\nexit 1\n`,
+        failsQuietly: `#!/bin/sh\necho "${error}"\nexit 0\n`,
+      };
+  const file = join(folder, windows ? 'node.cmd' : 'node');
+  await writeFile(file, text[kind]);
+  if (!windows) await chmod(file, 0o755);
+  return folder;
 }
 
 /** A folder with the two small tools of the shell launcher, and without Node. */
@@ -732,28 +788,52 @@ test('the command works from a folder with special characters and through a link
   await symlink(join(links, 'first link'), join(links, 'gamecarry'));
   const linked = await run(['verify', files.bundle], { folder: links });
   assert.equal(linked.code, 0, linked.stdout + linked.stderr);
+
+  // A folder name that starts with a hyphen must not be read as an option.
+  await commandCopy(files.root, '-tools');
+  const start = await new Promise((resolve, reject) => {
+    const child = spawn('/bin/sh', ['--', '-tools/gamecarry', 'version'], {
+      cwd: files.root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: commandEnvironment(),
+    });
+    let text = '';
+    for (const stream of [child.stdout, child.stderr])
+      stream.setEncoding('utf8').on('data', (part) => (text += part));
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, text }));
+  });
+  assert.deepEqual(start, { code: 0, text: 'GameCarry 0.0.0\n' });
 });
 
-test('without Node.js 22 the command says one sentence and has exit code 69', async (t) => {
+test('without a good Node.js 22 the command says one sentence and has exit code 69', async (t) => {
   const files = await fixture(t);
   const none = await toolsWithoutNode(files.root);
-  const old = join(files.root, 'old node');
-  await mkdir(old);
-  if (windows) await writeFile(join(old, 'node.cmd'), '@echo v20.19.0\r\n');
-  else {
-    await writeFile(join(old, 'node'), '#!/bin/sh\necho v20.19.0\n');
-    await chmod(join(old, 'node'), 0o755);
-  }
-  for (const folders of [[none], [old, none]]) {
+  // A .cmd file is read in the character set of the computer. So the paths in
+  // the wrappers have their own folder with a plain name.
+  const wrappers = await mkdtemp(join(tmpdir(), 'gamecarry-node-'));
+  t.after(() => rm(wrappers, { recursive: true, force: true, maxRetries: 5 }));
+  for (const kind of [null, 'old', 'fails', 'failsQuietly']) {
+    const folders = kind ? [await fakeNode(wrappers, kind), none] : [none];
     const result = await run(backup(files), { env: searchPath(...folders) });
-    assert.equal(result.code, 69, result.stdout + result.stderr);
-    assert.equal(result.stdout, '');
+    assert.equal(result.code, 69, `${kind}\n${result.stdout}${result.stderr}`);
+    assert.equal(result.stdout, '', kind);
     assert.match(
       result.stderr,
       /^gamecarry: this command needs Node\.js 22 or later, .*nodejs\.org.*\r?\n$/,
+      kind,
     );
   }
   assert.deepEqual(await readdir(files.backups), []);
+
+  // A line that the wrapper prints is not read as a version, in no direction.
+  const banner = await fakeNode(wrappers, 'banner');
+  const version = await run(['version'], { env: searchPath(banner, none) });
+  assert.deepEqual(version, {
+    code: 0,
+    stdout: 'GameCarry 0.0.0\n',
+    stderr: '',
+  });
 
   // Only the launchers, without the program.
   const alone = join(files.root, 'alone');
@@ -790,11 +870,10 @@ test('the launchers have the form that each system needs', async () => {
     ),
   );
   const major = toolchain.node.split('.')[0];
-  assert.ok(
-    shell.includes(`-lt ${major} ]`) && batch.includes(`GEQ ${major} `),
-  );
-  for (const launcher of [shell, batch])
+  for (const launcher of [shell, batch]) {
+    assert.ok(launcher.includes(`>=${major}?${major}:1)`));
     assert.ok(launcher.includes(`needs Node.js ${major} or later`));
+  }
 });
 
 test('Ctrl+C reaches the program through the command', async (t) => {
@@ -805,7 +884,7 @@ test('Ctrl+C reaches the program through the command', async (t) => {
   const child = spawn(start.file, start.args, {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     env: {
-      ...process.env,
+      ...commandEnvironment(),
       // Node reads this, so the fault file needs no place in the command.
       NODE_OPTIONS: `--require "${faults}"`,
       GAMECARRY_TEST_FAULT: 'askBeforeOpening',

@@ -9,30 +9,33 @@
 #
 # The program is in the folder of this file. A link to this file can be in
 # another folder, so the loop first follows each link.
+# `--` ends the options of a tool, so a name that starts with `-` stays a name.
 self=$0
 while [ -L "$self" ]; do
-  target=$(readlink "$self")
+  target=$(readlink -- "$self")
   case $target in
     /*) self=$target ;;
-    *) self=$(dirname "$self")/$target ;;
+    *) self=$(dirname -- "$self")/$target ;;
   esac
 done
-program=$(CDPATH='' cd -P "$(dirname "$self")" && pwd -P)/gamecarry.cjs
+# Without a folder, the program is not found. An empty folder name must not
+# become the file /gamecarry.cjs at the root of the disk.
+folder=$(CDPATH='' cd -P -- "$(dirname -- "$self")" 2>/dev/null && pwd -P) || folder=
+program=$folder/gamecarry.cjs
 
-if [ ! -f "$program" ]; then
+if [ -z "$folder" ] || [ ! -f "$program" ]; then
   echo "gamecarry: the file gamecarry.cjs is not in the folder of this command. Keep all files of the GameCarry folder together." >&2
   exit 69
 fi
 
-# `node --version` prints a text such as v22.22.0.
-major=$(node --version 2>/dev/null) || major=
-major=${major#v}
-major=${major%%.*}
-case $major in
-  '' | *[!0-9]*) major=0 ;;
-esac
-if [ "$major" -lt 22 ]; then
-  echo "gamecarry: this command needs Node.js 22 or later, and this computer has no Node.js or an older one. Install Node.js 22 from https://nodejs.org, open a new terminal, and run the command again." >&2
+# A short Node.js program answers with the exit code 22 when Node.js is 22 or
+# later. This file reads no text, so a line that a wrapper of `node` prints
+# cannot look like a version. The code 22 is not the code 0, so a wrapper that
+# fails and still ends with 0 does not pass. This is a process of its own. It
+# loads nothing into the program.
+node -e 'process.exit(parseInt(process.versions.node,10)>=22?22:1)' >/dev/null 2>&1
+if [ $? -ne 22 ]; then
+  echo "gamecarry: this command needs Node.js 22 or later, and the command node on this computer is missing, is older, or does not work. Install Node.js 22 from https://nodejs.org, open a new terminal, and run the command again." >&2
   exit 69
 fi
 

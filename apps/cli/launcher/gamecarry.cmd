@@ -16,10 +16,18 @@ if not exist "%~dp0gamecarry.cjs" (
   exit /b 69
 )
 
-rem "node --version" prints a text such as v22.22.0.
-for /f "delims=v." %%m in ('node --version 2^>nul') do if %%m GEQ 22 goto start
+rem A short Node.js program answers with the exit code 22 when Node.js is 22 or
+rem later. This file reads no text, so a line that a wrapper of "node" prints
+rem cannot look like a version. The code 22 is not the code 0, so a wrapper that
+rem fails and still ends with 0 does not pass. This is a process of its own. It
+rem loads nothing into the program. "call" is necessary, because "node" can be a
+rem .cmd file, and without "call" this file would not continue after it.
+call node -e "process.exit(parseInt(process.versions.node,10)>=22?22:1)" >nul 2>&1
+if errorlevel 23 goto unusable
+if errorlevel 22 goto start
 
-echo gamecarry: this command needs Node.js 22 or later, and this computer has no Node.js or an older one. Install Node.js 22 from https://nodejs.org, open a new terminal, and run the command again. 1>&2
+:unusable
+echo gamecarry: this command needs Node.js 22 or later, and the command node on this computer is missing, is older, or does not work. Install Node.js 22 from https://nodejs.org, open a new terminal, and run the command again. 1>&2
 exit /b 69
 
 :start

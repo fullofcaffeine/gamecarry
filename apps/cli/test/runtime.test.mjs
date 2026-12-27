@@ -7,13 +7,14 @@ import test from 'node:test';
 import { DoctorService } from '../dist/gamecarry/cli/doctor/DoctorService.js';
 
 const execFileAsync = promisify(execFile);
-import { PROGRAM, command } from './command.mjs';
+import { PROGRAM, command, commandEnvironment } from './command.mjs';
 
 /** Starts the command `gamecarry`, as a person does. */
 function gamecarry(...args) {
   const start = command(args);
   return execFileAsync(start.file, start.args, {
     encoding: 'utf8',
+    env: commandEnvironment(),
     ...start.options,
   });
 }

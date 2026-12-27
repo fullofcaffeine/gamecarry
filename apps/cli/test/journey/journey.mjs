@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { checkMockWorld, createMockWorld, seededRandom } from './mock-game.mjs';
-import { PROGRAM, command } from '../command.mjs';
+import { PROGRAM, command, commandEnvironment } from '../command.mjs';
 import { filesBelow } from './world-shape.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
@@ -144,7 +144,7 @@ export async function gamecarry(processes, args, during) {
     timeout: 120_000,
     stdio: ['ignore', 'pipe', 'inherit', ...(during ? ['ipc'] : [])],
     env: {
-      ...process.env,
+      ...commandEnvironment(),
       GAMECARRY_TEST_FAULT: during ? 'askBeforeOpening' : '',
       GAMECARRY_TEST_FILE: during?.file ?? '',
       GAMECARRY_TEST_COUNT: String(during?.count ?? ''),

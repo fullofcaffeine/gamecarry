@@ -227,7 +227,9 @@ class Help {
    *
    * A name with one or two wrong letters, or the start of one command only,
    * gets a suggestion. Letter case does not count, so an older spelling such
-   * as `deletePartial` finds `delete-partial`.
+   * as `deletePartial` finds `delete-partial`. If two commands are equally
+   * near, as `verify` and `version` are for `verin`, there is no suggestion: a
+   * guess could send the person to the wrong command.
    */
   public static function adviceAfterUnknown(word:String):String {
     final all = "Use gamecarry --help to see every command.";
@@ -240,7 +242,8 @@ class Help {
       if (found < bestDistance) {
         bestDistance = found;
         best = topic.name;
-      }
+      } else if (found == bestDistance)
+        best = null;
       if (typed.length >= 3 && StringTools.startsWith(topic.name, typed))
         starts.push(topic.name);
     }

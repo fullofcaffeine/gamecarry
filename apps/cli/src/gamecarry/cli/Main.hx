@@ -43,6 +43,7 @@ final class Main {
     // itself must not start. The first word that is not an option is the topic.
     if (args.indexOf("--help") >= 0 || args.indexOf("-h") >= 0) {
       final words = [for (word in args) if (!StringTools.startsWith(word, "-")) word];
+      commands.json = args.indexOf("--json") >= 0;
       commands.help(words.length > 1 && words[0] == "help" ? words : ["help"].concat(words));
       end(commands);
       return;

@@ -1,7 +1,7 @@
 // Starts GameCarry as a person does: with the command `gamecarry` of the folder
 // that ships, and not with Node and the name of the program file.
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 /** The folder that the build makes: the two launchers and the program. */
 export const COMMAND_FOLDER = fileURLToPath(
@@ -12,6 +12,24 @@ export const PROGRAM = join(COMMAND_FOLDER, 'gamecarry.cjs');
 export const COMMAND_FILES = ['gamecarry', 'gamecarry.cmd', 'gamecarry.cjs'];
 
 const windows = process.platform === 'win32';
+
+/**
+ * The environment for a start of the command: the Node that runs the test is
+ * the first `node` of the search path. So a test gives the same result when
+ * another Node is earlier in the search path of the computer.
+ *
+ * Windows can name the variable `Path`. The result has the one name `PATH`,
+ * so a caller can replace the search path with the same name.
+ */
+export function commandEnvironment(base = process.env) {
+  const { PATH = '', ...rest } = Object.fromEntries(
+    Object.entries(base).map(([name, value]) => [
+      /^path$/i.test(name) ? 'PATH' : name,
+      value,
+    ]),
+  );
+  return { ...rest, PATH: [dirname(process.execPath), PATH].join(delimiter) };
+}
 
 /**
  * Returns what `spawn` needs to start `gamecarry` of `folder` with `args`.

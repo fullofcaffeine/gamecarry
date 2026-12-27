@@ -193,7 +193,7 @@ final class GameCarryCli {
     if (words.length > 0 && words[0] != "help")
       refuse("This command does not exist.", Help.adviceAfterUnknown(words[0]));
     else
-      Sys.println(Help.text(words.length > 1 ? words[1] : null, DoctorService.VERSION, Node.process.platform == "win32", Style.ofOutput()));
+      Sys.println(Help.text(words.length > 1 ? words[1] : null, DoctorService.VERSION, Node.process.platform == "win32", json ? Style.plain : Style.ofOutput()));
   }
 
   /** Reports a command line that the parser refused. */
