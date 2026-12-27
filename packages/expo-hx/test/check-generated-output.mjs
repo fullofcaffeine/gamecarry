@@ -24,6 +24,18 @@ const reader = await readFile(
   'utf8',
 );
 
+const storageHost = await readFile(
+  new URL(
+    '../src-gen/expohx/document/OfficialAppStorageHost.ts',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const storage = await readFile(
+  new URL('../src-gen/expohx/document/AppStorage.ts', import.meta.url),
+  'utf8',
+);
+
 assert.match(proof, /import \{registerRootComponent\} from "expo"/);
 assert.match(proof, /registerRootComponent\(Root\)/);
 assert.doesNotMatch(proof, /\bany\b|\bDynamic\b|unsafeCast|gamecarry/i);
@@ -34,11 +46,16 @@ assert.match(
   host,
   /import \{isAvailableAsync, shareAsync\} from "expo-sharing"/,
 );
+assert.match(
+  storageHost,
+  /import \{Directory, File, Paths, FileMode\} from "expo-file-system"/,
+);
+assert.doesNotMatch(storageHost, /"overwrite": true/);
 assert.match(capability, /"copyToCacheDirectory": true/);
 assert.match(capability, /"multiple": false/);
 assert.match(capability, /startsWith\("file:\/\/"\)/);
 assert.doesNotMatch(
-  `${host}\n${capability}\n${reader}`,
+  `${host}\n${capability}\n${reader}\n${storageHost}\n${storage}`,
   /\bany\b|\bDynamic\b|unsafeCast|gamecarry/i,
 );
 

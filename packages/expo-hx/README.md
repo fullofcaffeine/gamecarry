@@ -38,6 +38,43 @@ The package does not decide which extension represents a GameCarry backup or
 claim that a selected file is verified. MIME policy, verification, and import
 decisions stay in the consuming application.
 
+## Files of the application
+
+`AppStorage` gives access to folders in the document folder of the application.
+It also has no path or URI for the caller.
+
+```haxe
+final storage = new AppStorage(new OfficialAppStorageHost());
+switch storage.folder("exports") {
+  case Failed(failure): // for example NoSpace
+  case Done(folder):
+    folder.discardUnfinished(); // files from a stopped application
+    switch folder.create("report.bin") {
+      case Failed(failure): // for example NameTaken
+      case Done(file):
+        file.append(bytes);
+        // file.openRead() gives a reader to check the bytes first.
+        file.finish(); // now, and not before, the name exists
+    }
+}
+```
+
+- A new file is in the subfolder `unfinished` until `finish` moves it. The move
+  is one step, and it never replaces a file.
+- A name is one name of at most 255 bytes, and not a path. Characters such as
+  `%`, `#`, and `?` are ordinary characters.
+- `AppFileReader` reads exactly the requested bytes at a position. It refuses a
+  file whose size is not the admitted size.
+- Every call is synchronous, as in Expo FileSystem. So the caller must read
+  small blocks and give the host a turn between them.
+- Expo gives no code for a full device. A failed write is `NoSpace` when less
+  than 8 MiB remains, and `NativeFailure` otherwise.
+- Expo has no call that forces data to the storage device. A finished file can
+  be lost when the device loses power.
+
+`storage.openRead(document)` opens a selected document in the same way. The
+caller must close each reader.
+
 ## Plugin containment is not document selection
 
 `CurrentPlatformContainmentReports.expoSelectedDocument()` records
