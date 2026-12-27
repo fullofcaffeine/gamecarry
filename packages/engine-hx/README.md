@@ -134,6 +134,29 @@ whole-segment wildcard, but no matcher can select the complete granted root.
 
 This planner still produces requests, not host evidence.
 
+## Portable ZIP files
+
+`gamecarry.engine.archive` reads and writes ZIP files in Haxe, for a host
+without the Node.js libraries. The Android application uses it. The desktop does
+not.
+
+- `ZipReader` reads the list and opens an entry. It has the checks of the
+  Node.js reader, such as equal names in the list and in the local header.
+- `ZipScan` reads a complete file: its digest, its list, and each content.
+- `ZipCopy` and `ZipWriter` make a new file from the compressed bytes of another
+  one. Each size is in front of the content, so a program can read the file from
+  the front.
+- `SteppedWork` runs the work in small steps, asks before each step if it is
+  cancelled, and gives the host a turn.
+
+The host gives random reads, an append, and an `ArchiveCodec` for SHA-256,
+CRC-32, and DEFLATE. `HaxeArchiveCodec` works on each target.
+[Decision 0015](../../docs/decisions/0015-byte-work-on-a-phone.md) says why it
+is too slow for a phone.
+
+`ArchiveBundleReader` connects this code with `BundleVerifier`. The code does
+not support ZIP64 or more than one disk.
+
 ## Raw bundle planning
 
 `RawBundlePlanner.plan` turns one observed folder into the finished input of
