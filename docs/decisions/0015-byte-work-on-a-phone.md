@@ -76,7 +76,10 @@ a guess.
    stated size of an entry, and it refuses hidden bytes after the DEFLATE data.
 4. **No compression on the phone.** The compressed bytes of an entry are equal
    in a `.gpb` file and in a `.mcworld` file. So `ZipCopy` copies them. The
-   program then reads the new file completely, as the desktop does.
+   program then reads the new file completely, as the desktop does. It also
+   compares the digest of the sent bytes with the digest of the new file. That
+   is one more SHA-256 over the new file, and it finds a changed byte in a
+   header.
 
 The application must not be released for real worlds with `HaxeArchiveCodec`.
 

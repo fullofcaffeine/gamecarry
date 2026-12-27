@@ -7,6 +7,8 @@ import expohx.document.AppStorage.UnfinishedFile;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveHostFault;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveSink;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveSource;
+import gamecarry.engine.archive.ArchiveTypes.ByteDigest;
+import gamecarry.engine.archive.Utf8Text;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblem;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptCommitResult;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationReceiptPublication;
@@ -33,18 +35,28 @@ class PhoneSource implements ArchiveSource {
     };
 }
 
+/** It also hashes the bytes that it sends, so a later read can prove that the storage kept them. */
 class PhoneSink implements ArchiveSink {
   final file:UnfinishedFile;
+  final digest:ByteDigest;
 
-  public function new(file:UnfinishedFile)
+  public function new(file:UnfinishedFile, digest:ByteDigest) {
     this.file = file;
+    this.digest = digest;
+  }
 
-  public function append(bytes:Bytes):Null<ArchiveHostFault>
+  /** Call it once, after the last block. */
+  public function sentDigest():String
+    return digest.finish();
+
+  public function append(bytes:Bytes):Null<ArchiveHostFault> {
+    digest.update(bytes, 0, bytes.length);
     return switch file.append(bytes) {
       case null: null;
       case AppFileFailure.NoSpace: ArchiveHostFault.NoSpace;
       case _: WriteFailed;
     };
+  }
 }
 
 /**
@@ -82,7 +94,7 @@ class PhoneReceipts implements BundleVerificationReceiptPublisher {
       case Failed(_): null;
       case Done(file):
         final content = file.sizeBytes > MAX_RECEIPT_BYTES ? null : switch file.read(0, Std.int(file.sizeBytes)) {
-          case Done(bytes): bytes.toString();
+          case Done(bytes): Utf8Text.decode(bytes);
           case Failed(_): null;
         };
         file.close();

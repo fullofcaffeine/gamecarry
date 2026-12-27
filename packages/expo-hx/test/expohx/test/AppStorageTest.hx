@@ -52,7 +52,13 @@ class AppStorageTest {
   }
 
   static function namesAreOneSegment():Void {
-    final folder = done(new AppStorage(new MemoryHost()).folder("files"));
+    final host = new MemoryHost();
+    final folder = done(new AppStorage(host).folder("files"));
+    for (reserved in ["unfinished", "Unfinished", "UNFINISHED"]) {
+      host.files["files/" + reserved] = [1];
+      assert(!folder.has(reserved) && is(folder.openRead(reserved), Missing), "A reserved name was readable.");
+      assert(is(folder.create(reserved), InvalidName), "A reserved name was writable.");
+    }
     for (name in ["", ".", "..", "a/b", "a\\b", "../x", "a\nb", "a\x00", StringTools.rpad("", "ä", 128), "unfinished"])
       assert(is(folder.create(name), InvalidName), 'The name "$name" was accepted.');
     assert(is(new AppStorage(new MemoryHost()).folder("a/b"), InvalidName), "A path was accepted as a folder.");

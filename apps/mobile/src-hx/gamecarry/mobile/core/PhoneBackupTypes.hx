@@ -28,7 +28,7 @@ enum PhoneProblem {
   /** The selected file is not the file that it was before. */
   FileChanged;
 
-  /** The file is 4 GiB or larger, or it has too many files. */
+  /** The archive, its list or its content is too large, or it uses ZIP64. */
   TooLarge;
 
   NotABackup;
@@ -44,6 +44,9 @@ enum PhoneProblem {
 
   /** The world in the shared file is not complete, or it has files that a backup never has. */
   WorldRefused(problem:BedrockWorldBackupProblem);
+
+  /** The world has a lock file, so Minecraft can have had it open. */
+  WorldLocked(path:String);
 
   /** The new file does not contain what it must contain. It was deleted. */
   NewFileWrong;
@@ -71,11 +74,15 @@ typedef PhoneProgress = {
   final fraction:Float;
 }
 
-/** One request from a screen. Use it for one action only. */
+/**
+ * One request from a screen. Use it for one action only. An error of `onProgress`
+ * stops the reports, and not the action.
+ */
 @:keep
 class PhoneWork {
   final onProgress:PhoneProgress->Void;
   var cancelled = false;
+  var isListening = true;
   var lastStep:Null<PhoneStep> = null;
   var lastPercent = -1;
 
@@ -102,10 +109,13 @@ class PhoneWork {
   function report(step:PhoneStep, done:Float, total:Float):Void {
     final fraction = total <= 0 ? 1.0 : Math.min(1, done / total);
     final percent = Math.floor(fraction * 100);
-    if (step != lastStep || percent > lastPercent) {
+    if (isListening && (step != lastStep || percent > lastPercent)) {
       lastStep = step;
       lastPercent = percent;
-      onProgress({step: step, fraction: fraction});
+      try
+        onProgress({step: step, fraction: fraction})
+      catch (_:haxe.Exception)
+        isListening = false;
     }
   }
 }
@@ -162,7 +172,7 @@ class PhoneProblemText {
       case NoSpace: "The phone does not have enough free space.";
       case StorageFailed: "The phone could not read or write a file.";
       case FileChanged: "The file changed while GameCarry used it. Select it again.";
-      case TooLarge: "The file is too large for GameCarry on a phone.";
+      case TooLarge: "The file is too large for GameCarry on a phone, or it uses the form for very large files.";
       case NotABackup: "This file is not a GameCarry backup.";
       case BackupDamaged: "This backup is damaged. Its content is not what the backup says.";
       case WorldNotPossible(reason): reason.message;
@@ -175,6 +185,7 @@ class PhoneProblemText {
           case PathCollision: "Two names in this file differ only in letter case.";
           case RequestInvalid | ObservationInvalid: "GameCarry could not use this file.";
         };
+      case WorldLocked(_): "The world has a lock file. Minecraft may have had it open. Close the world, and export it again.";
       case NewFileWrong: "The new file was not correct. GameCarry deleted it.";
       case ClockWrong: "The clock of this phone is wrong. It shows a time before this backup was made.";
       case ReceiptNotSaved: "GameCarry could not save the proof of the check.";
@@ -185,6 +196,7 @@ class PhoneProblemText {
     return switch problem {
       case WorldNotPossible(reason): reason.paths;
       case WorldFileRefused(reason): WorldFileRules.files(reason);
+      case WorldLocked(path): [path];
       case WorldRefused(reason): [for (entry in reason.entries) entry.path];
       case _: [];
     };

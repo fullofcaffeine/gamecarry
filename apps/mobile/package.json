@@ -14,7 +14,7 @@
     "ios": "pnpm build:haxe && expo run:ios",
     "native:generate": "expo prebuild --clean --no-install",
     "start": "pnpm build:haxe && expo start --dev-client",
-    "test": "haxe test/runtime.hxml && node runtime-gen/mobile-handoff-workflow.js && haxe test/core.hxml && node --test test/core.test.mjs && node test/mobile-bootstrap.test.mjs && node --test test/android-smoke-device.test.mjs",
+    "test": "haxe test/runtime.hxml && node runtime-gen/mobile-handoff-workflow.js && haxe test/core.hxml && node --test test/core.test.mjs test/core-hostile.test.mjs && node test/mobile-bootstrap.test.mjs && node --test test/android-smoke-device.test.mjs",
     "test:smoke:android": "pnpm build:dependencies && pnpm build:haxe && node test/smoke/run-android-smoke.mjs",
     "typecheck": "pnpm build:haxe && tsc --noEmit"
   },

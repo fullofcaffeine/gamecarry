@@ -131,6 +131,14 @@ AppBackups.shared.checkBackup(document, work).handle(result -> switch result {
 - `makeBackup` reads a `.mcworld` file from another person as hostile input. The
   rules for the list are in `WorldFileRules`. The manifest of the new backup
   says that a `.mcworld` file was the source.
+- A world with a `world.lock` file is refused, as on the desktop.
+- The phone accepts archives smaller than 4 GiB, with up to 65,534 entries. It
+  limits the uncompressed world to 8 GiB in either direction. The backup
+  metadata has separate limits. A world file with a data descriptor on an
+  uncompressed entry cannot be read by Java's streaming ZIP reader and is
+  refused.
+- An error in the progress function of a screen stops the reports, and not the
+  action.
 - `work.cancel()` stops an action before its next step. A stopped action leaves
   no file. The next start deletes the unfinished files of a killed application.
 - One action works at a time. A second one gets `Busy`.
@@ -142,6 +150,12 @@ The ZIP code is in `packages/engine-hx`, and the files are in
 `packages/expo-hx`. The byte work runs in Haxe now, and that is too slow for a
 large world. [Decision 0015](../../docs/decisions/0015-byte-work-on-a-phone.md)
 has the measurements and the next step.
+
+`test/core-hostile.test.mjs` checks malformed files and runs repeatable
+comparisons against the desktop command and Java. Every backup accepted on the
+phone must also pass desktop verification. Set `GAMECARRY_TEST_SEED` to try a
+different sequence or replay a failure. Set `FUZZ_S` to extend each run for a
+given number of seconds.
 
 The tests need the built command `gamecarry` and Java. They run the core with
 files of Node.js, and they compare it with the command. `pnpm test` of the

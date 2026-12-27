@@ -13,11 +13,14 @@ import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveCodec;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveFault;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveHostFault;
+import gamecarry.engine.archive.ArchiveTypes.ArchiveStop;
 import gamecarry.engine.archive.SteppedWork;
 import gamecarry.engine.archive.SteppedWork.WorkPause;
+import gamecarry.engine.archive.Utf8Text;
 import gamecarry.engine.archive.ZipCopy;
 import gamecarry.engine.archive.ZipCopy.ZipCopyItem;
 import gamecarry.engine.archive.ZipReader;
+import gamecarry.engine.archive.ZipReader.ZipEntry;
 import gamecarry.engine.archive.ZipScan;
 import gamecarry.engine.archive.ZipWriter;
 import gamecarry.engine.bundle.ArchiveBundleReader;
@@ -33,7 +36,9 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgres
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.engine.bundle.BundleWriterPlanner;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
+import gamecarry.engine.bundle.FinalFileName;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
+import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.bedrockWorldLock;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.planBedrockWorldBackup;
 import gamecarry.minecraft.bedrock.BedrockWorldFilePlanner.BEDROCK_WORLD_FILE_EXTENSION;
 import gamecarry.minecraft.bedrock.BedrockWorldFilePlanner.planBedrockWorldFile;
@@ -109,7 +114,7 @@ class PhoneBackups {
   /** Reads every byte of a selected backup, and saves a receipt. It changes no other file. */
   public function checkBackup(document:LocalDocument, work:PhoneWork):PhoneResult<CheckedBackup>
     return oneAction(folders -> withDocument(document, file ->
-      verify(file, null, folders, Checking, work).map(result -> result.map(found ->
+      verify(file, null, null, folders, Checking, work).map(result -> result.map(found ->
         new CheckedBackup(document, found.manifest, found.receipt)))));
 
   /** Makes one `.mcworld` file from a checked backup. `name` ends with `.mcworld`. */
@@ -120,8 +125,9 @@ class PhoneBackups {
         case Failure(problem): return stopped(WorldNotPossible(problem));
       };
       withDocument(backup.document, source -> withNewFile(folders.files, name, BEDROCK_WORLD_FILE_EXTENSION, work, target ->
-        andThen(copy(source, target, [for (file in plan.files) {from: file.archivePath, to: file.path}], [], work),
-          _ -> checkWorldFile(target, plan, work)), (document, sha256) -> {document: document, sha256: sha256, worldFiles: plan.files.length}));
+        andThen(copy(source, target, [
+          for (file in plan.files) {from: file.archivePath, to: file.path, sizeBytes: Std.parseFloat(file.sizeBytes)}
+        ], [], work), sent -> checkWorldFile(target, plan, sent, work)), (document, sha256) -> {document: document, sha256: sha256, worldFiles: plan.files.length}));
     });
 
   /**
@@ -132,16 +138,20 @@ class PhoneBackups {
       work:PhoneWork):PhoneResult<CheckedBackup>
     return oneAction(folders -> withDocument(worldFile, source ->
       withNewFile(folders.files, name, BACKUP_EXTENSION, work, target ->
-        andThen(readWorldFile(source, program, work), plan ->
-          andThen(copy(source, target, [for (payload in plan.payloads) {from: payload.sourcePath, to: payload.archivePath}],
-            metadata(plan), work), _ -> checkNewBackup(target, plan.manifest, folders, work))), (document, found) -> new CheckedBackup(document, found.manifest, found.receipt))));
+        andThen(readWorldFile(source, program, work), world ->
+          andThen(copy(source, target, [for (payload in world.plan.payloads) {
+            from: payload.sourcePath,
+            to: payload.archivePath,
+            sizeBytes: world.sizes[payload.sourcePath] ?? -1.0
+          }], metadata(world.plan), work), sent -> checkNewBackup(target, world.plan.manifest, sent, folders, work))), (document, found) -> new CheckedBackup(document, found.manifest, found.receipt))));
 
   // Reading
 
-  function verify(file:AppFileReader, expectedManifestDigest:Null<String>, folders:PhoneFolders,
+  function verify(file:AppFileReader, expectedManifestDigest:Null<String>, sentDigest:Null<String>, folders:PhoneFolders,
       step:PhoneStep, work:PhoneWork):PhoneResult<VerifiedFile> {
     final source:BundleInspectionSource = {providerId: PROVIDER_ID, objectId: setup.newId("bundle-file")};
-    final reader = new ArchiveBundleReader(source, new PhoneSource(file), setup.codec, setup.pause);
+    final reader = new ArchiveBundleReader(source, new PhoneSource(file), setup.codec, setup.pause,
+      WorldFileRules.MAX_CONTENT_BYTES, sentDigest);
     return BundleVerifier.verify(reader, new PhoneReceipts(folders.receipts), new PhoneClock(setup.now), source,
       expectedManifestDigest == null ? {receiptId: setup.newId("verification")} : {
         receiptId: setup.newId("verification"),
@@ -171,12 +181,14 @@ class PhoneBackups {
       // The request has fixed parts and one time. The format refuses a check
       // that is older than the backup.
       case RequestInvalid: ClockWrong;
-      case _: fault == null ? NotABackup : archiveProblem(fault, NotABackup);
+      case _ if (fault == null): NotABackup;
+      case _ if (fault.match(WrongContent)): BackupDamaged;
+      case _: archiveProblem(fault, NotABackup);
     };
 
   static function archiveProblem(fault:ArchiveFault, malformed:PhoneProblem):PhoneProblem
     return switch fault {
-      case Malformed | NameEncoding: malformed;
+      case Malformed | NameEncoding | WrongContent: malformed;
       case ArchiveFault.TooLarge: TooLarge;
       case Host(SourceChanged): FileChanged;
       case Host(ArchiveHostFault.NoSpace): NoSpace;
@@ -184,11 +196,12 @@ class PhoneBackups {
     };
 
   /** Reads and judges a complete `.mcworld` file, and plans the backup. */
-  function readWorldFile(source:AppFileReader, program:PhoneProgram, work:PhoneWork):PhoneResult<RawBundlePlan> {
+  function readWorldFile(source:AppFileReader, program:PhoneProgram, work:PhoneWork):PhoneResult<PlannedWorld> {
     var list:Null<WorldFileList> = null;
     var refusal:PhoneProblem = WorldFileRefused(NotReadable);
     var done = 0.0;
     final scan = new ZipScan(new PhoneSource(source), setup.codec, {
+      expectedDigest: null,
       admit: entries -> switch WorldFileRules.check(entries) {
         case Success(value):
           list = value;
@@ -198,7 +211,7 @@ class PhoneBackups {
           false;
       },
       keepContent: WorldFileRules.isText,
-      checkCrc: true,
+      admitKept: _ -> true,
       onBytes: (_, count) -> {
         done += count;
         work.reportCheck(Checking, done, source.sizeBytes, list == null ? null : list.contentBytes);
@@ -213,14 +226,14 @@ class PhoneBackups {
     });
   }
 
-  function planWorld(scan:ZipScan, list:WorldFileList, program:PhoneProgram):Outcome<RawBundlePlan, PhoneProblem>
+  function planWorld(scan:ZipScan, list:WorldFileList, program:PhoneProgram):Outcome<PlannedWorld, PhoneProblem>
     return switch planBedrockWorldBackup({
       observation: {
         files: [for (item in scan.scanned) if (item.entry.kind == File) {
           path: item.entry.name,
           sizeBytes: Std.string(item.facts.sizeBytes),
           sha256: item.facts.sha256,
-          contentUtf8: item.facts.content == null || !ZipReader.isUtf8(item.facts.content) ? null : item.facts.content.toString()
+          contentUtf8: item.facts.content == null ? null : Utf8Text.decode(item.facts.content)
         }],
         directories: list.directories
       },
@@ -235,7 +248,11 @@ class PhoneBackups {
         implementationDigest: program.digest
       }
     }) {
-      case Success(plan): Success(plan);
+      case Success(plan):
+        final lock = bedrockWorldLock(plan);
+        lock == null
+          ? Success({plan: plan, sizes: [for (file in list.files) file.name => file.sizeBytes]})
+          : Failure(WorldLocked(lock));
       case Failure(problem): Failure(WorldRefused(problem));
     };
 
@@ -252,16 +269,22 @@ class PhoneBackups {
         ];
     };
 
+  /** Returns the digest of the bytes that it wrote. */
   function copy(source:AppFileReader, target:UnfinishedFile, items:ReadOnlyArray<ZipCopyItem>,
-      texts:ReadOnlyArray<TextEntry>, work:PhoneWork):PhoneResult<Bool> {
+      texts:ReadOnlyArray<TextEntry>, work:PhoneWork):PhoneResult<String> {
     final reader = new ZipReader(new PhoneSource(source));
-    final writer = new ZipWriter(new PhoneSink(target));
+    final sink = new PhoneSink(target, setup.codec.digest());
+    final writer = new ZipWriter(sink);
     var copy:Null<ZipCopy> = null;
     return run(() -> {
       final open = copy;
       if (open == null) {
-        if (reader.readList())
-          copy = new ZipCopy(reader, writer, items);
+        if (reader.readList()) {
+          final planned = new ZipCopy(reader, writer, items);
+          if (!planned.isPossible())
+            throw new ArchiveStop(Host(SourceChanged));
+          copy = planned;
+        }
         return false;
       }
       work.report(Writing, target.writtenBytes, source.sizeBytes);
@@ -271,19 +294,22 @@ class PhoneBackups {
         writer.addStored(entry.name, Bytes.ofString(entry.text));
       writer.finish();
       true;
-    }, work, FileChanged);
+    }, work, FileChanged).map(result -> result.map(_ -> sink.sentDigest()));
   }
 
   // Checks of a new file
 
-  function checkWorldFile(target:UnfinishedFile, plan:BundleExtractionPlan, work:PhoneWork):PhoneResult<String>
+  function checkWorldFile(target:UnfinishedFile, plan:BundleExtractionPlan, sentDigest:String,
+      work:PhoneWork):PhoneResult<String>
     return reopened(target, file -> {
       final contentBytes = Std.parseFloat(plan.totalBytes);
       var done = 0.0;
       final scan = new ZipScan(new PhoneSource(file), setup.codec, {
-        admit: entries -> entries.length == plan.files.length,
+        expectedDigest: sentDigest,
+        // Before the program reads a content, so the plan limits the work.
+        admit: entries -> isPlanned(entries, plan),
         keepContent: _ -> false,
-        checkCrc: true,
+        admitKept: _ -> true,
         onBytes: (_, count) -> {
           done += count;
           work.reportCheck(CheckingNewFile, done, file.sizeBytes, contentBytes);
@@ -294,7 +320,7 @@ class PhoneBackups {
         case Failure(problem): Failure(problem);
         case Success(_):
           final digest = scan.digest;
-          digest != null && BundleExtractionPlanner.hasExactly(plan, [for (item in scan.scanned) {
+          !scan.refused && digest != null && BundleExtractionPlanner.hasExactly(plan, [for (item in scan.scanned) {
             archivePath: item.entry.name,
             sizeBytes: Std.string(item.facts.sizeBytes),
             sha256: item.facts.sha256
@@ -302,9 +328,21 @@ class PhoneBackups {
       });
     });
 
-  function checkNewBackup(target:UnfinishedFile, manifest:BundleManifest, folders:PhoneFolders,
+  static function isPlanned(entries:ReadOnlyArray<ZipEntry>, plan:BundleExtractionPlan):Bool {
+    if (entries.length != plan.files.length)
+      return false;
+    for (index => file in plan.files) {
+      final entry = entries[index];
+      if (entry.name != file.path || Std.string(entry.sizeBytes) != file.sizeBytes || entry.kind != File
+        || entry.flags & 0x41 != 0)
+        return false;
+    }
+    return true;
+  }
+
+  function checkNewBackup(target:UnfinishedFile, manifest:BundleManifest, sentDigest:String, folders:PhoneFolders,
       work:PhoneWork):PhoneResult<VerifiedFile>
-    return reopened(target, file -> verify(file, BundleManifestCodec.manifestDigest(manifest), folders,
+    return reopened(target, file -> verify(file, BundleManifestCodec.manifestDigest(manifest), sentDigest, folders,
       CheckingNewFile, work).map(result -> switch result {
         case Failure(NotABackup | BackupDamaged | FileChanged): Failure(NewFileWrong);
         case other: other;
@@ -380,8 +418,8 @@ class PhoneBackups {
 
   /** The rules of the bundle format for one name, so each system can store the file. */
   static function nameIsAllowed(name:String, extension:String):Bool
-    return name.length > extension.length && StringTools.endsWith(name.toLowerCase(), extension) && name.indexOf("/") < 0
-      && !StringTools.startsWith(name, ".") && BundleManifestCodec.archivePath(name).match(Decoded(_));
+    return name.length > extension.length && StringTools.endsWith(name.toLowerCase(), extension)
+      && !StringTools.startsWith(name, ".") && FinalFileName.isValid(name) && BundleManifestCodec.archivePath(name).match(Decoded(_));
 
   static function fileProblem(failure:AppFileFailure):PhoneProblem
     return switch failure {
@@ -414,6 +452,13 @@ class PhoneBackups {
 private typedef VerifiedFile = {
   final manifest:BundleManifest;
   final receipt:gamecarry.mobile.core.PhoneBackupTypes.SavedReceipt;
+}
+
+private typedef PlannedWorld = {
+  final plan:RawBundlePlan;
+
+  /** The size of each file of the source. */
+  final sizes:Map<String, Float>;
 }
 
 private typedef TextEntry = {

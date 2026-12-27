@@ -16,13 +16,16 @@ enum ArchiveHostFault {
 
 /** Why a ZIP file was not read or not written. */
 enum ArchiveFault {
-  /** The structure is wrong, or the content does not have its stated size or checksum. */
+  /** The structure is wrong, or the compressed data is wrong. */
   Malformed;
 
-  /** A name that is not valid UTF-8, or that has a second spelling. */
+  /** The structure is correct, but a content does not have its stated size or checksum. */
+  WrongContent;
+
+  /** A name that is not valid UTF-8, that has a zero byte, or that has a second spelling. */
   NameEncoding;
 
-  /** The file needs the ZIP64 format, or its list is above the limit. */
+  /** The file needs ZIP64, or the archive, its list or its payload exceeds a limit. */
   TooLarge;
 
   Host(fault:ArchiveHostFault);

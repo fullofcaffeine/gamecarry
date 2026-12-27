@@ -2,8 +2,10 @@ package gamecarry.mobile.core;
 
 import gamecarry.engine.archive.ZipReader.ZipEntry;
 import gamecarry.engine.bundle.PortableNames;
+import gamecarry.engine.bundle.SourceFolderLimits;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BEDROCK_WORLD_FILES;
 import haxe.ds.ReadOnlyArray;
+import haxe.io.Bytes;
 import tink.core.Outcome;
 
 /** Why a shared file is not a safe `.mcworld` file. */
@@ -23,8 +25,8 @@ enum WorldFileProblem {
 
   RepeatedName(path:String);
 
-  /** Two files use the same bytes. A small file can then have a very large content. */
-  OverlappingFiles;
+  /** The path has too many folders, or it is too long. */
+  PathTooLong;
 
   /** The content is larger than the limit. */
   ContentTooLarge;
@@ -44,7 +46,8 @@ typedef WorldFileList = {
 }
 
 /**
- * Judges the list of a file that another person can have made.
+ * Judges the list of a file that another person can have made. `ZipReader`
+ * already refused entries that share bytes.
  *
  * It runs before the program reads any content. The planner for the backup has
  * the rules for the content of a world, and it runs after the read.
@@ -53,24 +56,29 @@ class WorldFileRules {
   /** More than each known world, and a limit for the time that a hostile file can take. */
   public static inline final MAX_CONTENT_BYTES = 8.0 * 1024 * 1024 * 1024;
 
-  /** The rules of the folder reader for the desktop: 1 MiB for a text, 64 MiB for all. */
-  public static inline final MAX_TEXT_BYTES = 1048576;
-  public static inline final MAX_ALL_TEXT_BYTES = 67108864.0;
-
-  static inline final LOCAL_HEADER_BYTES = 30;
-
   public static function check(entries:ReadOnlyArray<ZipEntry>):Outcome<WorldFileList, WorldFileProblem> {
     final names = new PortableNames();
     final files:Array<ZipEntry> = [];
     final directories:Array<String> = [];
+    final listedFolders = new Map<String, Bool>();
     var contentBytes = 0.0;
     var textBytes = 0.0;
     for (entry in entries) {
-      // Without the flag, the alphabet of the other characters is not known.
-      if (entry.flags & 0x800 == 0 && !isAscii(entry))
+      // Java's streaming ZIP reader refuses a stored entry with a data
+      // descriptor, even if all three local fields happen to be correct.
+      if (entry.method == 0 && entry.flags & 0x08 != 0)
+        return Failure(NotReadable);
+      if (!alphabetIsKnown(entry))
         return Failure(UnsafeName);
       final isFolder = entry.kind == Directory;
-      final path = isFolder && StringTools.endsWith(entry.name, "/") ? entry.name.substr(0, entry.name.length - 1) : entry.name;
+      final path = StringTools.endsWith(entry.name, "/") ? entry.name.substr(0, entry.name.length - 1) : entry.name;
+      if (path.split("/").length > SourceFolderLimits.MAX_DEPTH
+        || Bytes.ofString(path).length > SourceFolderLimits.MAX_PATH_BYTES)
+        return Failure(PathTooLong);
+      if (listedFolders.exists(path))
+        return Failure(RepeatedName(path));
+      if (isFolder)
+        listedFolders[path] = true;
       switch isFolder ? names.addFolder(path) : names.addFile(path) {
         case null:
         case NotRelative: return Failure(UnsafeName);
@@ -91,10 +99,8 @@ class WorldFileRules {
       if (isText(entry))
         textBytes += entry.sizeBytes;
     }
-    if (contentBytes > MAX_CONTENT_BYTES || textBytes > MAX_ALL_TEXT_BYTES)
+    if (contentBytes > MAX_CONTENT_BYTES || textBytes > SourceFolderLimits.MAX_ALL_TEXT_BYTES)
       return Failure(ContentTooLarge);
-    if (overlap(entries))
-      return Failure(OverlappingFiles);
     final missing = missingFiles(files, "");
     if (missing.length > 0) {
       final folder = topFolder(files);
@@ -107,7 +113,7 @@ class WorldFileRules {
 
   /** The planner reads the text of a small `.json` file to understand the packs. */
   public static function isText(entry:ZipEntry):Bool
-    return entry.sizeBytes <= MAX_TEXT_BYTES && StringTools.endsWith(entry.name.toLowerCase(), ".json");
+    return entry.sizeBytes <= SourceFolderLimits.MAX_TEXT_BYTES && StringTools.endsWith(entry.name.toLowerCase(), ".json");
 
   public static function message(problem:WorldFileProblem):String
     return switch problem {
@@ -117,7 +123,7 @@ class WorldFileRules {
       case UnknownCompression(_): "This file uses a compression that GameCarry does not know.";
       case UnsafeName: "This file has a name that is not safe.";
       case RepeatedName(_): "Two names in this file are the same, or differ only in letter case.";
-      case OverlappingFiles: "This file is not safe. Two of its files use the same bytes.";
+      case PathTooLong: "This file has a name with too many folders, or a name that is too long.";
       case ContentTooLarge: "The content of this file is too large for GameCarry on a phone.";
       case WorldInFolder(_): "The world is in a folder in this file. A .mcworld file has the world at the top.";
       case NotAWorld(_): "This file does not contain a complete Minecraft world.";
@@ -146,17 +152,13 @@ class WorldFileRules {
     return folder;
   }
 
-  static function overlap(entries:ReadOnlyArray<ZipEntry>):Bool {
-    final ordered = entries.copy();
-    ordered.sort((left, right) -> left.offset < right.offset ? -1 : left.offset > right.offset ? 1 : 0);
-    var end = 0.0;
-    for (entry in ordered) {
-      if (entry.offset < end)
-        return true;
-      end = entry.offset + LOCAL_HEADER_BYTES + entry.rawName.length + entry.packedBytes;
-    }
-    return false;
-  }
+  /**
+   * The flag says UTF-8. Info-ZIP and the archive program of macOS write UTF-8
+   * without the flag. `ZipReader` already refused bytes that are not UTF-8. Other
+   * systems use many alphabets, so there the bytes can mean another name.
+   */
+  static function alphabetIsKnown(entry:ZipEntry):Bool
+    return entry.flags & 0x800 != 0 || entry.system == 3 || entry.system == 19 || isAscii(entry);
 
   static function isAscii(entry:ZipEntry):Bool {
     for (index in 0...entry.rawName.length)

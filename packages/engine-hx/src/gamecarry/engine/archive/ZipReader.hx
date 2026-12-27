@@ -19,15 +19,29 @@ typedef ZipEntry = {
   final sizeBytes:Float;
   final offset:Float;
   final kind:BundleArchiveEntryKind;
+
+  /** The system of the program that made the file: 0 is MS-DOS, 3 is Unix, and 19 is macOS. */
+  final system:Int;
+
+  /** The compressed bytes start here, after the local header. */
+  final dataOffset:Float;
+
+  /** The next entry, or the list, starts here. */
+  final nextOffset:Float;
 }
 
 /**
  * Reads the list and the entries of one ZIP file, with random reads only.
  *
- * It has the same checks as the Node readers of `platform-node`: exact UTF-8
- * names, no second name field, no comments, bounded lists, and a local header
- * that agrees with the list. It does not judge a path. `BundleInspector` and the
+ * It has the checks of the Node readers of `platform-node`: exact UTF-8 names,
+ * no second name field, no comments, bounded lists, and a local header that
+ * agrees with the list. It does not judge a path. `BundleInspector` and the
  * planners do that.
+ *
+ * It also has one rule that they do not have: each byte of the file belongs to
+ * exactly one entry, to the list, or to the end record. So a program that reads
+ * from the front finds the same files as a program that reads the list. Files
+ * from Info-ZIP, macOS, Python, and Java obey this rule.
  *
  * It does not read the ZIP64 format. A file of 4 GiB, or with 65535 entries, is
  * `TooLarge` and not `Malformed`.
@@ -39,9 +53,14 @@ class ZipReader {
   static inline final MAX_LIST_BYTES = 16 * 1024 * 1024;
   static inline final MAX_EXTRA_BYTES = 4096;
   static inline final UNICODE_PATH_FIELD = 0x7075;
+  static inline final ZIP64_FIELD = 0x0001;
+  static inline final ZIP64_LOCATOR_BYTES = 20;
+
+  /** The checksum and the sizes come after the content, in a data descriptor. */
+  static inline final SIZES_AFTER_CONTENT = 0x08;
   static inline final COUNT_IN_ZIP64 = 0xffff;
   static inline final FIELD_IN_ZIP64 = 4294967295.0;
-  static inline final LINES_PER_STEP = 64;
+  static inline final LINES_PER_STEP = 16;
 
   /** The present lines of the list. It is complete after `readList` returned `true`. */
   public var entries(get, never):ReadOnlyArray<ZipEntry>;
@@ -49,6 +68,7 @@ class ZipReader {
   final source:ArchiveSource;
   final lines:Array<ZipEntry> = [];
   var list:Null<Bytes> = null;
+  var listOffset = 0.0;
   var count = 0;
   var at = 0;
 
@@ -58,13 +78,16 @@ class ZipReader {
   inline function get_entries():ReadOnlyArray<ZipEntry>
     return lines;
 
-  /** Reads some lines of the list. Returns `true` when the list is complete. */
+  /**
+   * Reads some lines of the list, each with its local header. Returns `true`
+   * when the list is complete and explains each byte of the file.
+   */
   public function readList():Bool {
     final bytes = list ?? openList();
     list = bytes;
     for (_ in 0...LINES_PER_STEP) {
       if (lines.length == count) {
-        require(at == bytes.length);
+        require(at == bytes.length && explainsEachByte());
         return true;
       }
       lines.push(readLine(bytes));
@@ -72,42 +95,89 @@ class ZipReader {
     return false;
   }
 
-  /** Checks the local header, and gives the compressed bytes after it. */
-  public function open(entry:ZipEntry):PackedBytes {
-    final header = part(entry.offset, LOCAL_BYTES);
-    final nameBytes = header.getUInt16(26);
+  /** The compressed bytes of an entry of this list. */
+  public function open(entry:ZipEntry):PackedBytes
+    return new PackedRange(source, entry.dataOffset, entry.packedBytes);
+
+  function explainsEachByte():Bool {
+    final ordered = lines.copy();
+    ordered.sort((left, right) -> left.offset < right.offset ? -1 : left.offset > right.offset ? 1 : 0);
+    var end = 0.0;
+    for (entry in ordered) {
+      if (entry.offset != end)
+        return false;
+      end = entry.nextOffset;
+    }
+    return end == listOffset;
+  }
+
+  /** Compares the local header with the line of the list, and returns the first byte after it. */
+  function checkLocalHeader(offset:Float, rawName:Bytes, flags:Int, method:Int, crc32:Int, packedBytes:Float,
+      sizeBytes:Float):Float {
+    require(offset + LOCAL_BYTES + rawName.length <= listOffset);
+    final header = part(offset, LOCAL_BYTES + rawName.length);
     final extraBytes = header.getUInt16(28);
-    require(header.getInt32(0) == 0x04034b50 && header.getUInt16(6) == entry.flags
-      && header.getUInt16(8) == entry.method && nameBytes == entry.rawName.length && extraBytes <= MAX_EXTRA_BYTES);
-    final names = part(entry.offset + LOCAL_BYTES, nameBytes + extraBytes);
-    require(names.sub(0, nameBytes).compare(entry.rawName) == 0);
-    checkExtraFields(names, nameBytes, extraBytes, Malformed);
-    final start = entry.offset + LOCAL_BYTES + nameBytes + extraBytes;
-    require(start + entry.packedBytes <= source.sizeBytes());
-    return new PackedRange(source, start, entry.packedBytes);
+    require(header.getInt32(0) == 0x04034b50 && header.getUInt16(6) == flags && header.getUInt16(8) == method
+      && header.getUInt16(26) == rawName.length && extraBytes <= MAX_EXTRA_BYTES
+      && header.sub(LOCAL_BYTES, rawName.length).compare(rawName) == 0);
+    // Without the flag, a program that reads from the front trusts these values.
+    // With it, only DEFLATE data shows its own end.
+    final mayBeZero = flags & SIZES_AFTER_CONTENT != 0 && method != 0;
+    require((header.getInt32(14) == crc32 || (mayBeZero && header.getInt32(14) == 0))
+      && (unsigned(header, 18) == packedBytes || (mayBeZero && unsigned(header, 18) == 0))
+      && (unsigned(header, 22) == sizeBytes || (mayBeZero && unsigned(header, 22) == 0)));
+    final start = offset + header.length + extraBytes;
+    require(start + packedBytes <= listOffset);
+    if (extraBytes > 0)
+      checkExtraFields(part(offset + header.length, extraBytes), 0, extraBytes, Malformed);
+    return start;
+  }
+
+  /** The data descriptor has the checksum and both sizes. Most programs write a mark before it. */
+  function descriptorBytes(end:Float, crc32:Int, packedBytes:Float, sizeBytes:Float):Int {
+    final bytes = part(end, Std.int(Math.min(16, listOffset - end)));
+    final agrees = (at:Int) -> bytes.length >= at + 12 && bytes.getInt32(at) == crc32
+      && unsigned(bytes, at + 4) == packedBytes && unsigned(bytes, at + 8) == sizeBytes;
+    if (agrees(4) && bytes.getInt32(0) == 0x08074b50)
+      return 16;
+    require(agrees(0));
+    return 12;
+  }
+
+  /** Check the whole file before hashing or listing, even with a classic end record. */
+  public function checkedSize():Float {
+    final size = source.sizeBytes();
+    if (size > FIELD_IN_ZIP64)
+      throw new ArchiveStop(TooLarge);
+    return size;
   }
 
   function openList():Bytes {
-    final size = source.sizeBytes();
+    final size = checkedSize();
     require(size >= END_BYTES);
     final end = part(size - END_BYTES, END_BYTES);
     // The last two bytes are the length of a comment, so a comment is refused.
     require(end.getInt32(0) == 0x06054b50 && end.getUInt16(20) == 0);
     count = end.getUInt16(10);
     final listBytes = unsigned(end, 12);
-    final offset = unsigned(end, 16);
-    if (count == COUNT_IN_ZIP64 || listBytes == FIELD_IN_ZIP64 || offset == FIELD_IN_ZIP64
+    listOffset = unsigned(end, 16);
+    // Some programs follow this mark also when the end record has ordinary values.
+    final mark = size - END_BYTES - ZIP64_LOCATOR_BYTES;
+    if (mark >= 0 && part(mark, 4).getInt32(0) == 0x07064b50)
+      throw new ArchiveStop(TooLarge);
+    if (count == COUNT_IN_ZIP64 || listBytes == FIELD_IN_ZIP64 || listOffset == FIELD_IN_ZIP64
       || listBytes > MAX_LIST_BYTES)
       throw new ArchiveStop(TooLarge);
     require(end.getUInt16(4) == 0 && end.getUInt16(6) == 0 && end.getUInt16(8) == count
-      && offset + listBytes <= size - END_BYTES);
-    return part(offset, Std.int(listBytes));
+      && listOffset + listBytes == size - END_BYTES);
+    return part(listOffset, Std.int(listBytes));
   }
 
   function readLine(bytes:Bytes):ZipEntry {
     require(bytes.length - at >= LISTED_BYTES && bytes.getInt32(at) == 0x02014b50);
-    final madeBy = bytes.getUInt16(at + 4);
+    final flags = bytes.getUInt16(at + 8);
     final method = bytes.getUInt16(at + 10);
+    final crc32 = bytes.getInt32(at + 16);
     final packedBytes = unsigned(bytes, at + 20);
     final sizeBytes = unsigned(bytes, at + 24);
     final nameBytes = bytes.getUInt16(at + 28);
@@ -121,30 +191,41 @@ class ZipReader {
       && nameBytes + extraBytes <= bytes.length - at - LISTED_BYTES && (method != 0 || packedBytes == sizeBytes));
     final rawName = bytes.sub(at + LISTED_BYTES, nameBytes);
     checkExtraFields(bytes, at + LISTED_BYTES + nameBytes, extraBytes, NameEncoding);
-    if (!isUtf8(rawName))
+    final name = Utf8Text.decode(rawName);
+    if (name == null || name.indexOf("\x00") >= 0)
       throw new ArchiveStop(NameEncoding);
-    final name = rawName.toString();
+    final dataOffset = checkLocalHeader(offset, rawName, flags, method, crc32, packedBytes, sizeBytes);
+    final end = dataOffset + packedBytes;
     final line:ZipEntry = {
       name: name,
       rawName: rawName,
-      flags: bytes.getUInt16(at + 8),
+      flags: flags,
       method: method,
-      crc32: bytes.getInt32(at + 16),
+      crc32: crc32,
       packedBytes: packedBytes,
       sizeBytes: sizeBytes,
       offset: offset,
-      kind: kindOf(name, madeBy >>> 8, attributes)
+      kind: kindOf(name, attributes),
+      system: bytes.get(at + 5),
+      dataOffset: dataOffset,
+      nextOffset: flags & SIZES_AFTER_CONTENT == 0 ? end : end + descriptorBytes(end, crc32, packedBytes, sizeBytes)
     };
     at += LISTED_BYTES + nameBytes + extraBytes;
     return line;
   }
 
-  /** The kinds that only a Unix system writes are in the upper half of `attributes`. */
-  static function kindOf(name:String, system:Int, attributes:Int):BundleArchiveEntryKind {
-    if (StringTools.endsWith(name, "/") || attributes & 0x10 != 0)
-      return Directory;
-    return system != 3 ? File : switch (attributes >>> 16) & 0xF000 {
-      case 0 | 0x8000: File;
+  /**
+   * Unix and macOS write the kind in the upper half of `attributes`. It decides
+   * before the name, so a link with the name `x/` is a link.
+   */
+  static function kindOf(name:String, attributes:Int):BundleArchiveEntryKind {
+    final isFolder = StringTools.endsWith(name, "/") || attributes & 0x10 != 0;
+    // The DOS volume label flag also applies to entries with Unix permissions.
+    if (attributes & 0x08 != 0)
+      return Special;
+    return switch (attributes >>> 16) & 0xF000 {
+      case 0: isFolder ? Directory : File;
+      case 0x8000: isFolder ? Special : File;
       case 0x4000: Directory;
       case 0xA000: SymbolicLink;
       case _: Special;
@@ -157,32 +238,15 @@ class ZipReader {
     final end = start + length;
     while (field < end) {
       require(end - field >= 4);
-      if (bytes.getUInt16(field) == UNICODE_PATH_FIELD)
-        throw new ArchiveStop(secondName);
+      switch bytes.getUInt16(field) {
+        case UNICODE_PATH_FIELD: throw new ArchiveStop(secondName);
+        // Its sizes replace the sizes of the entry in some programs.
+        case ZIP64_FIELD: throw new ArchiveStop(TooLarge);
+        case _:
+      }
       field += 4 + bytes.getUInt16(field + 2);
     }
     require(field == end);
-  }
-
-  /** True for the exact encoding that RFC 3629 permits. */
-  public static function isUtf8(bytes:Bytes):Bool {
-    var index = 0;
-    while (index < bytes.length) {
-      final first = bytes.get(index++);
-      if (first < 0x80)
-        continue;
-      final more = first >= 0xc2 && first < 0xe0 ? 1 : first >= 0xe0 && first < 0xf0 ? 2 : first >= 0xf0 && first < 0xf5 ? 3 : 0;
-      if (more == 0 || index + more > bytes.length)
-        return false;
-      final second = bytes.get(index);
-      if ((first == 0xe0 && second < 0xa0) || (first == 0xed && second > 0x9f)
-        || (first == 0xf0 && second < 0x90) || (first == 0xf4 && second > 0x8f))
-        return false;
-      for (_ in 0...more)
-        if (bytes.get(index++) & 0xc0 != 0x80)
-          return false;
-    }
-    return true;
   }
 
   function part(position:Float, length:Int):Bytes {

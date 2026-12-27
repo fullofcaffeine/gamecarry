@@ -8,6 +8,7 @@ import gamecarry.engine.archive.ArchiveTypes.ArchiveStop;
 import gamecarry.engine.archive.HaxeArchiveCodec;
 import gamecarry.engine.archive.Sha256Stream;
 import gamecarry.engine.archive.SteppedWork;
+import gamecarry.engine.archive.Utf8Text;
 import gamecarry.engine.archive.ZipCopy;
 import gamecarry.engine.archive.ZipReader;
 import gamecarry.engine.archive.ZipScan;
@@ -27,8 +28,13 @@ class ArchiveTest {
     digestOfAnyBlocks();
     writeAndRead();
     copyKeepsTheBytes();
+    texts();
     refusesWrongFiles();
+    refusesUnexplainedBytes();
+    kinds();
+    writerRefusesWrongEntries();
     refusesWrongContent();
+    readsKeptEntriesFirst();
     stopsBetweenSteps();
   }
 
@@ -62,7 +68,11 @@ class ArchiveTest {
     final reader = readerOf(zip([{name: "x", content: pattern(200000)}, {name: "y", content: pattern(3)}]));
     final target = new MemorySink();
     final writer = new ZipWriter(target);
-    final copy = new ZipCopy(reader, writer, [{from: "y", to: "second"}, {from: "x", to: "first"}]);
+    final copy = new ZipCopy(reader, writer, [
+      {from: "y", to: "second", sizeBytes: 3},
+      {from: "x", to: "first", sizeBytes: 200000}
+    ]);
+    assert(copy.isPossible(), "the source has the planned entries");
     while (!copy.step()) {}
     writer.finish();
     final scan = scanOf(target.bytes());
@@ -70,11 +80,14 @@ class ArchiveTest {
     assert(scan.scanned[0].entry.name == "second" && scan.scanned[1].entry.name == "first"
       && scan.scanned[1].facts.sizeBytes == 200000, "a copy has the asked order");
 
-    final missing = new ZipCopy(reader, new ZipWriter(new MemorySink()), [{from: "z", to: "z"}]);
+    final missing = new ZipCopy(reader, new ZipWriter(new MemorySink()), [{from: "z", to: "z", sizeBytes: 0}]);
+    assert(!missing.isPossible(), "a missing entry is found before the copy");
+    assert(!new ZipCopy(reader, new ZipWriter(new MemorySink()), [{from: "y", to: "y", sizeBytes: 4}]).isPossible(),
+      "another size is found before the copy");
     assert(sameFault(faultOf(() -> missing.step()), Host(SourceChanged)), "a missing entry is not skipped");
     final full = new MemorySink();
     full.fault = NoSpace;
-    final stopped = new ZipCopy(reader, new ZipWriter(full), [{from: "x", to: "x"}]);
+    final stopped = new ZipCopy(reader, new ZipWriter(full), [{from: "x", to: "x", sizeBytes: 200000}]);
     assert(sameFault(faultOf(() -> stopped.step()), Host(NoSpace)), "a full disk is reported");
   }
 
@@ -100,8 +113,12 @@ class ArchiveTest {
       {label: "local name length", at: 26, value: 1, fault: Malformed},
       {label: "local extra length", at: 28, value: 1, fault: Malformed},
       {label: "position of the entry", at: 84, value: 60, fault: Malformed},
-      {label: "content", at: 35, value: 0xee, fault: Malformed},
-      {label: "checksum", at: 58, value: good.get(58) ^ 1, fault: Malformed}
+      {label: "local checksum", at: 14, value: good.get(14) ^ 1, fault: Malformed},
+      {label: "local packed size", at: 18, value: 9, fault: Malformed},
+      {label: "local size", at: 22, value: 9, fault: Malformed},
+      {label: "zero byte in a name", at: 89, value: 0, fault: NameEncoding},
+      {label: "size of the list", at: 102, value: 47, fault: Malformed},
+      {label: "content", at: 35, value: 0xee, fault: WrongContent}
     ];
     for (item in cases) {
       final wrong = good.sub(0, good.length);
@@ -111,15 +128,150 @@ class ArchiveTest {
     for (length in 0...good.length)
       assert(finish(scanOf(good.sub(0, length))) != null, 'a file with only $length bytes');
 
+    // A large file may still have a classic end record. Reject it before hashing.
+    final largeScan = new ZipScan(new OversizedSource(good), new HaxeArchiveCodec(), {
+      expectedDigest: null,
+      admit: _ -> true,
+      keepContent: _ -> false,
+      admitKept: _ -> true,
+      onBytes: (_, _) -> true
+    });
+    assert(sameFault(faultOf(() -> largeScan.step()), TooLarge), "no first block of a 4 GiB archive");
+
     // Every ZIP64 mark is a large file, and not a damaged one.
     for (at in [102, 106, 62, 66, 84]) {
       final large = good.sub(0, good.length);
       large.setInt32(at, -1);
       assert(sameFault(finish(scanOf(large)), TooLarge), 'ZIP64 mark at $at');
     }
+    // The same wrong checksum in both places is a correct structure.
+    final wrong = good.sub(0, good.length);
+    for (at in [14, 58])
+      wrong.set(at, good.get(at) ^ 1);
+    assert(sameFault(finish(scanOf(wrong)), WrongContent), "wrong checksum");
+  }
+
+  static function texts():Void {
     for (name in ["80", "c0af", "e080af", "eda080", "f4908080", "f5808080", "c3", "e282"])
-      assert(!ZipReader.isUtf8(Bytes.ofHex(name)), 'the bytes $name are not UTF-8');
-    assert(ZipReader.isUtf8(Bytes.ofString("aé世🧱\u{10ffff}")), "valid UTF-8");
+      assert(Utf8Text.decode(Bytes.ofHex(name)) == null, 'the bytes $name are not UTF-8');
+    for (text in ["", "aé世🧱\u{10ffff}", "\x00", "a\x00b", "\x00\x00é\x00", "\u{feff}x"])
+      assert(Utf8Text.decode(Bytes.ofString(text)) == text, "a text keeps each character");
+  }
+
+  static function refusesUnexplainedBytes():Void {
+    // The list starts at 42 and has 48 bytes.
+    final good = zip([{name: "ab", content: pattern(10)}]);
+    final body = good.sub(0, 42);
+    final list = good.sub(42, 48);
+    final file = (parts:Array<Bytes>, listOffset:Int, listBytes:Int) -> {
+      final end = good.sub(90, 22);
+      end.setInt32(12, listBytes);
+      end.setInt32(16, listOffset);
+      Lambda.fold(parts.concat([end]), (part, all) -> join(all, part), Bytes.alloc(0));
+    };
+    assert(finish(scanOf(file([body, list], 42, 48))) == null, "the parts make the good file");
+    final one = Bytes.alloc(1);
+    assert(sameFault(finish(scanOf(file([body, list, one], 42, 48))), Malformed), "a byte after the list");
+    assert(sameFault(finish(scanOf(file([body, one, list], 43, 48))), Malformed), "a byte before the list");
+    final moved = list.sub(0, 48);
+    moved.set(42, 1);
+    assert(sameFault(finish(scanOf(file([one, body, moved], 43, 48))), Malformed), "a byte before the first entry");
+
+    final locator = Bytes.alloc(20);
+    locator.setInt32(0, 0x07064b50);
+    assert(sameFault(finish(scanOf(file([body, list, locator], 42, 48))), TooLarge), "the mark of another list");
+
+    // The content of the entry includes a part of the list, and nothing is read from it.
+    final long = file([body, list], 42, 48);
+    for (at in [18, 22, 62, 66])
+      long.setInt32(at, 20);
+    final source = new MemorySource(long);
+    assert(sameFault(faultOf(() -> new ZipReader(source).readList()), Malformed), "content in the list");
+
+    // Both extra fields: an unknown field is normal, and a second size is not.
+    final field = (id:Int) -> {
+      final bytes = Bytes.alloc(4);
+      bytes.setUInt16(0, id);
+      bytes;
+    };
+    final withFields = (local:Int, listed:Int) -> {
+      final longBody = join(join(body.sub(0, 32), field(local)), body.sub(32, 10));
+      longBody.setUInt16(28, 4);
+      final longList = join(list, field(listed));
+      longList.setUInt16(30, 4);
+      finish(scanOf(file([longBody, longList], 46, 52)));
+    };
+    assert(withFields(0x5455, 0x5455) == null, "a field with a time");
+    assert(sameFault(withFields(1, 0x5455), TooLarge), "a local ZIP64 field");
+    assert(sameFault(withFields(0x5455, 1), TooLarge), "a listed ZIP64 field");
+    assert(sameFault(withFields(0x7075, 0x5455), Malformed), "a local second name");
+    assert(sameFault(withFields(0x5455, 0x7075), NameEncoding), "a listed second name");
+  }
+
+  static function kinds():Void {
+    final kindOf = (name:String, system:Int, attributes:Int) -> {
+      final file = zip([{name: name, content: Bytes.alloc(0)}]);
+      final line = 30 + name.length;
+      file.set(line + 5, system);
+      file.setInt32(line + 38, attributes);
+      readerOf(file).entries[0].kind;
+    };
+    for (system in [3, 19]) {
+      assert(kindOf("x/", system, 0xa1ff << 16) == SymbolicLink, 'a link with a slash, system $system');
+      assert(kindOf("x", system, 0xa1ff << 16) == SymbolicLink, 'a link, system $system');
+      assert(kindOf("x", system, 0x2000 << 16) == Special, 'a device, system $system');
+      assert(kindOf("x/", system, 0x41ed << 16) == Directory, 'a folder, system $system');
+      assert(kindOf("x", system, 0x81a4 << 16) == File, 'a file, system $system');
+    }
+    assert(kindOf("x", 0, 0x08) == Special, "the name of a disk");
+    assert(kindOf("x", 3, (0x81a4 << 16) | 8) == Special, "a volume label with Unix permissions");
+    assert(kindOf("x", 0, 0x20) == File && kindOf("x/", 0, 0x10) == Directory && kindOf("x/", 0, 0) == Directory,
+      "files and folders of MS-DOS");
+  }
+
+  static function writerRefusesWrongEntries():Void {
+    final entry = (name:String, method:Int, packed:Float, size:Float) -> faultOf(() ->
+      new ZipWriter(new MemorySink()).begin({name: name, method: method, crc32: 0, packedBytes: packed, sizeBytes: size}));
+    assert(entry("a", 8, 2, 3) == null && entry(StringTools.rpad("", "a", 0xffff), 0, 3, 3) == null, "good entries");
+    for (fault in [
+      entry("", 0, 0, 0),
+      entry(StringTools.rpad("", "a", 0x10000), 0, 0, 0),
+      entry("a", 12, 3, 3),
+      entry("a", 0, 3, 4),
+      entry("a", 8, -1, 3),
+      entry("a", 8, 3, -1),
+      entry("a", 8, 1.5, 3),
+      entry("a", 8, 3, Math.NaN),
+      entry("a", 8, Math.POSITIVE_INFINITY, 3)
+    ])
+      assert(sameFault(fault, Malformed), "a wrong entry");
+  }
+
+  static function readsKeptEntriesFirst():Void {
+    final file = zip([for (name in ["a", "b", "c", "d"]) {name: name, content: Bytes.ofString(name)}]);
+    final seen:Array<String> = [];
+    var kept = "";
+    final scan = (goOn:Bool) -> new ZipScan(new MemorySource(file), new HaxeArchiveCodec(), {
+      expectedDigest: null,
+      admit: _ -> true,
+      keepContent: entry -> entry.name == "b" || entry.name == "d",
+      admitKept: entries -> {
+        kept = [for (item in entries) item.entry.name].join("");
+        seen.push("|");
+        goOn;
+      },
+      onBytes: (entry, _) -> {
+        if (entry != null)
+          seen.push(entry.name);
+        true;
+      }
+    });
+    final complete = scan(true);
+    assert(finish(complete) == null && seen.join("") == "bd|ac" && kept == "bd", "the kept entries come first");
+    assert([for (item in complete.scanned) item.entry.name].join("") == "abcd", "the result has the order of the list");
+    seen.resize(0);
+    final stopped = scan(false);
+    assert(finish(stopped) == null && stopped.refused && seen.join("") == "bd|", "no other content is read");
   }
 
   static function refusesWrongContent():Void {
@@ -136,7 +288,7 @@ class ArchiveTest {
     };
     assert(entry(block, 3) == null, "a stored block is valid DEFLATE data");
     assert(sameFault(entry(block, 2), Malformed), "content that is longer than the list says");
-    assert(sameFault(entry(block, 4), Malformed), "content that is shorter than the list says");
+    assert(sameFault(entry(block, 4), WrongContent), "content that is shorter than the list says");
     assert(sameFault(entry(join(block, Bytes.ofString("x")), 3), Malformed), "hidden bytes after the content");
     assert(sameFault(entry(block.sub(0, 6), 3), Malformed), "content that ends too early");
     assert(sameFault(entry(Bytes.ofHex("07"), 3), Malformed), "an unknown block type");
@@ -213,9 +365,10 @@ class ArchiveTest {
 
   static function scanOf(file:Bytes):ZipScan
     return new ZipScan(new MemorySource(file), new HaxeArchiveCodec(), {
+      expectedDigest: null,
       admit: _ -> true,
       keepContent: _ -> false,
-      checkCrc: true,
+      admitKept: _ -> true,
       onBytes: (_, _) -> true
     });
 
@@ -272,6 +425,14 @@ private class MemorySource implements ArchiveSource {
 
   public function read(position:Float, length:Int):Outcome<Bytes, ArchiveHostFault>
     return Success(file.sub(Std.int(position), length));
+}
+
+private class OversizedSource extends MemorySource {
+  override public function sizeBytes():Float
+    return 4294967296.0;
+
+  override public function read(position:Float, length:Int):Outcome<Bytes, ArchiveHostFault>
+    return Failure(ReadFailed);
 }
 
 private class MemorySink implements ArchiveSink {

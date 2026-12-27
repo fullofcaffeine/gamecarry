@@ -3,7 +3,7 @@ package expohx.document;
 import expohx.document.AppStorageHost.AppFileHandle;
 import expohx.document.DocumentTypes.LocalDocument;
 import haxe.io.Bytes;
-import js.lib.Uint8Array;
+import haxe.io.UInt8Array;
 
 /** Why a file action failed. No value contains a path or a native error text. */
 enum AppFileFailure {
@@ -29,12 +29,13 @@ enum AppFileResult<T> {
 /**
  * Files that belong to the application, without a path or URI for the caller.
  *
- * Each folder has a subfolder `unfinished`. A file gets its place
- * in the folder only in `UnfinishedFile.finish`, so a file in the folder is
- * complete after a stop of the application.
+ * Each folder has a subfolder `unfinished`. Only `UnfinishedFile.finish`
+ * asks the host to move the closed file to its final name.
  *
  * Expo FileSystem has no call that forces data to the storage device. A complete
- * file can still be lost when the device loses power.
+ * file can still be lost when the device loses power. On Android, Expo renames the
+ * file in one step. Only when the system refuses that, Expo copies the bytes to the
+ * final name, and a stop at that moment can leave a part of the file there.
  */
 final class AppStorage {
   final host:AppStorageHost;
@@ -74,11 +75,11 @@ final class AppFolder {
 
   public function has(fileName:String):Bool
     // `create` and `finish` do not depend on this answer.
-    return NativeFiles.isValid(fileName) && NativeFiles.attemptOr(false, () -> host.exists([name, fileName]));
+    return isFileName(fileName) && NativeFiles.attemptOr(false, () -> host.exists([name, fileName]));
 
   /** Starts a new file. It gets the name `fileName` in the folder only when it is finished. */
   public function create(fileName:String):AppFileResult<UnfinishedFile> {
-    if (!NativeFiles.isValid(fileName) || fileName == UNFINISHED)
+    if (!isFileName(fileName))
       return Failed(InvalidName);
     if (has(fileName))
       return Failed(NameTaken);
@@ -87,6 +88,10 @@ final class AppFolder {
       case Failed(_): Failed(NativeFiles.spaceFailure(host, 0));
     };
   }
+
+  /** Some file systems see `Unfinished` and `unfinished` as one name. */
+  static function isFileName(name:String):Bool
+    return NativeFiles.isValid(name) && name.toLowerCase() != UNFINISHED;
 
   /** Opens a finished file. */
   public function openRead(fileName:String):AppFileResult<AppFileReader>
@@ -121,16 +126,10 @@ final class AppFileReader {
     return switch NativeFiles.attempt(() -> host.openRead(uri)) {
       case Failed(failure): Failed(failure);
       case Done(handle):
-        final size = NativeFiles.attempt(handle.size);
-        final reader = switch size {
-          case Done(value) if (expectedBytes == null || value == expectedBytes): new AppFileReader(handle, value);
-          case _: null;
-        };
-        if (reader != null)
-          Done(reader);
-        else {
-          NativeFiles.attempt(() -> closeHandle(handle));
-          Failed(size.match(Done(_)) ? SizeChanged : NativeFailure);
+        switch NativeFiles.attempt(handle.size) {
+          case Done(value) if (expectedBytes == null || value == expectedBytes): Done(new AppFileReader(handle, value));
+          case Done(_): closeAfterFailure(handle, SizeChanged);
+          case Failed(failure): closeAfterFailure(handle, failure);
         }
     };
 
@@ -154,6 +153,11 @@ final class AppFileReader {
       isOpen = false;
       NativeFiles.attempt(() -> closeHandle(handle));
     }
+
+  static function closeAfterFailure(handle:AppFileHandle, failure:AppFileFailure):AppFileResult<AppFileReader> {
+    NativeFiles.attempt(() -> closeHandle(handle));
+    return Failed(failure);
+  }
 
   static function closeHandle(handle:AppFileHandle):Bool {
     handle.close();
@@ -186,7 +190,7 @@ final class UnfinishedFile {
     if (state != Writing)
       return FileClosed;
     return switch NativeFiles.attempt(() -> {
-      handle.append(new Uint8Array(bytes.getData(), 0, bytes.length));
+      handle.append(UInt8Array.fromBytes(bytes).getData());
       true;
     }) {
       case Done(_):

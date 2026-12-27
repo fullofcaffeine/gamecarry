@@ -1,7 +1,6 @@
 // Runs the core of the application with files of Node.js, and compares it with
 // the command `gamecarry`, with Node.js, and with Java. No phone is used.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   existsSync,
@@ -14,8 +13,6 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { inflateRawSync } from 'node:zlib';
 
 import { PROGRAM } from '../../cli/test/command.mjs';
 import {
@@ -25,7 +22,7 @@ import {
   runJson,
   tree,
 } from '../../cli/test/world-fixture.mjs';
-import { Phone, makeZip } from './core-fixture.mjs';
+import { Phone, java, makeZip, readList, unix } from './core-fixture.mjs';
 
 assert.ok(
   existsSync(PROGRAM),
@@ -48,16 +45,6 @@ const unfinished = (phone) => [
   ...names(phone.path('files', 'unfinished')),
   ...names(phone.path('receipts', 'unfinished')),
 ];
-
-/** Names, sizes, and digests in the order that a program from Java finds them. */
-function java(bytes) {
-  const program = fileURLToPath(
-    new URL('../../cli/test/FrontToBack.java', import.meta.url),
-  );
-  const read = spawnSync('java', [program], { encoding: 'utf8', input: bytes });
-  assert.equal(read.status, 0, read.stderr);
-  return read.stdout.trim().split(/\r?\n/);
-}
 
 /** A phone where the person selected a backup from the desktop. */
 async function phoneWithBackup(t) {
@@ -122,15 +109,27 @@ test('a damaged backup fails on the phone and on the desktop', async (t) => {
   const { phone, desktop } = await phoneWithBackup(t);
   const bytes = readFileSync(desktop.bundle);
   phone.selected = phone.path('damaged.gpb');
-  // The library of the desktop does not read these numbers of the list: the disk
-  // of an entry, the disk of the list, the second count, and the size of the
-  // list. The phone refuses a wrong one.
+  // The library of the desktop does not read these numbers: the disks, the second
+  // count, the size of the list, and the checksum of an entry in the list and
+  // after the content. The phone refuses a wrong one.
   const end = bytes.length - 22;
   const onlyOnThePhone = new Set(
     [6, 7, 8, 9, 12, 13, 14, 15].map((field) => end + field),
   );
   for (let line = bytes.readUInt32LE(end + 16); line < end; ) {
     onlyOnThePhone.add(line + 34).add(line + 35);
+    for (let at = 16; at < 20; at++) onlyOnThePhone.add(line + at);
+    const start = bytes.readUInt32LE(line + 42);
+    // The checksum and the sizes in the local header, and after the content.
+    for (let at = 14; at < 26; at++) onlyOnThePhone.add(start + at);
+    const after =
+      start +
+      30 +
+      bytes.readUInt16LE(start + 26) +
+      bytes.readUInt16LE(start + 28) +
+      bytes.readUInt32LE(line + 20);
+    if (bytes.readUInt16LE(start + 6) & 8)
+      for (let at = 0; at < 16; at++) onlyOnThePhone.add(after + at);
     line += 46 + bytes.readUInt16LE(line + 28) + bytes.readUInt16LE(line + 30);
   }
   const results = new Set();
@@ -195,7 +194,7 @@ test('the world file is the world file of the desktop', async (t) => {
     facts(readFileSync(join(desktop.root, 'world.mcworld'))),
   );
   assert.deepEqual(
-    java(bytes),
+    await java(bytes),
     Object.keys(WORLD_FILES)
       .sort()
       .map((path) => `${sha256(WORLD_FILES[path])} ${path}`),
@@ -212,6 +211,7 @@ test('the world file is the world file of the desktop', async (t) => {
     'con.mcworld',
     'a?.mcworld',
     '.a.mcworld',
+    `${'a'.repeat(173)}.mcworld`,
   ])
     assert.equal(
       (await phone.core.makeWorldFile(wrong)).problem,
@@ -269,7 +269,7 @@ test('a backup from a world file passes the checks of the desktop', async (t) =>
   // Back to a world file, with the new backup and no selection.
   const again = good(await phone.core.makeWorldFile('again.mcworld'));
   assert.deepEqual(
-    java(readFileSync(phone.path('files', again.name))),
+    await java(readFileSync(phone.path('files', again.name))),
     world
       .map(({ name, content }) => `${sha256(content)} ${name}`)
       .sort((left, right) => (left.slice(65) < right.slice(65) ? -1 : 1)),
@@ -295,6 +295,38 @@ test('a world file from another person is refused before it can do harm', async 
       'NotReadable',
     ],
     'the same name twice': [with_({ name: 'level.dat' }), 'RepeatedName'],
+    'the same folder twice': [
+      makeZip([...world, { name: 'db/' }, { name: 'db/' }]),
+      'RepeatedName',
+      ['db'],
+    ],
+    'a zero byte in a name': [with_({ name: 'safe.txt\0.exe' }), 'NotReadable'],
+    'a zero byte and a way out': [
+      with_({ name: 'level.dat\0/../x' }),
+      'NotReadable',
+    ],
+    'a link with the name of a folder': [
+      with_({ name: 'x/', system: 3, attributes: 0xa1ff }),
+      'NotAFile',
+    ],
+    'a link from macOS': [
+      with_({ name: 'x', content: '/etc', system: 19, attributes: 0xa1ff }),
+      'NotAFile',
+    ],
+    'the name of a disk': [with_({ name: 'x', dos: 8 }), 'NotAFile'],
+    'too many folders': [
+      with_({ name: Array(33).fill('a').join('/') }),
+      'PathTooLong',
+    ],
+    'a path that is too long': [
+      with_({ name: `${`${'a'.repeat(250)}/`.repeat(3)}b` }),
+      'PathTooLong',
+    ],
+    'the lock of an open world': [
+      with_({ name: 'world.lock' }),
+      'WorldLocked',
+      ['world.lock'],
+    ],
     'the same name in capitals': [with_({ name: 'LEVEL.DAT' }), 'RepeatedName'],
     'a file as a folder': [with_({ name: 'level.dat/x' }), 'RepeatedName'],
     encryption: [with_({ name: 'x', flags: 0x801 }), 'Encrypted'],
@@ -316,7 +348,7 @@ test('a world file from another person is refused before it can do harm', async 
     ],
     'the same bytes for two files': [
       with_({ ...world[0], name: 'x', offset: 0 }),
-      'OverlappingFiles',
+      'NotReadable',
     ],
     'a very large content': [
       makeZip([
@@ -530,31 +562,3 @@ test('a backup that changed after its check makes no world file', async (t) => {
   assert.deepEqual(files(phone), []);
   assert.deepEqual(unfinished(phone), []);
 });
-
-/** Reads the entries of a good ZIP file with code of Node.js only. */
-function readList(bytes) {
-  const entries = [];
-  let at = bytes.readUInt32LE(bytes.length - 6);
-  for (let count = bytes.readUInt16LE(bytes.length - 12); count > 0; count--) {
-    const length = bytes.readUInt16LE(at + 28);
-    const name = bytes.toString('utf8', at + 46, at + 46 + length);
-    const start = bytes.readUInt32LE(at + 42);
-    const data =
-      start +
-      30 +
-      bytes.readUInt16LE(start + 26) +
-      bytes.readUInt16LE(start + 28);
-    const packed = bytes.subarray(data, data + bytes.readUInt32LE(at + 20));
-    const method = bytes.readUInt16LE(at + 10);
-    entries.push({
-      name,
-      content: method === 0 ? packed : inflateRawSync(packed),
-    });
-    at += 46 + length + bytes.readUInt16LE(at + 30);
-  }
-  return entries;
-}
-
-function unix(entry) {
-  return { ...entry, system: 3, attributes: 0x81a4 };
-}

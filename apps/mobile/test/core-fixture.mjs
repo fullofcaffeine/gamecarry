@@ -1,4 +1,6 @@
 // Files of Node.js in the place of the files of a phone, and invented ZIP files.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -16,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { crc32, deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 import { CoreRunner } from '../runtime-gen/core/gamecarry/mobile/core/test/CoreRunner.js';
 
@@ -35,6 +37,8 @@ export class Phone {
     this.failAt = 0;
     this.full = false;
     this.killed = undefined;
+    /** Changes the bytes that the storage keeps. */
+    this.damage = (bytes) => bytes;
     this.startApplication();
   }
 
@@ -62,7 +66,7 @@ export class Phone {
       },
       append: (bytes) => {
         count(true);
-        writeSync(fd, bytes);
+        writeSync(fd, this.damage(bytes));
       },
       close: () => {
         this.open.delete(fd);
@@ -144,52 +148,100 @@ export class Phone {
   }
 }
 
+/** One extra field of a ZIP entry. */
+export function extraField(id, content) {
+  const head = Buffer.alloc(4);
+  head.writeUInt16LE(id, 0);
+  head.writeUInt16LE(content.length, 2);
+  return Buffer.concat([head, content]);
+}
+
+function commonFields(facts, name, extra) {
+  const bytes = Buffer.alloc(26);
+  bytes.writeUInt16LE(20, 0);
+  bytes.writeUInt16LE(facts.flags, 2);
+  bytes.writeUInt16LE(facts.method, 4);
+  bytes.writeUInt32LE(facts.crc, 10);
+  bytes.writeUInt32LE(facts.packedSize, 14);
+  bytes.writeUInt32LE(facts.size, 18);
+  bytes.writeUInt16LE(name.length, 22);
+  bytes.writeUInt16LE(extra.length, 24);
+  return bytes;
+}
+
+/** The bytes in front of a content. */
+export function localHeader(facts, name, extra = Buffer.alloc(0)) {
+  const mark = Buffer.from('PK\x03\x04', 'latin1');
+  return Buffer.concat([mark, commonFields(facts, name, extra), name, extra]);
+}
+
 /**
  * Makes a ZIP file from a list, also a wrong one. Each entry has a name and a
- * content, and it can replace each fact in the list or in its local header.
+ * content, and it can replace each fact in the list. `local` replaces facts in
+ * its local header only. An entry with an `offset` is only in the list.
+ *
+ * `order` has the places of the entries in the file, when they are not in the
+ * order of the list. `gap` is between the list and the end record.
  */
-export function makeZip(entries, { prefix = Buffer.alloc(0) } = {}) {
+export function makeZip(
+  entries,
+  { prefix = Buffer.alloc(0), gap = Buffer.alloc(0), order } = {},
+) {
   const parts = [prefix];
-  const list = [];
   let at = prefix.length;
-  for (const entry of entries) {
-    const name = Buffer.from(entry.name);
+  const all = entries.map((entry) => {
     const content = Buffer.from(entry.content ?? '');
     const method = entry.method ?? (content.length > 0 ? 8 : 0);
     const packed =
       entry.packed ?? (method === 8 ? deflateRawSync(content) : content);
-    const facts = {
-      flags: 0x800,
+    return {
+      flags: 0x800 | (entry.descriptor ? 8 : 0),
       crc: crc32(content),
       size: content.length,
-      offset: at,
+      packedSize: packed.length,
       attributes: 0,
       system: 0,
+      extra: Buffer.alloc(0),
       ...entry,
+      method,
+      packed,
+      name: Buffer.from(entry.name),
     };
-    const common = Buffer.alloc(26);
-    common.writeUInt16LE(20, 0);
-    common.writeUInt16LE(facts.flags, 2);
-    common.writeUInt16LE(method, 4);
-    common.writeUInt32LE(facts.crc, 10);
-    common.writeUInt32LE(packed.length, 14);
-    common.writeUInt32LE(facts.size, 18);
-    common.writeUInt16LE(name.length, 22);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE((facts.system << 8) | 20, 4);
-    common.copy(central, 6);
-    central.writeUInt32LE((facts.attributes * 65536) >>> 0, 38);
-    central.writeUInt32LE(facts.offset, 42);
-    list.push(central, name);
-    if (facts.offset === at) {
-      const mark = Buffer.alloc(4);
-      mark.writeUInt32LE(0x04034b50, 0);
-      const local = [mark, common, Buffer.from(entry.localName ?? name)];
-      parts.push(...local, packed);
-      at += 30 + name.length + packed.length;
+  });
+  for (const place of order ?? all.keys()) {
+    const facts = all[place];
+    if (facts.offset !== undefined) continue;
+    facts.offset = at;
+    const unknown = facts.descriptor ? { crc: 0, packedSize: 0, size: 0 } : {};
+    const written = [
+      localHeader(
+        { ...facts, ...unknown, ...facts.local },
+        Buffer.from(facts.localName ?? facts.name),
+        facts.localExtra,
+      ),
+      facts.packed,
+    ];
+    if (facts.descriptor) {
+      const values = Buffer.alloc(12);
+      values.writeUInt32LE(facts.crc, 0);
+      values.writeUInt32LE(facts.packedSize, 4);
+      values.writeUInt32LE(facts.size, 8);
+      if (facts.descriptor !== 'without a mark')
+        written.push(Buffer.from('PK\x07\x08', 'latin1'));
+      written.push(values);
     }
+    for (const part of written) at += part.length;
+    parts.push(...written);
   }
+  const list = all.map((facts) => {
+    const line = Buffer.alloc(46);
+    line.writeUInt32LE(0x02014b50, 0);
+    line.writeUInt16LE((facts.system << 8) | 20, 4);
+    commonFields(facts, facts.name, facts.extra).copy(line, 6);
+    line.writeUInt32LE((facts.attributes * 65536 + (facts.dos ?? 0)) >>> 0, 38);
+    line.writeUInt32LE(facts.offset, 42);
+    return Buffer.concat([line, facts.name, facts.extra]);
+  });
   const bytes = Buffer.concat(list);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
@@ -197,5 +249,99 @@ export function makeZip(entries, { prefix = Buffer.alloc(0) } = {}) {
   end.writeUInt16LE(entries.length, 10);
   end.writeUInt32LE(bytes.length, 12);
   end.writeUInt32LE(at, 16);
-  return Buffer.concat([...parts, bytes, end]);
+  return Buffer.concat([...parts, bytes, gap, end]);
+}
+
+/**
+ * Two complete ZIP files in one. The end record names the list of `first`, and
+ * the marks of ZIP64 name the list of `second`.
+ */
+export function twoLists(first, second) {
+  const listAt = (file) => file.readUInt32LE(file.length - 6);
+  const end = Buffer.from(second.subarray(second.length - 22));
+  const count = end.readUInt16LE(10);
+  const own = Buffer.from(second.subarray(0, second.length - 22));
+  // Each position of the second file moves behind the first list.
+  const start = first.length - 22;
+  for (let line = listAt(second), rest = count; rest > 0; rest--) {
+    own.writeUInt32LE(own.readUInt32LE(line + 42) + start, line + 42);
+    line +=
+      46 +
+      own.readUInt16LE(line + 28) +
+      own.readUInt16LE(line + 30) +
+      own.readUInt16LE(line + 32);
+  }
+  const record = Buffer.alloc(56);
+  record.writeUInt32LE(0x06064b50, 0);
+  record.writeUInt32LE(44, 4);
+  record.writeUInt32LE(count, 24);
+  record.writeUInt32LE(count, 32);
+  record.writeUInt32LE(end.readUInt32LE(12), 40);
+  record.writeUInt32LE(start + listAt(second), 48);
+  const locator = Buffer.alloc(20);
+  locator.writeUInt32LE(0x07064b50, 0);
+  locator.writeUInt32LE(start + own.length, 8);
+  locator.writeUInt32LE(1, 16);
+  return Buffer.concat([
+    first.subarray(0, start),
+    own,
+    record,
+    locator,
+    first.subarray(start),
+  ]);
+}
+
+/** Reads the entries of a good ZIP file with code of Node.js only. */
+export function readList(bytes) {
+  const entries = [];
+  let at = bytes.readUInt32LE(bytes.length - 6);
+  for (let count = bytes.readUInt16LE(bytes.length - 12); count > 0; count--) {
+    const length = bytes.readUInt16LE(at + 28);
+    const name = bytes.toString('utf8', at + 46, at + 46 + length);
+    const start = bytes.readUInt32LE(at + 42);
+    const data =
+      start +
+      30 +
+      bytes.readUInt16LE(start + 26) +
+      bytes.readUInt16LE(start + 28);
+    const packed = bytes.subarray(data, data + bytes.readUInt32LE(at + 20));
+    const method = bytes.readUInt16LE(at + 10);
+    entries.push({
+      name,
+      content: method === 0 ? packed : inflateRawSync(packed),
+    });
+    at += 46 + length + bytes.readUInt16LE(at + 30);
+  }
+  return entries;
+}
+
+export function unix(entry) {
+  return { ...entry, system: 3, attributes: 0x81a4 };
+}
+
+const FRONT_TO_BACK = fileURLToPath(
+  new URL('../../cli/test/FrontToBack.java', import.meta.url),
+);
+
+/** The answer of a program from Java that never uses the list at the end. */
+export function startJava(bytes) {
+  const child = spawn('java', [FRONT_TO_BACK]);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (text) => (stdout += text));
+  child.stderr.setEncoding('utf8').on('data', (text) => (stderr += text));
+  // Java stops early for a wrong file. Its own answer is the result then.
+  child.stdin.on('error', () => {});
+  child.stdin.end(bytes);
+  return new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+/** Digests and names in the order that Java finds them. */
+export async function java(bytes) {
+  const read = await startJava(bytes);
+  assert.equal(read.code, 0, read.stderr);
+  return read.stdout.trim().split(/\r?\n/);
 }

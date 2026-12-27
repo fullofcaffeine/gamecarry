@@ -6,9 +6,10 @@ import gamecarry.engine.archive.ArchiveTypes.ArchiveFault;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveSource;
 import gamecarry.engine.archive.SteppedWork;
 import gamecarry.engine.archive.SteppedWork.WorkPause;
-import gamecarry.engine.archive.ZipReader;
 import gamecarry.engine.archive.ZipReader.ZipEntry;
+import gamecarry.engine.archive.Utf8Text;
 import gamecarry.engine.archive.ZipScan;
+import gamecarry.engine.archive.ZipScan.ScannedEntry;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
@@ -25,9 +26,9 @@ import tink.core.Outcome;
 /**
  * Reads one open bundle for `BundleVerifier`, on each host that has the archive
  * ports. It reports facts. `BundleVerifier` and `BundleInspector` own the rules,
- * so a bundle has the same result on a phone and on a desktop. This reader is
- * more strict for a wrong ZIP list: it also refuses a wrong disk number, count, or
- * list size, which the library of the desktop does not read.
+ * so a good bundle has the same result on a phone and on a desktop. This reader is
+ * more strict for a wrong ZIP structure. `ZipReader` explains each byte, and the
+ * library of the desktop does not.
  *
  * Make one reader for one verification.
  */
@@ -45,12 +46,18 @@ class ArchiveBundleReader implements BundleVerificationReader {
   final source:ArchiveSource;
   final codec:ArchiveCodec;
   final pause:WorkPause;
+  final maxPayloadBytes:Float;
+  final expectedFileDigest:Null<String>;
 
-  public function new(identity:BundleInspectionSource, source:ArchiveSource, codec:ArchiveCodec, pause:WorkPause) {
+  /** `expectedFileDigest` is the digest of a file that the caller wrote itself. */
+  public function new(identity:BundleInspectionSource, source:ArchiveSource, codec:ArchiveCodec, pause:WorkPause,
+      maxPayloadBytes:Float, ?expectedFileDigest:String) {
+    this.maxPayloadBytes = maxPayloadBytes;
     this.identity = identity;
     this.source = source;
     this.codec = codec;
     this.pause = pause;
+    this.expectedFileDigest = expectedFileDigest;
   }
 
   public function observeVerification(requested:BundleInspectionSource, cancellation:BundleVerificationCancellation,
@@ -58,15 +65,37 @@ class ArchiveBundleReader implements BundleVerificationReader {
     if (requested.providerId != identity.providerId || requested.objectId != identity.objectId)
       return Future.sync(failed(RequestInvalid));
     var admitted = false;
+    var listed:ReadOnlyArray<ZipEntry> = [];
     final scan = new ZipScan(source, codec, {
+      expectedDigest: expectedFileDigest,
       admit: entries -> {
-        contentBytes = Lambda.fold(entries, (entry, sum:Float) -> sum + entry.sizeBytes, 0.0);
+        listed = entries;
+        // Limit the payload independently of the untrusted manifest. The three
+        // metadata entries have their own limits so a full world can round trip.
+        var payload = 0.0;
+        var metadata = 0.0;
+        for (entry in entries)
+          if (isText(entry))
+            metadata += entry.sizeBytes;
+          else
+            payload += entry.sizeBytes;
+        if (!(payload <= maxPayloadBytes)) {
+          fault = TooLarge;
+          return false;
+        }
+        contentBytes = payload + metadata;
         admitted = BundleInspector.validateObservationStructure(observation(entries, [])) == null
           && Lambda.foreach(entries, entry -> !isText(entry) || entry.sizeBytes <= textLimit(entry.name));
         admitted;
       },
       keepContent: isText,
-      checkCrc: false,
+      // The manifest must name exactly the entries of the list, with their sizes.
+      // So a hostile list cannot make more work than its manifest admits.
+      admitKept: kept -> {
+        final texts = textsOf(kept);
+        admitted = texts != null && BundleInspector.inspectObservation(observation(listed, texts)).match(Success(_));
+        admitted;
+      },
       onBytes: (entry, count) -> progress == null || progress.report({
         phase: entry == null ? BundleVerificationProgressPhase.ArchiveHash : BundleVerificationProgressPhase.EntryHash,
         sourceItemId: entry == null ? "bundle-archive" : entry.name,
@@ -91,15 +120,9 @@ class ArchiveBundleReader implements BundleVerificationReader {
     final digest = scan.digest;
     if (digest == null)
       return failed(ObservationInvalid);
-    final texts:Map<String, String> = [];
-    for (item in scan.scanned) {
-      final content = item.facts.content;
-      if (content != null) {
-        if (!ZipReader.isUtf8(content))
-          return failed(ArchiveInvalid);
-        texts[item.entry.name] = content.toString();
-      }
-    }
+    final texts = textsOf(scan.scanned);
+    if (texts == null)
+      return failed(ArchiveInvalid);
     final archive = observation(scan.reader.entries, texts);
     this.archive = archive;
     return Success({
@@ -138,6 +161,21 @@ class ArchiveBundleReader implements BundleVerificationReader {
       manifestDigestText: texts[BundleInspector.MANIFEST_DIGEST_PATH],
       creationReceiptJson: texts[BundleManifestCodec.CREATION_RECEIPT_PATH]
     };
+
+  /** `null` when a text is not valid UTF-8. */
+  static function textsOf(entries:ReadOnlyArray<ScannedEntry>):Null<Map<String, String>> {
+    final texts:Map<String, String> = [];
+    for (item in entries) {
+      final content = item.facts.content;
+      if (content != null) {
+        final text = Utf8Text.decode(content);
+        if (text == null)
+          return null;
+        texts[item.entry.name] = text;
+      }
+    }
+    return texts;
+  }
 
   static function isText(entry:ZipEntry):Bool
     return BundleVerifier.isMetadataPath(entry.name);

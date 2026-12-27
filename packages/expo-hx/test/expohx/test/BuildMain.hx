@@ -6,6 +6,7 @@ import expohx.document.DocumentTypes.DocumentSelectionResult;
 import expohx.document.ExpoDocuments.official;
 import expohx.document.OfficialAppStorageHost;
 import genes.react.Element;
+import haxe.io.Bytes;
 
 class BuildMain {
   static function main():Void {
@@ -15,8 +16,16 @@ class BuildMain {
       case Done(folder):
         folder.discardUnfinished();
         switch folder.create("proof.bin") {
-          case Done(file): file.finish();
-          case Failed(_): null;
+          case Done(file):
+            file.append(Bytes.alloc(1));
+            file.finish();
+          case Failed(_):
+        }
+        switch folder.openRead("proof.bin") {
+          case Done(file):
+            file.read(0, 1);
+            file.close();
+          case Failed(_):
         }
       case Failed(_):
     }

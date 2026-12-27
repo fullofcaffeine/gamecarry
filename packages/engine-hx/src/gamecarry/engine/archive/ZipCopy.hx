@@ -5,10 +5,11 @@ import gamecarry.engine.archive.ArchiveTypes.PackedBytes;
 import gamecarry.engine.archive.ZipReader.ZipEntry;
 import haxe.ds.ReadOnlyArray;
 
-/** One entry to copy, with its name in the new file. */
+/** One entry to copy, with its name in the new file and the size that it must have. */
 typedef ZipCopyItem = {
   final from:String;
   final to:String;
+  final sizeBytes:Float;
 }
 
 /**
@@ -35,6 +36,13 @@ class ZipCopy {
     this.items = items;
     this.present = [for (entry in source.entries) entry.name => entry];
   }
+
+  /** True when the source has each entry as the plan says. Ask before the first step. */
+  public function isPossible():Bool
+    return Lambda.foreach(items, item -> {
+      final entry = present[item.from];
+      entry != null && entry.kind == File && entry.sizeBytes == item.sizeBytes && entry.flags & 0x41 == 0;
+    });
 
   /** Copies one block. Returns `true` after the last entry. */
   public function step():Bool {

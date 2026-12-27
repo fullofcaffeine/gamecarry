@@ -232,9 +232,9 @@ Windows accepts a folder flush only on a handle with write access, and
 `PinnedOpen` selects it. How much that flush protects after a power loss depends
 on the filesystem and the disk.
 
-`StorageObjectNames` is the one rule for a stored name. It refuses names with a
-second meaning on Windows, such as `bundle.gpb:notes`, `bundle.gpb.`, and
-`NUL.gpb`.
+`StorageObjectNames` is the one rule for a stored name. The part for a finished
+file is `FinalFileName` in `packages/engine-hx`. It refuses names with a second
+meaning on Windows, such as `bundle.gpb:notes`, `bundle.gpb.`, and `NUL.gpb`.
 
 ## Disabled contained-tree transport
 

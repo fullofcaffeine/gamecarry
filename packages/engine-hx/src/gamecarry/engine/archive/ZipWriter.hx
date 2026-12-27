@@ -30,6 +30,7 @@ typedef ZipEntryHeader = {
  */
 class ZipWriter {
   static inline final FIELD_MAX = 4294967294.0;
+  static inline final NAME_MAX = 0xffff;
   static inline final COUNT_MAX = 0xfffe;
   static inline final UTF8_NAMES = 0x800;
   static inline final VERSION = 20;
@@ -48,7 +49,8 @@ class ZipWriter {
 
   public function begin(entry:ZipEntryHeader):Void {
     final name = Bytes.ofString(entry.name);
-    require(written == expected);
+    require(written == expected && name.length > 0 && name.length <= NAME_MAX && isSize(entry.packedBytes)
+      && isSize(entry.sizeBytes) && (entry.method == 8 || (entry.method == 0 && entry.packedBytes == entry.sizeBytes)));
     if (count == COUNT_MAX || entry.packedBytes > FIELD_MAX || entry.sizeBytes > FIELD_MAX || written > FIELD_MAX)
       throw new ArchiveStop(TooLarge);
     count++;
@@ -93,7 +95,8 @@ class ZipWriter {
     require(written == expected);
     final offset = written;
     final bytes = list.getBytes();
-    if (offset + bytes.length > FIELD_MAX)
+    // Include the 22-byte end record in the complete file limit.
+    if (offset + bytes.length + 22 >= 4294967296.0)
       throw new ArchiveStop(TooLarge);
     append(bytes);
     final end = new BytesBuffer();
@@ -127,6 +130,9 @@ class ZipWriter {
       throw new ArchiveStop(Host(fault));
     written += bytes.length;
   }
+
+  static function isSize(value:Float):Bool
+    return value >= 0 && Math.isFinite(value) && Math.ffloor(value) == value;
 
   static function unsigned(target:BytesBuffer, value:Float):Void {
     final high = Math.floor(value / 65536);
