@@ -73,8 +73,12 @@ class FolderChecks {
       if (protectedFolder != null && !HostIdentity.usable(protectedFolder.dev.toString(), protectedFolder.ino.toString()))
         return CannotCheck;
       var current = CheckRealPath.resolve(folder);
-      if (!stats(current).isDirectory())
+      final receiver = stats(current);
+      if (!receiver.isDirectory())
         return NotAFolder;
+      // Without a file number, no comparison below can find the world.
+      if (protectedFolder != null && !HostIdentity.usable(receiver.dev.toString(), receiver.ino.toString()))
+        return CannotCheck;
       final inGameData = isInBedrockDataFolder(current.split(CheckPath.sep));
       while (true) {
         if (protectedFolder != null && same(stats(current), protectedFolder))

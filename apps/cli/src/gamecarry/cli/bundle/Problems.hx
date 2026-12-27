@@ -202,6 +202,12 @@ class Problems {
     return make(Damaged, code, "The content of the file does not match its own list. The file is damaged.",
       "Do not rely on this file. Use another copy of the backup, and keep the original world.", details, left);
 
+  /** `verify` can read an unfinished file, but only a backup with its final name gives files back. */
+  public static function unfinishedFile():CommandProblem
+    return make(Refused, "extract.unfinishedFile",
+      "This is an unfinished file of GameCarry, and not a backup. GameCarry did not extract it.",
+      "Make a new backup of the world, and extract that file. gamecarry delete-partial deletes the unfinished file.");
+
   public static function extractionPlan(problem:BundleExtractionProblem):CommandProblem
     return make(Refused, problem.code, problem.message, "This version cannot extract the file. Keep the file, and report the code.",
       problem.path == null ? [] : [{path: problem.path, text: null}]);

@@ -56,7 +56,21 @@ function askBeforeOpening(file, count) {
   };
 }
 
+/** One folder has no file number, as on some network disks. */
+function noFileNumber(folder) {
+  const statSync = fs.statSync;
+  fs.statSync = (path, options) => {
+    const stats = statSync(path, options);
+    if (fs.realpathSync.native(path) === folder)
+      stats.ino = typeof stats.ino === 'bigint' ? 0n : 0;
+    return stats;
+  };
+}
+
 switch (fault) {
+  case 'noFileNumber':
+    noFileNumber(process.env.GAMECARRY_TEST_FILE);
+    break;
   case 'noHardLinks':
     linkFails(() => true, 'EPERM');
     break;

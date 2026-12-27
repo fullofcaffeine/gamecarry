@@ -192,6 +192,9 @@ final class GameCarryCli {
   public function help(words:Rest<String>):Void {
     if (words.length > 0 && words[0] != "help")
       refuse("This command does not exist.", Help.adviceAfterUnknown(words[0]));
+    else if (words.length == 0 && json)
+      // A program that asks for JSON must not get the help text and exit code 0.
+      refuse("The command line has no command.", "Use gamecarry --help to see every command.");
     else
       Sys.println(Help.text(words.length > 1 ? words[1] : null, DoctorService.VERSION, Node.process.platform == "win32", json ? Style.plain : Style.ofOutput()));
   }
