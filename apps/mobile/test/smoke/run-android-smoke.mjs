@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   androidReleaseBuildArguments,
   isAndroidReady,
+  maestroArguments,
   requireSelectedDeviceStillSole,
   selectOnlineDeviceId,
   selectReactNativeArchitecture,
@@ -132,4 +133,4 @@ await run(
   { timeout: 600_000 },
 );
 requireSelectedDeviceStillSole(deviceId, await capture('adb', ['devices']));
-await run('maestro', ['test', '-e', 'APP_ID=co.f12.gamecarry', flow]);
+await run('maestro', maestroArguments(deviceId, flow));

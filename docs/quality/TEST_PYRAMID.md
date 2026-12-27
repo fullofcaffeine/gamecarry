@@ -224,7 +224,7 @@ pnpm --filter @gamecarry/cli journey --seeds 200 # built CLI, mock game, many se
 pnpm test:strict-diagnostics # package-neutral Genes pressure fixture
 pnpm test:smoke:web          # built browser archive-workspace journey
 pnpm test:smoke:desktop      # built Electron window and visible interaction
-pnpm test:smoke:mobile:android # release app on an Android emulator/device
+pnpm test:smoke:mobile:android # release app on an Android emulator, never on a phone
 pnpm test:determinism        # two clean generations and one tree digest
 pnpm test:secrets
 pnpm format:check
@@ -234,20 +234,21 @@ pnpm ci:verify               # complete current pull-request gate
 
 The Android smoke command compiles and installs the native Expo application.
 Maestro then operates the application. The command requires Java 17 or newer,
-Maestro, the Android SDK, and a running emulator or device. It ignores offline
-ADB transports. It also waits for Android to finish booting and for its package
+Maestro, the Android SDK, and one running emulator. It never selects a connected
+phone, because it installs an app and uses the screen. It ignores offline ADB
+transports. It also waits for Android to finish booting and for its package
 manager to become ready. ADB can report an online device before Android can
 install an application. The APK uses ADB's non-streaming install path so
-transfer and installation failures remain separate. Disconnect extra devices
-when more than one is online. The runner checks the same sole device again
-immediately before Maestro starts. This keeps Maestro's automatic device choice
-unambiguous after a long build. Gradle resolves the pinned native dependencies
-and builds only the online device's validated CPU architecture. It reuses its
-local cache on later runs. Kotlin compiles inside a disposable Gradle process
-instead of starting a second persistent daemon. The runner permits at most two
-Gradle workers and gives that process a 3 GiB heap plus 1 GiB of class metadata
-space. These bounds prevent the Expo release graph from exhausting the smaller
-generated Gradle defaults.
+transfer and installation failures remain separate. Stop extra emulators when
+more than one is online. The runner checks the same sole emulator again
+immediately before Maestro starts, and gives its name to Maestro. So Maestro
+does not choose a device itself. Gradle resolves the pinned native dependencies
+and builds only the selected emulator's validated CPU architecture. It reuses
+its local cache on later runs. Kotlin compiles inside a disposable Gradle
+process instead of starting a second persistent daemon. The runner permits at
+most two Gradle workers and gives that process a 3 GiB heap plus 1 GiB of class
+metadata space. These bounds prevent the Expo release graph from exhausting the
+smaller generated Gradle defaults.
 
 The Caf Test Strategy lane declares network access for this cold Gradle
 resolution. The web and desktop smoke lanes do not declare network access.

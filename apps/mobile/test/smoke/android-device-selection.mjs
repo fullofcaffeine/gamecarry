@@ -1,29 +1,40 @@
-function onlineDeviceIds(output) {
+/**
+ * ADB gives this form of name only to an emulator on this computer. A phone has
+ * the serial number of its maker, or a network address.
+ */
+const EMULATOR_ID = /^emulator-\d+$/u;
+
+function onlineEmulatorIds(output) {
   return output
     .split(/\r?\n/u)
     .slice(1)
     .map((line) => line.trim().split(/\s+/u))
     .filter((fields) => fields.length >= 2 && fields[1] === 'device')
-    .map((fields) => fields[0]);
+    .map((fields) => fields[0])
+    .filter((deviceId) => EMULATOR_ID.test(deviceId));
 }
 
-/** Selects one online Android device without admitting stale ADB transports. */
+/**
+ * Selects the one online emulator. The test installs an app and uses the
+ * screen, so a connected phone of a person is never selected, also when it is
+ * the only device.
+ */
 export function selectOnlineDeviceId(output) {
-  const devices = onlineDeviceIds(output);
+  const devices = onlineEmulatorIds(output);
   if (devices.length !== 1) {
     throw new Error(
-      `Android smoke testing needs exactly one online device. Found: ${devices.join(', ') || 'none'}. Disconnect other devices and retry.`,
+      `Android smoke testing needs exactly one online emulator. Found: ${devices.join(', ') || 'none'}. It does not use a connected phone. Start one emulator, stop the others, and retry.`,
     );
   }
   return devices[0];
 }
 
-/** Proves that the one online device is still the device selected for this run. */
+/** Proves that the one online emulator is still the one selected for this run. */
 export function requireSelectedDeviceStillSole(selectedDeviceId, output) {
   const currentDeviceId = selectOnlineDeviceId(output);
   if (currentDeviceId !== selectedDeviceId) {
     throw new Error(
-      `Android smoke testing selected ${selectedDeviceId}, but the only online device is now ${currentDeviceId}. Reconnect the original device and retry.`,
+      `Android smoke testing selected ${selectedDeviceId}, but the only online emulator is now ${currentDeviceId}. Start the original emulator and retry.`,
     );
   }
   return currentDeviceId;
@@ -37,6 +48,17 @@ export function isPackageServiceReady(output) {
 /** Reports whether Android completed boot and can install the application. */
 export function isAndroidReady(bootCompleted, packageService) {
   return bootCompleted.trim() === '1' && isPackageServiceReady(packageService);
+}
+
+/** Maestro selects a device itself unless it gets one, so the test names it. */
+export function maestroArguments(deviceId, flow) {
+  return [
+    `--device=${deviceId}`,
+    'test',
+    '-e',
+    'APP_ID=co.f12.gamecarry',
+    flow,
+  ];
 }
 
 /** Narrows Android's reported primary ABI to a React Native build target. */
