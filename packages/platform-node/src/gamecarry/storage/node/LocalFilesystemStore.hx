@@ -178,8 +178,9 @@ class LocalFilesystemStore implements StorageProvider {
     return new NodeBundleVerificationReader(providerId, root, archiveReader);
   }
 
-  /** Opens the reader that gives the bytes of one bundle to an extraction. */
+  /** Opens the reader that gives the bytes of one bundle to an extraction or an export. */
   @:allow(gamecarry.bundle.node.BundleExtraction)
+  @:allow(gamecarry.bundle.node.BundleZipExport)
   private function bundleEntryReader():BundleEntryReader
     return new NodeBundleVerificationReader(providerId, root, new NodeBundleArchiveReader(providerId, root));
 
@@ -394,6 +395,7 @@ class LocalFilesystemStore implements StorageProvider {
    */
   @:allow(gamecarry.bundle.node.LocalBundleVerificationReceiptPublisher)
   @:allow(gamecarry.bundle.node.SelectedFolderBackup)
+  @:allow(gamecarry.bundle.node.BundleZipExport)
   @:allow(gamecarry.bundle.node.test.NodeBundleVerifierTest)
   private function syncPublicationDirectory():StoragePromise<StorageAck>
     return new Promise((resolve, _reject) -> PinnedOpen.syncDirectory(root, problem -> resolve(problem == null
