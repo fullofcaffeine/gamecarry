@@ -5,7 +5,8 @@ a copy of a Minecraft: Bedrock Edition world. You need no programming knowledge.
 The test takes about 30 minutes.
 
 The tool can make a backup file of one world folder, check that file, and give
-the files back in a new folder.
+the files back in a new folder. It can also make a file that you can import in
+Minecraft yourself.
 
 The tool **cannot** put a world back into Minecraft. It is an early version. The
 automated tests use made-up worlds only. So do not use this backup as your only
@@ -18,7 +19,7 @@ copy of a world.
   builds it from this repository and gives you the folder `bin` with its four
   files. The [CLI page](../apps/cli/README.md#get-the-command) has the commands
   for the developer.
-- Free space for three copies of the world, on a disk with the format NTFS. The
+- Free space for four copies of the world, on a disk with the format NTFS. The
   internal disk of a Windows PC normally has this format. Many USB sticks do
   not.
 
@@ -135,7 +136,37 @@ The two numbers must be the same and not zero, and no list must follow them. A
 line with `<=` is a file only in the copy. A line with `=>` is a file only in
 the result. A changed file has one line of each kind.
 
-## 7. Three facts that nobody has measured yet
+## 7. Make a file for Minecraft
+
+This step makes a `.mcworld` file from the backup:
+
+```powershell
+gamecarry mcworld "$test\backups\world.gpb" --to "$test\returned"
+$LASTEXITCODE
+```
+
+This file is for the import in Minecraft. GameCarry did not import it, and
+cannot see whether Minecraft accepts it. **Nobody has opened such a file in a
+real Minecraft yet.** So try it with a world that does not matter:
+
+1. In Minecraft, create a new world with the name `GameCarry throwaway`. Play in
+   it for a minute, and close Minecraft.
+2. Do the steps 2, 3, and 7 of this page with that world, and use new names such
+   as `throwaway.gpb`.
+3. Open the `.mcworld` file with a double click. Minecraft should start and show
+   a message about the import.
+4. Look for a second world with the same name, and open it.
+
+Microsoft
+[describes the import](https://learn.microsoft.com/en-us/minecraft/creator/documents/createaworldtemplate?view=minecraft-bedrock-stable):
+Minecraft adds the world to your list of worlds. As far as we know, this makes a
+new world, and the world with the same name stays. We have not tested this. Keep
+the backup of a world that matters before you import a file of it.
+
+You can also copy the `.mcworld` file to another device and open it there. The
+Minecraft on that device must not be older than the one that saved the world.
+
+## 8. Three facts that nobody has measured yet
 
 We have not seen the tool work with a real installation. These answers help us
 most.
@@ -178,6 +209,27 @@ open throwaway world, and again after you close Minecraft:
 You can see the same in the output of the tool. `backup` names `world.lock` when
 it refuses the world. `inspect` lists `db/LOCK` if the backup contains it.
 
+## A world from an Android phone
+
+**Nobody has tried this way with GameCarry.** GameCarry cannot read the worlds
+on a phone. You can copy a world folder to the PC with a USB cable only if
+Minecraft created the world with the storage setting **External**. The help page
+of Minecraft
+[gives the folder and the steps](https://help.minecraft.net/hc/en-us/articles/26883028637965-Save-a-Backup-of-Minecraft-Bedrock-Edition-Worlds-on-Android).
+
+1. Close Minecraft on the phone.
+2. Follow the help page, and **copy** the folder of one world to
+   `GameCarry test\copy` on the PC. Do not move it, and do not change a file on
+   the phone.
+3. Give the copy the name `phone`. Then use it as the world folder:
+
+```powershell
+gamecarry backup "$test\copy\phone" --to "$test\backups" --name "phone.gpb"
+```
+
+If the world has the storage setting **Application**, this way does not work.
+Leave the setting as it is.
+
 ## What is normal
 
 - Next to `world.gpb` there are files with names that start with
@@ -215,7 +267,9 @@ Please report what happened, also when everything was good:
 - the Minecraft version, and which of the two places had the world;
 - the complete output and the exit code of each step;
 - the output of the comparison;
-- the answers A, B, and C of step 7, with the world open and with it closed;
+- what Minecraft did with the `.mcworld` file of step 7, and the text of its
+  message;
+- the answers A, B, and C of step 8, with the world open and with it closed;
 - for a refusal, the line `Code:` and the name of the file in the message.
 
 The tool shows file names and sizes, and never the content of a file. But a path

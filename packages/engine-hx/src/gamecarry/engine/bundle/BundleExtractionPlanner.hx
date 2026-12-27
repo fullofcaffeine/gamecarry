@@ -3,6 +3,7 @@ package gamecarry.engine.bundle;
 import gamecarry.contracts.BundleManifest.BundleExclusion;
 import gamecarry.contracts.BundleManifest.BundleManifest;
 import gamecarry.contracts.BundleManifestCodec;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryObservation;
 import haxe.ds.ReadOnlyArray;
 import tink.core.Outcome;
 
@@ -149,6 +150,24 @@ class BundleExtractionPlanner {
           }]
         });
     };
+  }
+
+  /**
+   * True when `entries` are the planned files: the same paths, sizes, and digests
+   * in the order of the plan, and no other entry. The caller read the entries
+   * back from an archive that it wrote.
+   */
+  public static function hasExactly(plan:BundleExtractionPlan,
+      entries:ReadOnlyArray<BundleVerificationEntryObservation>):Bool {
+    if (entries.length != plan.files.length)
+      return false;
+    for (index in 0...entries.length) {
+      final file = plan.files[index];
+      final entry = entries[index];
+      if (entry.archivePath != file.path || entry.sizeBytes != file.sizeBytes || entry.sha256 != file.sha256)
+        return false;
+    }
+    return true;
   }
 
   static function refuse(kind:BundleExtractionProblemKind, ?path:String):BundleExtractionPlanResult

@@ -44,6 +44,14 @@ gamecarry/contracts/TreeObservation.js
 gamecarry/contracts/TreeObservation.js.map
 gamecarry/contracts/TreeObservationCodec.js
 gamecarry/contracts/TreeObservationCodec.js.map
+gamecarry/engine/bundle/BundleExtractionPlanner.js
+gamecarry/engine/bundle/BundleExtractionPlanner.js.map
+gamecarry/engine/bundle/BundleInspectionTypes.js
+gamecarry/engine/bundle/BundleInspectionTypes.js.map
+gamecarry/engine/bundle/BundleInspector.js
+gamecarry/engine/bundle/BundleInspector.js.map
+gamecarry/engine/bundle/BundleVerificationTypes.js
+gamecarry/engine/bundle/BundleVerificationTypes.js.map
 gamecarry/engine/bundle/BundleWriterPlanner.js
 gamecarry/engine/bundle/BundleWriterPlanner.js.map
 gamecarry/engine/bundle/BundleWriterTypes.js
@@ -66,8 +74,12 @@ gamecarry/minecraft/bedrock/BedrockWorldBackupPlanner.js
 gamecarry/minecraft/bedrock/BedrockWorldBackupPlanner.js.map
 gamecarry/minecraft/bedrock/BedrockWorldCoherence.js
 gamecarry/minecraft/bedrock/BedrockWorldCoherence.js.map
+gamecarry/minecraft/bedrock/BedrockWorldFilePlanner.js
+gamecarry/minecraft/bedrock/BedrockWorldFilePlanner.js.map
 gamecarry/minecraft/bedrock/test/BedrockWorldBackupPlannerTest.js
 gamecarry/minecraft/bedrock/test/BedrockWorldBackupPlannerTest.js.map
+gamecarry/minecraft/bedrock/test/BedrockWorldFilePlannerTest.js
+gamecarry/minecraft/bedrock/test/BedrockWorldFilePlannerTest.js.map
 gamecarry/minecraft/bedrock/test/Main.js
 gamecarry/minecraft/bedrock/test/Main.js.map
 genes/Register.js

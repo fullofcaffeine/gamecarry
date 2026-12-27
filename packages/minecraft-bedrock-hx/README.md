@@ -220,3 +220,11 @@ will not receive native paths, file descriptors, or ambient filesystem access.
 This split lets us test the Minecraft rule now without weakening the host
 security boundary. A later trusted adapter can execute the same plan after it
 receives an approved one-shot capability.
+
+## Planning a `.mcworld` file
+
+`planBedrockWorldFile` turns the manifest of one bundle into the list of files
+of one `.mcworld` file. It accepts only a bundle with exactly one complete
+Bedrock world. It leaves no file out: a bundle with a file that a backup never
+has, such as `world.lock`, is refused. The function reads and writes no file, so
+the Android application can use the same rule.

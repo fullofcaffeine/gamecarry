@@ -1,5 +1,9 @@
 package gamecarry.bundle.node;
 
+import gamecarry.bundle.node.YazlZip.BundlePassThrough;
+import gamecarry.bundle.node.YazlZip.YazlEntryOptions;
+import gamecarry.bundle.node.YazlZip.YazlReadEntryOptions;
+import gamecarry.bundle.node.YazlZip.YazlZipFile;
 import gamecarry.contracts.BundleManifestCodec;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
 import gamecarry.engine.bundle.BundleWriterTypes.BundlePayloadExpectation;
@@ -23,57 +27,6 @@ import tink.core.Future;
 import tink.core.Future.FutureTrigger;
 import tink.core.Outcome;
 
-private typedef YazlEntryOptions = {
-  final mtime:Date;
-  final mode:Int;
-  final compress:Bool;
-  final compressionLevel:Int;
-  final forceZip64Format:Bool;
-  final forceDosTimestamp:Bool;
-  final fileComment:String;
-}
-
-private typedef YazlReadEntryOptions = {
-  > YazlEntryOptions,
-  final size:Float;
-}
-
-private typedef YazlEndOptions = {
-  final forceZip64Format:Bool;
-  final comment:String;
-}
-
-@:ts.type("import('node:stream').Readable")
-private extern class YazlReadable {
-  @:native("on") function onData(event:WriterDataEvent, listener:Buffer->Void):YazlReadable;
-  @:native("once") function onceEnd(event:WriterEndEvent, listener:Void->Void):YazlReadable;
-  @:native("on") function onError(event:WriterErrorEvent, listener:Error->Void):YazlReadable;
-  function pause():YazlReadable;
-  function resume():YazlReadable;
-  function destroy(?error:Error):YazlReadable;
-}
-
-@:jsRequire("node:stream", "PassThrough")
-private extern class BundlePassThrough {
-  function new():Void;
-  function write(bytes:Buffer):Bool;
-  function end():Void;
-  function destroy(?error:Error):BundlePassThrough;
-  @:native("once") function onceDrain(event:WriterDrainEvent, listener:Void->Void):BundlePassThrough;
-}
-
-@:jsRequire("yazl", "ZipFile")
-private extern class YazlZipFile {
-  final outputStream:YazlReadable;
-  function new():Void;
-  @:native("on") function onError(event:WriterErrorEvent, listener:Error->Void):YazlZipFile;
-  @:native("emit") function emitError(event:WriterErrorEvent, error:Error):Bool;
-  function addReadStreamLazy(metadataPath:String, options:YazlReadEntryOptions,
-    open:((Null<Error>, BundlePassThrough)->Void)->Void):Void;
-  function addBuffer(buffer:Buffer, metadataPath:String, options:YazlEntryOptions):Void;
-  function end(options:YazlEndOptions):Void;
-}
-
 @:ts.type("import('node:crypto').Hash")
 private extern class NodeHash {
   function update(data:Buffer):NodeHash;
@@ -84,11 +37,6 @@ private extern class NodeHash {
 private extern class ExactNodeCrypto {
   static function createHash(algorithm:String):NodeHash;
 }
-
-private enum abstract WriterDataEvent(String) to String { final Data = "data"; }
-private enum abstract WriterEndEvent(String) to String { final End = "end"; }
-private enum abstract WriterErrorEvent(String) to String { final ErrorEvent = "error"; }
-private enum abstract WriterDrainEvent(String) to String { final Drain = "drain"; }
 
 private typedef OwnedSource = {
   final archivePath:String;

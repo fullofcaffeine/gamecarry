@@ -204,6 +204,23 @@ only code in this package that writes outside a storage folder. It works under
 [The extraction](../../docs/BUNDLE_EXTRACTION.md) gives the steps, what a
 stopped extraction leaves on the disk, and which part refuses which threat.
 
+## Writing the files of a bundle into one ZIP file
+
+`BundleZipExport` verifies one bundle and writes its files into one new ZIP file
+in a storage folder. It knows no game: the caller gives the plan with the name
+of each entry. `planBedrockWorldFile` makes the plan for a `.mcworld` file.
+
+The new file is a derived file, as in
+[ADR 0004](../../docs/decisions/0004-raw-and-portable-payloads.md). The write
+goes through the storage adapter, so it can never replace a file. The bundle
+reader reads the closed file again before it gets its name. That read stops when
+an entry has more bytes than the plan says.
+
+The entries use DEFLATE, so a program that reads only from the front can read
+the file too. They have one fixed time. Equal files give the same names,
+contents, and order on each system. Only the same version of GameCarry and
+Node.js gives the same bytes. A stopped export deletes its unfinished file.
+
 ## Opening a stored bundle
 
 `PinnedOpen` is the one place that opens a stored bundle or a storage folder. It

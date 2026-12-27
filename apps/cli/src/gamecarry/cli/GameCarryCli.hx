@@ -11,6 +11,7 @@ import gamecarry.cli.bundle.CommandOutput.printable;
 import gamecarry.cli.bundle.CommandResult;
 import gamecarry.cli.bundle.CommandResult.CommandProblem;
 import gamecarry.cli.bundle.LongWork;
+import gamecarry.cli.bundle.McworldCommand;
 import gamecarry.cli.bundle.Problems;
 import gamecarry.cli.doctor.DoctorFormatter;
 import gamecarry.cli.doctor.DoctorService;
@@ -38,10 +39,10 @@ final class GameCarryCli {
   /** Print one JSON object and no other text. */
   public var json:Bool = false;
 
-  /** backup, extract: the existing folder that receives the result. */
+  /** backup, extract, mcworld: the existing folder that receives the result. */
   public var to:Null<String> = null;
 
-  /** backup: a file name that ends with .gpb. extract: the name of the new folder. */
+  /** backup: a file name that ends with .gpb. extract: the name of the new folder. mcworld: a file name that ends with .mcworld. */
   public var name:Null<String> = null;
 
   /** Print this text. */
@@ -174,6 +175,31 @@ final class GameCarryCli {
         "This is not a restore. GameCarry did not put the world into Minecraft.",
         "Next: compare the folder with the world that you backed up. Keep that world, because this version "
           + "has no tested way back into Minecraft."
+      ]));
+  }
+
+  /** Make a file for the import in Minecraft from a backup. Options: --to, --name. */
+  @:command
+  public function mcworld(paths:Rest<String>):Promise<Noise> {
+    final folder = to;
+    final fileName = name;
+    final usage = wrongPaths(paths, Help.MCWORLD, folder != null);
+    if (usage != null || folder == null)
+      return finish("mcworld", Problem(usage ?? Problems.internal()), _ -> []);
+    return long(work -> McworldCommand.run({file: paths[0], to: folder, name: fileName}, work), "mcworld", done -> [
+      "mcworld: done. The new file has every world file of the backup, and every byte was read again.",
+      '  File:    ${printable(Path.join(Path.resolve(folder), done.file))}',
+      '  Size:    ${done.sizeBytes == null ? "unknown" : bytes(done.sizeBytes)}',
+      '  World:   ${count(Std.string(done.worldFiles), "file")}, ${bytes(done.worldBytes)}',
+      '  Receipt: ${done.receiptFile}',
+      '  SHA-256: ${done.fileDigest.substr(7)}'
+    ].concat(CommandOutput.notes("Not in the backup, so not in the file:", done.notIncluded))
+      .concat([for (entry in done.left) 'Still on the disk: ${printable(entry.name)}. ${entry.message}'])
+      .concat([
+        "This file is for the import in Minecraft. GameCarry did not import it, and cannot see whether Minecraft "
+          + "accepts it.",
+        "Next: test this with a throwaway world first. Nobody has tried a file of this version in a real Minecraft "
+          + "yet. To try it, open the file on a device with Minecraft. Keep the backup."
       ]));
   }
 

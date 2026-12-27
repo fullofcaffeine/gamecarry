@@ -8,6 +8,7 @@ import caf.system.application_surface.ApplicationSurfaceSchema;
 import caf.system.cafops.CafopsPlanBundleSchema;
 import caf.system.cafops.CafopsEnvironmentModule;
 import caf.system.cafops.CafopsToolsetIntentSchema;
+import caf.system.cli_surface.CliSurfaceSchema;
 import caf.system.simulation.SimulationTopologySchema;
 import caf.system.simulation.SimulationWorldSchema;
 import caf.system.tool_plan.ToolPlanSchema;
@@ -38,7 +39,8 @@ class CafeteraSources {
 			testLane(),
 			testCoverage(),
 			SimulationWorldSchema.handler(),
-			SimulationTopologySchema.handler()
+			SimulationTopologySchema.handler(),
+			CliSurfaceSchema.handler()
 		];
 	}
 }

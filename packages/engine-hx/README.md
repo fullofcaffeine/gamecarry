@@ -160,6 +160,8 @@ and folders of one new folder. It refuses two names that differ only in letter
 case, a file and a folder with one name, a bundle with more than one item, and a
 bundle above the given limits. It shares `PortableNames` with the backup
 planner. It does not open a file and does not know the destination.
+`BundleExtractionPlanner.hasExactly` compares the entries of a written archive
+with such a plan.
 
 ## Synthetic plugin fixtures
 

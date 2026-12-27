@@ -1,5 +1,5 @@
 {
-  "catalogDigest": "sha256:1cb5a5f7f5906541b902978d327a144ffe5af826410553e3df2e6c32cbc13d50",
+  "catalogDigest": "sha256:ee168a71a644732ef1f49fc8955794a40042d11051a0a45002a70660ddca0165",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "journeyPlaces": ["first PC", "transfer", "second PC"],
@@ -82,10 +82,10 @@
     "pnpm:@gamecarry/cli:journey",
     "pnpm:root:test:smoke:web"
   ],
-  "planDigest": "sha256:5a7615cc7897266862171ecfa16736aa5e1970fb8ccb61a42bc1b35f0e4b50a9",
-  "projectionHeadlessDigest": "sha256:9bbae01147a2a9ae10667dd7ed8c22bfed089241aea93f6d8a763173be3bfbf2",
-  "projectionResourceManifestDigest": "sha256:6f4e6f8b950488c30dd808cdb24ba9e00caba4ac4d0b96e4ec62cab94d065019",
-  "projectionSearchDigest": "sha256:b601ab5fb4404f5db6e6b1ea836553abfdf26cbbaf5abe5efd1ff4d0a6536249",
+  "planDigest": "sha256:eddb5753dac192beee88de8fa2425a41517c12eaaed96f55ce15db03cb6eb179",
+  "projectionHeadlessDigest": "sha256:512c35446389bbb332b3e4abce4c9a986a5ad709b5b1f319357f0aee4681504a",
+  "projectionResourceManifestDigest": "sha256:be8bbb2e633b8c436968d167ecce3c5470cf1c363bc45fd7ebe2e00a353f2c81",
+  "projectionSearchDigest": "sha256:980d32d8f9b9f700ef8c4e32537e33761b08492b8f9264570600b502393ff58c",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",
