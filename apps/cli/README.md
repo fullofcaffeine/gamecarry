@@ -167,7 +167,8 @@ the backup.
   Only the same version of GameCarry and Node.js gives a file with the same
   bytes.
 - The file is a ZIP file with normal compression. A program can read it from the
-  front to the back, without the list at the end of the file.
+  front to the back, without the list at the end of the file. For a file above 4
+  GB, this is not tested and can fail in some programs.
 - Without `--name`, the file gets the name of the backup.
 - A backup of a pack, of another game, or of an incomplete world is refused.
 
