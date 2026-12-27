@@ -130,6 +130,8 @@ class BundleCommands {
     if (refusal != null)
       return stop(Problems.folder(refusal));
     return withFile(request.file, file -> {
+      if (file.object.state == Partial)
+        return stop(Problems.unfinishedFile());
       work.show("Reading the list of files.");
       return BundleExtraction.run(file.store, {
         bundle: file.object,

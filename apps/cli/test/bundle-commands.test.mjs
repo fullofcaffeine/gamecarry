@@ -335,6 +335,19 @@ test('another world and the folder of the game are refused as a destination', as
   }
 });
 
+test('a folder without a file number is refused, because the world can hide', async (t) => {
+  const files = await fixture(t);
+  for (const folder of [files.world, files.backups]) {
+    const result = await runJson(backup(files), {
+      fault: 'noFileNumber',
+      file: realpathSync.native(folder),
+    });
+    assert.equal(result.code, 3, result.stdout);
+    assert.equal(result.report.problem.code, 'folder.cannotCheck');
+    assert.deepEqual(await readdir(files.backups), []);
+  }
+});
+
 test('a disk without hard links is refused before the long write', async (t) => {
   const files = await fixture(t);
   const problem = await refuses(files, backup(files), 'storage.noHardLinks', {
@@ -437,6 +450,18 @@ test('a complete unfinished file is named, and only a request deletes it', async
   assert.deepEqual(await readdir(files.backups), names);
 
   assert.equal((await run(['verify', partial])).code, 0);
+  const before = await readdir(files.root);
+  const extracted = await runJson([
+    'extract',
+    partial,
+    '--to',
+    files.root,
+    '--name',
+    'returned',
+  ]);
+  assert.equal(extracted.code, 3, extracted.stdout);
+  assert.equal(extracted.report.problem.code, 'extract.unfinishedFile');
+  assert.deepEqual(await readdir(files.root), before);
   const deleted = await runJson(['delete-partial', partial]);
   assert.equal(deleted.code, 0, deleted.stdout);
   const after = await readdir(files.backups);
@@ -573,6 +598,12 @@ test('a wrong command line has exit code 2 and never waits for an answer', async
   assert.equal(help.code, 0);
   for (const name of PUBLIC_COMMANDS)
     assert.match(help.stdout, new RegExp(`^  ${name} +[A-Z]`, 'm'));
+  // A program that asks for JSON gets JSON, also without a command.
+  const bare = await run(['--json']);
+  assert.equal(bare.code, 2, bare.stdout);
+  const { schemaVersion, problem } = JSON.parse(bare.stdout);
+  assert.equal(schemaVersion, 'gamecarry.commandLine@1');
+  assert.equal(problem.code, 'command.usage');
   // An unknown option of a known command points to the help of that command.
   const option = await run([...backup(files), '--force', '--json']);
   assert.equal(

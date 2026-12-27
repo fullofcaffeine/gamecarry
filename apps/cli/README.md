@@ -139,7 +139,8 @@ run stores a new receipt next to the bundle.
 
 The command checks the bundle and puts its files into one new folder. This is
 not a restore: it does not put a world into Minecraft. The rules for the folder
-after `--to` are the same as for a backup.
+after `--to` are the same as for a backup. An unfinished file, with a name that
+ends with `.partial`, is refused.
 
 ### delete-partial
 
