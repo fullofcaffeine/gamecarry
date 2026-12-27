@@ -252,6 +252,29 @@ class BedrockWorldBackupPlanner_Fields_ {
 		};
 		return null;
 	}
+
+	/**
+	 * The files that a backup of a world never has, by the rules of the inventory.
+	 */
+	static excludedWorldFiles(files) {
+		const _g = [];
+		let _g1 = 0;
+		const _g2 = [];
+		let _g3 = 0;
+		const _g4 = files;
+		while (_g3 < _g4.length) {
+			const file = _g4[_g3];
+			++_g3;
+			_g2.push({"path": "minecraftWorlds/world" + "/" + file.path, "sizeBytes": file.sizeBytes, "contentUtf8": null});
+		};
+		const _g5 = BedrockArtifactInventory_Fields_.inventoryBedrockArtifacts(_g2).excluded;
+		while (_g1 < _g5.length) {
+			const entry = _g5[_g1];
+			++_g1;
+			_g.push(BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path));
+		};
+		return _g;
+	}
 	static pluginManifest() {
 		const source = Resource.getString("minecraft-bedrock-manifest");
 		if (source == null) {
@@ -363,5 +386,6 @@ BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES = ["level.dat", "db/CURREN
 export const BEDROCK_WORLD_FILES = BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES
 export const planBedrockWorldBackup = BedrockWorldBackupPlanner_Fields_.planBedrockWorldBackup
 export const bedrockWorldLock = BedrockWorldBackupPlanner_Fields_.bedrockWorldLock
+export const excludedWorldFiles = BedrockWorldBackupPlanner_Fields_.excludedWorldFiles
 
 //# sourceMappingURL=BedrockWorldBackupPlanner.js.map

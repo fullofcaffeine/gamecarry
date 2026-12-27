@@ -63,6 +63,7 @@ class Main {
     verifyInventoryPolicyControls();
     verifyWorldCoherence();
     BedrockWorldBackupPlannerTest.run();
+    BedrockWorldFilePlannerTest.run();
     trace("Verified bounded Bedrock discovery, inventory, world coherence, and backup planning.");
   }
 

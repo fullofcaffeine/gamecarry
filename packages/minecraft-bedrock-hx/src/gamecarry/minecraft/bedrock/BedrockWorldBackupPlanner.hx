@@ -243,6 +243,14 @@ function bedrockWorldLock(plan:RawBundlePlan):Null<String> {
   return null;
 }
 
+/** The files that a backup of a world never has, by the rules of the inventory. */
+function excludedWorldFiles(files:ReadOnlyArray<{final path:String; final sizeBytes:String;}>):Array<String>
+  return [
+    for (entry in inventoryBedrockArtifacts([
+      for (file in files) {path: '$ANALYSIS_ROOT/${file.path}', sizeBytes: file.sizeBytes, contentUtf8: null}
+    ]).excluded) selectedPath(entry.path)
+  ];
+
 private function pluginManifest():Null<PluginManifest> {
   final source = haxe.Resource.getString("minecraft-bedrock-manifest");
   if (source == null)
