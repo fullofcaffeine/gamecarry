@@ -329,7 +329,7 @@ try {
   const plan = run(['dev', 'plan'], environment);
   assert.equal(plan.status, 0, plan.stderr);
   const planReport = JSON.parse(plan.stdout);
-  assert.equal(planReport.schema, 'gamecarry.cafops-devbox-plan-report@1');
+  assert.equal(planReport.schema, 'gamecarry.cafops-devbox-plan-report@2');
   assert.equal(planReport.status, 'blocked');
   assert.equal(planReport.planDecision, 'blocked');
   assert.equal(planReport.approvalRequired, false);
@@ -344,6 +344,10 @@ try {
   const inspection = run(['dev', 'inspect'], environment);
   assert.equal(inspection.status, 0, inspection.stderr);
   const inspectionReport = JSON.parse(inspection.stdout);
+  assert.equal(
+    inspectionReport.schema,
+    'gamecarry.cafops-devbox-inspection-report@2',
+  );
   assert.equal(inspectionReport.status, 'observed');
   const expectedAndroid = [
     'java-temurin-17-0-20-1',
@@ -352,7 +356,9 @@ try {
     'android-emulator-35-2-10',
     'android-system-image-35-google-apis-playstore-arm64-v8a-r8',
     'maestro-2-1-0',
-  ].map((name) => `caf:gamecarry:tool-family:${name}`);
+  ]
+    .map((name) => `caf:gamecarry:tool-family:${name}`)
+    .sort();
   for (const report of [inspectionReport, planReport]) {
     assert.deepEqual(report.androidSmokeIntent, {
       toolFamilyRefs: expectedAndroid,
@@ -370,6 +376,10 @@ try {
 
   const verification = run(['dev', 'verify'], environment);
   const verificationReport = JSON.parse(verification.stdout);
+  assert.equal(
+    verificationReport.schema,
+    'gamecarry.cafops-devbox-verification-report@2',
+  );
   assert.deepEqual(
     verificationReport.androidSmokeIntent,
     planReport.androidSmokeIntent,

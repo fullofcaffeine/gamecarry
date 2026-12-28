@@ -121,10 +121,11 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 64 authored declarations:
+`caf/Workspace.hx` composes 65 authored declarations:
 
 - the GameCarry system and thin operations selection;
-- one Cafetera devbox profile;
+- two Cafetera devbox profiles, one for the default workstation and one for the
+  optional Android smoke test;
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
 - one Cafetera environment set that names five environments;
 - 33 ordered Test Strategy leaf lanes;

@@ -34,6 +34,7 @@ class Workspace {
 		final system = GameCarryApps.cml();
 		final profile = GameCarryOperations.profile();
 		final devbox = GameCarryDevbox.profile();
+		final android = GameCarryDevbox.androidSmoke();
 		final cafopsToolset = GameCarryCafopsToolset.intent();
 		final environments = GameCarryEnvironments.environmentSet();
 		final verificationLanes = GameCarryVerification.workspaceLanes();
@@ -46,6 +47,8 @@ class Workspace {
 				GameCarryOpsProfileSchema.codec().encode(profile)),
 			declaration(devbox.id, ToolPlanSchema.devboxProfileRef(), devbox.owner, devbox.scope, devbox.provenance,
 				ToolPlanSchema.encodeDevboxProfile(devbox)),
+			declaration(android.id, ToolPlanSchema.devboxProfileRef(), android.owner, android.scope, android.provenance,
+				ToolPlanSchema.encodeDevboxProfile(android)),
 			declaration(cafopsToolset.id, CafopsToolsetIntentSchema.intentRef(), cafopsToolset.owner, cafopsToolset.scope, cafopsToolset.provenance,
 				CafopsToolsetIntentSchema.encode(cafopsToolset)),
 			declaration(environments.id, CafopsEnvironmentSchema.ref(), source("GameCarry environment CML", GameCarryEnvironments.SourceUri),

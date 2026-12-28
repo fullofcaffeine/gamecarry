@@ -4,8 +4,6 @@ import caf.protocol.Outcome;
 import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaWireTools.field;
-import caf.workflows.GameCarryVerification;
-import gamecarry.ops.devbox.GameCarryDevboxSelections;
 import gamecarry.ops.devbox.DevboxPlanDecision;
 import gamecarry.ops.devbox.DevboxToolChange;
 import gamecarry.ops.cli.devbox.DevboxService.DevboxRun;
@@ -23,7 +21,7 @@ class DevboxReport {
 	}
 
 	public static function inspect(run:DevboxRun):String {
-		return report("gamecarry.cafops-devbox-inspection-report@1", "observed", run, false);
+		return report("gamecarry.cafops-devbox-inspection-report@2", "observed", run, false);
 	}
 
 	public static function plan(run:DevboxRun):String {
@@ -32,19 +30,19 @@ class DevboxReport {
 			case Blocked: "blocked";
 			case Apply: "changes-require-approval";
 		};
-		return report("gamecarry.cafops-devbox-plan-report@1", status, run, true);
+		return report("gamecarry.cafops-devbox-plan-report@2", status, run, true);
 	}
 
 	public static function verify(run:DevboxRun):String {
 		final status = run.evaluation.decision == DevboxPlanDecision.NoChange ? "converged" : "not-converged";
-		return report("gamecarry.cafops-devbox-verification-report@1", status, run, true);
+		return report("gamecarry.cafops-devbox-verification-report@2", status, run, true);
 	}
 
 	static function report(schema:String, status:String, run:DevboxRun, includePlan:Bool):String {
 		final fields = [
 			field("androidSmokeIntent", ObjectValue([
-				field("laneRef", StringValue(GameCarryVerification.AndroidSmokeLane)),
-				field("toolFamilyRefs", ArrayValue([for (ref in GameCarryDevboxSelections.androidSmokeToolFamilyRefs()) StringValue(ref.toString())]))
+				field("laneRef", StringValue(run.androidSmokeIntent.laneRef.toString())),
+				field("toolFamilyRefs", ArrayValue([for (ref in run.androidSmokeIntent.toolFamilyRefs) StringValue(ref.toString())]))
 			])),
 			field("architecture", StringValue(run.toolset.value.architecture)),
 			field("changes", changes(run.evaluation.changes)),

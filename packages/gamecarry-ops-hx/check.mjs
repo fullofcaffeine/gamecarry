@@ -19,6 +19,7 @@ import {
 } from '../../tools/verification/script-inventory.mjs';
 import {
   cafeteraClassPathArgs,
+  parseCanonicalJson,
   projectRoot,
   runChecked,
   sourceLock,
@@ -43,6 +44,7 @@ function androidRefs({ device, tools }, androidPackage, expoVersion) {
       `caf:gamecarry:android-memory:${device.memoryMb}-mb`,
       `caf:gamecarry:android-cores:${device.cores}`,
     ].sort(),
+    runtimes: [`caf:gamecarry:runtime-family:android-${device.apiLevel}`],
     target: [
       `caf:application-target:family:expo-react-native:${expoVersion}`,
       app,
@@ -172,7 +174,7 @@ await withSelectedCafetera(async (cafeteraRoot) => {
   );
   const [androidSmoke, appConfig] = await Promise.all(
     ['test/smoke/android-device.json', 'app.json'].map(async (file) =>
-      JSON.parse(
+      parseCanonicalJson(
         await readFile(path.join(projectRoot, 'apps/mobile', file), 'utf8'),
       ),
     ),

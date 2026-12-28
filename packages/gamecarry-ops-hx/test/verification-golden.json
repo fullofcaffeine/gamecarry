@@ -14,12 +14,13 @@
       "caf:gamecarry:android-memory:2048-mb",
       "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8"
     ],
+    "runtimes": ["caf:gamecarry:runtime-family:android-35"],
     "target": [
       "caf:application-target:family:expo-react-native:57.0.34",
       "caf:gamecarry:android-package:co.f12.gamecarry"
     ]
   },
-  "catalogDigest": "sha256:0ceef01497bf9f3da5e793de50ec91f3f12aaf26f58d28af8dcb9e1280a263f6",
+  "catalogDigest": "sha256:18cc043794dd06296f11c84b6d157de921e058e03aae60a26f951d6e38b5ad38",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "journeyPlaces": ["first PC", "transfer", "second PC"],
@@ -102,10 +103,10 @@
     "pnpm:@gamecarry/cli:journey",
     "pnpm:root:test:smoke:web"
   ],
-  "planDigest": "sha256:60c4bb30fda0e8ea56ecf935308aa80388b5e73c46c932e79f2273483158371f",
-  "projectionHeadlessDigest": "sha256:3d84fd6bb99c17f963aa5bd977aa7a964adf05708cf6f041c55b9f6105679018",
-  "projectionResourceManifestDigest": "sha256:0ecf3324e314e56f46812bf0dc9bdae7eae18f2562dfe72b8e88c072e91cc066",
-  "projectionSearchDigest": "sha256:aef8eb197a46b372caa122bd0c5509a2947af723e25ddc62ec3ce08292fef83f",
+  "planDigest": "sha256:d1f95b5008a34ce1b43b6b9843f5a1ea600dcece87e38222f161dc63b0c160f5",
+  "projectionHeadlessDigest": "sha256:850718e5cb13fc94252798b4e6b3d91fe3d47a9c5c3cf507ad201d523adbd688",
+  "projectionResourceManifestDigest": "sha256:eadb24d321f0ca5066a5ddc2e0155a7950a548a8004c48cf33ec5e889f7869c0",
+  "projectionSearchDigest": "sha256:a9a2903adcdfb93d0d2149b0da6aeea8a81eb6937b50ceda8660f2db9e4c25a9",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",

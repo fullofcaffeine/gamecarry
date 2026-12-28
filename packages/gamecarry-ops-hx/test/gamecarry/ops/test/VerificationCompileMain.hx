@@ -44,6 +44,8 @@ import caf.test.ResolvedTestLane;
 import caf.vfs.VfsMutationRoute;
 import caf.workflows.GameCarryVerification;
 import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
+import gamecarry.ops.devbox.AndroidSmokeIntent.androidSmokeIntent;
+import gamecarry.ops.devbox.GameCarryDevboxSelections;
 
 /** Proves that CML selects the current GameCarry verification topology exactly. **/
 class VerificationCompileMain {
@@ -165,7 +167,9 @@ class VerificationCompileMain {
 	static function androidRefs(declarations:Array<CompiledDeclaration>):WireValue {
 		final application = [];
 		final phone = [];
-		final tools = [];
+		final intent = androidSmokeIntent(declarations);
+		final tools = [for (tool in intent.toolFamilyRefs) tool.toString()];
+		final runtimes = [];
 		final targetRefs = [];
 		for (member in topology(declarations, GameCarryPhoneHandoff.TopologyId).members) {
 			switch member.id {
@@ -184,9 +188,17 @@ class VerificationCompileMain {
 					targetRefs.push(ref.toString());
 				targetRefs.push(target.adapterFamilyId.toString() + ":" + target.adapterFamilyVersion);
 			}
-			if (item.id.toString() == gamecarry.ops.devbox.GameCarryDevboxSelections.profileRef().toString())
-				for (ref in require(ToolPlanSchema.decodeDevboxProfile(item.value), "devbox profile").expectedToolFamilyRefs)
-					if (~/:(java|android|maestro)-/.match(ref.toString())) tools.push(ref.toString());
+			if (item.id.toString() == GameCarryDevboxSelections.androidSmokeProfileRef().toString())
+				for (ref in require(ToolPlanSchema.decodeDevboxProfile(item.value), "Android profile").expectedRuntimeFamilyRefs)
+					runtimes.push(ref.toString());
+		}
+		for (missing in [intent.laneRef, GameCarryDevboxSelections.androidSmokeProfileRef()]) {
+			final accepted = try {
+				androidSmokeIntent([for (item in declarations) if (item.id.toString() != missing.toString()) item]);
+				true;
+			} catch (_:String) false;
+			if (accepted)
+				throw "Android smoke intent survived a missing declaration: " + missing.toString();
 		}
 		function sorted(names:Array<String>):WireValue {
 			names.sort((a, b) -> a == b ? 0 : a < b ? -1 : 1);
@@ -194,8 +206,9 @@ class VerificationCompileMain {
 		}
 		return ObjectValue([
 			field("application", sorted(application)),
-			field("devbox", sorted(tools)),
+			field("devbox", ArrayValue([for (tool in tools) StringValue(tool)])),
 			field("phone", sorted(phone)),
+			field("runtimes", sorted(runtimes)),
 			field("target", sorted(targetRefs))
 		]);
 	}

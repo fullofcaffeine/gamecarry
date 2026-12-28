@@ -1,6 +1,6 @@
 {
-  "cafActionId": "caf:action-run:cafops:61b987565f4d128c48effa15f04508f2bc1cc88ba1064462e6b20c25b929c162",
-  "cafPlanBundleDigest": "sha256:114722bced57820ec0212cda449dffaa939e7dde340899896f96d1fca87e0f64",
+  "cafActionId": "caf:action-run:cafops:1fbef91979a6734d8696d0bcba04fcbdd2a544c2b238f87b6e51deadbdb7caa0",
+  "cafPlanBundleDigest": "sha256:770d01751716e5940137358ed129f492c265b76b8f9b0d676430de075b37b14e",
   "changedDecision": "blocked",
   "changedKinds": ["manual-prerequisite", "acquire-portable"],
   "exactApplyDecision": "apply",

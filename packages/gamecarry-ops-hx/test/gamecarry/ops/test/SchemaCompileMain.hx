@@ -7,6 +7,15 @@ import caf.craft.GameCarryMobileCraft;
 import caf.infra.GameCarryEnvironments;
 import caf.graph.GraphProjection;
 import caf.modules.CafeteraSources;
+import caf.simulation.GameCarryPhoneHandoff;
+import caf.simulation.GameCarryDeviceJourney;
+import caf.system.simulation.SimulationModule;
+import caf.system.simulation.SimulationWorldGraphRefs.simWorldCardId;
+import caf.system.simulation.SimulationWorldGraphRefs.simTopologyCardId;
+import caf.system.simulation.SimulationWorldGraphRefs.simMemberCardId;
+import caf.system.tool_plan.ToolPlanGraphRefs.devboxProfileCardNodeId;
+import caf.system.tool_plan.ToolPlanSchema;
+import gamecarry.ops.devbox.GameCarryDevboxSelections;
 import caf.protocol.CafId;
 import caf.protocol.CompiledDeclaration;
 import caf.protocol.Outcome;
@@ -52,8 +61,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 64) {
-			throw "expected twenty-six product declarations and thirty-eight verification lanes";
+		if (artifact.document.declarations.length != 65) {
+			throw "expected twenty-seven product declarations and thirty-eight verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -91,8 +100,22 @@ class SchemaCompileMain {
 			case Ok(value): value;
 			case Err(diagnostics): throw "compiled operations profile failed to decode: " + diagnostics.length;
 		};
-		if (profile.systemRef.toString() != system.id.toString() || profile.devboxProfileRefs.length != 1) {
+		final workstation = GameCarryDevboxSelections.profileRef();
+		if (profile.systemRef.toString() != system.id.toString() || profile.devboxProfileRefs.length != 1
+			|| profile.devboxProfileRefs[0].toString() != workstation.toString()) {
 			throw "operations profile does not select the intended declarations";
+		}
+		for (item in artifact.document.declarations) {
+			if (item.id.toString() != workstation.toString()) continue;
+			final tools = switch ToolPlanSchema.decodeDevboxProfile(item.value) {
+				case Ok(value): value.expectedToolFamilyRefs;
+				case Err(_): throw "invalid workstation profile";
+			};
+			final expected = GameCarryDevboxSelections.workstationToolFamilyRefs().map(ref -> ref.toString());
+			if (tools.length != 7 || expected.length != 7)
+				throw "only seven requirements belong to the workstation";
+			for (tool in tools)
+				if (!expected.remove(tool.toString())) throw "unexpected workstation tool " + tool.toString();
 		}
 		final toolset = switch CafopsToolsetIntentSchema.decode(findDeclaration(artifact.document.declarations, "caf.cafops.toolset-intent").value) {
 			case Ok(value): value;
@@ -173,6 +196,7 @@ class SchemaCompileMain {
 			{owner: moduleBuild(CafopsModule.manifest()), projector: CafopsModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(CafopsEnvironmentModule.manifest()), projector: CafopsEnvironmentModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(ToolPlanModule.manifest()), projector: ToolPlanModule.projectorContributions()[0].projector},
+			{owner: moduleBuild(SimulationModule.manifest()), projector: SimulationModule.projectorContributions()[0].projector},
 			{owner: moduleBuild(TestStrategyModule.manifest()), projector: TestStrategyModule.projectorContributions()[0].projector}
 		]) {
 			case Ok(value): value;
@@ -192,10 +216,22 @@ class SchemaCompileMain {
 			applicationProfileCardNodeId(cafId("caf:application:profile:gamecarry-mobile")),
 			applicationTargetProfileCardNodeId(cafId(GameCarryMobileCraft.TargetId)),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.CancelCaseId.toString())),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.CheckCaseId.toString())),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.HandOverCaseId.toString())),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.ShareCaseId.toString())),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.AcceptCaseId.toString())),
+			devboxProfileCardNodeId(workstation),
+			devboxProfileCardNodeId(GameCarryDevboxSelections.androidSmokeProfileRef()),
+			simWorldCardId(cafId(GameCarryDeviceJourney.WorldId)),
+			simTopologyCardId(cafId(GameCarryDeviceJourney.TopologyId)),
+			simWorldCardId(cafId(GameCarryPhoneHandoff.WorldId)),
+			simTopologyCardId(cafId(GameCarryPhoneHandoff.TopologyId)),
+			simMemberCardId(cafId(GameCarryPhoneHandoff.TopologyId), "phone"),
+			simMemberCardId(cafId(GameCarryPhoneHandoff.TopologyId), "phone-gamecarry"),
 			coverageNodeId(cafId("caf:test-coverage:gamecarry:mobile-android"))
 		]) {
 			if (!hasNode(graph.snapshot.nodes, expectedNode.toString()))
-				throw "Craft declaration is missing from the derived graph: " + expectedNode.toString();
+				throw "declaration is missing from the derived graph: " + expectedNode.toString();
 		}
 		for (environment in environments.environments) {
 			final environmentNode = environmentCardId(environmentDeclaration.id, environment.id);

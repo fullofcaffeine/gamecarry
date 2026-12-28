@@ -12,9 +12,9 @@ import caf.system.simulation.SimulationWorldSchema;
 /**
 	Describes the world of an Android phone and a PC.
 
-	The Android smoke test in `apps/mobile/test/smoke` makes one part of it: the
-	phone in an emulator with GameCarry. The mock game, the PC, and the links are
-	planned. Caf does not start the test.
+	The Android smoke test in `apps/mobile/test/smoke` installs GameCarry on an
+	existing emulator. The disposable storage, mock game, PC and links describe
+	the intended environment. Caf does not provision or run it.
 
 	A member has no field for an image, a memory size, or a package. The three
 	facts are in the names of references, and the check of
@@ -25,7 +25,7 @@ class GameCarryPhoneHandoff {
 	public static inline final TopologyId = "caf:gamecarry:sim-topology:phone-handoff";
 	public static inline final SourceUri = "caf://project/caf:gamecarry:project:main/source/caf/simulation/GameCarryPhoneHandoff.hx";
 
-	/** Returns the world and its topology. No lane covers them: the test makes only the phone. **/
+	/** The current smoke lane covers only the picker on an existing emulator. **/
 	public static function declarations():Array<AuthoredDeclaration> {
 		final owner = source("GameCarry phone handoff CML", SourceUri);
 		final world = GameCarryDeviceJourney.required(simWorldFromMarkup(GameCarryPhoneHandoffWorldSpec.markup()));

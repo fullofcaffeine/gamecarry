@@ -173,19 +173,22 @@ and a mock game, a PC with the GameCarry command, and the files between them.
 The current test only uses GameCarry on an existing emulator.
 
 `GameCarryDevboxSelections` supplies the optional tool and image references to
-the devbox profile. The Android smoke lane uses Temurin 17.0.20.1, Android SDK
-command-line tools 12.0, platform tools 35.0.2, Android Emulator 35.2.10 and
-Maestro 2.1.0 as its reference versions. The selected SDK image is
-`system-images;android-35;google_apis_playstore;arm64-v8a`, revision 8. This
-image targets ARM64. These choices describe one test configuration and do not
-restrict the architectures that the app can support.
+the separate `android-smoke` devbox profile. The operations profile still
+selects only the default workstation. The Android smoke lane uses Temurin
+17.0.20.1, Android SDK command-line tools 12.0, platform tools 35.0.2, Android
+Emulator 35.2.10 and Maestro 2.1.0 as its reference versions. The selected SDK
+image is `system-images;android-35;google_apis_playstore;arm64-v8a`, revision 8.
+This image targets ARM64. These choices describe one test configuration and do
+not restrict the architectures that the app can support.
 
 The pinned Caf simulation schema uses extension references for the image, memory
 and CPU count. The test compares each declaration independently with
 [`android-device.json`](../apps/mobile/test/smoke/android-device.json), the
 package in `app.json` and the workspace Expo pin. Disk and display settings are
-local runner inputs. Run `pnpm test:cafops-cml` with the pinned Cafetera source
-available to check agreement, or read the JSON on a public checkout. See
+reserved for the runner. Run `pnpm test:cafops-cml` with the pinned Cafetera
+source available to check agreement. On a public checkout, run
+`node --test apps/mobile/test/android-smoke-device.test.mjs` to validate the
+JSON, supported ABI, dimensions and device selection without any device. See
 [Cafops on Android](../apps/gamecarry-ops/README.md#android-smoke-intent) for
 inspection, planning and smoke test instructions.
 

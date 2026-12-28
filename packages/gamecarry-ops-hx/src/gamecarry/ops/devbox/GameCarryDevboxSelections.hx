@@ -39,11 +39,11 @@ class GameCarryDevboxSelections {
 		return id("caf:gamecarry:devbox-requirement:" + name);
 	}
 
-	public static function expectedToolFamilyRefs():Array<CafId> {
-		return workstationToolFamilyRefs().concat(androidSmokeToolFamilyRefs());
+	public static function androidSmokeProfileRef():CafId {
+		return id("caf:gamecarry:devbox-profile:android-smoke");
 	}
 
-	static function workstationToolFamilyRefs():Array<CafId> {
+	public static function workstationToolFamilyRefs():Array<CafId> {
 		return [
 			id("caf:gamecarry:tool-family:node-22-22-0"),
 			id("caf:gamecarry:tool-family:pnpm-10-13-1"),

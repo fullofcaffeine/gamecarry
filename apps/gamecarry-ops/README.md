@@ -23,9 +23,14 @@ node apps/gamecarry-ops/dist/index.js dev inspect
 node apps/gamecarry-ops/dist/index.js dev plan
 ```
 
-Look for `androidSmokeIntent` in the inspect, plan and verify reports. Its
-`laneRef` identifies the optional test. Its `toolFamilyRefs` list the
+The inspect, plan and verify reports now use schema version `@2`. Consumers that
+validate closed records must accept the new `androidSmokeIntent` field before
+upgrading. Setup and the underlying inspection and plan artifacts retain their
+existing versions. The report uses the same compiled workspace as its digest.
+Its `laneRef` identifies the optional test and its sorted `toolFamilyRefs` come
+from the separate Android smoke profile. See the
 [reviewed versions and system image](../../caf/README.md#the-android-application).
+
 The seven workstation requirements remain separate. Cafops does not probe
 Android tools, install them, or mark the emulator ready. The plan cannot
 authorize an install. `dev apply` remains unavailable until an approved native
