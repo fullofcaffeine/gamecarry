@@ -137,7 +137,7 @@ final class AppFileReader {
   public function read(position:Float, length:Int):AppFileResult<Bytes> {
     if (!isOpen)
       return Failed(FileClosed);
-    if (position < 0 || length < 0 || position + length > sizeBytes)
+    if (!Math.isFinite(position) || position < 0 || Math.ffloor(position) != position || length < 0 || position + length > sizeBytes)
       return Failed(SizeChanged);
     return switch NativeFiles.attempt(() -> handle.read(position, length)) {
       case Done(data) if (data.length == length):

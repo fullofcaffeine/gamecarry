@@ -2,6 +2,9 @@ package gamecarry.engine.bundle;
 
 /** Limits for one source folder, the same on each host. A `.mcworld` file is such a folder too. */
 class SourceFolderLimits {
+  /** Files and all parent folders below the root, including folders omitted from a ZIP list. */
+  public static inline final MAX_ENTRIES = 100000;
+
   /** Most names in one path. */
   public static inline final MAX_DEPTH = 32;
 

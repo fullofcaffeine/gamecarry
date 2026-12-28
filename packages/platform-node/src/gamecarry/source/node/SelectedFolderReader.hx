@@ -320,7 +320,7 @@ private typedef ObservedFile = {
 @:allow(gamecarry.source.node.FolderPayloadOpening)
 @:allow(gamecarry.source.node.FolderPayloadReader)
 class SelectedFolderReader {
-  public static inline final MAX_ENTRIES = 100000;
+  public static inline final MAX_ENTRIES = SourceFolderLimits.MAX_ENTRIES;
   public static inline final MAX_DEPTH = 64;
   public static inline final MAX_METADATA_TEXT_BYTES = SourceFolderLimits.MAX_TEXT_BYTES;
   public static inline final MAX_TOTAL_METADATA_TEXT_BYTES = SourceFolderLimits.MAX_ALL_TEXT_BYTES;

@@ -18,7 +18,12 @@ class BuildMain {
         switch folder.create("proof.bin") {
           case Done(file):
             file.append(Bytes.alloc(1));
-            file.finish();
+            switch file.openRead() {
+              case Done(reader):
+                reader.close();
+                file.finish();
+              case Failed(_): file.discard();
+            }
           case Failed(_):
         }
         switch folder.openRead("proof.bin") {
@@ -34,7 +39,12 @@ class BuildMain {
       mimeTypes: ["application/octet-stream"],
       maximumBytes: 1048576.0
     }).then(result -> switch result {
-      case Selected(document): documents.openRead(document);
+      case Selected(document):
+        switch storage.openRead(document) {
+          case Done(reader): reader.close();
+          case Failed(_):
+        }
+        documents.openRead(document);
       case Cancelled | Invalid(_) | NativeFailure(_): null;
     });
   }

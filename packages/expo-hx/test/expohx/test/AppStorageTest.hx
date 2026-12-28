@@ -30,6 +30,8 @@ class AppStorageTest {
     final check = done(file.openRead());
     assert(check.sizeBytes == 6 && done(check.read(2, 3)).toString() == "cde", "A read at a position is wrong.");
     assert(is(check.read(4, 3), SizeChanged) && is(check.read(-1, 1), SizeChanged), "A read outside the file was accepted.");
+    for (offset in [Math.NaN, Math.POSITIVE_INFINITY, 1.5])
+      assert(is(check.read(offset, 1), SizeChanged), "An invalid byte position was accepted.");
     final kept = done(check.read(0, 6));
     kept.set(0, 0);
     assert(done(check.read(0, 1)).toString() == "a", "The caller can change the bytes of the host.");

@@ -129,14 +129,17 @@ AppBackups.shared.checkBackup(document, work).handle(result -> switch result {
 - `makeWorldFile` accepts only the result of a check. It reads the new file
   again before the file gets its name.
 - `makeBackup` reads a `.mcworld` file from another person as hostile input. The
-  rules for the list are in `WorldFileRules`. The manifest of the new backup
-  says that a `.mcworld` file was the source.
-- A world with a `world.lock` file is refused, as on the desktop.
+  list can name at most 100,000 files and folders together. A parent folder
+  counts even when the ZIP file has no separate entry for it. The phone checks
+  names, sizes and small JSON files before expanding the database. It stops for
+  a world lock or excluded content. The new backup records the `.mcworld` file
+  as its source.
 - The phone accepts archives smaller than 4 GiB, with up to 65,534 entries. It
   limits the uncompressed world to 8 GiB in either direction. The backup
-  metadata has separate limits. A world file with a data descriptor on an
-  uncompressed entry cannot be read by Java's streaming ZIP reader and is
-  refused.
+  metadata has separate limits. Desktop backups can use a data descriptor after
+  an uncompressed entry. The phone checks the descriptor and writes the size and
+  checksum into the header when exporting a world. It refuses that descriptor in
+  an incoming world because Java cannot stream it.
 - An error in the progress function of a screen stops the reports, and not the
   action.
 - `work.cancel()` stops an action before its next step. A stopped action leaves

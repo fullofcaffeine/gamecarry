@@ -99,7 +99,7 @@ typedef BundleExtractionPlanResult = Outcome<BundleExtractionPlan, BundleExtract
 class BundleExtractionPlanner {
   /** The limits of `SelectedFolderReader`, so each backup it can make fits. */
   public static function defaultLimits():BundleExtractionLimits
-    return {maxEntries: 100000, maxFileBytes: "4294967296", maxTotalBytes: "68719476736"};
+    return {maxEntries: SourceFolderLimits.MAX_ENTRIES, maxFileBytes: "4294967296", maxTotalBytes: "68719476736"};
 
   public static function plan(manifest:BundleManifest, limits:BundleExtractionLimits):BundleExtractionPlanResult {
     if (limits.maxEntries < 1 || !BundleInspector.canonicalUnsigned64(limits.maxFileBytes)

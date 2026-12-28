@@ -54,6 +54,10 @@ assert.doesNotMatch(storageHost, /"overwrite": true/);
 // Keep both sides of the file boundary in the generated-code audit.
 assert.match(storage, /append\(bytes: Bytes\)/);
 assert.match(storage, /class AppFileReader\b/);
+assert.match(storage, /openRead\(document: /);
+assert.match(storage, /openRead\(\): /);
+assert.match(storage, /discard\(\): void/);
+assert.match(storageHost, /remove\(path: /);
 assert.match(storage, /read\(position: number, length: number\)/);
 assert.match(capability, /"copyToCacheDirectory": true/);
 assert.match(capability, /"multiple": false/);

@@ -1,10 +1,10 @@
-import {BedrockArtifactInventory_Fields_} from "./BedrockArtifactInventory.js"
-import {BedrockWorldCoherence_Fields_} from "./BedrockWorldCoherence.js"
-import {StringMap} from "../../../haxe/ds/StringMap.js"
+import {Outcome} from "../../../tink/core/Outcome.js"
 import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
 import {ContractCodec} from "../../contracts/ContractCodec.js"
 import {RawBundlePlanner} from "../../engine/bundle/RawBundlePlanner.js"
-import {Outcome} from "../../../tink/core/Outcome.js"
+import {BedrockArtifactInventory_Fields_} from "./BedrockArtifactInventory.js"
+import {BedrockWorldCoherence_Fields_} from "./BedrockWorldCoherence.js"
+import {StringMap} from "../../../haxe/ds/StringMap.js"
 import {Resource} from "../../../haxe/Resource.js"
 import {Exception} from "../../../haxe/Exception.js"
 import {HxOverrides} from "../../../HxOverrides.js"
@@ -126,10 +126,88 @@ class BedrockWorldBackupPlanner_Fields_ {
 			return BedrockWorldBackupPlanner_Fields_.refuse("requestInvalid");
 		};
 		const files = request.observation.files.slice();
+		let checked;
+		const _g = BedrockWorldBackupPlanner_Fields_.inspectWorld(files);
+		switch (_g._hx_index) {
+			case 0:
+				const value = _g.data;
+				checked = value;
+				break
+			case 1:
+				const problem = _g.failure;
+				return Outcome.Failure(problem);
+				break
+		};
+		const group = checked.group;
+		const inventory = checked.inventory;
+		const request1 = request.creation;
+		const _g1 = {"installationId": (worldSource == BedrockWorldSource.WorldFile) ? "user-selected-mcworld-file" : "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
+		const _g2 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + TextDigest_Fields_.sha256Hex(ContractCodec.encodePluginManifest(plugin))};
+		const _g3 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": (worldSource == BedrockWorldSource.WorldFile) ? "mcworld-file" : "selected-folder"};
+		const request2 = request.observation.directories;
+		const _g4 = [];
+		let _g5 = 0;
+		const _g6 = inventory.excluded;
+		while (_g5 < _g6.length) {
+			const entry = _g6[_g5];
+			++_g5;
+			_g4.push(BedrockWorldBackupPlanner_Fields_.lockOmission(BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path)));
+		};
+		const _g7 = RawBundlePlanner.plan({"creation": request1, "source": _g1, "plugin": _g2, "backupMode": "selected", "artifact": _g3, "files": files, "directories": request2, "omissions": _g4, "warnings": BedrockWorldBackupPlanner_Fields_.backupWarnings(group, inventory, worldSource)});
+		switch (_g7._hx_index) {
+			case 0:
+				const plan = _g7.data;
+				return Outcome.Success(plan);
+				break
+			case 1:
+				const problem1 = _g7.failure;
+				const path = problem1.path;
+				let tmp;
+				switch (problem1.kind) {
+					case "observationInvalid":
+						tmp = "observationInvalid";
+						break
+					case "pathCollision":
+						tmp = "pathCollision";
+						break
+					case "requestInvalid":
+						tmp = "requestInvalid";
+						break
+				};
+				return BedrockWorldBackupPlanner_Fields_.refuse(tmp, (path == null) ? [] : [{"path": path, "reason": null}]);
+				break
+		};
+	}
+
+	/**
+	 * Admit the world before a ZIP reader expands its payload. The inventory
+	 * needs names, declared sizes and small JSON texts. Only the final plan
+	 * consumes the measured file digests. A caller can refuse an open world here.
+	 */
+	static checkBedrockWorldMetadata(files) {
+		const _g = BedrockWorldBackupPlanner_Fields_.inspectWorld(files);
+		switch (_g._hx_index) {
+			case 0:
+				const checked = _g.data;
+				const excluded = checked.inventory.excluded;
+				return Outcome.Success((excluded.length == 0) ? null : BedrockWorldBackupPlanner_Fields_.selectedPath(excluded[0].path));
+				break
+			case 1:
+				const problem = _g.failure;
+				return Outcome.Failure(problem);
+				break
+		};
+	}
+
+	/**
+	 * Both preflight and final planning apply the same Bedrock content rules.
+	 */
+	static inspectWorld(files) {
 		const _g = [];
 		let _g1 = 0;
-		while (_g1 < files.length) {
-			const file = files[_g1];
+		const _g2 = files;
+		while (_g1 < _g2.length) {
+			const file = _g2[_g1];
 			++_g1;
 			_g.push({"path": "minecraftWorlds/world" + "/" + file.path, "sizeBytes": file.sizeBytes, "contentUtf8": file.contentUtf8});
 		};
@@ -142,25 +220,26 @@ class BedrockWorldBackupPlanner_Fields_ {
 		}catch (_g) {
 			return BedrockWorldBackupPlanner_Fields_.refuse("observationInvalid");
 		};
-		const _g2 = new StringMap();
-		let _g3 = 0;
-		while (_g3 < files.length) {
-			const file = files[_g3];
-			++_g3;
-			_g2.set(file.path, true);
+		const _g3 = new StringMap();
+		let _g4 = 0;
+		const _g5 = files;
+		while (_g4 < _g5.length) {
+			const file = _g5[_g4];
+			++_g4;
+			_g3.set(file.path, true);
 		};
-		const observed = _g2;
-		const _g4 = [];
-		let _g5 = 0;
-		const _g6 = BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES;
-		while (_g5 < _g6.length) {
-			const v = _g6[_g5];
-			++_g5;
+		const observed = _g3;
+		const _g6 = [];
+		let _g7 = 0;
+		const _g8 = BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES;
+		while (_g7 < _g8.length) {
+			const v = _g8[_g7];
+			++_g7;
 			if (!observed.exists(v)) {
-				_g4.push(v);
+				_g6.push(v);
 			};
 		};
-		const missing = _g4;
+		const missing = _g6;
 		if (missing.length > 0) {
 			const _g = [];
 			let _g1 = 0;
@@ -175,86 +254,50 @@ class BedrockWorldBackupPlanner_Fields_ {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentUnknown");
 		};
 		const group = coherence.worldGroups[0];
-		const _g7 = [];
-		let _g8 = 0;
-		const _g9 = inventory.excluded;
-		while (_g8 < _g9.length) {
-			const entry = _g9[_g8];
-			++_g8;
+		const _g9 = [];
+		let _g10 = 0;
+		const _g11 = inventory.excluded;
+		while (_g10 < _g11.length) {
+			const entry = _g11[_g10];
+			++_g10;
 			if (!BedrockWorldBackupPlanner_Fields_.isWorldLock(entry)) {
-				_g7.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": entry.reason});
+				_g9.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": entry.reason});
 			};
 		};
-		const blocked = _g7;
+		const blocked = _g9;
 		if (blocked.length > 0) {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentNotAllowed", blocked);
 		};
-		const _g10 = new StringMap();
-		let _g11 = 0;
-		const _g12 = group.sourceOwnership;
-		while (_g11 < _g12.length) {
-			const owned = _g12[_g11];
-			++_g11;
-			_g10.set(owned.path, true);
-		};
-		const accounted = _g10;
+		const _g12 = new StringMap();
 		let _g13 = 0;
-		const _g14 = inventory.excluded;
+		const _g14 = group.sourceOwnership;
 		while (_g13 < _g14.length) {
-			const entry = _g14[_g13];
+			const owned = _g14[_g13];
 			++_g13;
+			_g12.set(owned.path, true);
+		};
+		const accounted = _g12;
+		let _g15 = 0;
+		const _g16 = inventory.excluded;
+		while (_g15 < _g16.length) {
+			const entry = _g16[_g15];
+			++_g15;
 			accounted.set(entry.path, true);
 		};
-		const _g15 = [];
-		let _g16 = 0;
-		while (_g16 < entries.length) {
-			const entry = entries[_g16];
-			++_g16;
+		const _g17 = [];
+		let _g18 = 0;
+		while (_g18 < entries.length) {
+			const entry = entries[_g18];
+			++_g18;
 			if (!accounted.exists(entry.path)) {
-				_g15.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": null});
+				_g17.push({"path": BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path), "reason": null});
 			};
 		};
-		const unknown = _g15;
+		const unknown = _g17;
 		if (unknown.length > 0) {
 			return BedrockWorldBackupPlanner_Fields_.refuse("contentUnknown", unknown);
 		};
-		const request1 = request.creation;
-		const _g17 = {"installationId": (worldSource == BedrockWorldSource.WorldFile) ? "user-selected-mcworld-file" : "user-selected-folder", "gameId": plugin.game.id, "edition": "bedrock", "gameVersion": null, "channel": null, "platform": request.platform};
-		const _g18 = {"id": plugin.id, "version": plugin.version, "digest": "sha256:" + TextDigest_Fields_.sha256Hex(ContractCodec.encodePluginManifest(plugin))};
-		const _g19 = {"artifactId": "world", "kind": "world", "displayName": "Minecraft Bedrock world", "portability": (group.status == "coherent") ? "sameGameFamily" : "unknown", "sensitivity": "personal", "logicalRootId": (worldSource == BedrockWorldSource.WorldFile) ? "mcworld-file" : "selected-folder"};
-		const request2 = request.observation.directories;
-		const _g20 = [];
-		let _g21 = 0;
-		const _g22 = inventory.excluded;
-		while (_g21 < _g22.length) {
-			const entry = _g22[_g21];
-			++_g21;
-			_g20.push(BedrockWorldBackupPlanner_Fields_.lockOmission(BedrockWorldBackupPlanner_Fields_.selectedPath(entry.path)));
-		};
-		const _g23 = RawBundlePlanner.plan({"creation": request1, "source": _g17, "plugin": _g18, "backupMode": "selected", "artifact": _g19, "files": files, "directories": request2, "omissions": _g20, "warnings": BedrockWorldBackupPlanner_Fields_.backupWarnings(group, inventory, worldSource)});
-		switch (_g23._hx_index) {
-			case 0:
-				const plan = _g23.data;
-				return Outcome.Success(plan);
-				break
-			case 1:
-				const problem = _g23.failure;
-				const path = problem.path;
-				let tmp;
-				switch (problem.kind) {
-					case "observationInvalid":
-						tmp = "observationInvalid";
-						break
-					case "pathCollision":
-						tmp = "pathCollision";
-						break
-					case "requestInvalid":
-						tmp = "requestInvalid";
-						break
-				};
-				return BedrockWorldBackupPlanner_Fields_.refuse(tmp, (path == null) ? [] : [{"path": path, "reason": null}]);
-				break
-		};
+		return Outcome.Success({"inventory": inventory, "group": group});
 	}
 
 	/**
@@ -407,6 +450,7 @@ BedrockWorldBackupPlanner_Fields_.ARTIFACT_ID = "world"
 BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES = ["level.dat", "db/CURRENT"]
 export const BEDROCK_WORLD_FILES = BedrockWorldBackupPlanner_Fields_.BEDROCK_WORLD_FILES
 export const planBedrockWorldBackup = BedrockWorldBackupPlanner_Fields_.planBedrockWorldBackup
+export const checkBedrockWorldMetadata = BedrockWorldBackupPlanner_Fields_.checkBedrockWorldMetadata
 export const bedrockWorldLock = BedrockWorldBackupPlanner_Fields_.bedrockWorldLock
 export const excludedWorldFiles = BedrockWorldBackupPlanner_Fields_.excludedWorldFiles
 

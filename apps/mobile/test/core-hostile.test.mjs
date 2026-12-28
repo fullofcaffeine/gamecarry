@@ -251,6 +251,85 @@ test('a large hidden content is not read', async (t) => {
   assert.deepEqual(files(phone), []);
 });
 
+test('implied folders count toward the extraction limit', async (t) => {
+  const phone = new Phone(t);
+  phone.selected = phone.path('deep.mcworld');
+  // Only 4,000 extra ZIP entries, but over 100,000 distinct paths on disk.
+  const deep = Array.from({ length: 4000 }, (_, i) => ({
+    name: `behavior_packs/p/${i}/${'d/'.repeat(25)}a.bin`,
+  }));
+  writeFileSync(phone.selected, makeZip([...world, ...deep]));
+  const result = await phone.core.makeBackup('deep.gpb');
+  assert.equal(result.problem, 'ContentTooLarge');
+  assert.deepEqual(files(phone), []);
+  assert.deepEqual(files(phone, 'receipts'), []);
+});
+
+test('a refused world stops before expanding the database', async (t) => {
+  const phone = new Phone(t);
+  phone.selected = phone.path('locked.mcworld');
+  const large = { name: 'db/999999.ldb', content: Buffer.alloc(30_000_000) };
+  for (const [name, problem] of [
+    ['world.lock', 'WorldLocked'],
+    ['run.exe', 'minecraft.world-backup.contentNotAllowed'],
+    ['clientId.txt', 'minecraft.world-backup.contentNotAllowed'],
+  ]) {
+    writeFileSync(phone.selected, makeZip([large, ...world, { name }]));
+    const result = await phone.core.makeBackup('refused.gpb', { cancelAt: 24 });
+    assert.equal(result.problem, problem, name);
+    assert.ok(phone.core.questions < 24, `${phone.core.questions} steps`);
+    assert.equal(phone.open.size, 0);
+    assert.deepEqual(files(phone), []);
+    assert.deepEqual(files(phone, 'receipts'), []);
+  }
+});
+
+test('the inventory still owns an ordinary extra world file', async (t) => {
+  const phone = new Phone(t);
+  phone.selected = phone.path('extra.mcworld');
+  const extra = { name: 'unknown_root_file.bin', content: 'world data' };
+  writeFileSync(phone.selected, makeZip([...world, extra]));
+  assert.equal((await phone.core.makeBackup('extra.gpb')).problem, null);
+  const entries = readList(readFileSync(phone.path('files', 'extra.gpb')));
+  const file = entries.find(({ name }) => name === 'raw/world/' + extra.name);
+  assert.equal(file.content.toString(), extra.content);
+});
+
+test('a descriptor signature cannot double as a checksum', async (t) => {
+  const phone = new Phone(t);
+  phone.selected = phone.path('descriptor.mcworld');
+  // The CRC of these four bytes is 0x08074b50, the descriptor signature.
+  const content = Buffer.from('ac0a7ad5', 'hex');
+  for (const descriptor of ['without a mark', true]) {
+    const bytes = makeZip([
+      ...world,
+      { name: 'db/999999.ldb', content, descriptor },
+    ]);
+    writeFileSync(phone.selected, bytes);
+    const result = await phone.core.makeBackup('descriptor.gpb');
+    assert.equal((await startJava(bytes)).code === 0, descriptor === true);
+    assert.equal(result.problem, descriptor === true ? null : 'NotReadable');
+  }
+});
+
+test('a stored backup with descriptors can be verified and exported', async (t) => {
+  const { phone, entries } = await start(t);
+  const bytes = makeZip(
+    entries.map((entry) => ({
+      ...entry,
+      method: 0,
+      descriptor: entry.name.startsWith('raw/'),
+    })),
+  );
+  const { answer, desktop } = await onBoth(phone, bytes);
+  assert.equal(desktop.code, 0);
+  assert.equal(answer.problem, null);
+  const made = await phone.core.makeWorldFile('stored.mcworld');
+  assert.equal(made.problem, null);
+  const output = readFileSync(phone.path('files', 'stored.mcworld'));
+  assert.equal((await startJava(output)).code, 0);
+});
+
 test('a local header must agree with the list', async (t) => {
   const phone = new Phone(t);
   phone.selected = phone.path('shared.mcworld');

@@ -38,10 +38,10 @@ typedef ZipEntry = {
  * agrees with the list. It does not judge a path. `BundleInspector` and the
  * planners do that.
  *
- * It also has one rule that they do not have: each byte of the file belongs to
- * exactly one entry, to the list, or to the end record. So a program that reads
- * from the front finds the same files as a program that reads the list. Files
- * from Info-ZIP, macOS, Python, and Java obey this rule.
+ * Every byte must belong to one entry, the list, or the end record. This
+ * prevents hidden entries. Callers that need a streaming reader must also
+ * reject stored entries whose size comes after the content. A random-access
+ * backup reader can safely use the checked size from the list.
  *
  * It does not read the ZIP64 format. A file of 4 GiB, or with 65535 entries, is
  * `TooLarge` and not `Malformed`.
@@ -120,9 +120,9 @@ class ZipReader {
     require(header.getInt32(0) == 0x04034b50 && header.getUInt16(6) == flags && header.getUInt16(8) == method
       && header.getUInt16(26) == rawName.length && extraBytes <= MAX_EXTRA_BYTES
       && header.sub(LOCAL_BYTES, rawName.length).compare(rawName) == 0);
-    // Without the flag, a program that reads from the front trusts these values.
-    // With it, only DEFLATE data shows its own end.
-    final mayBeZero = flags & SIZES_AFTER_CONTENT != 0 && method != 0;
+    // Desktop backups can stream stored files with a descriptor. WorldFileRules
+    // separately requires stored entries in a .mcworld to be readable from the front.
+    final mayBeZero = flags & SIZES_AFTER_CONTENT != 0;
     require((header.getInt32(14) == crc32 || (mayBeZero && header.getInt32(14) == 0))
       && (unsigned(header, 18) == packedBytes || (mayBeZero && unsigned(header, 18) == 0))
       && (unsigned(header, 22) == sizeBytes || (mayBeZero && unsigned(header, 22) == 0)));
@@ -138,8 +138,12 @@ class ZipReader {
     final bytes = part(end, Std.int(Math.min(16, listOffset - end)));
     final agrees = (at:Int) -> bytes.length >= at + 12 && bytes.getInt32(at) == crc32
       && unsigned(bytes, at + 4) == packedBytes && unsigned(bytes, at + 8) == sizeBytes;
-    if (agrees(4) && bytes.getInt32(0) == 0x08074b50)
+    // A streaming reader consumes the mark even when a bare checksum has the
+    // same value. Never reinterpret a broken marked descriptor as an unmarked one.
+    if (bytes.length >= 4 && bytes.getInt32(0) == 0x08074b50) {
+      require(agrees(4));
       return 16;
+    }
     require(agrees(0));
     return 12;
   }

@@ -39,6 +39,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
 import gamecarry.engine.bundle.FinalFileName;
 import gamecarry.engine.bundle.RawBundlePlanner.RawBundlePlan;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.bedrockWorldLock;
+import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.checkBedrockWorldMetadata;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.planBedrockWorldBackup;
 import gamecarry.minecraft.bedrock.BedrockWorldFilePlanner.BEDROCK_WORLD_FILE_EXTENSION;
 import gamecarry.minecraft.bedrock.BedrockWorldFilePlanner.planBedrockWorldFile;
@@ -211,7 +212,30 @@ class PhoneBackups {
           false;
       },
       keepContent: WorldFileRules.isText,
-      admitKept: _ -> true,
+      admitKept: kept -> {
+        final accepted = list;
+        if (accepted == null)
+          return false;
+        final texts = new Map<String, Null<String>>();
+        for (item in kept) {
+          final content = item.facts.content;
+          if (content != null)
+            texts[item.entry.name] = Utf8Text.decode(content);
+        }
+        return switch checkBedrockWorldMetadata([for (file in accepted.files) {
+          path: file.name,
+          sizeBytes: Std.string(file.sizeBytes),
+          contentUtf8: texts.get(file.name)
+        }]) {
+          case Failure(problem):
+            refusal = WorldRefused(problem);
+            false;
+          case Success(null): true;
+          case Success(lock):
+            refusal = WorldLocked(lock);
+            false;
+        };
+      },
       onBytes: (_, count) -> {
         done += count;
         work.reportCheck(Checking, done, source.sizeBytes, list == null ? null : list.contentBytes);
@@ -222,7 +246,7 @@ class PhoneBackups {
       case Failure(problem): Failure(problem);
       case Success(_):
         final accepted = list;
-        accepted == null ? Failure(refusal) : planWorld(scan, accepted, program);
+        scan.refused || accepted == null ? Failure(refusal) : planWorld(scan, accepted, program);
     });
   }
 

@@ -50,7 +50,7 @@ typedef WorldFileList = {
  * already refused entries that share bytes.
  *
  * It runs before the program reads any content. The planner for the backup has
- * the rules for the content of a world, and it runs after the read.
+ * the content rules. It checks metadata before the scan expands the rest.
  */
 class WorldFileRules {
   /** More than each known world, and a limit for the time that a hostile file can take. */
@@ -84,6 +84,8 @@ class WorldFileRules {
         case NotRelative: return Failure(UnsafeName);
         case Repeated(name) | Collision(name): return Failure(RepeatedName(name));
       }
+      if (names.count > SourceFolderLimits.MAX_ENTRIES)
+        return Failure(ContentTooLarge);
       // Bit 0 is the old encryption, and bit 6 is the strong one.
       if (entry.flags & 0x41 != 0)
         return Failure(Encrypted(path));

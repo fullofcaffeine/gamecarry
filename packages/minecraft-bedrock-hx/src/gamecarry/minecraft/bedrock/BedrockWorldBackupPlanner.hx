@@ -160,49 +160,12 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
     return refuse(RequestInvalid);
 
   final files = request.observation.files.copy();
-  final entries:Array<BedrockInventoryEntry> = [
-    for (file in files) {
-      path: '$ANALYSIS_ROOT/${file.path}',
-      sizeBytes: file.sizeBytes,
-      contentUtf8: file.contentUtf8
-    }
-  ];
-  var inventory:BedrockArtifactInventory;
-  var coherence:BedrockWorldCoherence;
-  try {
-    inventory = inventoryBedrockArtifacts(entries);
-    coherence = analyzeBedrockWorldCoherence(entries);
-  } catch (_:haxe.Exception) {
-    // The inventory throws for an entry that no admitted observation can have.
-    // The entry could hold a host path, so the refusal does not repeat it.
-    return refuse(ObservationInvalid);
-  }
-
-  final observed:Map<String, Bool> = [for (file in files) file.path => true];
-  final missing = BEDROCK_WORLD_FILES.filter(path -> !observed.exists(path));
-  if (missing.length > 0)
-    return refuse(WorldIncomplete, [for (path in missing) {path: path, reason: null}]);
-  if (coherence.worldGroups.length != 1)
-    return refuse(ContentUnknown);
-  final group = coherence.worldGroups[0];
-
-  final blocked = [
-    for (entry in inventory.excluded)
-      if (!isWorldLock(entry)) {path: selectedPath(entry.path), reason: entry.reason}
-  ];
-  if (blocked.length > 0)
-    return refuse(ContentNotAllowed, blocked);
-
-  final accounted:Map<String, Bool> = [for (owned in group.sourceOwnership) owned.path => true];
-  for (entry in inventory.excluded)
-    accounted[entry.path] = true;
-  final unknown = [
-    for (entry in entries)
-      if (!accounted.exists(entry.path)) {path: selectedPath(entry.path), reason: null}
-  ];
-  if (unknown.length > 0)
-    return refuse(ContentUnknown, unknown);
-
+  final checked = switch inspectWorld(files) {
+    case Failure(problem): return Failure(problem);
+    case Success(value): value;
+  };
+  final group = checked.group;
+  final inventory = checked.inventory;
   return switch RawBundlePlanner.plan({
     creation: request.creation,
     source: {
@@ -249,6 +212,73 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
 }
 
 /**
+ * Admit the world before a ZIP reader expands its payload. The inventory
+ * needs names, declared sizes and small JSON texts. Only the final plan
+ * consumes the measured file digests. A caller can refuse an open world here.
+ */
+function checkBedrockWorldMetadata(files:ReadOnlyArray<BedrockInventoryEntry>):Outcome<Null<String>, BedrockWorldBackupProblem>
+  return switch inspectWorld(files) {
+    case Failure(problem): Failure(problem);
+    case Success(checked):
+      final excluded = checked.inventory.excluded;
+      // inspectWorld has already refused every exclusion except the world lock.
+      Success(excluded.length == 0 ? null : selectedPath(excluded[0].path));
+  };
+
+private typedef WorldInspection = {
+  final inventory:BedrockArtifactInventory;
+  final group:BedrockWorldGroup;
+}
+
+/** Both preflight and final planning apply the same Bedrock content rules. */
+private function inspectWorld(files:ReadOnlyArray<BedrockInventoryEntry>):Outcome<WorldInspection, BedrockWorldBackupProblem> {
+  final entries:Array<BedrockInventoryEntry> = [
+    for (file in files) {
+      path: '$ANALYSIS_ROOT/${file.path}',
+      sizeBytes: file.sizeBytes,
+      contentUtf8: file.contentUtf8
+    }
+  ];
+  var inventory:BedrockArtifactInventory;
+  var coherence:BedrockWorldCoherence;
+  try {
+    inventory = inventoryBedrockArtifacts(entries);
+    coherence = analyzeBedrockWorldCoherence(entries);
+  } catch (_:haxe.Exception) {
+    // The inventory throws for an entry that no admitted observation can have.
+    // The entry could hold a host path, so the refusal does not repeat it.
+    return refuse(ObservationInvalid);
+  }
+
+  final observed:Map<String, Bool> = [for (file in files) file.path => true];
+  final missing = BEDROCK_WORLD_FILES.filter(path -> !observed.exists(path));
+  if (missing.length > 0)
+    return refuse(WorldIncomplete, [for (path in missing) {path: path, reason: null}]);
+  if (coherence.worldGroups.length != 1)
+    return refuse(ContentUnknown);
+  final group = coherence.worldGroups[0];
+
+  final blocked = [
+    for (entry in inventory.excluded)
+      if (!isWorldLock(entry)) {path: selectedPath(entry.path), reason: entry.reason}
+  ];
+  if (blocked.length > 0)
+    return refuse(ContentNotAllowed, blocked);
+
+  final accounted:Map<String, Bool> = [for (owned in group.sourceOwnership) owned.path => true];
+  for (entry in inventory.excluded)
+    accounted[entry.path] = true;
+  final unknown = [
+    for (entry in entries)
+      if (!accounted.exists(entry.path)) {path: selectedPath(entry.path), reason: null}
+  ];
+  if (unknown.length > 0)
+    return refuse(ContentUnknown, unknown);
+
+  return Success({inventory: inventory, group: group});
+}
+
+/**
  * The lock file of the world itself, or `null`. The file can mean that Minecraft
  * has the world open. The planner reads no process list, so the caller decides
  * if the backup stops.
@@ -279,8 +309,8 @@ private function pluginManifest():Null<PluginManifest> {
   };
 }
 
-private function refuse(kind:BedrockWorldBackupProblemKind,
-    ?entries:Array<BedrockWorldBackupProblemEntry>):BedrockWorldBackupResult
+private function refuse<T>(kind:BedrockWorldBackupProblemKind,
+    ?entries:Array<BedrockWorldBackupProblemEntry>):Outcome<T, BedrockWorldBackupProblem>
   return Failure(new BedrockWorldBackupProblem(kind, entries == null ? [] : entries));
 
 /**
