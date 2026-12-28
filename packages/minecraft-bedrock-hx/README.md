@@ -221,6 +221,19 @@ This split lets us test the Minecraft rule now without weakening the host
 security boundary. A later trusted adapter can execute the same plan after it
 receives an approved one-shot capability.
 
+## A backup from a `.mcworld` file
+
+`planBedrockWorldBackup` can also plan a backup from the files of one `.mcworld`
+file. The caller then sets `worldSource` to `WorldFile`. The content rules are
+the same. The manifest says what is different:
+
+- `source.installationId` is `user-selected-mcworld-file`, and not
+  `user-selected-folder`;
+- the warning `minecraft.source-world-file` says that GameCarry does not know
+  which program, device, or game version made the file; and
+- `source.platform` names the system that read the file. The world can come from
+  another system.
+
 ## Planning a `.mcworld` file
 
 `planBedrockWorldFile` turns the manifest of one bundle into the list of files

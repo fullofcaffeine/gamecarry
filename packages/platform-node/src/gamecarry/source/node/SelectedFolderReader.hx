@@ -10,6 +10,7 @@ import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteCancellation;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblem;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleWriteProblemKind;
 import gamecarry.engine.bundle.RawBundlePlanner.BundlePayloadLocation;
+import gamecarry.engine.bundle.SourceFolderLimits;
 import gamecarry.storage.node.HostIdentity;
 import gamecarry.storage.node.NodeJsError;
 import haxe.ds.ReadOnlyArray;
@@ -319,20 +320,13 @@ private typedef ObservedFile = {
 @:allow(gamecarry.source.node.FolderPayloadOpening)
 @:allow(gamecarry.source.node.FolderPayloadReader)
 class SelectedFolderReader {
-  public static inline final MAX_ENTRIES = 100000;
+  public static inline final MAX_ENTRIES = SourceFolderLimits.MAX_ENTRIES;
   public static inline final MAX_DEPTH = 64;
-  public static inline final MAX_METADATA_TEXT_BYTES = 1048576;
-  public static inline final MAX_TOTAL_METADATA_TEXT_BYTES = 67108864;
+  public static inline final MAX_METADATA_TEXT_BYTES = SourceFolderLimits.MAX_TEXT_BYTES;
+  public static inline final MAX_TOTAL_METADATA_TEXT_BYTES = SourceFolderLimits.MAX_ALL_TEXT_BYTES;
   public static inline final MAX_NAME_BYTES = 255;
 
-  /**
-   * Longest path below the selected folder, in UTF-8 bytes.
-   *
-   * The Bedrock inventory refuses a whole logical path above 1024 UTF-8 bytes.
-   * A caller puts `minecraftWorlds/NAME/` in front of every path, which is at
-   * most 16 + 255 + 1 = 272 bytes. 1024 - 272 leaves 752.
-   */
-  public static inline final MAX_RELATIVE_PATH_BYTES = 752;
+  public static inline final MAX_RELATIVE_PATH_BYTES = SourceFolderLimits.MAX_PATH_BYTES;
   static inline final CHUNK_BYTES = 1048576;
 
   static final DECIMAL = ~/^(0|[1-9][0-9]{0,38})$/;
@@ -341,7 +335,7 @@ class SelectedFolderReader {
   public static function defaultLimits():SelectedFolderLimits
     return {
       maxEntries: MAX_ENTRIES,
-      maxDepth: 32,
+      maxDepth: SourceFolderLimits.MAX_DEPTH,
       maxFileBytes: "4294967296",
       maxTotalBytes: "68719476736",
       maxMetadataTextBytes: MAX_METADATA_TEXT_BYTES,

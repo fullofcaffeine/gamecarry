@@ -59,6 +59,7 @@ import tink.core.Future;
 import tink.core.Future.FutureTrigger;
 import gamecarry.engine.bundle.test.BundleInspectorTest;
 import gamecarry.engine.bundle.test.BundleWriterPlannerTest;
+import gamecarry.engine.archive.test.ArchiveTest;
 import gamecarry.engine.bundle.test.BundleExtractionPlannerTest;
 import gamecarry.engine.bundle.test.RawBundlePlannerTest;
 import gamecarry.engine.bundle.test.BundleVerifierTest;
@@ -173,6 +174,7 @@ class Main {
     BundleInspectorTest.run();
     BundleWriterPlannerTest.run();
     RawBundlePlannerTest.run();
+    ArchiveTest.run();
     BundleExtractionPlannerTest.run();
     BundleVerifierTest.run();
     OperationTimelineTest.run();

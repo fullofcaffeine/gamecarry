@@ -18,6 +18,7 @@ import js.lib.Uint8Array;
 
 class DocumentRuntimeMain {
   static function main():Void {
+    AppStorageTest.run();
     final host = new FakeDocumentHost();
     final capability = new ExpoDocumentCapabilities(host);
 

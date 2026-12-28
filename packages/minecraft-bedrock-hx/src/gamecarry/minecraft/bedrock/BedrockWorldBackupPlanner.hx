@@ -49,9 +49,25 @@ typedef BedrockWorldObservation = {
   final directories:ReadOnlyArray<String>;
 }
 
+/** What the program read. The manifest says it, because a world file proves less than a folder. */
+enum BedrockWorldSource {
+  /** A world folder that the user selected. */
+  SelectedFolder;
+
+  /**
+   * One `.mcworld` file from the user. Another program made it. It names no
+   * device, no installation, and no game version.
+   */
+  WorldFile;
+}
+
 typedef BedrockWorldBackupRequest = {
   final observation:BedrockWorldObservation;
-  /** The system on which the folder was read. */
+
+  /** Leave it out for a selected folder. */
+  final ?worldSource:BedrockWorldSource;
+
+  /** The system on which the folder or the file was read. */
   final platform:BundlePlatform;
   final creation:BundleCreationFacts;
 }
@@ -137,11 +153,85 @@ final BEDROCK_WORLD_FILES:ReadOnlyArray<String> = ["level.dat", "db/CURRENT"];
  * The function reads no file and makes no claim that a backup exists.
  */
 function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldBackupResult {
+  final requestedSource = request.worldSource;
+  final worldSource = requestedSource == null ? SelectedFolder : requestedSource;
   final plugin = pluginManifest();
   if (plugin == null)
     return refuse(RequestInvalid);
 
   final files = request.observation.files.copy();
+  final checked = switch inspectWorld(files) {
+    case Failure(problem): return Failure(problem);
+    case Success(value): value;
+  };
+  final group = checked.group;
+  final inventory = checked.inventory;
+  return switch RawBundlePlanner.plan({
+    creation: request.creation,
+    source: {
+      // No installation and no game version was observed.
+      installationId: worldSource == WorldFile ? "user-selected-mcworld-file" : "user-selected-folder",
+      gameId: plugin.game.id,
+      edition: "bedrock",
+      gameVersion: null,
+      channel: null,
+      platform: request.platform
+    },
+    plugin: {
+      id: plugin.id,
+      version: plugin.version,
+      digest: 'sha256:${sha256Hex(ContractCodec.encodePluginManifest(plugin))}'
+    },
+    backupMode: BundleBackupMode.Selected,
+    artifact: {
+      artifactId: ARTIFACT_ID,
+      kind: "world",
+      // The name that the player chose is in levelname.txt. The reader does not
+      // return that text, so this value must not look like the chosen name.
+      displayName: "Minecraft Bedrock world",
+      portability: group.status == BedrockWorldGroupStatus.Coherent
+        ? PortabilityClass.SameGameFamily
+        : PortabilityClass.Unknown,
+      sensitivity: SensitivityClass.Personal,
+      logicalRootId: worldSource == WorldFile ? "mcworld-file" : "selected-folder"
+    },
+    files: files,
+    directories: request.observation.directories,
+    omissions: [for (entry in inventory.excluded) lockOmission(selectedPath(entry.path))],
+    warnings: backupWarnings(group, inventory, worldSource)
+  }) {
+    case Success(plan): Success(plan);
+    case Failure(problem):
+      final path = problem.path;
+      refuse(switch problem.kind {
+        case RawBundlePlanProblemKind.RequestInvalid: RequestInvalid;
+        case RawBundlePlanProblemKind.ObservationInvalid: ObservationInvalid;
+        case RawBundlePlanProblemKind.PathCollision: PathCollision;
+      }, path == null ? [] : [{path: path, reason: null}]);
+  };
+}
+
+/**
+ * Admit the world before a ZIP reader expands its payload. The inventory
+ * needs names, declared sizes and small JSON texts. Only the final plan
+ * consumes the measured file digests. A caller can refuse an open world here.
+ */
+function checkBedrockWorldMetadata(files:ReadOnlyArray<BedrockInventoryEntry>):Outcome<Null<String>, BedrockWorldBackupProblem>
+  return switch inspectWorld(files) {
+    case Failure(problem): Failure(problem);
+    case Success(checked):
+      final excluded = checked.inventory.excluded;
+      // inspectWorld has already refused every exclusion except the world lock.
+      Success(excluded.length == 0 ? null : selectedPath(excluded[0].path));
+  };
+
+private typedef WorldInspection = {
+  final inventory:BedrockArtifactInventory;
+  final group:BedrockWorldGroup;
+}
+
+/** Both preflight and final planning apply the same Bedrock content rules. */
+private function inspectWorld(files:ReadOnlyArray<BedrockInventoryEntry>):Outcome<WorldInspection, BedrockWorldBackupProblem> {
   final entries:Array<BedrockInventoryEntry> = [
     for (file in files) {
       path: '$ANALYSIS_ROOT/${file.path}',
@@ -185,49 +275,7 @@ function planBedrockWorldBackup(request:BedrockWorldBackupRequest):BedrockWorldB
   if (unknown.length > 0)
     return refuse(ContentUnknown, unknown);
 
-  return switch RawBundlePlanner.plan({
-    creation: request.creation,
-    source: {
-      // The user selected a folder. No installation or game version was observed.
-      installationId: "user-selected-folder",
-      gameId: plugin.game.id,
-      edition: "bedrock",
-      gameVersion: null,
-      channel: null,
-      platform: request.platform
-    },
-    plugin: {
-      id: plugin.id,
-      version: plugin.version,
-      digest: 'sha256:${sha256Hex(ContractCodec.encodePluginManifest(plugin))}'
-    },
-    backupMode: BundleBackupMode.Selected,
-    artifact: {
-      artifactId: ARTIFACT_ID,
-      kind: "world",
-      // The name that the player chose is in levelname.txt. The reader does not
-      // return that text, so this value must not look like the chosen name.
-      displayName: "Minecraft Bedrock world",
-      portability: group.status == BedrockWorldGroupStatus.Coherent
-        ? PortabilityClass.SameGameFamily
-        : PortabilityClass.Unknown,
-      sensitivity: SensitivityClass.Personal,
-      logicalRootId: "selected-folder"
-    },
-    files: files,
-    directories: request.observation.directories,
-    omissions: [for (entry in inventory.excluded) lockOmission(selectedPath(entry.path))],
-    warnings: backupWarnings(group, inventory)
-  }) {
-    case Success(plan): Success(plan);
-    case Failure(problem):
-      final path = problem.path;
-      refuse(switch problem.kind {
-        case RawBundlePlanProblemKind.RequestInvalid: RequestInvalid;
-        case RawBundlePlanProblemKind.ObservationInvalid: ObservationInvalid;
-        case RawBundlePlanProblemKind.PathCollision: PathCollision;
-      }, path == null ? [] : [{path: path, reason: null}]);
-  };
+  return Success({inventory: inventory, group: group});
 }
 
 /**
@@ -261,8 +309,8 @@ private function pluginManifest():Null<PluginManifest> {
   };
 }
 
-private function refuse(kind:BedrockWorldBackupProblemKind,
-    ?entries:Array<BedrockWorldBackupProblemEntry>):BedrockWorldBackupResult
+private function refuse<T>(kind:BedrockWorldBackupProblemKind,
+    ?entries:Array<BedrockWorldBackupProblemEntry>):Outcome<T, BedrockWorldBackupProblem>
   return Failure(new BedrockWorldBackupProblem(kind, entries == null ? [] : entries));
 
 /**
@@ -280,13 +328,17 @@ private function lockOmission(path:String):RawBundleOmission
   };
 
 /** Turns the analysis result into text that a user can act on. */
-private function backupWarnings(group:BedrockWorldGroup, inventory:BedrockArtifactInventory):Array<BundleWarning> {
+private function backupWarnings(group:BedrockWorldGroup, inventory:BedrockArtifactInventory,
+    worldSource:BedrockWorldSource):Array<BundleWarning> {
   final rootById:Map<String, String> = [
     for (artifact in inventory.inventory) artifact.id => artifact.rootPath
   ];
   final result:Array<BundleWarning> = [
-    warning("minecraft.source-not-checked",
-      "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")
+    worldSource == WorldFile
+      ? warning("minecraft.source-world-file",
+        "This backup comes from a .mcworld file, and not from the game. GameCarry does not know which program, device, or game version made that file. The platform is the system that read it.")
+      : warning("minecraft.source-not-checked",
+        "The user selected this folder. GameCarry did not check the installation, the game version, or if Minecraft was closed.")
   ];
   for (item in group.warnings) {
     final root = rootById[item.artifactId];
