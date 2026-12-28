@@ -104,6 +104,71 @@ URI opaque. GameCarry owns the MIME selection, user-facing state, later `.gpb`
 verification, and import policy. Electron and Expo do not share one artificial
 host abstraction.
 
+## The core without screens
+
+`gamecarry.mobile.core.PhoneBackups` does the work of the application. No screen
+uses it yet. `AppBackups.shared` is the one instance of the running application.
+
+```haxe
+final work = new PhoneWork(progress -> show(progress.step, progress.fraction));
+
+AppBackups.shared.checkBackup(document, work).handle(result -> switch result {
+  case Failure(problem): show(PhoneProblemText.of(problem));
+  case Success(backup):
+    // Later, after the person selected a name and touched a button:
+    AppBackups.shared.makeWorldFile(backup, "My world.mcworld", new PhoneWork(onProgress))
+      .handle(made -> switch made {
+        case Failure(problem): show(PhoneProblemText.of(problem));
+        case Success(file): documents.share(file.document);
+      });
+});
+```
+
+- `checkBackup` reads every byte with the verifier of the desktop, and saves a
+  receipt.
+- `makeWorldFile` accepts only the result of a check. It reads the new file
+  again before the file gets its name.
+- `makeBackup` reads a `.mcworld` file from another person as hostile input. The
+  list can name at most 100,000 files and folders together. A parent folder
+  counts even when the ZIP file has no separate entry for it. The phone checks
+  names, sizes and small JSON files before expanding the database. It stops for
+  a world lock or excluded content. The new backup records the `.mcworld` file
+  as its source.
+- The phone accepts archives smaller than 4 GiB, with up to 65,534 entries. It
+  limits the uncompressed world to 8 GiB in either direction. The backup
+  metadata has separate limits. Desktop backups can use a data descriptor after
+  an uncompressed entry. The phone checks the descriptor and writes the size and
+  checksum into the header when exporting a world. It refuses that descriptor in
+  an incoming world because Java cannot stream it.
+- An error in the progress function of a screen stops the reports, and not the
+  action.
+- `work.cancel()` stops an action before its next step. A stopped action leaves
+  no file. The next start deletes the unfinished files of a killed application.
+- One action works at a time. A second one gets `Busy`.
+
+A finished `.mcworld` file is only a file. The application can hand it over to
+Minecraft, and it cannot know what Minecraft does with it.
+
+The ZIP code is in `packages/engine-hx`, and the files are in
+`packages/expo-hx`. The byte work runs in Haxe now, and that is too slow for a
+large world. [Decision 0015](../../docs/decisions/0015-byte-work-on-a-phone.md)
+has the measurements and the next step.
+
+`test/core-hostile.test.mjs` checks malformed files and runs repeatable
+comparisons against the desktop command and Java. Every backup accepted on the
+phone must also pass desktop verification. Set `GAMECARRY_TEST_SEED` to try a
+different sequence or replay a failure. Set `FUZZ_S` to extend each run for a
+given number of seconds.
+
+The tests need the built command `gamecarry` and Java. They run the core with
+files of Node.js, and they compare it with the command. `pnpm test` of the
+repository builds the command first. To run only these tests, build it once:
+
+```bash
+pnpm --filter "@gamecarry/cli..." build
+pnpm --filter @gamecarry/mobile test
+```
+
 ## Truthful workflow state
 
 The visible status is derived from

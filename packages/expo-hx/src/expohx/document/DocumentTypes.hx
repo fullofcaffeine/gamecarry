@@ -15,8 +15,9 @@ private typedef LocalDocumentData = {
   final mimeType:Null<String>;
 }
 
-/** A selected file that Expo has copied into app-owned cache storage. */
+/** A closed file in the storage of the application: a selected copy, or a file that the application made. */
 @:allow(expohx.document.ExpoDocumentCapabilities)
+@:allow(expohx.document.AppStorage)
 abstract LocalDocument(LocalDocumentData) {
   public var name(get, never):String;
   public var sizeBytes(get, never):Float;
@@ -39,6 +40,7 @@ abstract LocalDocument(LocalDocumentData) {
   inline function get_mimeType():Null<String> return this.mimeType;
 
   @:allow(expohx.document.ExpoDocumentCapabilities)
+  @:allow(expohx.document.AppStorage)
   private inline function trustedUri():String return this.uri;
 }
 

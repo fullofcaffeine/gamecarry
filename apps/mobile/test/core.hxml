@@ -1,0 +1,12 @@
+-lib tink_core
+-lib genes-ts
+-cp src-hx
+-cp ../../packages/expo-hx/src
+-cp ../../packages/contracts-hx/src
+-cp ../../packages/engine-hx/src
+-cp ../../packages/minecraft-bedrock-hx/src
+-cp test
+-resource ../../packages/minecraft-bedrock-hx/manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
+--main gamecarry.mobile.core.test.CoreRunner
+-js runtime-gen/core/index.js
+-dce full

@@ -60,6 +60,8 @@ gamecarry/engine/bundle/PortableNames.js
 gamecarry/engine/bundle/PortableNames.js.map
 gamecarry/engine/bundle/RawBundlePlanner.js
 gamecarry/engine/bundle/RawBundlePlanner.js.map
+gamecarry/engine/bundle/SourceFolderLimits.js
+gamecarry/engine/bundle/SourceFolderLimits.js.map
 gamecarry/engine/plugin/PluginDiscoveryPlanner.js
 gamecarry/engine/plugin/PluginDiscoveryPlanner.js.map
 gamecarry/minecraft/bedrock/BedrockArtifactInventory.js

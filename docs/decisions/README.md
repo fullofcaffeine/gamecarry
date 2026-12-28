@@ -37,6 +37,7 @@ make later security reviews less trustworthy.
 | [0012](0012-owner-only-selected-folder-read.md)              | Read one user-selected folder through plain Node for the owner-only first release          | Accepted |
 | [0013](0013-extract-into-a-new-folder.md)                    | Extract a verified bundle into one new folder through plain Node                           | Proposed |
 | [0014](0014-snapshot-of-the-players-part.md)                 | Define a snapshot as the player's part of one game, and build it after restore             | Accepted |
+| [0015](0015-byte-work-on-a-phone.md)                         | Keep the ZIP rules in Haxe, and give only the byte work on a phone to a native module      | Proposed |
 
 These records extract durable decisions from the implementation PRD. The PRD
 remains the design baseline, while Beads remains the live work authority.

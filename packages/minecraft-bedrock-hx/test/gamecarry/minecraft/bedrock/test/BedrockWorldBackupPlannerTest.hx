@@ -9,6 +9,7 @@ import gamecarry.minecraft.bedrock.BedrockDataFolder.isInBedrockDataFolder;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockObservedFile;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupProblem;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldBackupProblemKind;
+import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.BedrockWorldSource;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.bedrockWorldLock;
 import gamecarry.minecraft.bedrock.BedrockWorldBackupPlanner.planBedrockWorldBackup;
 import gamecarry.minecraft.bedrock.BedrockWorldCoherence.analyzeBedrockWorldCoherence;
@@ -23,6 +24,7 @@ class BedrockWorldBackupPlannerTest {
 
   public static function run():Void {
     verifyNormalWorld();
+    verifyWorldFileSource();
     verifyNestedPacks();
     verifyCopiedWorldElsewhere();
     verifyRequiredFiles();
@@ -61,6 +63,20 @@ class BedrockWorldBackupPlannerTest {
       case Failure(problem): throw 'the writer planner refused a normal world with ${problem.code}';
       case Success(_):
     }
+  }
+
+  /** The manifest must not say that a person selected a folder when it was a file. */
+  static function verifyWorldFileSource():Void {
+    final folder = requirePlan(plain(), ["db"]);
+    final file = switch plan(plain(), ["db"], "bundle-1", WorldFile) {
+      case Success(value): value;
+      case Failure(problem): throw 'expected a plan, got ${problem.code}';
+    };
+    assertText(folder.manifest.source.installationId, "user-selected-folder", "a folder must stay a folder");
+    assertText(file.manifest.source.installationId, "user-selected-mcworld-file", "a world file must be named as the source");
+    assertText(warningCodes(file), "minecraft.source-world-file", "a world file has its own warning");
+    assertText([for (payload in file.payloads) payload.archivePath].join("|"),
+      [for (payload in folder.payloads) payload.archivePath].join("|"), "the source must not change the content");
   }
 
   static function verifyNestedPacks():Void {
@@ -250,9 +266,11 @@ class BedrockWorldBackupPlannerTest {
   static function without(files:Array<BedrockObservedFile>, path:String):Array<BedrockObservedFile>
     return files.filter(entry -> entry.path != path);
 
-  static function plan(files:Array<BedrockObservedFile>, directories:Array<String>, bundleId:String = "bundle-1")
+  static function plan(files:Array<BedrockObservedFile>, directories:Array<String>, bundleId:String = "bundle-1",
+      ?worldSource:BedrockWorldSource)
     return planBedrockWorldBackup({
       observation: {files: files, directories: directories},
+      worldSource: worldSource,
       platform: BundlePlatform.Windows,
       creation: {
         bundleId: bundleId,
