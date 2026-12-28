@@ -1,16 +1,24 @@
 {
-  "androidRefs": [
-    "caf:application-target:family:expo-react-native:57.0.34",
-    "caf:gamecarry:android-cores:2",
-    "caf:gamecarry:android-memory:2048-mb",
-    "caf:gamecarry:android-package:co.f12.gamecarry",
-    "caf:gamecarry:tool-family:android-command-line-tools-12-0",
-    "caf:gamecarry:tool-family:android-emulator-35-2-10",
-    "caf:gamecarry:tool-family:android-platform-tools-35-0-2",
-    "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8",
-    "caf:gamecarry:tool-family:java-temurin-17-0-20-1",
-    "caf:gamecarry:tool-family:maestro-2-1-0"
-  ],
+  "androidRefs": {
+    "application": ["caf:gamecarry:android-package:co.f12.gamecarry"],
+    "devbox": [
+      "caf:gamecarry:tool-family:android-command-line-tools-12-0",
+      "caf:gamecarry:tool-family:android-emulator-35-2-10",
+      "caf:gamecarry:tool-family:android-platform-tools-35-0-2",
+      "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8",
+      "caf:gamecarry:tool-family:java-temurin-17-0-20-1",
+      "caf:gamecarry:tool-family:maestro-2-1-0"
+    ],
+    "phone": [
+      "caf:gamecarry:android-cores:2",
+      "caf:gamecarry:android-memory:2048-mb",
+      "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8"
+    ],
+    "target": [
+      "caf:application-target:family:expo-react-native:57.0.34",
+      "caf:gamecarry:android-package:co.f12.gamecarry"
+    ]
+  },
   "catalogDigest": "sha256:0ceef01497bf9f3da5e793de50ec91f3f12aaf26f58d28af8dcb9e1280a263f6",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,

@@ -139,8 +139,11 @@ publication, and postcondition evidence.
 - one description of the command `gamecarry mcworld`; and
 - eight Craft declarations of the Android application.
 
-The check compares the values of the Android test in the CML with the files that
-the test reads. It also changes each value and proves that the comparison fails.
+The check compares the optional devbox selections, emulated phone, application
+and target separately with the Android device settings, app package and Expo
+pin. For example, omitting the image from the devbox fails even when the phone
+still declares it. The check changes each shared value to prove that the
+comparison detects drift.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates

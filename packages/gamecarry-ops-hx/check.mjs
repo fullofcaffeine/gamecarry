@@ -27,17 +27,27 @@ import {
 
 /** Spells the facts of the Android test as the references that the CML uses. */
 function androidRefs({ device, tools }, androidPackage, expoVersion) {
-  const word = (value) => String(value).replaceAll(/[._]/gu, '-');
-  return [
-    `caf:application-target:family:expo-react-native:${expoVersion}`,
-    `caf:gamecarry:android-package:${androidPackage}`,
-    `caf:gamecarry:android-memory:${device.memoryMb}-mb`,
-    `caf:gamecarry:android-cores:${device.cores}`,
-    `caf:gamecarry:tool-family:android-system-image-${device.apiLevel}-${word(device.imageTag)}-${device.abi}-r${device.imageRevision}`,
-    ...Object.entries(tools).map(
-      ([name, version]) => `caf:gamecarry:tool-family:${name}-${word(version)}`,
-    ),
-  ].sort();
+  const image = `caf:gamecarry:tool-family:android-system-image-${device.apiLevel}-${device.imageTag.replaceAll('_', '-')}-${device.abi}-r${device.imageRevision}`;
+  const app = `caf:gamecarry:android-package:${androidPackage}`;
+  return {
+    application: [app],
+    devbox: [
+      image,
+      ...Object.entries(tools).map(
+        ([name, version]) =>
+          `caf:gamecarry:tool-family:${name}-${version.replaceAll('.', '-')}`,
+      ),
+    ].sort(),
+    phone: [
+      image,
+      `caf:gamecarry:android-memory:${device.memoryMb}-mb`,
+      `caf:gamecarry:android-cores:${device.cores}`,
+    ].sort(),
+    target: [
+      `caf:application-target:family:expo-react-native:${expoVersion}`,
+      app,
+    ],
+  };
 }
 
 await withSelectedCafetera(async (cafeteraRoot) => {
@@ -175,12 +185,30 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     appConfig.expo.android.package,
     expoVersion,
   );
+  // A string in place of an integer, or a dash in place of an SDK
+  // underscore, can otherwise produce the same reference.
+  for (const name of ['apiLevel', 'imageRevision', 'memoryMb', 'cores']) {
+    const value = androidSmoke.device[name];
+    assert.ok(Number.isSafeInteger(value) && value > 0, name);
+  }
+  assert.match(androidSmoke.device.imageTag, /^[a-z0-9_]+$/u);
+  for (const version of Object.values(androidSmoke.tools)) {
+    assert.match(version, /^\d+(?:\.\d+)+$/u);
+  }
   assert.deepEqual(
     verificationGolden.androidRefs,
     nativeAndroidRefs,
     'The CML of the Android test has other values than android-device.json, app.json, or the Expo pin.',
   );
   // Each fact that both sides contain must change the comparison.
+  assert.notDeepEqual(
+    androidRefs(androidSmoke, 'invalid.example', expoVersion),
+    nativeAndroidRefs,
+  );
+  assert.notDeepEqual(
+    androidRefs(androidSmoke, appConfig.expo.android.package, '0.0.0'),
+    nativeAndroidRefs,
+  );
   for (const [group, name] of [
     ...[
       'apiLevel',

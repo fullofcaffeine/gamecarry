@@ -116,7 +116,7 @@ class VerificationCompileMain {
 		assertPlannedMobileCases();
 
 		final summary:WireValue = ObjectValue([
-			field("androidRefs", ArrayValue([for (ref in androidRefs(compiled.document.declarations)) StringValue(ref)])),
+			field("androidRefs", androidRefs(compiled.document.declarations)),
 			field("catalogDigest", StringValue(catalogArtifact.digest.toString())),
 			field("checkGateLane", StringValue(GameCarryVerification.CheckGateLane)),
 			field("executed", BoolValue(catalog.executed)),
@@ -158,30 +158,46 @@ class VerificationCompileMain {
 		];
 
 	/**
-		Returns the references that hold the facts of the Android test: the package
-		of the application, the values of the phone, and the tools. `check.mjs`
-		compares them with the files that the test reads.
+		Compare each owner independently. Combining the references could hide
+		a missing devbox image behind the phone's image, or a missing package
+		behind the application's target.
 	**/
-	static function androidRefs(declarations:Array<CompiledDeclaration>):Array<String> {
-		final refs:Array<CafId> = [];
-		for (member in topology(declarations, GameCarryPhoneHandoff.TopologyId).members)
-			for (ref in member.extensionRefs)
-				refs.push(ref);
+	static function androidRefs(declarations:Array<CompiledDeclaration>):WireValue {
+		final application = [];
+		final phone = [];
+		final tools = [];
+		final targetRefs = [];
+		for (member in topology(declarations, GameCarryPhoneHandoff.TopologyId).members) {
+			switch member.id {
+				case "phone": for (ref in member.extensionRefs) phone.push(ref.toString());
+				case "phone-gamecarry":
+					if (member.hostMemberId != "phone" || member.subjectRef?.toString() != GameCarryMobileCraft.ApplicationId.toString())
+						throw "the mobile application must run on the declared phone";
+					for (ref in member.extensionRefs) application.push(ref.toString());
+				default:
+			}
+		}
 		for (item in declarations) {
 			if (item.id.toString() == GameCarryMobileCraft.TargetId) {
 				final target = require(ApplicationTargetProfileSchema.decodeProfile(item.value), "Android target");
 				for (ref in target.mobileExpectationRefs)
-					refs.push(ref);
-				refs.push(cafId(target.adapterFamilyId.toString() + ":" + target.adapterFamilyVersion));
+					targetRefs.push(ref.toString());
+				targetRefs.push(target.adapterFamilyId.toString() + ":" + target.adapterFamilyVersion);
 			}
-			if (item.schema.id.toString() == ToolPlanSchema.devboxProfileRef().id.toString())
+			if (item.id.toString() == gamecarry.ops.devbox.GameCarryDevboxSelections.profileRef().toString())
 				for (ref in require(ToolPlanSchema.decodeDevboxProfile(item.value), "devbox profile").expectedToolFamilyRefs)
-					if (~/:(java|android|maestro)-/.match(ref.toString())) refs.push(ref);
+					if (~/:(java|android|maestro)-/.match(ref.toString())) tools.push(ref.toString());
 		}
-		final names = [for (ref in refs) ref.toString()];
-		final unique = [for (index in 0...names.length) if (names.indexOf(names[index]) == index) names[index]];
-		unique.sort(Reflect.compare);
-		return unique;
+		function sorted(names:Array<String>):WireValue {
+			names.sort((a, b) -> a == b ? 0 : a < b ? -1 : 1);
+			return ArrayValue([for (name in names) StringValue(name)]);
+		}
+		return ObjectValue([
+			field("application", sorted(application)),
+			field("devbox", sorted(tools)),
+			field("phone", sorted(phone)),
+			field("target", sorted(targetRefs))
+		]);
 	}
 
 	/** The workspace compiler does not report a topology without its world, so this function does. **/
@@ -202,20 +218,20 @@ class VerificationCompileMain {
 		final cases = [for (markup in GameCarryMobileConformanceSpec.cases()) require(conformanceCaseFromMarkup(markup), "mobile case")];
 		final coverage = require(testCoverageFromMarkup(GameCarryMobileCoverageSpec.markup()), "mobile coverage");
 		GameCarryMobileCraft.validateLinks(application, cases, coverage);
-		for (refs in [cases.map(item -> item.id), []]) {
-			final changed:TestCoverageSpec = {
-				id: coverage.id,
-				laneRef: coverage.laneRef,
-				coveredRefs: refs,
-				provenance: coverage.provenance
-			};
+		function reject(lane:CafId, refs:Array<CafId>):Void {
+			final changed:TestCoverageSpec = {id: coverage.id, laneRef: lane, coveredRefs: refs, provenance: coverage.provenance};
 			final accepted = try {
 				GameCarryMobileCraft.validateLinks(application, cases, changed);
 				true;
 			} catch (_:String) false;
 			if (accepted)
-				throw "a mobile journey changed its status without its lane";
+				throw "accepted invalid Android coverage for " + lane.toString() + " with " + refs.join(",");
 		}
+		reject(coverage.laneRef, cases.map(item -> item.id));
+		reject(coverage.laneRef, []);
+		reject(cafId(GameCarryVerification.DesktopSmokeLane), coverage.coveredRefs);
+		reject(coverage.laneRef, coverage.coveredRefs.concat([cafId("caf:application:conformance-case:unrelated")]));
+		reject(coverage.laneRef, coverage.coveredRefs.concat(coverage.coveredRefs));
 	}
 
 	static function assertSmokeLanes(catalog:TestLaneCatalog):Void {

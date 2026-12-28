@@ -23,6 +23,7 @@ import caf.system.test_strategy.TestCoverageMarkupAuthoring.testCoverageFromMark
 import caf.system.test_strategy.TestCoverageSchema.encodeTestCoverage;
 import caf.system.test_strategy.TestCoverageSchema.testCoverageRef;
 import caf.system.test_strategy.TestCoverageSpec;
+import caf.workflows.GameCarryVerification;
 
 /**
 	The Android application: its target, its user journeys, and the lane that
@@ -76,12 +77,19 @@ class GameCarryMobileCraft {
 	public static function validateLinks(application:ApplicationProfile, cases:Array<ApplicationConformanceCase>, coverage:TestCoverageSpec):Void {
 		final covered = coverage.coveredRefs.map(item -> item.toString());
 		final listed = application.conformanceCaseRefs.map(item -> item.toString());
+		if (coverage.laneRef.toString() != GameCarryVerification.AndroidSmokeLane.toString())
+			throw "Android coverage must use the Android smoke lane";
+		for (index in 0...covered.length) {
+			final id = covered[index];
+			if (listed.indexOf(id) < 0 || covered.indexOf(id) != index)
+				throw "unknown or duplicate Android coverage reference: " + id;
+		}
 		if (listed.length != cases.length)
 			throw "the mobile application profile must list each of its cases";
 		for (item in cases) {
 			final id = item.id.toString();
-			if (listed.indexOf(id) < 0)
-				throw "the mobile application profile does not list " + id;
+			if (!listed.remove(id))
+				throw "missing or duplicate mobile application case: " + id;
 			if ((covered.indexOf(id) >= 0) == (item.nonGoals.indexOf(Planned) >= 0))
 				throw "a mobile case must be planned or covered by a lane, and not both: " + id;
 		}

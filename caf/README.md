@@ -161,25 +161,33 @@ result.
 
 ## The Android application
 
-`craft/GameCarryMobileCraft.hx` describes the Android application as a target,
-and five journeys of a person. One journey works: a person cancels the choice of
-a backup. The Android smoke test covers it. The other four are planned: check a
-backup, hand a world to Minecraft, save or share a backup, and accept a shared
-world. A journey must be planned or covered by a test lane. The check fails when
-it is both or neither, so a new test must also change the description.
+`craft/GameCarryMobileCraft.hx` describes the Android application and five user
+journeys. The Android smoke test covers cancelling the backup picker. The other
+four journeys are planned. They cover checking a backup, handing a world to
+Minecraft, saving or sharing a backup, and accepting a shared world. When a test
+starts covering a journey, remove its planned marker and link it to the Android
+smoke lane in the same change.
 
-`simulation/GameCarryPhoneHandoff.hx` describes the world: an Android phone in
-an emulator with GameCarry and a mock game, a PC with the GameCarry command, and
-the files between them. The test of today makes only the phone with GameCarry.
+`simulation/GameCarryPhoneHandoff.hx` describes an emulated phone with GameCarry
+and a mock game, a PC with the GameCarry command, and the files between them.
+The current test only uses GameCarry on an existing emulator.
 
-`GameCarryDevboxSelections` names the tools of the test with their versions.
-They are not requirements of the convergence plan, because a person who does not
-run the Android test does not need them.
+`GameCarryDevboxSelections` supplies the optional tool and image references to
+the devbox profile. The Android smoke lane uses Temurin 17.0.20.1, Android SDK
+command-line tools 12.0, platform tools 35.0.2, Android Emulator 35.2.10 and
+Maestro 2.1.0 as its reference versions. The selected SDK image is
+`system-images;android-35;google_apis_playstore;arm64-v8a`, revision 8. This
+image targets ARM64. These choices describe one test configuration and do not
+restrict the architectures that the app can support.
 
-Caf has no field for an image, a memory size, or an Android package. The names
-of references hold these values. `packages/gamecarry-ops-hx/check.mjs` compares
-them with `apps/mobile/test/smoke/android-device.json`, `app.json`, and the Expo
-pin, and fails when they differ.
+The pinned Caf simulation schema uses extension references for the image, memory
+and CPU count. The test compares each declaration independently with
+[`android-device.json`](../apps/mobile/test/smoke/android-device.json), the
+package in `app.json` and the workspace Expo pin. Disk and display settings are
+local runner inputs. Run `pnpm test:cafops-cml` with the pinned Cafetera source
+available to check agreement, or read the JSON on a public checkout. See
+[Cafops on Android](../apps/gamecarry-ops/README.md#android-smoke-intent) for
+inspection, planning and smoke test instructions.
 
 ## Cafops extraction boundary
 

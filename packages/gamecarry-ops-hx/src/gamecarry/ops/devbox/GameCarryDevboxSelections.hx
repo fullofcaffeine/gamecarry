@@ -39,13 +39,11 @@ class GameCarryDevboxSelections {
 		return id("caf:gamecarry:devbox-requirement:" + name);
 	}
 
-	/**
-		The first seven families are for all work, and `build` makes a requirement
-		of each. The others are only for the Android smoke test: a person who does
-		not run it does not need them, and the convergence plan does not ask for
-		them. The versions are the ones that ran the test.
-	**/
 	public static function expectedToolFamilyRefs():Array<CafId> {
+		return workstationToolFamilyRefs().concat(androidSmokeToolFamilyRefs());
+	}
+
+	static function workstationToolFamilyRefs():Array<CafId> {
 		return [
 			id("caf:gamecarry:tool-family:node-22-22-0"),
 			id("caf:gamecarry:tool-family:pnpm-10-13-1"),
@@ -53,7 +51,13 @@ class GameCarryDevboxSelections {
 			id("caf:gamecarry:tool-family:haxe-4-3-7"),
 			id("caf:gamecarry:tool-family:rust-1-96-0-ac68faa20"),
 			id("caf:gamecarry:tool-family:git"),
-			id("caf:gamecarry:tool-family:beads-1-1-0-c3e600c94"),
+			id("caf:gamecarry:tool-family:beads-1-1-0-c3e600c94")
+		];
+	}
+
+	/** Reviewed inputs for the optional smoke lane. No adapter admits them for inspection or installation yet. **/
+	public static function androidSmokeToolFamilyRefs():Array<CafId> {
+		return [
 			id("caf:gamecarry:tool-family:java-temurin-17-0-20-1"),
 			id("caf:gamecarry:tool-family:android-command-line-tools-12-0"),
 			id("caf:gamecarry:tool-family:android-platform-tools-35-0-2"),
@@ -73,7 +77,7 @@ class GameCarryDevboxSelections {
 		if (nodeSource == null) {
 			return Err([DiagnosticTools.errorCode(DevboxDiagnosticCodes.InputMismatch, "GameCarry has no reviewed Node archive for this platform")]);
 		}
-		final families = expectedToolFamilyRefs();
+		final families = workstationToolFamilyRefs();
 		final provenanceDigest = digestString([
 			"gamecarry.devbox-selection@1",
 			input.bootstrapLockDigest.toString(),

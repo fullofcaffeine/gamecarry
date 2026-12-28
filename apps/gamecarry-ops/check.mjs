@@ -290,7 +290,16 @@ try {
   );
   try {
     const marker = path.join(impostorRoot, 'executed');
-    for (const name of ['git', 'haxe', 'pnpm']) {
+    for (const name of [
+      'git',
+      'haxe',
+      'pnpm',
+      'java',
+      'sdkmanager',
+      'adb',
+      'emulator',
+      'maestro',
+    ]) {
       const executable = path.join(impostorRoot, name);
       await writeFile(
         executable,
@@ -334,11 +343,37 @@ try {
 
   const inspection = run(['dev', 'inspect'], environment);
   assert.equal(inspection.status, 0, inspection.stderr);
-  assert.equal(JSON.parse(inspection.stdout).status, 'observed');
+  const inspectionReport = JSON.parse(inspection.stdout);
+  assert.equal(inspectionReport.status, 'observed');
+  const expectedAndroid = [
+    'java-temurin-17-0-20-1',
+    'android-command-line-tools-12-0',
+    'android-platform-tools-35-0-2',
+    'android-emulator-35-2-10',
+    'android-system-image-35-google-apis-playstore-arm64-v8a-r8',
+    'maestro-2-1-0',
+  ].map((name) => `caf:gamecarry:tool-family:${name}`);
+  for (const report of [inspectionReport, planReport]) {
+    assert.deepEqual(report.androidSmokeIntent, {
+      toolFamilyRefs: expectedAndroid,
+      laneRef: 'caf:test-lane:gamecarry:smoke:android',
+    });
+    // The optional smoke lane must never become a workstation prerequisite.
+    assert.deepEqual(
+      report.toolFacts.map((fact) => fact.requirementRef).sort(),
+      ['beads', 'git', 'haxe', 'lix', 'node', 'pnpm', 'rust'].map(
+        (name) => `caf:gamecarry:devbox-requirement:${name}`,
+      ),
+    );
+  }
   assert.deepEqual(await stateEntries(stateRoot), beforePlan);
 
   const verification = run(['dev', 'verify'], environment);
   const verificationReport = JSON.parse(verification.stdout);
+  assert.deepEqual(
+    verificationReport.androidSmokeIntent,
+    planReport.androidSmokeIntent,
+  );
   assert.ok([0, 1].includes(verification.status));
   assert.equal(
     verificationReport.status,
