@@ -29,6 +29,7 @@ class GameCarryDevboxSelections {
 	public static inline final CargoCommit = "30a34c6821b57de0aaec83a901aca39f88f6778c";
 	public static inline final RustIdentity = "rustc " + RustVersion + " (" + RustCompilerCommit + ") / cargo " + CargoVersion + " (" + CargoCommit + ")";
 	public static inline final BeadsIdentity = "bd version 1.1.0 (c3e600c94)";
+	public static inline final AndroidSystemImageRef = "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8";
 
 	public static function profileRef():CafId {
 		return id("caf:gamecarry:devbox-profile:default");
@@ -38,7 +39,11 @@ class GameCarryDevboxSelections {
 		return id("caf:gamecarry:devbox-requirement:" + name);
 	}
 
-	public static function expectedToolFamilyRefs():Array<CafId> {
+	public static function androidSmokeProfileRef():CafId {
+		return id("caf:gamecarry:devbox-profile:android-smoke");
+	}
+
+	public static function workstationToolFamilyRefs():Array<CafId> {
 		return [
 			id("caf:gamecarry:tool-family:node-22-22-0"),
 			id("caf:gamecarry:tool-family:pnpm-10-13-1"),
@@ -47,6 +52,18 @@ class GameCarryDevboxSelections {
 			id("caf:gamecarry:tool-family:rust-1-96-0-ac68faa20"),
 			id("caf:gamecarry:tool-family:git"),
 			id("caf:gamecarry:tool-family:beads-1-1-0-c3e600c94")
+		];
+	}
+
+	/** Reviewed inputs for the optional smoke lane. No adapter admits them for inspection or installation yet. **/
+	public static function androidSmokeToolFamilyRefs():Array<CafId> {
+		return [
+			id("caf:gamecarry:tool-family:java-temurin-17-0-20-1"),
+			id("caf:gamecarry:tool-family:android-command-line-tools-12-0"),
+			id("caf:gamecarry:tool-family:android-platform-tools-35-0-2"),
+			id("caf:gamecarry:tool-family:android-emulator-35-2-10"),
+			id(AndroidSystemImageRef),
+			id("caf:gamecarry:tool-family:maestro-2-1-0")
 		];
 	}
 
@@ -60,7 +77,7 @@ class GameCarryDevboxSelections {
 		if (nodeSource == null) {
 			return Err([DiagnosticTools.errorCode(DevboxDiagnosticCodes.InputMismatch, "GameCarry has no reviewed Node archive for this platform")]);
 		}
-		final families = expectedToolFamilyRefs();
+		final families = workstationToolFamilyRefs();
 		final provenanceDigest = digestString([
 			"gamecarry.devbox-selection@1",
 			input.bootstrapLockDigest.toString(),

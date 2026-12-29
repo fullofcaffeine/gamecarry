@@ -9,6 +9,40 @@ The package is intentionally product-named while GameCarry is its only real
 consumer. The executable is named `cafops` so the workflow can exercise the
 future Caf module shape without prematurely publishing a generic framework.
 
+## Android smoke intent
+
+From the repository root with the
+[locked Cafetera source](../../tools/cafetera-contract/README.md) available,
+build the CLI. Run setup once to create the local target binding under `.caf`.
+Subsequent inspection and planning are read-only.
+
+```sh
+pnpm --filter @gamecarry/gamecarry-ops build
+node apps/gamecarry-ops/dist/index.js dev setup
+node apps/gamecarry-ops/dist/index.js dev inspect
+node apps/gamecarry-ops/dist/index.js dev plan
+```
+
+The inspect, plan and verify reports now use schema version `@2`. Consumers that
+validate closed records must accept the new `androidSmokeIntent` field before
+upgrading. Setup and the underlying inspection and plan artifacts retain their
+existing versions. The report uses the same compiled workspace as its digest.
+Its `laneRef` identifies the optional test and its sorted `toolFamilyRefs` come
+from the separate Android smoke profile. See the
+[reviewed versions and system image](../../caf/README.md#the-android-application).
+
+The seven workstation requirements remain separate. Cafops does not probe
+Android tools, install them, or mark the emulator ready. The plan cannot
+authorize an install. `dev apply` remains unavailable until an approved native
+adapter can act on a reviewed plan.
+
+To run the [Android smoke test](../../docs/quality/TEST_PYRAMID.md) separately,
+make the SDK tools, Java and Maestro available for the current shell and start
+one disposable emulator with no personal data. Run
+`pnpm test:smoke:mobile:android` only when ready to build and install the app
+and clear its app data on that emulator. The current runner selects the sole
+online emulator. It does not enforce the reference versions or image.
+
 ## Current command boundary
 
 ```text

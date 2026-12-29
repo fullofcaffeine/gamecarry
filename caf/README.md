@@ -12,8 +12,10 @@ The files have intentionally separate owners:
 - `infra/` names the GameCarry environments and the thin operations selection;
 - `workspace/` supplies the desired development-tool posture and the concrete
   GameCarry values for Cafetera's reusable Cafops tool-intent schema;
-- `simulation/` describes the world of the device journey test. The test runs
-  without Caf;
+- `craft/` describes what a person does in the desktop application and in the
+  Android application, and which test covers it;
+- `simulation/` describes the world of the device journey test, and the world of
+  an Android phone and a PC. The tests run without Caf;
 - `policies/` names product policy refs but grants no effect; and
 - `modules/` selects schema handlers from the exact locked Cafetera source.
 
@@ -156,6 +158,39 @@ same lane graph node, every VFS descriptor stays portable and mutation-free, and
 the query does not advertise an unproved `SearchLabels` backend. This is a real
 consumer proof of the generic Caf contract. It is not a search service or test
 result.
+
+## The Android application
+
+`craft/GameCarryMobileCraft.hx` describes the Android application and five user
+journeys. The Android smoke test covers cancelling the backup picker. The other
+four journeys are planned. They cover checking a backup, handing a world to
+Minecraft, saving or sharing a backup, and accepting a shared world. When a test
+starts covering a journey, remove its planned marker and link it to the Android
+smoke lane in the same change.
+
+`simulation/GameCarryPhoneHandoff.hx` describes an emulated phone with GameCarry
+and a mock game, a PC with the GameCarry command, and the files between them.
+The current test only uses GameCarry on an existing emulator.
+
+`GameCarryDevboxSelections` supplies the optional tool and image references to
+the separate `android-smoke` devbox profile. The operations profile still
+selects only the default workstation. The Android smoke lane uses Temurin
+17.0.20.1, Android SDK command-line tools 12.0, platform tools 35.0.2, Android
+Emulator 35.2.10 and Maestro 2.1.0 as its reference versions. The selected SDK
+image is `system-images;android-35;google_apis_playstore;arm64-v8a`, revision 8.
+This image targets ARM64. These choices describe one test configuration and do
+not restrict the architectures that the app can support.
+
+The pinned Caf simulation schema uses extension references for the image, memory
+and CPU count. The test compares each declaration independently with
+[`android-device.json`](../apps/mobile/test/smoke/android-device.json), the
+package in `app.json` and the workspace Expo pin. Disk and display settings are
+reserved for the runner. Run `pnpm test:cafops-cml` with the pinned Cafetera
+source available to check agreement. On a public checkout, run
+`node --test apps/mobile/test/android-smoke-device.test.mjs` to validate the
+JSON, supported ABI, dimensions and device selection without any device. See
+[Cafops on Android](../apps/gamecarry-ops/README.md#android-smoke-intent) for
+inspection, planning and smoke test instructions.
 
 ## Cafops extraction boundary
 

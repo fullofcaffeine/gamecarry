@@ -1,0 +1,21 @@
+{
+  "device": {
+    "apiLevel": 35,
+    "imageTag": "google_apis_playstore",
+    "abi": "arm64-v8a",
+    "imageRevision": 8,
+    "memoryMb": 2048,
+    "cores": 2,
+    "dataMb": 6144,
+    "screenWidth": 720,
+    "screenHeight": 1280,
+    "screenDensity": 320
+  },
+  "tools": {
+    "java-temurin": "17.0.20.1",
+    "android-command-line-tools": "12.0",
+    "android-platform-tools": "35.0.2",
+    "android-emulator": "35.2.10",
+    "maestro": "2.1.0"
+  }
+}

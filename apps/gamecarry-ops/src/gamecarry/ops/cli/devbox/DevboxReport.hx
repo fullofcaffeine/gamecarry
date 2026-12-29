@@ -21,7 +21,7 @@ class DevboxReport {
 	}
 
 	public static function inspect(run:DevboxRun):String {
-		return report("gamecarry.cafops-devbox-inspection-report@1", "observed", run, false);
+		return report("gamecarry.cafops-devbox-inspection-report@2", "observed", run, false);
 	}
 
 	public static function plan(run:DevboxRun):String {
@@ -30,16 +30,20 @@ class DevboxReport {
 			case Blocked: "blocked";
 			case Apply: "changes-require-approval";
 		};
-		return report("gamecarry.cafops-devbox-plan-report@1", status, run, true);
+		return report("gamecarry.cafops-devbox-plan-report@2", status, run, true);
 	}
 
 	public static function verify(run:DevboxRun):String {
 		final status = run.evaluation.decision == DevboxPlanDecision.NoChange ? "converged" : "not-converged";
-		return report("gamecarry.cafops-devbox-verification-report@1", status, run, true);
+		return report("gamecarry.cafops-devbox-verification-report@2", status, run, true);
 	}
 
 	static function report(schema:String, status:String, run:DevboxRun, includePlan:Bool):String {
 		final fields = [
+			field("androidSmokeIntent", ObjectValue([
+				field("laneRef", StringValue(run.androidSmokeIntent.laneRef.toString())),
+				field("toolFamilyRefs", ArrayValue([for (ref in run.androidSmokeIntent.toolFamilyRefs) StringValue(ref.toString())]))
+			])),
 			field("architecture", StringValue(run.toolset.value.architecture)),
 			field("changes", changes(run.evaluation.changes)),
 			field("implementationDigest", StringValue(run.implementationDigest.toString())),

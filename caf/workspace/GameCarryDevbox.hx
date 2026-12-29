@@ -12,21 +12,42 @@ import gamecarry.ops.devbox.GameCarryDevboxSelections;
 /** No-effect desired workstation posture for the future Cafops bootstrap path. **/
 class GameCarryDevbox {
 	public static function profile():DevboxProfile {
+		return describe({
+			ref: profileRef(),
+			title: "GameCarry development environment",
+			purpose: "Describe pinned tools and preview-first convergence expectations without claiming anything is installed or mutating a workstation.",
+			tools: GameCarryDevboxSelections.workstationToolFamilyRefs(),
+			runtimes: GameCarryDevboxSelections.expectedRuntimeFamilyRefs()
+		});
+	}
+
+	/** Only the optional Android smoke lane selects these additional tools. **/
+	public static function androidSmoke():DevboxProfile {
+		return describe({
+			ref: GameCarryDevboxSelections.androidSmokeProfileRef(),
+			title: "GameCarry Android smoke test",
+			purpose: "Describe the optional tools and image for the Android smoke lane without inspecting a host or provisioning an emulator.",
+			tools: GameCarryDevboxSelections.androidSmokeToolFamilyRefs(),
+			runtimes: [id("caf:gamecarry:runtime-family:android-35")]
+		});
+	}
+
+	static function describe(selection:{ref:CafId, title:String, purpose:String, tools:Array<CafId>, runtimes:Array<CafId>}):DevboxProfile {
 		final owner = source("GameCarry development environment intent", "caf://project/gamecarry/source/caf/workspace/GameCarryDevbox.hx");
 		return {
-			id: profileRef(),
-			title: "GameCarry development environment",
+			id: selection.ref,
+			title: selection.title,
 			owner: owner,
 			scope: projectScope(),
-			purpose: "Describe pinned tools and preview-first convergence expectations without claiming anything is installed or mutating a workstation.",
+			purpose: selection.purpose,
 			profileVersion: "0.1.0",
 			devboxPostureRefs: [
 				id("caf:gamecarry:devbox-posture:inspect-first"),
 				id("caf:gamecarry:devbox-posture:preview-first"),
 				id("caf:gamecarry:devbox-posture:receipt-required")
 			],
-			expectedToolFamilyRefs: GameCarryDevboxSelections.expectedToolFamilyRefs(),
-			expectedRuntimeFamilyRefs: GameCarryDevboxSelections.expectedRuntimeFamilyRefs(),
+			expectedToolFamilyRefs: selection.tools,
+			expectedRuntimeFamilyRefs: selection.runtimes,
 			candidateLocalProviderFamilyRefs: [id("caf:gamecarry:local-provider-family:user-local-portable-tools")],
 			workstationPolicyRefs: [id("caf:gamecarry:workstation-policy:user-local-side-by-side")],
 			sourceWorkspacePolicyRefs: [id("caf:gamecarry:source-workspace-policy:no-local-path-identity")],

@@ -43,7 +43,7 @@ class GameCarryDeviceJourneyTopologySpec {
 		</simTopology>;
 
 	/** A device or the transfer place: one folder on the computer of the test. **/
-	static function place(id:String, title:String, kind:SimulationMemberKind):SimulationTopologyMarkupChild
+	public static function place(id:String, title:String, kind:SimulationMemberKind):SimulationTopologyMarkupChild
 		return <simMember id={id} title={title} kind={kind} substrate={SimulationSubstrate.InProcess} realization={SimulationRealization.Stub} determinism={SimulationDeterminismMode.ExternalUncontrolled} epistemic={SimulationEpistemicClass.SyntheticAssumptionTest} stateMountMode={SimulationStateMountMode.EphemeralTmp} />;
 
 	/** The mock game as its own process. It is not a real game. **/
@@ -51,6 +51,6 @@ class GameCarryDeviceJourneyTopologySpec {
 		return <simMember id={id} title="mock game" hostMemberId={host} kind={SimulationMemberKind.Workload} substrate={SimulationSubstrate.InProcess} realization={SimulationRealization.Stub} determinism={SimulationDeterminismMode.ExternalUncontrolled} epistemic={SimulationEpistemicClass.SyntheticAssumptionTest} stateMountMode={SimulationStateMountMode.EphemeralTmp} />;
 
 	/** The real, built command-line program as its own process. **/
-	static function gamecarry(id:String, host:String):SimulationTopologyMarkupChild
+	public static function gamecarry(id:String, host:String):SimulationTopologyMarkupChild
 		return <simMember id={id} title="GameCarry" hostMemberId={host} subjectRef="caf:gamecarry:app:cli" kind={SimulationMemberKind.Workload} substrate={SimulationSubstrate.InProcess} realization={SimulationRealization.Code} determinism={SimulationDeterminismMode.ExternalUncontrolled} epistemic={SimulationEpistemicClass.SyntheticAssumptionTest} stateMountMode={SimulationStateMountMode.EphemeralTmp} />;
 }

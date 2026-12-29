@@ -2,6 +2,10 @@ package gamecarry.ops.test;
 
 import caf.Workspace;
 import caf.agents.GameCarryVerificationPolicy;
+import caf.craft.GameCarryMobileCraft;
+import caf.craft.spec.GameCarryMobileApplicationSpec;
+import caf.craft.spec.GameCarryMobileConformanceSpec;
+import caf.craft.spec.GameCarryMobileCoverageSpec;
 import caf.modules.CafeteraSources;
 import caf.protocol.AuthorityClass;
 import caf.protocol.CafId;
@@ -15,10 +19,19 @@ import caf.protocol.WireValue;
 import caf.protocol.json.CanonicalJsonCodec;
 import caf.schema.SchemaRegistry;
 import caf.schema.SchemaWireTools.field;
+import caf.simulation.GameCarryDeviceJourney;
+import caf.simulation.GameCarryPhoneHandoff;
+import caf.system.application_contract.ApplicationContractMarkupAuthoring.conformanceCaseFromMarkup;
+import caf.system.application_profile.ApplicationProfileMarkupAuthoring.profileFromMarkup;
+import caf.system.test_strategy.TestCoverageMarkupAuthoring.testCoverageFromMarkup;
+import caf.system.test_strategy.TestCoverageSpec;
 import caf.system.headless.HeadlessReadModelCachePolicy;
 import caf.system.agentspec.AgentSpecSchema.policyFromWire;
+import caf.system.application_target_profile.ApplicationTargetProfileSchema;
+import caf.system.simulation.SimulationTopology.SimulationTopologySpec;
 import caf.system.simulation.SimulationTopologySchema;
 import caf.system.simulation.SimulationWorldSchema;
+import caf.system.tool_plan.ToolPlanSchema;
 import caf.system.test_strategy.TestStrategyGraphRefs.laneNodeId;
 import caf.system.test_strategy.TestLaneKind;
 import caf.system.test_strategy.TestStrategyProjection.build;
@@ -31,6 +44,8 @@ import caf.test.ResolvedTestLane;
 import caf.vfs.VfsMutationRoute;
 import caf.workflows.GameCarryVerification;
 import gamecarry.ops.cml.GameCarryWorkspaceCompiler;
+import gamecarry.ops.devbox.AndroidSmokeIntent.androidSmokeIntent;
+import gamecarry.ops.devbox.GameCarryDevboxSelections;
 
 /** Proves that CML selects the current GameCarry verification topology exactly. **/
 class VerificationCompileMain {
@@ -100,7 +115,10 @@ class VerificationCompileMain {
 		}
 		assertMissingDependencyRejected(catalog);
 
+		assertPlannedMobileCases();
+
 		final summary:WireValue = ObjectValue([
+			field("androidRefs", androidRefs(compiled.document.declarations)),
 			field("catalogDigest", StringValue(catalogArtifact.digest.toString())),
 			field("checkGateLane", StringValue(GameCarryVerification.CheckGateLane)),
 			field("executed", BoolValue(catalog.executed)),
@@ -133,18 +151,100 @@ class VerificationCompileMain {
 
 	/**
 		Returns the devices and the transfer place of the device journey. Members
-		that run on a device are programs. The workspace compiler does not report a
-		topology without its world, so this function does.
+		that run on a device are programs.
 	**/
-	static function journeyPlaces(declarations:Array<CompiledDeclaration>):Array<String> {
+	static function journeyPlaces(declarations:Array<CompiledDeclaration>):Array<String>
+		return [
+			for (member in topology(declarations, GameCarryDeviceJourney.TopologyId).members)
+				if (member.hostMemberId == null) member.title
+		];
+
+	/**
+		Compare each owner independently. Combining the references could hide
+		a missing devbox image behind the phone's image, or a missing package
+		behind the application's target.
+	**/
+	static function androidRefs(declarations:Array<CompiledDeclaration>):WireValue {
+		final application = [];
+		final phone = [];
+		final intent = androidSmokeIntent(declarations);
+		final tools = [for (tool in intent.toolFamilyRefs) tool.toString()];
+		final runtimes = [];
+		final targetRefs = [];
+		for (member in topology(declarations, GameCarryPhoneHandoff.TopologyId).members) {
+			switch member.id {
+				case "phone": for (ref in member.extensionRefs) phone.push(ref.toString());
+				case "phone-gamecarry":
+					if (member.hostMemberId != "phone" || member.subjectRef?.toString() != GameCarryMobileCraft.ApplicationId.toString())
+						throw "the mobile application must run on the declared phone";
+					for (ref in member.extensionRefs) application.push(ref.toString());
+				default:
+			}
+		}
+		for (item in declarations) {
+			if (item.id.toString() == GameCarryMobileCraft.TargetId) {
+				final target = require(ApplicationTargetProfileSchema.decodeProfile(item.value), "Android target");
+				for (ref in target.mobileExpectationRefs)
+					targetRefs.push(ref.toString());
+				targetRefs.push(target.adapterFamilyId.toString() + ":" + target.adapterFamilyVersion);
+			}
+			if (item.id.toString() == GameCarryDevboxSelections.androidSmokeProfileRef().toString())
+				for (ref in require(ToolPlanSchema.decodeDevboxProfile(item.value), "Android profile").expectedRuntimeFamilyRefs)
+					runtimes.push(ref.toString());
+		}
+		for (missing in [intent.laneRef, GameCarryDevboxSelections.androidSmokeProfileRef()]) {
+			final accepted = try {
+				androidSmokeIntent([for (item in declarations) if (item.id.toString() != missing.toString()) item]);
+				true;
+			} catch (_:String) false;
+			if (accepted)
+				throw "Android smoke intent survived a missing declaration: " + missing.toString();
+		}
+		function sorted(names:Array<String>):WireValue {
+			names.sort((a, b) -> a == b ? 0 : a < b ? -1 : 1);
+			return ArrayValue([for (name in names) StringValue(name)]);
+		}
+		return ObjectValue([
+			field("application", sorted(application)),
+			field("devbox", ArrayValue([for (tool in tools) StringValue(tool)])),
+			field("phone", sorted(phone)),
+			field("runtimes", sorted(runtimes)),
+			field("target", sorted(targetRefs))
+		]);
+	}
+
+	/** The workspace compiler does not report a topology without its world, so this function does. **/
+	static function topology(declarations:Array<CompiledDeclaration>, id:String):SimulationTopologySpec {
 		final worldRef = SimulationWorldSchema.ref().id.toString();
 		final topologyRef = SimulationTopologySchema.ref().id.toString();
 		final worlds = [for (item in declarations) if (item.schema.id.toString() == worldRef) item.id.toString()];
-		final topologies = [for (item in declarations) if (item.schema.id.toString() == topologyRef)
-			require(SimulationTopologySchema.decode(item.value), "device journey topology")];
+		final topologies = [for (item in declarations) if (item.schema.id.toString() == topologyRef && item.id.toString() == id)
+			require(SimulationTopologySchema.decode(item.value), id)];
 		if (topologies.length != 1 || worlds.indexOf(topologies[0].worldRef.toString()) < 0)
-			throw "the device journey must have one topology and its world";
-		return [for (member in topologies[0].members) if (member.hostMemberId == null) member.title];
+			throw "a topology needs its world: " + id;
+		return topologies[0];
+	}
+
+	/** A planned journey that a lane covers, or a finished one without a lane, must fail. **/
+	static function assertPlannedMobileCases():Void {
+		final application = require(profileFromMarkup(GameCarryMobileApplicationSpec.markup()), "mobile profile");
+		final cases = [for (markup in GameCarryMobileConformanceSpec.cases()) require(conformanceCaseFromMarkup(markup), "mobile case")];
+		final coverage = require(testCoverageFromMarkup(GameCarryMobileCoverageSpec.markup()), "mobile coverage");
+		GameCarryMobileCraft.validateLinks(application, cases, coverage);
+		function reject(lane:CafId, refs:Array<CafId>):Void {
+			final changed:TestCoverageSpec = {id: coverage.id, laneRef: lane, coveredRefs: refs, provenance: coverage.provenance};
+			final accepted = try {
+				GameCarryMobileCraft.validateLinks(application, cases, changed);
+				true;
+			} catch (_:String) false;
+			if (accepted)
+				throw "accepted invalid Android coverage for " + lane.toString() + " with " + refs.join(",");
+		}
+		reject(coverage.laneRef, cases.map(item -> item.id));
+		reject(coverage.laneRef, []);
+		reject(cafId(GameCarryVerification.DesktopSmokeLane), coverage.coveredRefs);
+		reject(coverage.laneRef, coverage.coveredRefs.concat([cafId("caf:application:conformance-case:unrelated")]));
+		reject(coverage.laneRef, coverage.coveredRefs.concat(coverage.coveredRefs));
 	}
 
 	static function assertSmokeLanes(catalog:TestLaneCatalog):Void {

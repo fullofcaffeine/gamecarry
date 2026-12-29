@@ -121,10 +121,11 @@ publication, and postcondition evidence.
 
 ## What the proof covers
 
-`caf/Workspace.hx` composes 53 authored declarations:
+`caf/Workspace.hx` composes 65 authored declarations:
 
 - the GameCarry system and thin operations selection;
-- one Cafetera devbox profile;
+- two Cafetera devbox profiles, one for the default workstation and one for the
+  optional Android smoke test;
 - one Cafetera Cafops toolset-intent declaration with GameCarry values;
 - one Cafetera environment set that names five environments;
 - 33 ordered Test Strategy leaf lanes;
@@ -133,8 +134,17 @@ publication, and postcondition evidence.
   `ci:verify`;
 - the simulated world of the device journey, its topology, and its coverage
   link;
-- one AgentSpec policy that refers to the aggregate gate by identity; and
-- six desktop Craft declarations.
+- the simulated world of an Android phone and a PC, and its topology;
+- one AgentSpec policy that refers to the aggregate gate by identity;
+- six desktop Craft declarations;
+- one description of the command `gamecarry mcworld`; and
+- eight Craft declarations of the Android application.
+
+The check compares the optional devbox selections, emulated phone, application
+and target separately with the Android device settings, app package and Expo
+pin. For example, omitting the image from the devbox fails even when the phone
+still declares it. The check changes each shared value to prove that the
+comparison detects drift.
 
 The check compiles that workspace twice from a clean archive of the exact
 Cafetera Git revision. It verifies identical canonical bytes, validates

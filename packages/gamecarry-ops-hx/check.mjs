@@ -19,11 +19,38 @@ import {
 } from '../../tools/verification/script-inventory.mjs';
 import {
   cafeteraClassPathArgs,
+  parseCanonicalJson,
   projectRoot,
   runChecked,
   sourceLock,
   withSelectedCafetera,
 } from '../../tools/cafetera-contract/source.mjs';
+
+/** Spells the facts of the Android test as the references that the CML uses. */
+function androidRefs({ device, tools }, androidPackage, expoVersion) {
+  const image = `caf:gamecarry:tool-family:android-system-image-${device.apiLevel}-${device.imageTag.replaceAll('_', '-')}-${device.abi}-r${device.imageRevision}`;
+  const app = `caf:gamecarry:android-package:${androidPackage}`;
+  return {
+    application: [app],
+    devbox: [
+      image,
+      ...Object.entries(tools).map(
+        ([name, version]) =>
+          `caf:gamecarry:tool-family:${name}-${version.replaceAll('.', '-')}`,
+      ),
+    ].sort(),
+    phone: [
+      image,
+      `caf:gamecarry:android-memory:${device.memoryMb}-mb`,
+      `caf:gamecarry:android-cores:${device.cores}`,
+    ].sort(),
+    runtimes: [`caf:gamecarry:runtime-family:android-${device.apiLevel}`],
+    target: [
+      `caf:application-target:family:expo-react-native:${expoVersion}`,
+      app,
+    ],
+  };
+}
 
 await withSelectedCafetera(async (cafeteraRoot) => {
   const baseHaxeArgs = [
@@ -145,6 +172,64 @@ await withSelectedCafetera(async (cafeteraRoot) => {
     PLACES,
     'The device journey and its CML topology name other places.',
   );
+  const [androidSmoke, appConfig] = await Promise.all(
+    ['test/smoke/android-device.json', 'app.json'].map(async (file) =>
+      parseCanonicalJson(
+        await readFile(path.join(projectRoot, 'apps/mobile', file), 'utf8'),
+      ),
+    ),
+  );
+  const expoVersion = /^ {4}expo: (\S+)$/mu.exec(
+    await readFile(path.join(projectRoot, 'pnpm-workspace.yaml'), 'utf8'),
+  )?.[1];
+  const nativeAndroidRefs = androidRefs(
+    androidSmoke,
+    appConfig.expo.android.package,
+    expoVersion,
+  );
+  // A string in place of an integer, or a dash in place of an SDK
+  // underscore, can otherwise produce the same reference.
+  for (const name of ['apiLevel', 'imageRevision', 'memoryMb', 'cores']) {
+    const value = androidSmoke.device[name];
+    assert.ok(Number.isSafeInteger(value) && value > 0, name);
+  }
+  assert.match(androidSmoke.device.imageTag, /^[a-z0-9_]+$/u);
+  for (const version of Object.values(androidSmoke.tools)) {
+    assert.match(version, /^\d+(?:\.\d+)+$/u);
+  }
+  assert.deepEqual(
+    verificationGolden.androidRefs,
+    nativeAndroidRefs,
+    'The CML of the Android test has other values than android-device.json, app.json, or the Expo pin.',
+  );
+  // Each fact that both sides contain must change the comparison.
+  assert.notDeepEqual(
+    androidRefs(androidSmoke, 'invalid.example', expoVersion),
+    nativeAndroidRefs,
+  );
+  assert.notDeepEqual(
+    androidRefs(androidSmoke, appConfig.expo.android.package, '0.0.0'),
+    nativeAndroidRefs,
+  );
+  for (const [group, name] of [
+    ...[
+      'apiLevel',
+      'imageTag',
+      'abi',
+      'imageRevision',
+      'memoryMb',
+      'cores',
+    ].map((name) => ['device', name]),
+    ...Object.keys(androidSmoke.tools).map((name) => ['tools', name]),
+  ]) {
+    const changed = structuredClone(androidSmoke);
+    changed[group][name] = `${changed[group][name]}9`;
+    assert.notDeepEqual(
+      androidRefs(changed, appConfig.expo.android.package, expoVersion),
+      nativeAndroidRefs,
+      `A change of ${group}.${name} is not compared with the CML.`,
+    );
+  }
   const packageScripts = await readPackageScripts(projectRoot);
   const undescribed = (scripts, reviewed = reviewedScripts) =>
     undescribedScripts(

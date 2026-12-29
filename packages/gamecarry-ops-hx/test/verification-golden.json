@@ -1,5 +1,26 @@
 {
-  "catalogDigest": "sha256:ee168a71a644732ef1f49fc8955794a40042d11051a0a45002a70660ddca0165",
+  "androidRefs": {
+    "application": ["caf:gamecarry:android-package:co.f12.gamecarry"],
+    "devbox": [
+      "caf:gamecarry:tool-family:android-command-line-tools-12-0",
+      "caf:gamecarry:tool-family:android-emulator-35-2-10",
+      "caf:gamecarry:tool-family:android-platform-tools-35-0-2",
+      "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8",
+      "caf:gamecarry:tool-family:java-temurin-17-0-20-1",
+      "caf:gamecarry:tool-family:maestro-2-1-0"
+    ],
+    "phone": [
+      "caf:gamecarry:android-cores:2",
+      "caf:gamecarry:android-memory:2048-mb",
+      "caf:gamecarry:tool-family:android-system-image-35-google-apis-playstore-arm64-v8a-r8"
+    ],
+    "runtimes": ["caf:gamecarry:runtime-family:android-35"],
+    "target": [
+      "caf:application-target:family:expo-react-native:57.0.34",
+      "caf:gamecarry:android-package:co.f12.gamecarry"
+    ]
+  },
+  "catalogDigest": "sha256:18cc043794dd06296f11c84b6d157de921e058e03aae60a26f951d6e38b5ad38",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "journeyPlaces": ["first PC", "transfer", "second PC"],
@@ -82,10 +103,10 @@
     "pnpm:@gamecarry/cli:journey",
     "pnpm:root:test:smoke:web"
   ],
-  "planDigest": "sha256:eddb5753dac192beee88de8fa2425a41517c12eaaed96f55ce15db03cb6eb179",
-  "projectionHeadlessDigest": "sha256:512c35446389bbb332b3e4abce4c9a986a5ad709b5b1f319357f0aee4681504a",
-  "projectionResourceManifestDigest": "sha256:be8bbb2e633b8c436968d167ecce3c5470cf1c363bc45fd7ebe2e00a353f2c81",
-  "projectionSearchDigest": "sha256:980d32d8f9b9f700ef8c4e32537e33761b08492b8f9264570600b502393ff58c",
+  "planDigest": "sha256:d1f95b5008a34ce1b43b6b9843f5a1ea600dcece87e38222f161dc63b0c160f5",
+  "projectionHeadlessDigest": "sha256:850718e5cb13fc94252798b4e6b3d91fe3d47a9c5c3cf507ad201d523adbd688",
+  "projectionResourceManifestDigest": "sha256:eadb24d321f0ca5066a5ddc2e0155a7950a548a8004c48cf33ec5e889f7869c0",
+  "projectionSearchDigest": "sha256:a9a2903adcdfb93d0d2149b0da6aeea8a81eb6937b50ceda8660f2db9e4c25a9",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { parseCanonicalJson } from '../../../tools/cafetera-contract/source.mjs';
 
 import {
   androidReleaseBuildArguments,
@@ -10,6 +12,90 @@ import {
   selectOnlineDeviceId,
   selectReactNativeArchitecture,
 } from './smoke/android-device-selection.mjs';
+
+const reference = await readFile(
+  new URL('./smoke/android-device.json', import.meta.url),
+  'utf8',
+);
+
+function checkReference(source) {
+  const config = parseCanonicalJson(source);
+  assert.deepEqual(Object.keys(config), ['device', 'tools']);
+  const { device, tools } = config;
+  const numbers = [
+    'apiLevel',
+    'imageRevision',
+    'memoryMb',
+    'cores',
+    'dataMb',
+    'screenWidth',
+    'screenHeight',
+    'screenDensity',
+  ];
+  assert.deepEqual(
+    Object.keys(device).sort(),
+    [...numbers, 'imageTag', 'abi'].sort(),
+  );
+  for (const name of numbers) {
+    assert.ok(Number.isSafeInteger(device[name]) && device[name] > 0, name);
+  }
+  assert.match(device.imageTag, /^[a-z0-9_]+$/u);
+  assert.equal(selectReactNativeArchitecture(device.abi), device.abi);
+  assert.deepEqual(Object.keys(tools).sort(), [
+    'android-command-line-tools',
+    'android-emulator',
+    'android-platform-tools',
+    'java-temurin',
+    'maestro',
+  ]);
+  for (const version of Object.values(tools))
+    assert.match(version, /^\d+(?:\.\d+)+$/u);
+}
+
+test('the reference Android SDK and emulator settings form a closed record', () => {
+  checkReference(reference);
+});
+
+test('the Android reference rejects ambiguous and unsupported settings', () => {
+  const duplicate = reference.replace(
+    '"device":',
+    '"device": {},\n  "device":',
+  );
+  assert.throws(() => checkReference(duplicate));
+  for (const change of [
+    (config) => {
+      config.extra = true;
+    },
+    ({ device }) => {
+      device.screenWidth = 0;
+    },
+    ({ device }) => {
+      device.screenHeight = 1.5;
+    },
+    ({ device }) => {
+      device.screenDensity = '320';
+    },
+    ({ device }) => {
+      device.dataMb = Number.MAX_SAFE_INTEGER + 1;
+    },
+    ({ device }) => {
+      device.abi = 'unsupported';
+    },
+    ({ device }) => {
+      device.typo = 1;
+    },
+    ({ tools }) => {
+      delete tools.maestro;
+    },
+    ({ tools }) => {
+      tools.maestro = 'latest';
+    },
+  ]) {
+    const config = JSON.parse(reference);
+    change(config);
+    assert.throws(() => checkReference(`${JSON.stringify(config, null, 2)}\n`));
+  }
+});
 
 const mixedDevices = `List of devices attached
 emulator-5554\tdevice product:sdk_gphone64_arm64

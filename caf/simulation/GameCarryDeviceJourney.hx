@@ -39,10 +39,11 @@ class GameCarryDeviceJourney {
 		];
 	}
 
-	static function required<T>(outcome:Outcome<T, Array<Diagnostic>>):T
+	/** Returns the value, or stops with the diagnostics of Caf. **/
+	public static function required<T>(outcome:Outcome<T, Array<Diagnostic>>):T
 		return switch outcome {
 			case Ok(value): value;
 			case Err(diagnostics):
-				throw "GameCarry device journey CML failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
+				throw "GameCarry simulation CML failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
 }
