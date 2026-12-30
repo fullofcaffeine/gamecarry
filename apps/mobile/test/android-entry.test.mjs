@@ -34,14 +34,25 @@ test('Android accepts a single shared archive without wide storage access', () =
   );
 });
 
+const module = readFileSync(
+  new URL(
+    '../modules/gamecarry-native/android/src/main/java/co/f12/gamecarry/nativework/GameCarryNativeModule.kt',
+    import.meta.url,
+  ),
+  'utf8',
+);
+test('Expo can register every shared class before the first screen', () => {
+  // The pinned ClassComponentBuilder rejects a missing constructor even
+  // when JavaScript obtains all instances through a module function.
+  for (const type of ['SharedDigest', 'SharedEntryReader']) {
+    const body = module
+      .split('Class(' + type + '::class) {')[1]
+      ?.split('\n    }')[0];
+    assert.match(body, /\bConstructor\s*[(\{]/, type);
+  }
+});
+
 test('Android offers the file to the chosen package with read access only', () => {
-  const module = readFileSync(
-    new URL(
-      '../modules/gamecarry-native/android/src/main/java/co/f12/gamecarry/nativework/GameCarryNativeModule.kt',
-      import.meta.url,
-    ),
-    'utf8',
-  );
   assert.match(module, /\.setPackage\(targetPackage\)/);
   assert.match(module, /\.addFlags\(Intent\.FLAG_GRANT_READ_URI_PERMISSION\)/);
   assert.doesNotMatch(

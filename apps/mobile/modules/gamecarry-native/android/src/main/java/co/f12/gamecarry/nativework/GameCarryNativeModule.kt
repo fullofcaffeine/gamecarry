@@ -12,7 +12,9 @@ class SharedDigest : SharedObject() {
   val digest = ByteDigest()
 }
 
-class SharedEntryReader(val reader: EntryReader) : SharedObject() {
+class SharedEntryReader(method: Int, limitBytes: Double, keepContent: Boolean) : SharedObject() {
+  val reader = EntryReader(method, limitBytes.toLong(), keepContent)
+
   // The reader can be without a last call after a stop, so the system closes it.
   override fun sharedObjectDidRelease() = reader.close()
 }
@@ -42,11 +44,10 @@ class GameCarryNativeModule : Module() {
 
     Function("textDigest") { text: String -> ByteDigest.ofText(text) }
 
-    Function("openDigest") { SharedDigest() }
-
-    Function("openEntry") { method: Int, limitBytes: Double, keepContent: Boolean ->
-      SharedEntryReader(EntryReader(method, limitBytes.toLong(), keepContent))
-    }
+    // Haxe calls these factories. Expo also needs the same constructors
+    // when registering the classes, before it can load the first screen.
+    Function("openDigest", ::SharedDigest)
+    Function("openEntry", ::SharedEntryReader)
 
     // An asynchronous function does not run on the thread of JavaScript.
     AsyncFunction("program") {
@@ -59,11 +60,13 @@ class GameCarryNativeModule : Module() {
     }
 
     Class(SharedDigest::class) {
+      Constructor(::SharedDigest)
       Function("update") { self: SharedDigest, bytes: ByteArray -> self.digest.update(bytes) }
       Function("finish") { self: SharedDigest -> self.digest.finish() }
     }
 
     Class(SharedEntryReader::class) {
+      Constructor(::SharedEntryReader)
       Function("write") { self: SharedEntryReader, packed: ByteArray -> self.reader.write(packed) }
       Function("resume") { self: SharedEntryReader -> self.reader.resume() }
       Function("finish") { self: SharedEntryReader -> self.reader.finish() }
