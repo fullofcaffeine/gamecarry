@@ -2,9 +2,9 @@ package gamecarry.engine.bundle;
 
 import gamecarry.contracts.BundleManifest.BundleManifest;
 import gamecarry.contracts.BundleManifestCodec;
-import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.ContractDecodeResult;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import gamecarry.contracts.ContractOrdering.compareStrings;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveEntryObservation;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation;
@@ -93,7 +93,8 @@ class BundleInspector {
       || ContractCodec.encodeBundleCreationReceipt(creation) != creationJson)
       return Failure(new BundleInspectionProblem(MetadataNonCanonical));
 
-    final canonicalDigest = ContractCodec.bundleManifestDigest(manifest);
+    // The text is the canonical text, so it needs no second encoding.
+    final canonicalDigest = 'sha256:${sha256Hex(manifestJson)}';
     if (digestText != canonicalDigest)
       return Failure(new BundleInspectionProblem(ManifestDigestMismatch));
     switch ContractCodec.bundleLifecycle({
@@ -135,8 +136,8 @@ class BundleInspector {
       observation.archiveSizeBytes,
       observation.zip64Required,
       canonicalDigest,
-      manifest,
-      creation,
+      manifestJson,
+      creationJson,
       observation.entries.length,
       orderedPaths
     ));
@@ -203,11 +204,9 @@ class BundleInspector {
    * No canonical text or mutable array becomes a public backing property.
    */
   static function createSummary(source:BundleInspectionSource, archiveSizeBytes:String, zip64Required:Bool,
-      manifestDigest:String, manifest:BundleManifest, creationReceipt:BundleCreationReceipt,
+      manifestDigest:String, canonicalManifest:String, canonicalCreationReceipt:String,
       archiveEntryCount:Int, entryPaths:Array<String>):BundleInspectionSummary {
     final ownedSource = {providerId: source.providerId, objectId: source.objectId};
-    final canonicalManifest = ContractCodec.encodeBundleManifest(manifest);
-    final canonicalCreationReceipt = ContractCodec.encodeBundleCreationReceipt(creationReceipt);
     final ownedEntryPaths = entryPaths.copy();
     final decodeManifest = () -> switch ContractCodec.bundleManifest(canonicalManifest) {
       case Decoded(value): value;

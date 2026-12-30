@@ -42,15 +42,16 @@ class GameCarryMobileCraft {
 	public static inline final CapabilityId:CmlHxCafId = "caf:application:capability:gamecarry-mobile-handoff";
 	public static inline final TargetId = "caf:application:target-profile:gamecarry-mobile-android";
 	public static inline final CancelCaseId:CmlHxCafId = "caf:application:conformance-case:gamecarry-mobile:cancel-choice";
+	public static inline final RoundTripCaseId:CmlHxCafId = "caf:application:conformance-case:gamecarry-mobile:reopen-local-backup";
 	public static inline final CheckCaseId:CmlHxCafId = "caf:application:conformance-case:gamecarry-mobile:check-backup";
 	public static inline final HandOverCaseId:CmlHxCafId = "caf:application:conformance-case:gamecarry-mobile:hand-world-to-minecraft";
 	public static inline final ShareCaseId:CmlHxCafId = "caf:application:conformance-case:gamecarry-mobile:share-backup";
 	public static inline final AcceptCaseId:CmlHxCafId = "caf:application:conformance-case:gamecarry-mobile:accept-shared-world";
 	public static inline final EvidenceExpectationId:CmlHxCafId = "caf:evidence:expectation:gamecarry-mobile-android-smoke";
 	public static inline final AndroidPackageRef = "caf:gamecarry:android-package:co.f12.gamecarry";
-	public static inline final Planned = "Planned. The application cannot do this yet, and no test covers it.";
+	public static inline final Planned = "Planned. The Android smoke lane does not cover this journey yet.";
 
-	/** Returns the eight schema-owned declarations in stable authoring order. **/
+	/** Returns the schema-owned declarations in stable authoring order. **/
 	public static function declarations():Array<AuthoredDeclaration> {
 		final application = required(profileFromMarkup(GameCarryMobileApplicationSpec.markup()), "application profile");
 		final target = required(applicationTargetProfileFromMarkup(GameCarryMobileTargetSpec.markup()), "application target profile");

@@ -43,15 +43,20 @@ final class AppStorage {
   public function new(host:AppStorageHost)
     this.host = host;
 
-  /** Opens one folder in the document folder of the application, and creates it when needed. */
-  public function folder(name:String):AppFileResult<AppFolder> {
+  /**
+   * Opens one folder in the document folder of the application, and creates it when needed.
+   *
+   * `mimeTypeOf` gives the MIME type for a file name. Another application gets
+   * it when the person shares the file.
+   */
+  public function folder(name:String, ?mimeTypeOf:(fileName:String) -> Null<String>):AppFileResult<AppFolder> {
     if (!NativeFiles.isValid(name))
       return Failed(InvalidName);
     return switch NativeFiles.attempt(() -> {
       host.makeFolder([name, AppFolder.UNFINISHED]);
       true;
     }) {
-      case Done(_): Done(new AppFolder(host, name));
+      case Done(_): Done(new AppFolder(host, name, mimeTypeOf ?? (_ -> null)));
       case Failed(failure): Failed(failure);
     };
   }
@@ -67,10 +72,12 @@ final class AppFolder {
 
   final host:AppStorageHost;
   final name:String;
+  final mimeTypeOf:String->Null<String>;
 
-  function new(host:AppStorageHost, name:String) {
+  function new(host:AppStorageHost, name:String, mimeTypeOf:String->Null<String>) {
     this.host = host;
     this.name = name;
+    this.mimeTypeOf = mimeTypeOf;
   }
 
   public function has(fileName:String):Bool
@@ -84,7 +91,7 @@ final class AppFolder {
     if (has(fileName))
       return Failed(NameTaken);
     return switch NativeFiles.attempt(() -> host.create([name, UNFINISHED, fileName])) {
-      case Done(handle): Done(new UnfinishedFile(host, name, fileName, handle));
+      case Done(handle): Done(new UnfinishedFile(host, name, fileName, mimeTypeOf(fileName), handle));
       case Failed(_): Failed(NativeFiles.spaceFailure(host, 0));
     };
   }
@@ -96,6 +103,22 @@ final class AppFolder {
   /** Opens a finished file. */
   public function openRead(fileName:String):AppFileResult<AppFileReader>
     return has(fileName) ? AppFileReader.open(host, host.uri([name, fileName]), null) : Failed(Missing);
+
+  /** The finished files in the order of their names. */
+  public function list():AppFileResult<Array<LocalDocument>>
+    return NativeFiles.attempt(() -> {
+      final files = [for (file in host.list([name])) if (isFileName(file.name))
+        new LocalDocument(host.uri([name, file.name]), file.name, file.sizeBytes, mimeTypeOf(file.name), false)];
+      files.sort((left, right) -> left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+      files;
+    });
+
+  /** Deletes one finished file. Nothing can bring it back, so ask the person first. */
+  public function remove(fileName:String):AppFileResult<Bool>
+    return !isFileName(fileName) || !has(fileName) ? Failed(Missing) : NativeFiles.attempt(() -> {
+      host.remove([name, fileName]);
+      true;
+    });
 
   /**
    * Deletes every unfinished file. Call it at the start of the application, and
@@ -174,11 +197,13 @@ final class UnfinishedFile {
   final unfinished:Array<String>;
   final finished:Array<String>;
   final fileName:String;
+  final mimeType:Null<String>;
   final handle:AppFileHandle;
   var state = FileState.Writing;
 
-  function new(host:AppStorageHost, folder:String, fileName:String, handle:AppFileHandle) {
+  function new(host:AppStorageHost, folder:String, fileName:String, mimeType:Null<String>, handle:AppFileHandle) {
     this.host = host;
+    this.mimeType = mimeType;
     this.fileName = fileName;
     this.handle = handle;
     this.unfinished = [folder, AppFolder.UNFINISHED, fileName];
@@ -221,7 +246,7 @@ final class UnfinishedFile {
     }) {
       case Done(uri):
         state = Ended;
-        Done(new LocalDocument(uri, fileName, writtenBytes, null));
+        Done(new LocalDocument(uri, fileName, writtenBytes, mimeType, false));
       case Failed(_):
         Failed(NativeFiles.attemptOr(false, () -> host.exists(finished)) ? NameTaken : NativeFailure);
     };

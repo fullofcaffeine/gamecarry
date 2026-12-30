@@ -22,7 +22,7 @@
       "caf:gamecarry:android-package:co.f12.gamecarry"
     ]
   },
-  "catalogDigest": "sha256:e2cb855f9088b71cb388f2d81e894422cf566f43111a2fd8a2f0f3d92c358e66",
+  "catalogDigest": "sha256:904c455a8f1bed7023d2003c60c905da7e7a79e771cfd1edc8a50cca3047c075",
   "checkGateLane": "caf:test-lane:gamecarry:ci-verify",
   "executed": false,
   "journeyPlaces": ["first PC", "transfer", "second PC"],
@@ -105,10 +105,10 @@
     "pnpm:@gamecarry/cli:journey",
     "pnpm:root:test:smoke:web"
   ],
-  "planDigest": "sha256:8ad217f2422402af0bcacaac76aff2239ab00dbb227f781c8bdc9874fb777d81",
-  "projectionHeadlessDigest": "sha256:9211c713dfa1f561b40fd27b5d68213337a01fab8cca97df011a2945a8430cfc",
-  "projectionResourceManifestDigest": "sha256:df6bf06b1bc00a25378e4504ed1924c57706f1f3359b86be2a52bda03a0a149b",
-  "projectionSearchDigest": "sha256:da70575650272ffb6cf43a6ffdeff115ea4efeb2afa09f79fba165045a0276cc",
+  "planDigest": "sha256:39b9ad8a5399f3091fd11520820974c25c2514fb340dcba3188155233bd709b1",
+  "projectionHeadlessDigest": "sha256:4077ceadf7e4062a2ae8bf7a7f951c618dd1727586fcf2f2bfe8036e7dc79fbd",
+  "projectionResourceManifestDigest": "sha256:5616c9c9164048d31e1a986674171053cfaf231160ed14381d49d54fc324681d",
+  "projectionSearchDigest": "sha256:61e03ccab18635ae023c1fd8fdc77fad7cfa8a98f8a7d80c52406b002218cf08",
   "smokeLaneOrder": [
     "caf:test-lane:gamecarry:smoke:web",
     "caf:test-lane:gamecarry:smoke:desktop",

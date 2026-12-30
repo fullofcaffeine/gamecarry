@@ -19,6 +19,7 @@ class GameCarryMobileApplicationSpec {
 			<applicationIdentity>{GameCarryMobileCraft.ApplicationId}</applicationIdentity>
 			<capabilityRef>{GameCarryMobileCraft.CapabilityId}</capabilityRef>
 			<conformanceCaseRef>{GameCarryMobileCraft.CancelCaseId}</conformanceCaseRef>
+			<conformanceCaseRef>{GameCarryMobileCraft.RoundTripCaseId}</conformanceCaseRef>
 			<conformanceCaseRef>{GameCarryMobileCraft.CheckCaseId}</conformanceCaseRef>
 			<conformanceCaseRef>{GameCarryMobileCraft.HandOverCaseId}</conformanceCaseRef>
 			<conformanceCaseRef>{GameCarryMobileCraft.ShareCaseId}</conformanceCaseRef>

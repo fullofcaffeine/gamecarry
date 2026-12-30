@@ -1,4 +1,5 @@
-import { readFile, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readFile, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,11 +10,14 @@ import {
   startEmulator,
 } from './android-emulator.mjs';
 import {
+  androidBuildCommand,
   parseAndroidDevice,
   androidReleaseBuildArguments,
 } from './android-device.mjs';
 import { findTools } from './android-tools.mjs';
 import { run } from './process.mjs';
+import { WORLD_FILES } from '../../../cli/test/world-fixture.mjs';
+import { makeZip } from '../zip-fixture.mjs';
 
 const packageRoot = fileURLToPath(new URL('../../', import.meta.url));
 const androidRoot = path.join(packageRoot, 'android');
@@ -65,14 +69,18 @@ function toolEnvironment(home) {
 /** Builds one bounded release application without a Gradle daemon that stays. */
 async function buildApplication(architecture, env, signal) {
   const options = { cwd: packageRoot, env, signal };
-  await run('pnpm', ['build:dependencies'], options);
-  await run('pnpm', ['build:haxe'], options);
-  await run(
-    'expo',
-    ['prebuild', '--platform', 'android', '--no-install'],
-    options,
-  );
-  await run('./gradlew', androidReleaseBuildArguments(architecture), {
+  const build = (args, settings = options) => {
+    const [program, ...parameters] = androidBuildCommand(
+      args,
+      process.platform,
+      existsSync,
+    );
+    return run(program, parameters, settings);
+  };
+  await build(['pnpm', 'build:dependencies']);
+  await build(['pnpm', 'build:haxe']);
+  await build(['expo', 'prebuild', '--platform', 'android', '--no-install']);
+  await build(['./gradlew', ...androidReleaseBuildArguments(architecture)], {
     ...options,
     cwd: androidRoot,
     env: { ...env, NODE_ENV: 'production' },
@@ -91,6 +99,31 @@ async function testApplication(emulator, androidPackage) {
       timeout: 600_000,
     }),
   );
+
+  // The picker, Expo storage and Kotlin codec all see the same invented
+  // world as the desktop and phone contract tests. Never copy a user file.
+  const name = 'Orchard.mcworld';
+  const source = path.join(emulator.env.ANDROID_AVD_HOME, name);
+  const target = '/sdcard/Download/' + name;
+  await writeFile(
+    source,
+    makeZip(
+      Object.entries(WORLD_FILES).map(([name, content]) => ({ name, content })),
+    ),
+    { flag: 'wx' },
+  );
+  await emulator.requireOwn();
+  await emulator.adb(['push', source, target]);
+  await emulator.requireOwn();
+  await emulator.adb([
+    'shell',
+    'am',
+    'broadcast',
+    '-a',
+    'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+    '-d',
+    'file://' + target,
+  ]);
 
   // Address the emulator directly. Maestro must never select another device.
   await emulator.requireOwn();

@@ -6,7 +6,11 @@ import expohx.document.DocumentTypes.LocalDocument;
 import expohx.document.ExpoDocumentCapabilities;
 import expohx.document.ExpoDocumentHost;
 import gamecarry.contracts.BundleManifest.BundlePlatform;
+import gamecarry.engine.archive.ArchiveTypes.ArchiveStop;
+import gamecarry.engine.archive.ArchiveTypes.PackedBytes;
 import gamecarry.engine.archive.HaxeArchiveCodec;
+import gamecarry.mobile.core.NativeArchiveCodec;
+import gamecarry.mobile.core.NativeByteWork;
 import gamecarry.mobile.core.PhoneBackupTypes.CheckedBackup;
 import gamecarry.mobile.core.PhoneBackupTypes.FinishedWorldFile;
 import gamecarry.mobile.core.PhoneBackupTypes.PhoneProblem;
@@ -15,7 +19,9 @@ import gamecarry.mobile.core.PhoneBackupTypes.PhoneProgress;
 import gamecarry.mobile.core.PhoneBackupTypes.PhoneResult;
 import gamecarry.mobile.core.PhoneBackupTypes.PhoneWork;
 import gamecarry.mobile.core.PhoneBackups;
+import haxe.io.Bytes;
 import js.lib.Promise;
+import js.lib.Uint8Array;
 import tink.core.Outcome;
 
 /** A result as plain data, so the tests in JavaScript can compare it. */
@@ -45,6 +51,23 @@ typedef CoreInterruption = {
 class CoreRunner {
   static function main():Void {}
 
+  /** The facts of one entry with the Haxe codec, or `refused`. `packed` arrives in blocks of `blockBytes`. */
+  public static function readEntry(packed:Uint8Array, blockBytes:Int, method:Int, limitBytes:Float):String {
+    final reading = new HaxeArchiveCodec().read(new Blocks(Bytes.ofData(packed.slice().buffer), blockBytes), method, limitBytes, false);
+    try {
+      while (true) {
+        final facts = reading.step();
+        if (facts != null) {
+          reading.close();
+          return '${facts.sizeBytes} ${facts.sha256} ${facts.crc32}';
+        }
+      }
+    } catch (stop:ArchiveStop) {
+      reading.close();
+      return stop.fault.match(Malformed) ? "refused" : Std.string(stop.fault);
+    }
+  }
+
   public var questions = 0;
   public var time = "2099-01-02T03:04:05Z";
 
@@ -53,12 +76,13 @@ class CoreRunner {
   var checked:Null<CheckedBackup> = null;
   var made:Null<LocalDocument> = null;
 
-  public function new(files:AppStorageHost, documents:ExpoDocumentHost, pause:(Void->Void)->Void) {
+  public function new(files:AppStorageHost, documents:ExpoDocumentHost, pause:(Void->Void)->Void,
+      native:Null<NativeByteWork>) {
     var ids = 0;
     this.documents = new ExpoDocumentCapabilities(documents);
     this.core = new PhoneBackups({
       storage: new AppStorage(files),
-      codec: new HaxeArchiveCodec(),
+      codec: native == null ? new HaxeArchiveCodec() : new NativeArchiveCodec(native),
       platform: BundlePlatform.Android,
       now: () -> time,
       newId: kind -> '$kind-${++ids}',
@@ -68,6 +92,19 @@ class CoreRunner {
 
   public function start():Null<String>
     return switch core.start() {
+      case Success(_): null;
+      case Failure(problem): text(problem);
+    };
+
+  /** Name, size, and MIME type of each finished file. */
+  public function finishedFiles():Array<String>
+    return switch core.finishedFiles() {
+      case Success(files): [for (file in files) '${file.name} ${file.sizeBytes} ${file.mimeType}'];
+      case Failure(problem): [text(problem)];
+    };
+
+  public function deleteFile(name:String):Null<String>
+    return switch core.deleteFile(name) {
       case Success(_): null;
       case Failure(problem): text(problem);
     };
@@ -166,5 +203,22 @@ private class InterruptedWork extends PhoneWork {
     if (runner.questions == interruption.killAt)
       throw new js.lib.Error("killed");
     return super.isCancelled();
+  }
+}
+
+private class Blocks implements PackedBytes {
+  final all:Bytes;
+  final blockBytes:Int;
+  var at = 0;
+
+  public function new(all:Bytes, blockBytes:Int) {
+    this.all = all;
+    this.blockBytes = blockBytes;
+  }
+
+  public function next(_maximum:Int):Bytes {
+    final block = all.sub(at, Std.int(Math.min(blockBytes, all.length - at)));
+    at += block.length;
+    return block;
   }
 }

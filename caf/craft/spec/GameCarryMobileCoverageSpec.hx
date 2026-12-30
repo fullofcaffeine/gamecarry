@@ -6,7 +6,7 @@ import caf.system.test_strategy.TestCoverageHxxAuthoring.*;
 import caf.system.test_strategy.TestCoverageMarkup;
 import caf.workflows.GameCarryVerification;
 
-/** Links the Android smoke test to the one journey that it does. **/
+/** Links the Android smoke test to the journeys it exercises. **/
 @:jsx_no_inline_markup
 @:build(caf.system.cml_authoring.CmlInlineMarkup.build())
 class GameCarryMobileCoverageSpec {
@@ -15,6 +15,7 @@ class GameCarryMobileCoverageSpec {
 	public static function markup():TestCoverageMarkup
 		return <testCoverage id="caf:test-coverage:gamecarry:mobile-android" laneRef={GameCarryVerification.AndroidSmokeLane}>
 			<coveredRef>{GameCarryMobileCraft.CancelCaseId}</coveredRef>
+			<coveredRef>{GameCarryMobileCraft.RoundTripCaseId}</coveredRef>
 			<coverageProvenance label="GameCarry mobile coverage CML" uri={SourceUri} role="caf.provenance.authored-by" />
 		</testCoverage>;
 }

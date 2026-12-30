@@ -63,6 +63,17 @@ export function selectReactNativeArchitecture(output) {
   }
 }
 
+/** Run compilers in the background without throttling the live Android system. */
+export function androidBuildCommand(args, platform, available) {
+  const nice = '/usr/bin/nice';
+  if (platform === 'win32' || !available(nice)) return args;
+  const command = [nice, '-n', '10', ...args];
+  const policy = '/usr/sbin/taskpolicy';
+  return platform === 'darwin' && available(policy)
+    ? [policy, '-b', ...command]
+    : command;
+}
+
 /** Builds one bounded release target without retaining a Gradle daemon. */
 export function androidReleaseBuildArguments(architecture) {
   return [

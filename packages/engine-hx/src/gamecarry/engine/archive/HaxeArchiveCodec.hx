@@ -23,6 +23,8 @@ import haxe.zip.InflateImpl;
  * file is `Malformed` here. It never gives a wrong content.
  */
 class HaxeArchiveCodec implements ArchiveCodec {
+  public final blockBytes = 16 * 1024;
+
   public function new() {}
 
   public function digest():ByteDigest
@@ -35,6 +37,9 @@ class HaxeArchiveCodec implements ArchiveCodec {
 }
 
 private class HaxeEntryReading implements EntryReading {
+  // This implementation owns no native resources.
+  public function close():Void {}
+
   static inline final BLOCK_BYTES = 16 * 1024;
 
   final input:PackedInput;

@@ -4,6 +4,7 @@ import {Outcome} from "../../../tink/core/Outcome.js"
 import {BundleInspectionProblem} from "./BundleInspectionTypes.js"
 import {Bytes} from "../../../haxe/io/Bytes.js"
 import {ContractCodec} from "../../contracts/ContractCodec.js"
+import {TextDigest_Fields_} from "../../contracts/TextDigest.js"
 import {ContractOrdering_Fields_} from "../../contracts/ContractOrdering.js"
 import {StringMap} from "../../../haxe/ds/StringMap.js"
 import {Std} from "../../../Std.js"
@@ -97,7 +98,7 @@ class BundleInspector {
 		if (ContractCodec.encodeBundleManifest(manifest) != manifestJson || ContractCodec.encodeBundleCreationReceipt(creation) != creationJson) {
 			return Outcome.Failure(new BundleInspectionProblem("metadataNonCanonical"));
 		};
-		const canonicalDigest = ContractCodec.bundleManifestDigest(manifest);
+		const canonicalDigest = "sha256:" + TextDigest_Fields_.sha256Hex(manifestJson);
 		if (digestText != canonicalDigest) {
 			return Outcome.Failure(new BundleInspectionProblem("manifestDigestMismatch"));
 		};
@@ -160,7 +161,7 @@ class BundleInspector {
 				return Outcome.Failure(new BundleInspectionProblem("declaredEntryMismatch", index));
 			};
 		};
-		return Outcome.Success(BundleInspector.createSummary({"providerId": observation.source.providerId, "objectId": observation.source.objectId}, observation.archiveSizeBytes, observation.zip64Required, canonicalDigest, manifest, creation, observation.entries.length, orderedPaths));
+		return Outcome.Success(BundleInspector.createSummary({"providerId": observation.source.providerId, "objectId": observation.source.objectId}, observation.archiveSizeBytes, observation.zip64Required, canonicalDigest, manifestJson, creationJson, observation.entries.length, orderedPaths));
 	}
 
 	/**
@@ -260,13 +261,11 @@ class BundleInspector {
 	 * Owns canonical text in lexical closures and freezes the public method table.
 	 * No canonical text or mutable array becomes a public backing property.
 	 */
-	static createSummary(source, archiveSizeBytes, zip64Required, manifestDigest, manifest, creationReceipt, archiveEntryCount, entryPaths) {
+	static createSummary(source, archiveSizeBytes, zip64Required, manifestDigest, canonicalManifest, canonicalCreationReceipt, archiveEntryCount, entryPaths) {
 		let ownedSource_providerId;
 		let ownedSource_objectId;
 		ownedSource_providerId = source.providerId;
 		ownedSource_objectId = source.objectId;
-		const canonicalManifest = ContractCodec.encodeBundleManifest(manifest);
-		const canonicalCreationReceipt = ContractCodec.encodeBundleCreationReceipt(creationReceipt);
 		const ownedEntryPaths = entryPaths.slice();
 		const decodeManifest = function () {
 			const _g = ContractCodec.bundleManifest(canonicalManifest);

@@ -14,7 +14,7 @@
     "ios": "pnpm build:haxe && expo run:ios",
     "native:generate": "expo prebuild --clean --no-install",
     "start": "pnpm build:haxe && expo start --dev-client",
-    "test": "haxe test/runtime.hxml && node runtime-gen/mobile-handoff-workflow.js && haxe test/core.hxml && node --test test/core.test.mjs test/core-hostile.test.mjs && node test/mobile-bootstrap.test.mjs && node --test test/android-smoke-device.test.mjs test/android-emulator.test.mjs",
+    "test": "haxe test/runtime.hxml && node runtime-gen/flow.js && haxe test/core.hxml && node --test test/core.test.mjs test/core-hostile.test.mjs test/core-native.test.mjs test/codec.test.mjs test/android-entry.test.mjs && node test/mobile-bootstrap.test.mjs && node --test test/screens.test.mjs test/android-smoke-device.test.mjs test/android-emulator.test.mjs",
     "test:smoke:android": "node test/smoke/run-android-smoke.mjs",
     "typecheck": "pnpm build:haxe && tsc --noEmit"
   },
@@ -29,13 +29,15 @@
     "expo-system-ui": "catalog:expo-runtime",
     "react": "catalog:expo-runtime",
     "react-dom": "catalog:expo-runtime",
-    "react-native": "catalog:expo-runtime"
+    "react-native": "catalog:expo-runtime",
+    "react-native-safe-area-context": "catalog:expo-runtime"
   },
   "devDependencies": {
     "@babel/plugin-transform-typescript": "catalog:expo-runtime",
     "@gamecarry/expo-hx": "workspace:*",
     "@types/react": "catalog:expo-runtime",
     "babel-preset-expo": "catalog:expo-runtime",
-    "typescript": "catalog:expo-runtime"
+    "typescript": "catalog:expo-runtime",
+    "esbuild": "catalog:"
   }
 }

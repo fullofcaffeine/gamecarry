@@ -98,6 +98,32 @@ test('a backup from the desktop has the same result on the phone', async (t) => 
   assert.equal(phone.open.size, 0);
 });
 
+test('the finished files can be listed and deleted', async (t) => {
+  const phone = phoneWithWorldFile(t);
+  assert.deepEqual(phone.core.finishedFiles(), []);
+  good(await phone.core.makeBackup('größe 1+1 %41.gpb'));
+  const size = statSync(phone.path('files', 'größe 1+1 %41.gpb')).size;
+  assert.deepEqual(phone.core.finishedFiles(), [
+    `größe 1+1 %41.gpb ${size} application/octet-stream`,
+  ]);
+  // Selection is asynchronous. Try deletion only once the backup is active.
+  let deletion;
+  good(
+    await phone.core.makeBackup('second.gpb', {
+      onProgress() {
+        if (deletion === undefined)
+          deletion = phone.core.deleteFile('größe 1+1 %41.gpb');
+      },
+    }),
+  );
+  assert.equal(deletion, 'Busy');
+  assert.equal(phone.core.deleteFile('missing.gpb'), 'FileChanged');
+  assert.equal(phone.core.deleteFile('../receipts'), 'FileChanged');
+  assert.equal(phone.core.deleteFile('größe 1+1 %41.gpb'), null);
+  assert.deepEqual(files(phone), ['second.gpb']);
+  assert.equal(receipts(phone).length, 2);
+});
+
 test('a phone with a wrong clock says so', async (t) => {
   const { phone } = await phoneWithBackup(t);
   phone.core.time = '2020-01-02T03:04:05Z';
@@ -448,6 +474,7 @@ for (const [label, { prepare, act, made }] of Object.entries(actions)) {
     let stopped = 0;
     for (let cancelAt = 1; ; cancelAt++) {
       const answer = await act(phone, { cancelAt });
+      assert.equal(phone.openEntries, 0, `entry left open at step ${cancelAt}`);
       assert.equal(phone.open.size, 0);
       assert.deepEqual(unfinished(phone), []);
       if (answer.problem === null) break;

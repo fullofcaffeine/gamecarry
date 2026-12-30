@@ -1,6 +1,12 @@
+-lib tink_core
+-lib genes-ts
 -cp src-hx
+-cp ../../packages/expo-hx/src
 -cp ../../packages/contracts-hx/src
+-cp ../../packages/engine-hx/src
+-cp ../../packages/minecraft-bedrock-hx/src
 -cp test
--main gamecarry.mobile.handoff.test.MobileHandoffWorkflowMain
--js runtime-gen/mobile-handoff-workflow.js
--D analyzer-optimize
+-resource ../../packages/minecraft-bedrock-hx/manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
+--main gamecarry.mobile.flow.test.FlowMain
+-js runtime-gen/flow.js
+-dce full

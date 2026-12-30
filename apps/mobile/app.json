@@ -14,7 +14,39 @@
     },
     "android": {
       "package": "co.f12.gamecarry",
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": true,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "application/octet-stream"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/zip"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/x-zip-compressed"
+            }
+          ]
+        }
+      ],
+      "blockedPermissions": [
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#12302C"
+      }
     },
     "plugins": [
       "expo-dev-client",
@@ -30,7 +62,21 @@
             "deploymentTarget": "16.4"
           }
         }
+      ],
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "application/octet-stream",
+              "application/zip",
+              "application/x-zip-compressed"
+            ]
+          }
+        }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

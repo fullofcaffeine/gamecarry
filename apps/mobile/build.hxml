@@ -1,10 +1,12 @@
 -lib genes-ts
 -lib react-native-hx
 -lib tink_core
+-lib ui-hx
 -cp ../../packages/expo-hx/src
 -cp ../../packages/contracts-hx/src
 -cp ../../packages/engine-hx/src
 -cp ../../packages/minecraft-bedrock-hx/src
+-cp ../../packages/design-tokens/src-hx
 -cp src-hx
 -resource ../../packages/minecraft-bedrock-hx/manifest/minecraft-bedrock.json@minecraft-bedrock-manifest
 --main gamecarry.mobile.Main
@@ -15,4 +17,5 @@
 -D genes.ts.jsx_import_source=react
 -D genes.ts.minimal_runtime
 -D genes.ts.no_extension
+-D gamecarry_host_text_digest
 -dce full

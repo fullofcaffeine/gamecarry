@@ -12,7 +12,7 @@ class GameCarryMobileConformanceSpec {
 	public static inline final SourceUri = "caf://project/caf:gamecarry:project:main/source/caf/craft/spec/GameCarryMobileConformanceSpec.hx";
 
 	public static function cases():Array<ApplicationConformanceCaseMarkup>
-		return [cancelChoice(), checkBackup(), handWorldToMinecraft(), shareBackup(), acceptSharedWorld()];
+		return [cancelChoice(), reopenLocalBackup(), checkBackup(), handWorldToMinecraft(), shareBackup(), acceptSharedWorld()];
 
 	public static function cancelChoice():ApplicationConformanceCaseMarkup
 		return <applicationConformanceCase id={GameCarryMobileCraft.CancelCaseId} title="A person cancels the choice of a backup">
@@ -27,6 +27,22 @@ class GameCarryMobileConformanceSpec {
 			<removal>The application and its tests work without this description.</removal>
 			<requiredEvidenceRef>{GameCarryMobileCraft.EvidenceExpectationId}</requiredEvidenceRef>
 			<nonGoal>The test does not open or check a backup.</nonGoal>
+			<provenance label="GameCarry mobile behavior CML" uri={SourceUri} role="caf.provenance.authored-by" />
+		</applicationConformanceCase>;
+
+	public static function reopenLocalBackup():ApplicationConformanceCaseMarkup
+		return <applicationConformanceCase id={GameCarryMobileCraft.RoundTripCaseId} title="A person saves a world on the phone and rechecks the backup">
+			<capabilityRef>{GameCarryMobileCraft.CapabilityId}</capabilityRef>
+			<subjectRef>{GameCarryMobileCraft.ApplicationId}</subjectRef>
+			<mode>pure-contract</mode>
+			<given>The temporary phone has an invented world file in Downloads.</given>
+			<when>The person selects the world file, returns home and opens the new backup from the list.</when>
+			<then>GameCarry creates a checked backup in its private storage and verifies the saved bytes when reopened.</then>
+			<failure>A failed operation cannot display the checked backup screen.</failure>
+			<authorityCheck>The picker grants one file. No real game data or installed game is required.</authorityCheck>
+			<removal>The app and test run without this description.</removal>
+			<requiredEvidenceRef>{GameCarryMobileCraft.EvidenceExpectationId}</requiredEvidenceRef>
+			<nonGoal>This case does not claim import, external sharing or off-device storage.</nonGoal>
 			<provenance label="GameCarry mobile behavior CML" uri={SourceUri} role="caf.provenance.authored-by" />
 		</applicationConformanceCase>;
 

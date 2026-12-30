@@ -1,15 +1,31 @@
 # GameCarry mobile
 
-This application is the Expo/React Native shell for the mobile handoff flow. It
-does not scan games or restore private application data. It will open, inspect,
-verify, and hand supported files to platform-owned import flows.
+GameCarry on Android checks a backup from a PC and makes a Minecraft world file
+from it. It also makes a backup from an exported world file. It works without an
+account or access to the private directory of another app.
+
+## Try the file workflow
+
+1. On the PC, make a GameCarry backup. Copy the `.gpb` file to the phone.
+2. Choose **Open a backup**. After the check, choose **Open in Minecraft**.
+   GameCarry writes a `.mcworld` file and asks Android to open it in
+   [Minecraft](https://play.google.com/store/apps/details?id=com.mojang.minecraftpe).
+   Check the list of worlds in the game to confirm the import.
+3. To go the other way, export a world in Minecraft, if available. Choose
+   **Choose a world file** or share a single file with GameCarry. Use **Save a
+   copy** or **Share the backup** to keep the checked backup off the phone.
+   Uninstalling the app can remove the copies under **Files in GameCarry**.
+
+Android's **Open with** and sharing menus depend on the sending app's file type.
+Use the picker if GameCarry does not appear. When a provider omits the
+extension, GameCarry asks what to check. Picking the type cannot skip
+verification.
 
 ## Why this is a development build
 
 GameCarry uses an Expo development build, not Expo Go. Expo Go has a fixed set
 of native modules. A development build contains this application's selected
-native modules and configuration. This is required for later document-picker,
-secure-storage, and optional local-module work.
+native modules and configuration. The Android app needs its local Kotlin module.
 
 The checked-in `app.json` is the native configuration authority. Android and iOS
 project directories are generated from it and are not committed. Run a clean
@@ -92,17 +108,19 @@ folders with a clean prebuild after native configuration changes.
 ## Ownership and extraction
 
 `apps/mobile` owns GameCarry navigation, copy, handoff policy, app identifiers,
-and native composition. The visible product screen is authored in
-`src-hx/gamecarry/mobile/App.hx`. Genes emits the TypeScript entry under
-`src-gen`. Contributors must change the Haxe source instead of generated files.
+and native composition. The Haxe entry in `App.hx` connects the jobs in
+`flow/PhoneFlow.hx` with React Native views in `ui/PhoneScreens.hx`. Genes emits
+the TypeScript entry under `src-gen`. Contributors must change the Haxe source
+instead of generated files.
 
 The mobile build pins the independent, MIT-licensed
 [`react-native-hx`](https://github.com/fullofcaffeine/react-native-hx) 0.6.1
-release through `haxe_libraries/react-native-hx.hxml`. That library owns the
-exact `View`, `Text`, `Pressable`, event, accessibility, and style surface used
-here. GameCarry owns navigation, copy, handoff policy, and application state.
-The mobile build no longer compiles React Native types through a relative path
-into the GameCarry incubator.
+release through `haxe_libraries/react-native-hx.hxml`. It supplies the press
+event and shared style types. The app uses local externs in `native/Native.hx`
+for the additional props, safe areas, links and back gestures. GameCarry owns
+navigation, copy, handoff policy, and application state. The mobile build no
+longer compiles React Native types through a relative path into the GameCarry
+incubator.
 
 The original `packages/react-native-hx` incubator remains in this repository
 until both GameCarry and Caffeine pin the accepted replacement. Keep extending
@@ -112,14 +130,14 @@ fixtures, generated TypeScript checks, and a real host proof.
 
 `packages/expo-hx` still owns typed root registration and the product-neutral
 Expo document capability. It validates one app-cache copy and keeps its native
-URI opaque. GameCarry owns the MIME selection, user-facing state, later `.gpb`
+URI opaque. GameCarry owns the MIME selection, user-facing state, `.gpb`
 verification, and import policy. Electron and Expo do not share one artificial
 host abstraction.
 
-## The core without screens
+## File operations
 
-`gamecarry.mobile.core.PhoneBackups` does the work of the application. No screen
-uses it yet. `AppBackups.shared` is the one instance of the running application.
+`gamecarry.mobile.core.PhoneBackups` does the work of the application.
+`AppBackups.shared` is the one instance of the running application.
 
 ```haxe
 final work = new PhoneWork(progress -> show(progress.step, progress.fraction));
@@ -162,9 +180,10 @@ A finished `.mcworld` file is only a file. The application can hand it over to
 Minecraft, and it cannot know what Minecraft does with it.
 
 The ZIP code is in `packages/engine-hx`, and the files are in
-`packages/expo-hx`. The byte work runs in Haxe now, and that is too slow for a
-large world. [Decision 0015](../../docs/decisions/0015-byte-work-on-a-phone.md)
-has the measurements and the next step.
+`packages/expo-hx`. Android performs incremental inflation, CRC and digest work
+in Kotlin. Haxe owns traversal, limits, verification and cancellation.
+[Decision 0015](../../docs/decisions/0015-byte-work-on-a-phone.md) records the
+measurements behind this split.
 
 `test/core-hostile.test.mjs` checks malformed files and runs repeatable
 comparisons against the desktop command and Java. Every backup accepted on the
@@ -181,41 +200,37 @@ pnpm --filter "@gamecarry/cli..." build
 pnpm --filter @gamecarry/mobile test
 ```
 
-## Truthful workflow state
+## What the screens can prove
 
-The visible status is derived from
-`gamecarry.mobile.handoff.MobileHandoffWorkflow`. This product-owned Haxe state
-machine keeps document selection, bundle verification, native handoff, and
-confirmed import as separate claims. For example, a successful document-picker
-request produces `SelectedUnverified`; it cannot produce `VerifiedReady`.
+The core checks a stored backup again each time it opens. Only a checked backup
+can start a world export. A new operation gets a number so old progress and
+results cannot change a later screen. The core refuses deletion while it is
+busy. A small work note survives an interrupted job so the next launch can
+explain why it stopped. A failed directory listing has a separate error state.
 
-Each asynchronous operation has a local operation ID. The reducer accepts a
-result only while the matching operation is active. If the user starts a newer
-selection before an older native result returns, the old result cannot replace
-the newer state. The reducer already names later verification and handoff
-states, but this slice does not implement those effects. Real device evidence
-remains a separate requirement.
+On Android, `modules/gamecarry-native` exposes the byte operations that Expo
+does not supply and reads the installed package digest on a worker thread. The
+module also uses Android's package-specific VIEW request. The pinned Expo intent
+launcher only targets a package by naming an activity too. A generic VIEW can
+send the file back to GameCarry. Haxe chooses the game package and passes a
+content URI from the app's file provider. Kotlin checks the provider and grants
+read access only. Remove this adapter if Expo exposes package-only targeting. A
+missing recipient leaves the file available to save or share. Android accepting
+a request cannot confirm a Minecraft import.
 
-The Haxe state is a parameterized enum, so invalid phase-and-payload
-combinations cannot be constructed. Genes currently emits one exact
-`Register.unsafeCast` when it reads the operation ID from each active enum
-variant (`Selecting`, `Verifying`, and `HandingOff`). These three helpers only
-narrow a value after its generated enum tag check; they do not admit untrusted
-data or change the runtime value. The output test allows those exact three types
-and rejects every other cast, `Dynamic`, `any`, reflection, or raw target
-injection. A generic Genes improvement can remove the helpers later without
-changing this product state model.
+The other mobile target uses the Haxe codec and a source digest. Android is the
+device test target. Generated files are build outputs on both platforms.
 
-`MobileOperationProgress` now converts shared operation events into display
-state. It rejects another operation ID, a skipped sequence, and any event after
-the terminal event.
+## Evidence
 
-The reducer treats `handoffStarted` as a handoff request only. It never changes
-that state into a confirmed import. The current application does not connect
-this reducer to a local bundle verifier yet.
-
-See [`docs/OPERATION_EVENTS.md`](../../docs/OPERATION_EVENTS.md) for the shared
-event and receipt rules.
+The normal tests exercise the state machine, the shared archive vectors, and
+React components with simple host substitutes at phone and tablet widths. They
+inspect labels, touch targets, contrast and actions in both themes. The Gradle
+task `:gamecarry-native:testReleaseUnitTest` runs the same archive vectors
+against Kotlin. The Android smoke lane uses a new emulator with an invented
+world. It checks picker cancellation, backup creation, reopening the saved
+backup, and the fallback when Minecraft is absent. It requires no game
+installation and makes no claim about a real import.
 
 [expo-sdk]: https://docs.expo.dev/versions/latest/
 [expo-dev-build]: https://docs.expo.dev/develop/development-builds/introduction/

@@ -1,6 +1,7 @@
 package expohx.document;
 
 import expohx.document.AppStorageHost.AppFileHandle;
+import expohx.document.AppStorageHost.StoredFileFacts;
 import js.lib.Uint8Array;
 
 /** Production host that delegates to Expo FileSystem. */
@@ -18,6 +19,23 @@ final class OfficialAppStorageHost implements AppStorageHost {
 
   public function exists(path:Array<String>):Bool
     return new ExpoStoredFile(uri(path)).exists;
+
+  public function list(path:Array<String>):Array<StoredFileFacts>
+    // Expo ends the URI of a folder with a slash.
+    return [for (entry in new ExpoDirectory(uri(path)).list()) if (!StringTools.endsWith(entry.uri, "/")) {
+      name: nameOf(entry.uri),
+      sizeBytes: known(new ExpoStoredFile(entry.uri).size)
+    }];
+
+  static function known(size:Null<Float>):Float {
+    if (size == null)
+      throw new haxe.Exception("The file has no size.");
+    return size;
+  }
+
+  /** `urlDecode` reads a plus sign as a space, and a file URI does not. */
+  static function nameOf(uri:String):String
+    return StringTools.urlDecode(StringTools.replace(uri.substring(uri.lastIndexOf("/") + 1), "+", "%2B"));
 
   /**
    * Expo treats a complete URI as already encoded. It does not encode each
@@ -49,12 +67,7 @@ final class OfficialAppStorageHost implements AppStorageHost {
 
   static function handleOf(handle:ExpoStoredFileHandle):AppFileHandle
     return {
-      size: () -> {
-        final size = handle.size;
-        if (size == null)
-          throw new haxe.Exception("The file has no size.");
-        size;
-      },
+      size: () -> known(handle.size),
       read: (position, length) -> {
         handle.offset = position;
         handle.readBytes(length);
@@ -67,6 +80,7 @@ final class OfficialAppStorageHost implements AppStorageHost {
 @:jsRequire("expo-file-system", "File")
 private extern class ExpoStoredFile {
   final exists:Bool;
+  final size:Null<Float>;
   function new(uri:String);
   function create(options:{final overwrite:Bool;}):Void;
   function open(mode:ExpoStoredFileMode):ExpoStoredFileHandle;
@@ -80,6 +94,7 @@ private extern class ExpoDirectory {
   final uri:String;
   function new(uri:String);
   function create(options:{final intermediates:Bool; final idempotent:Bool;}):Void;
+  function list():Array<{final uri:String;}>;
   function delete():Void;
 }
 

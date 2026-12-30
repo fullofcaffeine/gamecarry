@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
+  androidBuildCommand,
   androidReleaseBuildArguments,
   isAndroidReady,
   isPackageServiceReady,
@@ -81,6 +82,30 @@ test('narrows the device ABI before passing it to Gradle', () => {
   assert.throws(
     () => selectReactNativeArchitecture(''),
     /reported device ABI: empty/u,
+  );
+});
+
+test('lower only build priority with the tools present on the host', () => {
+  const args = ['pnpm', 'build:haxe'];
+  assert.deepEqual(
+    androidBuildCommand(args, 'darwin', () => true),
+    ['/usr/sbin/taskpolicy', '-b', '/usr/bin/nice', '-n', '10', ...args],
+  );
+  assert.deepEqual(
+    androidBuildCommand(args, 'linux', () => true),
+    ['/usr/bin/nice', '-n', '10', ...args],
+  );
+  assert.deepEqual(
+    androidBuildCommand(args, 'darwin', (path) => path.endsWith('/nice')),
+    ['/usr/bin/nice', '-n', '10', ...args],
+  );
+  assert.deepEqual(
+    androidBuildCommand(args, 'darwin', () => false),
+    args,
+  );
+  assert.deepEqual(
+    androidBuildCommand(args, 'win32', () => false),
+    args,
   );
 });
 

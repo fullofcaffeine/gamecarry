@@ -1,5 +1,11 @@
 {
   "proseWrap": "always",
   "singleQuote": true,
-  "trailingComma": "all"
+  "trailingComma": "all",
+  "overrides": [
+    {
+      "files": "apps/mobile/app.json",
+      "options": { "parser": "json-stringify" }
+    }
+  ]
 }

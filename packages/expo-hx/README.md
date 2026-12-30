@@ -2,7 +2,7 @@
 
 This package contains the product-neutral Expo host surface first proven by
 GameCarry. It exposes root registration and a narrow document capability built
-on Expo DocumentPicker, FileSystem, and Sharing.
+on Expo DocumentPicker, FileSystem, Sharing, and Intent Launcher.
 
 The generated code imports Expo's official functions directly. Expo remains
 responsible for React Native `AppRegistry` integration and development-mode
@@ -37,6 +37,34 @@ the file URI. The caller must close the reader explicitly.
 The package does not decide which extension represents a GameCarry backup or
 claim that a selected file is verified. MIME policy, verification, and import
 decisions stay in the consuming application.
+
+## A file from another application
+
+`arrival(address, maximumBytes)` admits the one file that another application
+sent. `address` is the address that started the application, from React Native's
+`Linking`.
+
+- A `content://` address is an "Open with" request. The host copies its content
+  into the cache of the application.
+- The address `<scheme>://expo-sharing` says that a share waits in Expo Sharing.
+  The capability first reads the raw share, which uses no network and copies
+  nothing. It refuses a text, a link, a picture, and more than one file. Only
+  then does it let Expo Sharing copy the file.
+- A `file:` address is refused. Only broad storage access could read it.
+- Each other address gives `Nothing`.
+
+Each value comes from another application, so it is hostile input. The name of
+the file loses its folders and control characters. The copy has no size limit in
+Expo. The capability measures the copy afterwards and deletes one that is too
+large, so a hostile application can fill the free space for a short time.
+
+The optional opener passed to `official` receives the provider's content URI and
+media type. A missing opener or a rejected request gives `NotStarted`. The host
+chooses the recipient and must limit its grant to reading that file.
+`HandedOver` only reports that the host accepted the request.
+
+`saveCopy(document)` copies the file into a folder that the person selects in
+the system picker. None of these functions needs an Android permission.
 
 ## Files of the application
 
@@ -74,6 +102,9 @@ switch storage.folder("exports") {
 - On Android, Expo 57 renames the finished file in one step. Only when the
   system refuses that, Expo copies the bytes to the final name. A stop at that
   moment can leave a part of the file there. We did not see that case.
+
+`folder.list()` gives the finished files of a folder, and `folder.remove(name)`
+deletes one. The caller must not delete a file that is open.
 
 `storage.openRead(document)` opens a selected document in the same way. The
 caller must close each reader.

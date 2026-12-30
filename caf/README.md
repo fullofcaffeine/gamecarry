@@ -161,17 +161,20 @@ result.
 
 ## The Android application
 
-`craft/GameCarryMobileCraft.hx` describes the Android application and five user
-journeys. The Android smoke test covers cancelling the backup picker. The other
-four journeys are planned. They cover checking a backup, handing a world to
-Minecraft, saving or sharing a backup, and accepting a shared world. When a test
-starts covering a journey, remove its planned marker and link it to the Android
-smoke lane in the same change.
+`craft/GameCarryMobileCraft.hx` describes the Android application and six user
+journeys. The Android smoke test covers cancelling the backup picker and making
+a backup from an invented world, then reopening it. Four device tests remain
+planned. They cover checking a backup, handing a world to Minecraft, saving or
+sharing a backup, and accepting a shared world. When a test starts covering a
+journey, remove its planned marker and link it to the Android smoke lane in the
+same change.
 
 `simulation/GameCarryPhoneHandoff.hx` describes an emulated phone with GameCarry
 and a mock game, a PC with the GameCarry command, and the files between them.
 The test runs GameCarry on one disposable emulator. The runner owns the device
-and deletes its temporary files after shutdown.
+and deletes its temporary files after shutdown. The build steps run at lower
+priority where the host supports it. The emulator and its driver keep normal
+interactive scheduling so the Android system can finish its first boot.
 
 `GameCarryDevboxSelections` supplies the optional tool and image references to
 the separate `android-smoke` devbox profile. The operations profile still

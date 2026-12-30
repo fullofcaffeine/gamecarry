@@ -61,8 +61,8 @@ class SchemaCompileMain {
 			case Err(diagnostics):
 				throw "workspace compile failed: " + diagnostics.map(item -> item.code.toString() + ":" + item.message).join("|");
 		};
-		if (artifact.document.declarations.length != 65) {
-			throw "expected twenty-seven product declarations and thirty-eight verification lanes";
+		if (artifact.document.declarations.length != 66) {
+			throw "expected twenty-eight product declarations and thirty-eight verification lanes";
 		}
 		final system = decodeSystem(findDeclaration(artifact.document.declarations, "gamecarry.system"));
 		final markupWire = switch GameCarrySystemSchema.encode(GameCarryApps.cml()) {
@@ -216,6 +216,7 @@ class SchemaCompileMain {
 			applicationProfileCardNodeId(cafId("caf:application:profile:gamecarry-mobile")),
 			applicationTargetProfileCardNodeId(cafId(GameCarryMobileCraft.TargetId)),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.CancelCaseId.toString())),
+			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.RoundTripCaseId.toString())),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.CheckCaseId.toString())),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.HandOverCaseId.toString())),
 			applicationConformanceCaseCardNodeId(cafId(GameCarryMobileCraft.ShareCaseId.toString())),
