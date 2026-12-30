@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { isAndroidReady } from './android-device.mjs';
 import { imagePackage } from './android-tools.mjs';
-import { run, signalGroup, wait } from './process.mjs';
+import { run, stopGroup, wait } from './process.mjs';
 
 /** The values of the device that Android keeps in `config.ini`. */
 function deviceSettings(device) {
@@ -220,13 +220,13 @@ export async function startEmulator({
   // Stop the child we spawned, never an emulator discovered on a port.
   async function stop() {
     if (!running) return;
-    signalGroup(child, 'SIGTERM');
-    const force = setTimeout(() => signalGroup(child, 'SIGKILL'), 15_000);
-    try {
-      await ended;
-    } finally {
-      clearTimeout(force);
-    }
+    await new Promise((resolve, reject) => {
+      const force = stopGroup(child, 15_000, reject);
+      ended.then(() => {
+        clearTimeout(force);
+        resolve();
+      });
+    });
   }
   return {
     serial,
