@@ -184,6 +184,23 @@ typedef ScrollProps = {
 @:genes.jsxComponentProps("gamecarry.mobile.native.Native.ScrollProps")
 extern class Scroll {}
 
+@:ts.type("'dark-content' | 'light-content'")
+enum abstract StatusIcons(String) to String {
+  final Dark = "dark-content";
+  final Light = "light-content";
+}
+
+@:genes.compilerInternal
+@:genes.semanticOnly
+typedef StatusBarProps = {
+  final barStyle:StatusIcons;
+}
+
+/** Android draws these icons over the app's edge-to-edge background. */
+@:jsRequire("react-native", "StatusBar")
+@:genes.jsxComponentProps("gamecarry.mobile.native.Native.StatusBarProps")
+extern class StatusBar {}
+
 /** A picture in the application package. Metro gives it this value. */
 @:ts.type("import('react-native').ImageSourcePropType")
 extern class PictureSource {}

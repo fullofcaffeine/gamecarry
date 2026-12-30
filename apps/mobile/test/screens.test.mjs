@@ -11,7 +11,7 @@ await build({
   stdin: {
     contents: `
     export {PhoneScreens, Wish} from './src-gen/gamecarry/mobile/ui/PhoneScreens';
-    export {PhoneFlow, Event} from './src-gen/gamecarry/mobile/flow/PhoneFlow';
+    export {PhoneFlow, Event, Notice} from './src-gen/gamecarry/mobile/flow/PhoneFlow';
   `,
     resolveDir: root,
   },
@@ -31,13 +31,13 @@ await build({
         }));
         build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
           contents:
-            "export const View='View', Text='Text', ScrollView='ScrollView', Image='Image', Pressable='Pressable';",
+            "export const View='View', Text='Text', ScrollView='ScrollView', StatusBar='StatusBar', Image='Image', Pressable='Pressable';",
         }));
       },
     },
   ],
 });
-const { PhoneScreens, PhoneFlow, Wish, Event } = (
+const { PhoneScreens, PhoneFlow, Wish, Event, Notice } = (
   await import('../runtime-gen/screen-contract.cjs')
 ).default;
 
@@ -56,6 +56,7 @@ function contrast(a, b) {
 }
 
 function render(model, frame) {
+  const statusBars = [];
   const nodes = new Map(),
     wishes = [];
   function visit(node, parent, background) {
@@ -67,9 +68,10 @@ function render(model, frame) {
       return visit(type(props), parent, background);
     const { style = {}, children, testID } = props;
     const surface = style.backgroundColor ?? background;
+    if (type === 'StatusBar') statusBars.push(props.barStyle);
     if (testID) {
       assert.ok(!nodes.has(testID), testID);
-      nodes.set(testID, { ...props, parent });
+      nodes.set(testID, { ...props, parent, key: node.key });
     }
     if (type === 'Pressable') {
       assert.equal(props.accessibilityRole, 'button');
@@ -88,6 +90,7 @@ function render(model, frame) {
   visit(
     PhoneScreens.render({ model, frame, wish: (value) => wishes.push(value) }),
   );
+  assert.deepEqual(statusBars, [frame.dark ? 'light-content' : 'dark-content']);
   return {
     get: (id) => {
       assert.ok(nodes.has(id), id);
@@ -118,9 +121,24 @@ for (const width of [320, 800])
       assert.equal(home.get('home-title').accessibilityRole, 'header');
       assert.equal(home.press('choose-backup'), Wish.ChooseFile);
       assert.equal(home.press('choose-world-file'), Wish.ChooseFile);
-      assert.ok(
-        home.get('screen-scroll').contentContainerStyle.paddingTop >= 24,
+      const scroll = home.get('screen-scroll');
+      const saved = PhoneFlow.reduce(
+        initial,
+        Event.Noticed(Notice.Saved('Orchard.gpb')),
       );
+      const result = render(saved, frame);
+      assert.equal(result.get('notice').accessibilityLiveRegion, 'polite');
+      assert.notEqual(result.get('screen-scroll').key, scroll.key);
+      const refresh = render(
+        PhoneFlow.reduce(saved, Event.FilesListed([])),
+        frame,
+      );
+      assert.equal(
+        refresh.get('screen-scroll').key,
+        result.get('screen-scroll').key,
+      );
+      assert.ok(scroll.parent.style.paddingTop >= frame.insets.top);
+      assert.ok(scroll.parent.style.paddingBottom >= frame.insets.bottom);
       const file = { name: 'Orchard.gpb', document: 'example', sizeBytes: 40 };
       const model = PhoneFlow.reduce(initial, Event.FilesListed([file]));
       const list = render(model, frame);
@@ -129,6 +147,7 @@ for (const width of [320, 800])
         list.press('delete-stored-0').event,
       );
       const confirm = render(question, frame);
+      assert.notEqual(confirm.get('screen-scroll').key, scroll.key);
       assert.deepEqual(confirm.press('delete-yes'), Wish.Delete(file));
       const kept = PhoneFlow.reduce(question, confirm.press('delete-no').event);
       assert.deepEqual(kept.files, [file]);

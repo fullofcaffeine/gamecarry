@@ -187,18 +187,22 @@ function PhoneApp():Element {
       return;
     switch wish {
       case Tell(event): tell(event);
-      case ChooseFile: chooseFile();
+      case ChooseFile:
+        tell(NoticeRead);
+        chooseFile();
       case Stop:
         final current = work.current;
         if (current != null)
           current.cancel();
         tell(StopRequested);
       case Share(file):
+        tell(NoticeRead);
         PhoneDevice.documents.share(file.document).then(result -> switch result {
           case Shared:
           case SharingUnavailable | NativeFailure(_): tell(Noticed(ShareFailed));
         });
       case SaveCopy(file):
+        tell(NoticeRead);
         PhoneDevice.documents.saveCopy(file.document).then(result -> tell(Noticed(switch result {
           case Saved: Saved(file.name);
           case NoFolderSelected: NothingSaved;

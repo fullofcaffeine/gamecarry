@@ -18,6 +18,8 @@ import gamecarry.mobile.native.Native.Direction;
 import gamecarry.mobile.native.Native.Label;
 import gamecarry.mobile.native.Native.Role;
 import gamecarry.mobile.native.Native.Scroll;
+import gamecarry.mobile.native.Native.StatusBar;
+import gamecarry.mobile.native.Native.StatusIcons;
 import gamecarry.mobile.native.Native.TextLook;
 import gamecarry.mobile.native.Native.Wrap;
 import gamecarry.mobile.ui.Brand.BrandMark;
@@ -78,12 +80,18 @@ class PhoneScreens {
     final palette = Look.palette(frame.dark);
     final wish = props.wish;
     final home = model.screen.match(Home);
-    final root:BoxLook = {backgroundColor: palette.background, flex: 1.0};
+    // Keep the viewport between the system bars even when the column scrolls.
+    final root:BoxLook = {
+      backgroundColor: palette.background,
+      flex: 1.0,
+      paddingTop: frame.insets.top,
+      paddingBottom: frame.insets.bottom
+    };
     final page:BoxLook = {
       alignItems: FlexAlignment.Center,
       flexGrow: 1.0,
-      paddingTop: frame.insets.top + Look.SPACE_3,
-      paddingBottom: frame.insets.bottom + Look.SPACE_6,
+      paddingTop: Look.SPACE_3,
+      paddingBottom: Look.SPACE_6,
       paddingLeft: frame.insets.left + Look.SPACE_4,
       paddingRight: frame.insets.right + Look.SPACE_4
     };
@@ -95,8 +103,12 @@ class PhoneScreens {
         home && Look.isWide(frame) ? Look.COLUMN * 1.5 : Look.COLUMN)
     };
     final note = model.notice;
-    return <Box style={root} testID={screenId(model)}>
-      <Scroll contentContainerStyle={page} testID="screen-scroll">
+    // A new page or result starts at the top. Progress and file refreshes keep the scroll position.
+    final pageId = screenId(model);
+    final scrollKey = note == null ? pageId : pageId + "/" + PhoneTexts.notice(note);
+    return <Box style={root} testID={pageId}>
+      <StatusBar barStyle={frame.dark ? StatusIcons.Light : StatusIcons.Dark} />
+      <Scroll key={scrollKey} contentContainerStyle={page} testID="screen-scroll">
         <Box style={column}>
           {topBar(model, palette, wish)}
           {model.receiving ? <Message palette={palette} testID="receiving" text={PhoneTexts.RECEIVING} tone={Plain} /> : null}
