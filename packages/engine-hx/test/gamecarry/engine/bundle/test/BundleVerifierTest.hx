@@ -63,9 +63,29 @@ class BundleVerifierTest {
     verifyInvalidRequestStopsBeforeEffects();
     verifyCancellationStopsBeforeRead();
     verifyInputsAreOwnedAcrossAsyncRead();
+    verifyObservationOwnedBeforeYield();
     verifyInputsAreOwnedAcrossAsyncPublication();
     verifySharedOperationProgressAndReceipt();
     verifySharedOperationSamplesProgress();
+  }
+
+  /** A phone yields to the UI. The reader can reuse its mutable buffers as soon as it has delivered the observation. */
+  static function verifyObservationOwnedBeforeYield():Void {
+    final observed = validObservation();
+    var yielded = false;
+    final result = immediate(BundleVerifier.verify(new FakeVerificationReader(observed), new FakeVerificationPublisher(),
+      new FakeVerificationClock(), SOURCE, request(), BundleVerificationCancellationToken.create(), null, next -> {
+        yielded = true;
+        observed.archive.manifestJson = null;
+        observed.entries.resize(0);
+        next();
+      }));
+    assert(yielded, "The verifier did not yield to the phone.");
+    switch result {
+      case Failure(problem): throw 'A pause exposed the completed observation to mutation: ${problem.code}';
+      case Success(summary):
+        assert(summary.outcome() == BundleVerificationOutcome.Verified, "The phone compared reused buffers.");
+    }
   }
 
   static function verifyPublishedSuccess():Void {

@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: Select and cancel a backup handoff on Android
+name: Cancel a selection, back up a world and reopen it on Android
 tags:
   - smoke
   - android
@@ -10,9 +10,10 @@ tags:
 # start, so a slow computer needs more than the normal limit of Maestro.
 - extendedWaitUntil:
     visible:
-      id: mobile-handoff-screen
+      id: screen-home
     timeout: 180000
-- assertVisible: ".*Carry a verified backup with you\\..*"
+- assertVisible:
+    ".*Carry your Minecraft world between your PC and this phone\\..*"
 - assertVisible:
     id: choose-backup
 - tapOn:
@@ -20,11 +21,74 @@ tags:
 # The document picker of Android must cover the application before the way back.
 - extendedWaitUntil:
     notVisible:
-      id: mobile-handoff-screen
+      id: screen-home
     timeout: 180000
 - back
 - extendedWaitUntil:
     visible:
-      id: mobile-handoff-screen
+      id: screen-home
     timeout: 180000
 - assertVisible: ".*Selection cancelled\\. No backup was opened\\..*"
+# The only fixture is an invented, compressed world with Unicode names.
+- scrollUntilVisible:
+    element:
+      id: choose-world-file
+    direction: DOWN
+- tapOn:
+    id: choose-world-file
+- extendedWaitUntil:
+    notVisible:
+      id: screen-home
+    timeout: 60000
+- runFlow:
+    when:
+      notVisible: 'Orchard.*'
+    commands:
+      - tapOn: 'Show roots'
+      - tapOn: 'Downloads'
+- tapOn: 'Orchard.*'
+- extendedWaitUntil:
+    visible:
+      id: screen-backup-ready
+    timeout: 180000
+- assertVisible:
+    id: checked-chip
+- scrollUntilVisible:
+    element:
+      id: done
+    direction: DOWN
+- tapOn:
+    id: done
+- scrollUntilVisible:
+    element:
+      id: open-stored-0
+    direction: DOWN
+- tapOn:
+    id: open-stored-0
+- extendedWaitUntil:
+    visible:
+      id: screen-backup-checked
+    timeout: 180000
+- assertVisible:
+    id: checked-chip
+- assertVisible: "Orchard\\.gpb"
+# A fresh device has no Minecraft. A generic VIEW could reopen GameCarry
+# itself and falsely report that another app accepted the file.
+- scrollUntilVisible:
+    element:
+      id: open-in-minecraft
+    direction: DOWN
+- tapOn:
+    id: open-in-minecraft
+- extendedWaitUntil:
+    visible:
+      id: screen-not-taken
+    timeout: 120000
+- assertNotVisible:
+    id: handed-over-chip
+- scrollUntilVisible:
+    element:
+      id: save-copy
+    direction: DOWN
+- assertVisible:
+    id: share-file

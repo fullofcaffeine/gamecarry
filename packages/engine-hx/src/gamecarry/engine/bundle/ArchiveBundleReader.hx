@@ -4,7 +4,6 @@ import gamecarry.contracts.BundleManifestCodec;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveCodec;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveFault;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveSource;
-import gamecarry.engine.archive.SteppedWork;
 import gamecarry.engine.archive.SteppedWork.WorkPause;
 import gamecarry.engine.archive.ZipReader.ZipEntry;
 import gamecarry.engine.archive.Utf8Text;
@@ -102,7 +101,7 @@ class ArchiveBundleReader implements BundleVerificationReader {
         processedBytes: Std.string(count)
       })
     });
-    return SteppedWork.run(pause, cancellation.isRequested, scan.step).map(end -> switch end {
+    return scan.run(pause, cancellation.isRequested).map(end -> switch end {
       case Cancelled: failed(BundleVerificationProblemKind.Cancelled);
       case Stopped(reason):
         fault = reason;

@@ -5,6 +5,7 @@ import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -90,10 +91,7 @@ const generatedApp = await readFile(
   'utf8',
 );
 const generatedWorkflow = await readFile(
-  path.join(
-    appRoot,
-    'src-gen/gamecarry/mobile/handoff/MobileHandoffWorkflow.tsx',
-  ),
+  path.join(appRoot, 'src-gen/gamecarry/mobile/flow/PhoneFlow.tsx'),
   'utf8',
 );
 const generatedDocumentHost = await readFile(
@@ -139,25 +137,50 @@ const loaderDimensions = metroImageSize(reactNativeLoader);
 assert.match(generatedEntry, /Main\.main\(\)/);
 assert.match(generatedMain, /import \{registerRootComponent\} from "expo"/);
 assert.match(generatedMain, /registerRootComponent\(App\)/);
-assert.match(
-  generatedApp,
-  /import \{StyleSheet, View, Text, Pressable\} from "react-native"/,
-);
+const readModule = (name) =>
+  readFile(
+    path.join(appRoot, 'src-gen/gamecarry/mobile', name + '.tsx'),
+    'utf8',
+  );
+const screens = await readModule('ui/PhoneScreens');
+const parts = await readModule('ui/Parts');
+const words = await readModule('flow/PhoneTexts');
+const backups = await readModule('core/AppBackups');
+assert.match(parts, /import \{Pressable, Text, View\} from "react-native"/);
 assert.match(generatedApp, /export function App\(\): JSX\.Element/);
-assert.match(generatedApp, /accessibilityRole="header"/);
-assert.match(generatedApp, /accessibilityRole="button"/);
-assert.match(generatedApp, /testID="choose-backup"/);
+assert.match(parts, /accessibilityRole="header"/);
+assert.match(parts, /accessibilityRole="button"/);
+assert.match(parts, /accessibilityRole="progressbar"/);
+assert.match(screens, /testID="choose-backup"/);
+assert.match(screens, /testID="choose-world-file"/);
+assert.match(screens, /testID="open-in-minecraft"/);
+assert.match(screens, /testID="save-copy"/);
+assert.match(
+  backups,
+  /Platform\.OS == "android".*requireNativeModule\("GameCarryNative"\)/,
+);
+assert.match(
+  backups,
+  /openFile\(address, mimeType, "com\.mojang\.minecraftpe"\)/,
+);
+assert.match(generatedApp, /AppBackups\.program\(\)/);
 assert.match(
   generatedDocumentHost,
   /import \{getDocumentAsync\} from "expo-document-picker"/,
 );
 assert.match(generatedDocumentCapability, /"copyToCacheDirectory": true/);
-assert.match(generatedApp, /MobileHandoffWorkflow\.reduce/);
-assert.match(generatedApp, /import \{useState, useRef\} from "react"/);
-assert.match(generatedApp, /operationSequence\.current = operationId/);
-assert.match(generatedWorkflow, /Verification has not run yet/);
-assert.match(generatedWorkflow, /HandoffAcceptedImportUnconfirmed/);
-assert.match(generatedWorkflow, /Import is not confirmed/);
+assert.match(generatedApp, /PhoneFlow\.reduce/);
+assert.match(
+  generatedApp,
+  /import \{useState, useRef, useEffect\} from "react"/,
+);
+assert.match(
+  generatedApp,
+  /useEffect\(startOperation, \[model\.operations\]\)/,
+);
+assert.match(generatedWorkflow, /HandOver\.Opening/);
+assert.match(generatedWorkflow, /HandOver\.HandedOver/);
+assert.match(screens, /GameCarry cannot see what Minecraft did with the file/);
 assert.match(haxeBuild, /^-lib react-native-hx$/m);
 assert.doesNotMatch(haxeBuild, /packages\/react-native-hx/);
 assert.match(
@@ -174,21 +197,54 @@ assert.doesNotMatch(
   /overrides\s*:/,
   'Metro cache-key loading requires a file-name-independent Babel config.',
 );
-assert.doesNotMatch(
+// Genes narrows Haxe enum payloads and closed event names in TS. Keep
+// that list explicit so a new cast needs review, even in an exhaustive arm.
+const screenCode = [
   generatedApp,
-  /\bany\b|\bDynamic\b|unsafeCast|react-dom|document\./,
+  generatedWorkflow,
+  screens,
+  parts,
+  words,
+].join('\n');
+// Screen copy includes everyday phrases such as "at any time". Only the
+// TypeScript keyword would erase a type.
+for (const source of [generatedApp, generatedWorkflow, screens, parts, words]) {
+  const tree = ts.createSourceFile(
+    'screen.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+  );
+  tree.forEachChild(function checkType(node) {
+    assert.notEqual(
+      node.kind,
+      ts.SyntaxKind.AnyKeyword,
+      'Untyped screen value at ' + node.pos,
+    );
+    node.forEachChild(checkType);
+  });
+}
+const casts = [
+  ...screenCode.matchAll(/Register\.unsafeCast<([^>]+>>?)\(/g),
+].map((m) => m[1].slice(0, -1));
+assert.deepEqual(
+  new Set(casts),
+  new Set([
+    "'hardwareBackPress'",
+    "'url'",
+    'DocumentValidationFailure.SizeLimitExceeded',
+    'HandOver.Opening',
+    'Outcome.Success<boolean, PhoneProblem>',
+    'Screen.Stuck<D, C>',
+    'Screen.Working<D, C>',
+    'Screen.WorldFileReady<D, C>',
+    'Trouble.Work<D, C>',
+    'Trouble.Arrival<D, C>',
+    'never',
+  ]),
 );
-const workflowNarrowingCasts = [
-  ...generatedWorkflow.matchAll(/Register\.unsafeCast<([^>]+)>/g),
-].map((match) => match[1]);
-assert.deepEqual(workflowNarrowingCasts, [
-  'MobileHandoffState.Selecting',
-  'MobileHandoffState.Verifying',
-  'MobileHandoffState.HandingOff',
-]);
 assert.doesNotMatch(
-  generatedWorkflow.replaceAll(/Register\.unsafeCast<[^>]+>/g, ''),
-  /\bany\b|\bDynamic\b|unsafeCast|Reflect\.|Syntax\.code/,
+  screenCode.replaceAll(/Register\.unsafeCast<[^>]+>>?\(/g, '('),
+  /\bDynamic\b|unsafeCast|react-dom|window\.document|Reflect\.|Syntax\.code/,
 );
 assert.equal(metroImageSizePackage.version, '1.2.2-gamecarry.1');
 assert.deepEqual(loaderDimensions, {
@@ -222,6 +278,38 @@ try {
     'utf8',
   );
 
+  const manifest = await readFile(
+    path.join(appRoot, 'android/app/src/main/AndroidManifest.xml'),
+    'utf8',
+  );
+  const filters = [
+    ...manifest.matchAll(/<intent-filter\b[^>]*>(.*?)<\/intent-filter>/gs),
+  ].map((m) => m[1]);
+  for (const action of ['VIEW', 'SEND']) {
+    const archive = filters.find(
+      (f) =>
+        f.includes('android.intent.action.' + action + '"') &&
+        f.includes('application/zip'),
+    );
+    assert.ok(archive, action);
+    if (action === 'VIEW') assert.match(archive, /android:scheme="content"/);
+    assert.doesNotMatch(
+      archive,
+      /android:scheme="file"|android:mimeType="\*\/\*"/,
+    );
+  }
+  for (const permission of [
+    'MANAGE_EXTERNAL_STORAGE',
+    'READ_EXTERNAL_STORAGE',
+    'WRITE_EXTERNAL_STORAGE',
+  ]) {
+    assert.match(
+      manifest,
+      new RegExp(
+        'android.permission.' + permission + '"[^>]*tools:node="remove"',
+      ),
+    );
+  }
   assert.match(gradleProperties, /newArchEnabled=true/);
   assert.match(podfileProperties, /"ios\.deploymentTarget": "16\.4"/);
   process.stdout.write(

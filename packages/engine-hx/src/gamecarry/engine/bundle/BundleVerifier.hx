@@ -4,13 +4,15 @@ import gamecarry.contracts.BundleManifest.BundleManifest;
 import gamecarry.contracts.BundleManifest.BundleProjectionValidation;
 import gamecarry.contracts.BundleManifest.BundleWarning;
 import gamecarry.contracts.BundleManifestCodec;
-import gamecarry.contracts.BundleReceipt.BundleCreationReceipt;
 import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
 import gamecarry.contracts.BundleReceipt.BundleVerificationReceipt;
 import gamecarry.contracts.ContractCodec;
 import gamecarry.contracts.ContractDecodeResult;
 import gamecarry.contracts.ContractOrdering.compareStrings;
+import gamecarry.engine.archive.SteppedWork.WorkPause;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleArchiveObservation;
 import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSource;
+import gamecarry.engine.bundle.BundleInspectionTypes.BundleInspectionSummary;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationCancellation;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClock;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationEntryObservation;
@@ -54,7 +56,10 @@ class BundleVerifier {
   public static function verify(reader:BundleVerificationReader, publisher:BundleVerificationReceiptPublisher,
       clock:BundleVerificationClock, source:BundleInspectionSource, request:BundleVerificationRequest,
       cancellation:BundleVerificationCancellation,
-      ?progress:BundleVerificationProgressObserver):Future<BundleVerificationResult> {
+      ?progress:BundleVerificationProgressObserver, ?pause:WorkPause):Future<BundleVerificationResult> {
+    // An application with one thread gives a pause, so the host can draw
+    // between two parts of the comparison.
+    final later:WorkPause = pause ?? (next -> next());
     final trigger = new FutureTrigger<BundleVerificationResult>();
     if (reader == null || publisher == null || clock == null || source == null
       || request == null || cancellation == null) {
@@ -86,21 +91,21 @@ class BundleVerifier {
     reader.observeVerification(ownedSource, cancellation, progress)
       .handle(result -> switch result {
         case Failure(problem): trigger.trigger(Failure(problem));
-        case Success(candidate): admitAndPublish(candidate, publisher, clock, ownedSource,
-            ownedRequest, cancellation, trigger);
+        case Success(candidate):
+          // The reader may reuse its arrays as soon as this callback returns.
+          final owned = snapshot(candidate);
+          later(() -> admit(owned, publisher, clock, ownedSource, ownedRequest, cancellation, later, trigger));
       });
     return trigger.asFuture();
   }
 
-  static function admitAndPublish(candidate:BundleVerificationObservation,
-      publisher:BundleVerificationReceiptPublisher, clock:BundleVerificationClock, source:BundleInspectionSource,
-      request:BundleVerificationRequest, cancellation:BundleVerificationCancellation,
-      trigger:FutureTrigger<BundleVerificationResult>):Void {
+  static function admit(observation:Null<BundleVerificationObservation>, publisher:BundleVerificationReceiptPublisher,
+      clock:BundleVerificationClock, source:BundleInspectionSource, request:BundleVerificationRequest,
+      cancellation:BundleVerificationCancellation, later:WorkPause, trigger:FutureTrigger<BundleVerificationResult>):Void {
     if (cancellation.isRequested()) {
       trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
       return;
     }
-    final observation = snapshot(candidate);
     if (observation == null || observation.formatVersion != OBSERVATION_VERSION
       || observation.source.providerId != source.providerId || observation.source.objectId != source.objectId
       || observation.archive.source.providerId != source.providerId || observation.archive.source.objectId != source.objectId
@@ -115,9 +120,24 @@ class BundleVerifier {
         return;
       case Success(value): value;
     };
+    later(() -> compareAndPublish(observation, summary, publisher, clock, source, request, cancellation, trigger));
+  }
+
+  static function compareAndPublish(observation:BundleVerificationObservation, summary:BundleInspectionSummary,
+      publisher:BundleVerificationReceiptPublisher, clock:BundleVerificationClock, source:BundleInspectionSource,
+      request:BundleVerificationRequest, cancellation:BundleVerificationCancellation,
+      trigger:FutureTrigger<BundleVerificationResult>):Void {
+    if (cancellation.isRequested()) {
+      trigger.trigger(Failure(new BundleVerificationProblem(Cancelled)));
+      return;
+    }
     final manifest = summary.manifest();
     final creation = summary.creationReceipt();
-    final expectations = expectations(manifest, creation);
+    final expectations = expectations(manifest, observation.archive, summary.manifestDigest());
+    if (expectations == null) {
+      trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
+      return;
+    }
     final issues = compareEntries(expectations, observation.entries);
     if (issues == null) {
       trigger.trigger(Failure(new BundleVerificationProblem(ObservationInvalid)));
@@ -296,8 +316,13 @@ class BundleVerifier {
     };
   }
 
-  static function expectations(manifest:BundleManifest,
-      creation:BundleCreationReceipt):Array<VerificationExpectation> {
+  /** `BundleInspector` accepted the texts of `archive`, so each one is the canonical text. */
+  static function expectations(manifest:BundleManifest, archive:BundleArchiveObservation,
+      manifestDigest:String):Null<Array<VerificationExpectation>> {
+    final creationJson = archive.creationReceiptJson;
+    final manifestJson = archive.manifestJson;
+    if (creationJson == null || manifestJson == null)
+      return null;
     final result:Array<VerificationExpectation> = [];
     for (artifact in manifest.artifacts) {
       for (entry in artifact.rawEntries)
@@ -310,9 +335,6 @@ class BundleVerifier {
               sizeBytes: entry.sizeBytes, sha256: entry.sha256, payload: true});
     }
     result.sort((left, right) -> compareStrings(left.archivePath, right.archivePath));
-    final creationJson = ContractCodec.encodeBundleCreationReceipt(creation);
-    final manifestJson = ContractCodec.encodeBundleManifest(manifest);
-    final manifestDigest = ContractCodec.bundleManifestDigest(manifest);
     result.push(textExpectation(BundleManifestCodec.CREATION_RECEIPT_PATH, creationJson));
     result.push(textExpectation(BundleInspector.MANIFEST_PATH, manifestJson));
     result.push(textExpectation(BundleInspector.MANIFEST_DIGEST_PATH, manifestDigest));

@@ -49,8 +49,13 @@ async function computer(t, { sdkPlace } = {}) {
     },
   );
   await cp(path.join(mobileRoot, 'app.json'), path.join(mobile, 'app.json'));
-  for (const file of ['source.mjs', 'source.lock.json']) {
-    const relative = path.join('tools/cafetera-contract', file);
+  for (const relative of [
+    'tools/cafetera-contract/source.mjs',
+    'tools/cafetera-contract/source.lock.json',
+    'apps/cli/test/command.mjs',
+    'apps/cli/test/world-fixture.mjs',
+    'apps/mobile/test/zip-fixture.mjs',
+  ]) {
     await cp(path.join(mobileRoot, '../..', relative), at(relative));
   }
   // The description names one processor. The copy names the one of this
@@ -288,6 +293,10 @@ describe('Android smoke test', { concurrency: 4 }, () => {
         assert.ok(started.includes(words), words);
       const commands = used.map(({ args }) => args.slice(2, 4).join(' '));
       assert.ok(commands.includes('install --no-streaming'));
+      const pushed = used.filter(({ args }) => args[2] === 'push');
+      assert.equal(pushed.length, 1);
+      assert.equal(pushed[0].args[4], '/sdcard/Download/Orchard.mcworld');
+      assert.equal(path.basename(pushed[0].args[3]), 'Orchard.mcworld');
       assert.ok(!used.some(({ args }) => args.includes('kill')));
       const flow = used.find(({ tool }) => tool === 'maestro');
       assert.deepEqual(flow.args.slice(3, 6), [

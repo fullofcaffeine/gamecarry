@@ -6,7 +6,8 @@ class Bad {
       "file:///outside/unreviewed.gpb",
       "unreviewed.gpb",
       4.0,
-      "application/octet-stream"
+      "application/octet-stream",
+      true
     );
   }
 }

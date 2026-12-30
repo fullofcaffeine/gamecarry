@@ -17,6 +17,10 @@ interface AppStorageHost {
   function removeFolder(path:Array<String>):Void;
 
   function exists(path:Array<String>):Bool;
+
+  /** The files in the folder, and not its subfolders. */
+  function list(path:Array<String>):Array<StoredFileFacts>;
+
   function uri(path:Array<String>):String;
 
   /** Creates an empty file and opens it. An existing file is an error. */
@@ -29,6 +33,12 @@ interface AppStorageHost {
 
   function remove(path:Array<String>):Void;
   function availableBytes():Float;
+}
+
+/** One closed file in a folder. */
+typedef StoredFileFacts = {
+  final name:String;
+  final sizeBytes:Float;
 }
 
 /** One open native file. */

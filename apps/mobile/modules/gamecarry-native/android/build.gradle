@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'co.f12.gamecarry'
+version = '0.0.0'
+
+android {
+  namespace 'co.f12.gamecarry.nativework'
+  defaultConfig {
+    versionCode 1
+    versionName '0.0.0'
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(Test).configureEach {
+  // The Haxe codec reads the same file in apps/mobile/test/codec.test.mjs.
+  def cases = file('../../../test/codec-cases.txt')
+  inputs.file(cases)
+  systemProperty 'gamecarry.codecCases', cases.absolutePath
+}

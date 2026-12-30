@@ -3,6 +3,7 @@ package gamecarry.mobile.core;
 import expohx.document.AppStorage;
 import expohx.document.AppStorage.AppFileFailure;
 import expohx.document.AppStorage.AppFileReader;
+import expohx.document.AppStorage.AppFileResult;
 import expohx.document.AppStorage.AppFolder;
 import expohx.document.AppStorage.UnfinishedFile;
 import expohx.document.DocumentTypes.LocalDocument;
@@ -10,6 +11,7 @@ import gamecarry.contracts.BundleManifest.BundleManifest;
 import gamecarry.contracts.BundleManifest.BundlePlatform;
 import gamecarry.contracts.BundleManifestCodec;
 import gamecarry.contracts.BundleReceipt.BundleVerificationOutcome;
+import gamecarry.contracts.TextDigest.sha256Hex;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveCodec;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveFault;
 import gamecarry.engine.archive.ArchiveTypes.ArchiveHostFault;
@@ -33,6 +35,7 @@ import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationClockRe
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProblemKind;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgress;
 import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationProgressObserver;
+import gamecarry.engine.bundle.BundleVerificationTypes.BundleVerificationSummary;
 import gamecarry.engine.bundle.BundleVerifier;
 import gamecarry.engine.bundle.BundleWriterPlanner;
 import gamecarry.engine.bundle.BundleWriterTypes.BundleCompression;
@@ -57,6 +60,7 @@ import gamecarry.mobile.core.WorldFileRules.WorldFileList;
 import haxe.ds.ReadOnlyArray;
 import haxe.io.Bytes;
 import tink.core.Future;
+import tink.core.Future.FutureTrigger;
 import tink.core.Outcome;
 
 /** What the application gives to the core. Tests give files of Node.js and a fixed clock. */
@@ -98,6 +102,12 @@ class PhoneBackups {
   static inline final FILES_FOLDER = "files";
   static inline final RECEIPTS_FOLDER = "receipts";
   static inline final BACKUP_EXTENSION = ".gpb";
+
+  /**
+   * No standard has a type for a `.gpb` or a `.mcworld` file. This one says "bytes
+   * of a program". Nobody tested which type Minecraft accepts.
+   */
+  static inline final MIME_TYPE = "application/octet-stream";
 
   final setup:PhoneBackupsSetup;
   var isBusy = false;
@@ -146,6 +156,26 @@ class PhoneBackups {
             sizeBytes: world.sizes[payload.sourcePath] ?? -1.0
           }], metadata(world.plan), work), sent -> checkNewBackup(target, world.plan.manifest, sent, folders, work))), (document, found) -> new CheckedBackup(document, found.manifest, found.receipt))));
 
+  /** The finished files of this application, in the order of their names. Nothing says that they are still correct. */
+  public function finishedFiles():Outcome<Array<LocalDocument>, PhoneProblem>
+    return switch filesFolder() {
+      case Failed(failure): Failure(fileProblem(failure));
+      case Done(folder): switch folder.list() {
+          case Done(files): Success(files);
+          case Failed(failure): Failure(fileProblem(failure));
+        };
+    };
+
+  /** Deletes one finished file. Nothing can bring it back, so the screen must ask the person first. */
+  public function deleteFile(name:String):Outcome<Bool, PhoneProblem>
+    return isBusy ? Failure(Busy) : switch filesFolder() {
+      case Failed(failure): Failure(fileProblem(failure));
+      case Done(folder): switch folder.remove(name) {
+          case Done(_): Success(true);
+          case Failed(failure): Failure(fileProblem(failure));
+        };
+    };
+
   // Reading
 
   function verify(file:AppFileReader, expectedManifestDigest:Null<String>, sentDigest:Null<String>, folders:PhoneFolders,
@@ -153,25 +183,28 @@ class PhoneBackups {
     final source:BundleInspectionSource = {providerId: PROVIDER_ID, objectId: setup.newId("bundle-file")};
     final reader = new ArchiveBundleReader(source, new PhoneSource(file), setup.codec, setup.pause,
       WorldFileRules.MAX_CONTENT_BYTES, sentDigest);
-    return BundleVerifier.verify(reader, new PhoneReceipts(folders.receipts), new PhoneClock(setup.now), source,
+    final verified:PhoneResult<BundleVerificationSummary> = BundleVerifier.verify(reader, new PhoneReceipts(folders.receipts), new PhoneClock(setup.now), source,
       expectedManifestDigest == null ? {receiptId: setup.newId("verification")} : {
         receiptId: setup.newId("verification"),
         expectedManifestDigest: expectedManifestDigest
       }, {requestCancellation: work.cancel, isRequested: work.isCancelled},
-      new BundleProgress(reader, file.sizeBytes, step, work)).map(result -> switch result {
+      new BundleProgress(reader, file.sizeBytes, step, work), setup.pause).map(result -> switch result {
         case Failure(problem): Failure(verificationProblem(problem.kind, reader.fault));
         case Success(summary) if (summary.outcome() != BundleVerificationOutcome.Verified): Failure(BackupDamaged);
-        case Success(summary):
-          final archive = reader.archive;
-          switch archive == null ? null : BundleInspector.inspectObservation(archive) {
-            case Success(inspected):
-              Success({
-                manifest: inspected.manifest(),
-                receipt: {fileName: PhoneReceipts.fileName(summary.receiptDigest()), digest: summary.receiptDigest()}
-              });
-            case _: Failure(NotABackup);
-          }
+        case Success(summary): Success(summary);
       });
+    return andThen(verified, summary -> {
+      // The verifier accepted this text, so it needs no second inspection.
+      final text = reader.archive?.manifestJson;
+      Future.sync(switch text == null ? null : BundleManifestCodec.decodeManifest(text) {
+        case Decoded(manifest):
+          Success({
+            manifest: manifest,
+            receipt: {fileName: PhoneReceipts.fileName(summary.receiptDigest()), digest: summary.receiptDigest()}
+          });
+        case _: Failure(NotABackup);
+      });
+    });
   }
 
   static function verificationProblem(kind:BundleVerificationProblemKind, fault:Null<ArchiveFault>):PhoneProblem
@@ -242,11 +275,9 @@ class PhoneBackups {
         true;
       }
     });
-    return run(scan.step, work, WorldFileRefused(NotReadable)).map(result -> switch result {
-      case Failure(problem): Failure(problem);
-      case Success(_):
-        final accepted = list;
-        scan.refused || accepted == null ? Failure(refusal) : planWorld(scan, accepted, program);
+    return andThen(workResult(scan.run(setup.pause, work.isCancelled), WorldFileRefused(NotReadable)), _ -> {
+      final accepted = list;
+      Future.sync(scan.refused || accepted == null ? Failure(refusal) : planWorld(scan, accepted, program));
     });
   }
 
@@ -286,10 +317,12 @@ class PhoneBackups {
   static function metadata(plan:RawBundlePlan):ReadOnlyArray<TextEntry>
     return switch BundleWriterPlanner.prepare(plan.manifest, plan.creationReceipt, BundleCompression.Store) {
       case Failure(_): throw "The planner made a manifest that the writer does not accept.";
-      case Success(admitted): [
+      case Success(admitted):
+        final manifest = BundleManifestCodec.encodeManifest(admitted.manifest());
+        [
           {name: BundleManifestCodec.CREATION_RECEIPT_PATH, text: BundleManifestCodec.encodeCreationReceipt(admitted.creationReceipt())},
-          {name: BundleInspector.MANIFEST_PATH, text: BundleManifestCodec.encodeManifest(admitted.manifest())},
-          {name: BundleInspector.MANIFEST_DIGEST_PATH, text: BundleManifestCodec.manifestDigest(admitted.manifest())}
+          {name: BundleInspector.MANIFEST_PATH, text: manifest},
+          {name: BundleInspector.MANIFEST_DIGEST_PATH, text: 'sha256:${sha256Hex(manifest)}'}
         ];
     };
 
@@ -300,7 +333,7 @@ class PhoneBackups {
     final sink = new PhoneSink(target, setup.codec.digest());
     final writer = new ZipWriter(sink);
     var copy:Null<ZipCopy> = null;
-    return run(() -> {
+    return workResult(SteppedWork.run(setup.pause, work.isCancelled, () -> {
       final open = copy;
       if (open == null) {
         if (reader.readList()) {
@@ -318,7 +351,7 @@ class PhoneBackups {
         writer.addStored(entry.name, Bytes.ofString(entry.text));
       writer.finish();
       true;
-    }, work, FileChanged).map(result -> result.map(_ -> sink.sentDigest()));
+    }), FileChanged).map(result -> result.map(_ -> sink.sentDigest()));
   }
 
   // Checks of a new file
@@ -340,7 +373,7 @@ class PhoneBackups {
           true;
         }
       });
-      run(scan.step, work, NewFileWrong).map(result -> switch result {
+      workResult(scan.run(setup.pause, work.isCancelled), NewFileWrong).map(result -> switch result {
         case Failure(problem): Failure(problem);
         case Success(_):
           final digest = scan.digest;
@@ -388,9 +421,12 @@ class PhoneBackups {
     });
   }
 
+  function filesFolder():AppFileResult<AppFolder>
+    return setup.storage.folder(FILES_FOLDER, _ -> MIME_TYPE);
+
   /** Opens both folders without unfinished files. Only one action runs, so no open file is in them. */
   function folders():Outcome<PhoneFolders, PhoneProblem>
-    return switch [setup.storage.folder(FILES_FOLDER), setup.storage.folder(RECEIPTS_FOLDER)] {
+    return switch [filesFolder(), setup.storage.folder(RECEIPTS_FOLDER)] {
       case [Done(files), Done(receipts)]:
         files.discardUnfinished().match(Done(_)) && receipts.discardUnfinished().match(Done(_))
           ? Success({files: files, receipts: receipts})
@@ -454,16 +490,20 @@ class PhoneBackups {
       case FileClosed | NativeFailure: StorageFailed;
     };
 
-  function run(step:Void->Bool, work:PhoneWork, malformed:PhoneProblem):PhoneResult<Bool>
-    return SteppedWork.run(setup.pause, work.isCancelled, step).map(end -> switch end {
+  function workResult(result:Future<WorkEnd>, malformed:PhoneProblem):PhoneResult<Bool>
+    return result.map(end -> switch end {
       case Finished: Success(true);
       case WorkEnd.Cancelled: Failure(PhoneProblem.Cancelled);
       case Stopped(fault): Failure(archiveProblem(fault, malformed));
     });
 
-  static function andThen<A, B>(first:PhoneResult<A>, action:A->PhoneResult<B>):PhoneResult<B>
+  /** Starts `action` in a new turn. The rules for a large list need up to one tenth of a second. */
+  function andThen<A, B>(first:PhoneResult<A>, action:A->PhoneResult<B>):PhoneResult<B>
     return first.flatMap(result -> switch result {
-      case Success(value): action(value);
+      case Success(value):
+        final started = new FutureTrigger<Bool>();
+        setup.pause(() -> started.trigger(true));
+        started.asFuture().flatMap(_ -> action(value));
       case Failure(problem):
         final failure:PhoneResult<B> = stopped(problem);
         failure;

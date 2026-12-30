@@ -7,7 +7,10 @@ import gamecarry.engine.archive.ArchiveTypes.ByteDigest;
 import gamecarry.engine.archive.ArchiveTypes.EntryFacts;
 import gamecarry.engine.archive.ArchiveTypes.EntryReading;
 import gamecarry.engine.archive.ZipReader.ZipEntry;
+import gamecarry.engine.archive.SteppedWork.WorkEnd;
+import gamecarry.engine.archive.SteppedWork.WorkPause;
 import haxe.ds.ReadOnlyArray;
+import tink.core.Future;
 
 /** One entry after its complete content was read. */
 typedef ScannedEntry = {
@@ -44,9 +47,6 @@ typedef ZipScanRequest = {
  * then the list, then the kept entries, and then the content of each other entry.
  */
 class ZipScan {
-  /** One step. It must be short, because the interpreter of a phone is slow. */
-  static inline final BLOCK_BYTES = 16 * 1024;
-
   /** Present after the first part. */
   public var digest(default, null):Null<String> = null;
 
@@ -80,6 +80,20 @@ class ZipScan {
     this.request = request;
     this.reader = new ZipReader(source);
     this.fileDigest = codec.digest();
+  }
+
+  /** Close the active reader even if the host cancels between two steps. */
+  public function run(pause:WorkPause, cancelled:Void->Bool):Future<WorkEnd>
+    return SteppedWork.run(pause, cancelled, step).map(end -> {
+      closeEntry();
+      end;
+    });
+
+  function closeEntry():Void {
+    final open = reading;
+    reading = null;
+    if (open != null)
+      open.close();
   }
 
   /** Does a bounded part. Returns `true` at the end, also after a refusal. */
@@ -118,7 +132,7 @@ class ZipScan {
   }
 
   function readFile():Bool {
-    final length = Std.int(Math.min(BLOCK_BYTES, reader.checkedSize() - position));
+    final length = Std.int(Math.min(codec.blockBytes, reader.checkedSize() - position));
     if (length == 0) {
       final found = fileDigest.finish();
       if (request.expectedDigest != null && request.expectedDigest != found)
@@ -146,7 +160,7 @@ class ZipScan {
     final read = open.step();
     if (read == null)
       return false;
-    reading = null;
+    closeEntry();
     if (read.sizeBytes != entry.sizeBytes || read.crc32 != entry.crc32)
       throw new ArchiveStop(WrongContent);
     facts[order[done++]] = read;

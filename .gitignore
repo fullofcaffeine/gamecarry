@@ -45,4 +45,6 @@ test-results/
 # Expo Continuous Native Generation output. The app config owns these trees.
 /apps/mobile/.expo/
 /apps/mobile/android/
+/apps/mobile/modules/*/android/build/
+/apps/mobile/modules/*/android/.gradle/
 /apps/mobile/ios/

@@ -93,6 +93,9 @@ typedef EntryFacts = {
 interface EntryReading {
   /** Does a bounded amount of work. Returns `null` until the entry is complete. */
   function step():Null<EntryFacts>;
+
+  /** The scan closes the reader once, including on cancellation or failure. */
+  function close():Void;
 }
 
 /**
@@ -100,6 +103,9 @@ interface EntryReading {
  * CRC-32. `HaxeArchiveCodec` works on each target.
  */
 interface ArchiveCodec {
+  /** The bytes for one step. A slow codec has a small block, because the host waits for the step. */
+  final blockBytes:Int;
+
   function digest():ByteDigest;
 
   /** `method` is 0 or 8. The limit for a kept content is the duty of the caller. */

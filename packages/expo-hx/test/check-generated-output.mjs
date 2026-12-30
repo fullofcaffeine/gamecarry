@@ -41,10 +41,21 @@ assert.match(proof, /registerRootComponent\(Root\)/);
 assert.doesNotMatch(proof, /\bany\b|\bDynamic\b|unsafeCast|gamecarry/i);
 
 assert.match(host, /import \{getDocumentAsync\} from "expo-document-picker"/);
-assert.match(host, /import \{File, FileMode\} from "expo-file-system"/);
 assert.match(
   host,
-  /import \{isAvailableAsync, shareAsync\} from "expo-sharing"/,
+  /import \{File, Directory, FileMode, Paths\} from "expo-file-system"/,
+);
+assert.match(
+  host,
+  /import \{isAvailableAsync, shareAsync, getSharedPayloads, getResolvedSharedPayloadsAsync\} from "expo-sharing"/,
+);
+// The injected launcher only receives the provider URI of the admitted file.
+assert.match(host, /launch\(new File\(local\)\.contentUri, mimeType\)/);
+assert.doesNotMatch(host, /startActivityAsync|className|packageName|"extra"/);
+// A shared link is refused before Expo resolves it with the network.
+assert.match(
+  capability,
+  /shareType != "file" \|\| !.*startsWith\("content:\/\/"\)/,
 );
 assert.match(
   storageHost,

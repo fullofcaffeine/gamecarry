@@ -232,8 +232,9 @@ pnpm audit:dependencies
 pnpm ci:verify               # complete current pull-request gate
 ```
 
-The Android smoke command exercises the cancel path in the document picker. It
-requires macOS or Linux on ARM64, Java 17 or newer, Maestro, and the
+The Android smoke command cancels a picker, selects an invented world, makes a
+backup, opens it again and checks the missing-game fallback. It requires macOS
+or Linux on ARM64, Java 17 or newer, Maestro, and the
 [Android tools and system image](../../caf/README.md#the-android-application).
 Set `ANDROID_HOME` or use the standard Android Studio SDK location. The runner
 reads `apps/mobile/test/smoke/android-device.json` before starting any tool. It
