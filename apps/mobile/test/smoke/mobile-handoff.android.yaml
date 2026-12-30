@@ -6,12 +6,25 @@ tags:
 ---
 - launchApp:
     clearState: true
-- assertVisible:
-    id: mobile-handoff-screen
+# These are upper limits, not pauses. Android still does the work of its first
+# start, so a slow computer needs more than the normal limit of Maestro.
+- extendedWaitUntil:
+    visible:
+      id: mobile-handoff-screen
+    timeout: 180000
 - assertVisible: ".*Carry a verified backup with you\\..*"
 - assertVisible:
     id: choose-backup
 - tapOn:
     id: choose-backup
+# The document picker of Android must cover the application before the way back.
+- extendedWaitUntil:
+    notVisible:
+      id: mobile-handoff-screen
+    timeout: 180000
 - back
+- extendedWaitUntil:
+    visible:
+      id: mobile-handoff-screen
+    timeout: 180000
 - assertVisible: ".*Selection cancelled\\. No backup was opened\\..*"

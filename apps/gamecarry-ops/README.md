@@ -37,11 +37,11 @@ authorize an install. `dev apply` remains unavailable until an approved native
 adapter can act on a reviewed plan.
 
 To run the [Android smoke test](../../docs/quality/TEST_PYRAMID.md) separately,
-make the SDK tools, Java and Maestro available for the current shell and start
-one disposable emulator with no personal data. Run
-`pnpm test:smoke:mobile:android` only when ready to build and install the app
-and clear its app data on that emulator. The current runner selects the sole
-online emulator. It does not enforce the reference versions or image.
+make the SDK tools, selected system image, Java and Maestro available in the
+current shell. Run `pnpm test:smoke:mobile:android` to build and install the app
+on a new temporary emulator. The runner requires the exact image revision. It
+reports other tool version differences. It stops and removes the test device
+after the flow.
 
 ## Current command boundary
 

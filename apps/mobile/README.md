@@ -54,6 +54,18 @@ pnpm --filter @gamecarry/mobile android
 pnpm --filter @gamecarry/mobile ios
 ```
 
+Run the Android picker test on a disposable emulator with the SDK image
+specified in `test/smoke/android-device.json`.
+
+```bash
+pnpm test:smoke:mobile:android
+```
+
+The test builds a release variant for local testing, creates its own virtual
+device and removes it after the flow. It does not reuse any of your devices. See
+the [test guide](../../docs/quality/TEST_PYRAMID.md#current-command-routing) for
+prerequisites and cleanup.
+
 The Android build requires the Android SDK and a supported JDK. The iOS build
 requires full Xcode on macOS. The repository test verifies the app config,
 strict TypeScript, bundle export, and clean native-project generation. It does

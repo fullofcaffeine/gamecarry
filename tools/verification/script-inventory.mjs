@@ -28,6 +28,7 @@ export const reviewedScripts = Object.freeze({
   'pnpm:@gamecarry/gamecarry-ops-hx:build': 'the same command as the test lane',
   'pnpm:@gamecarry/mobile:android': 'a person starts the application',
   'pnpm:@gamecarry/mobile:build:android': 'only builds; it checks no behavior',
+  'pnpm:@gamecarry/mobile:build:dependencies': 'a part of the smoke test lane',
   'pnpm:@gamecarry/mobile:build:ios': 'only builds; it checks no behavior',
   'pnpm:@gamecarry/mobile:ios': 'a person starts the application',
   'pnpm:@gamecarry/mobile:native:generate': 'writes the native project',
