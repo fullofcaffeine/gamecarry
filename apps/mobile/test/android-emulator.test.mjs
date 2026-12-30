@@ -21,6 +21,8 @@ import path from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { run, stopGroup } from './smoke/process.mjs';
+
 const mobileRoot = fileURLToPath(new URL('../', import.meta.url));
 const phones = ['R58N12ABCDE', '192.168.1.20:5555', 'emulator-5554'];
 const wait = (milliseconds) =>
@@ -211,6 +213,56 @@ const options = {
   skip:
     process.platform === 'win32' && 'the Android test does not run on Windows',
 };
+
+// Node can report the group as unavailable before it delivers the child's exit.
+// Run outside the concurrent SDK suite so the mock cannot affect another test.
+test(
+  'a closing probe preserves the reason for cancellation',
+  options,
+  async (t) => {
+    const calls = [];
+    t.mock.method(process, 'kill', (pid, signal) => {
+      calls.push({ pid, signal });
+      throw Object.assign(new Error('group unavailable'), { code: 'EPERM' });
+    });
+    const controller = new AbortController();
+    const reason = new Error('emulator stopped');
+    const probe = run(process.execPath, ['-e', ''], {
+      signal: controller.signal,
+      capture: true,
+    });
+    controller.abort(reason);
+    await assert.rejects(probe, (error) => error === reason);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].pid < 0);
+    assert.equal(calls[0].signal, 'SIGTERM');
+  },
+);
+
+test(
+  'a live group that denies both signals reports the forced stop error',
+  options,
+  async (t) => {
+    const calls = [];
+    const child = { pid: 2 ** 32, exitCode: null, signalCode: null };
+    const denied = Object.assign(new Error('forced stop denied'), {
+      code: 'EPERM',
+    });
+    t.mock.method(process, 'kill', (pid, signal) => {
+      calls.push([pid, signal]);
+      if (signal === 'SIGKILL') throw denied;
+      throw Object.assign(new Error('stop denied'), { code: 'EPERM' });
+    });
+    const failure = await new Promise((resolve) =>
+      stopGroup(child, 1, resolve),
+    );
+    assert.equal(failure, denied);
+    assert.deepEqual(calls, [
+      [-child.pid, 'SIGTERM'],
+      [-child.pid, 'SIGKILL'],
+    ]);
+  },
+);
 
 // Each test has its own computer, so they can run at the same time.
 describe('Android smoke test', { concurrency: 4 }, () => {
@@ -460,6 +512,7 @@ describe('Android smoke test', { concurrency: 4 }, () => {
         early.output,
         /stopped during its start[\s\S]*invented reason/u,
       );
+      assert.deepEqual(await pc.temporary(), []);
       await pc.unset('emulator-fails');
       await pc.set('maestro-fails');
       const late = await pc.run();
