@@ -170,7 +170,8 @@ smoke lane in the same change.
 
 `simulation/GameCarryPhoneHandoff.hx` describes an emulated phone with GameCarry
 and a mock game, a PC with the GameCarry command, and the files between them.
-The current test only uses GameCarry on an existing emulator.
+The test runs GameCarry on one disposable emulator. The runner owns the device
+and deletes its temporary files after shutdown.
 
 `GameCarryDevboxSelections` supplies the optional tool and image references to
 the separate `android-smoke` devbox profile. The operations profile still
@@ -181,14 +182,16 @@ image is `system-images;android-35;google_apis_playstore;arm64-v8a`, revision 8.
 This image targets ARM64. These choices describe one test configuration and do
 not restrict the architectures that the app can support.
 
-The pinned Caf simulation schema uses extension references for the image, memory
-and CPU count. The test compares each declaration independently with
+The pinned Caf simulation schema uses extension references for the image,
+memory, CPU count, disk and display. The test compares each declaration
+independently with
 [`android-device.json`](../apps/mobile/test/smoke/android-device.json), the
-package in `app.json` and the workspace Expo pin. Disk and display settings are
-reserved for the runner. Run `pnpm test:cafops-cml` with the pinned Cafetera
-source available to check agreement. On a public checkout, run
-`node --test apps/mobile/test/android-smoke-device.test.mjs` to validate the
-JSON, supported ABI, dimensions and device selection without any device. See
+package in `app.json` and the workspace Expo pin. Run `pnpm test:cafops-cml`
+with the pinned Cafetera source available to check agreement. On a public
+checkout, run `node --test apps/mobile/test/android-smoke-device.test.mjs` to
+validate the JSON, supported ABI and dimensions. Run the adjacent
+`android-emulator.test.mjs` with Node to check device selection and cleanup with
+fake tools. See
 [Cafops on Android](../apps/gamecarry-ops/README.md#android-smoke-intent) for
 inspection, planning and smoke test instructions.
 

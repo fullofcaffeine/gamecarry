@@ -299,9 +299,9 @@ class GameCarryVerification {
 	}
 
 	/**
-		The operator starts one disposable emulator. The test installs the app,
-		clears its data and leaves the emulator running. Gradle can need the
-		network to resolve uncached dependencies.
+		The runner creates a private virtual device, starts it and installs the
+		app. It stops the emulator and removes the device on exit. Gradle may
+		need the network to resolve uncached dependencies.
 	**/
 	static function androidSmokeMarkup():TestLaneMarkup {
 		return

@@ -43,6 +43,8 @@ function androidRefs({ device, tools }, androidPackage, expoVersion) {
       image,
       `caf:gamecarry:android-memory:${device.memoryMb}-mb`,
       `caf:gamecarry:android-cores:${device.cores}`,
+      `caf:gamecarry:android-data:${device.dataMb}-mb`,
+      `caf:gamecarry:android-display:${device.screenWidth}x${device.screenHeight}-${device.screenDensity}-dpi`,
     ].sort(),
     runtimes: [`caf:gamecarry:runtime-family:android-${device.apiLevel}`],
     target: [
@@ -189,7 +191,16 @@ await withSelectedCafetera(async (cafeteraRoot) => {
   );
   // A string in place of an integer, or a dash in place of an SDK
   // underscore, can otherwise produce the same reference.
-  for (const name of ['apiLevel', 'imageRevision', 'memoryMb', 'cores']) {
+  for (const name of [
+    'apiLevel',
+    'imageRevision',
+    'memoryMb',
+    'cores',
+    'dataMb',
+    'screenWidth',
+    'screenHeight',
+    'screenDensity',
+  ]) {
     const value = androidSmoke.device[name];
     assert.ok(Number.isSafeInteger(value) && value > 0, name);
   }
@@ -219,6 +230,10 @@ await withSelectedCafetera(async (cafeteraRoot) => {
       'imageRevision',
       'memoryMb',
       'cores',
+      'dataMb',
+      'screenWidth',
+      'screenHeight',
+      'screenDensity',
     ].map((name) => ['device', name]),
     ...Object.keys(androidSmoke.tools).map((name) => ['tools', name]),
   ]) {

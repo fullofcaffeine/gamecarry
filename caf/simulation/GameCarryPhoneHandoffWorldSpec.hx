@@ -13,7 +13,7 @@ class GameCarryPhoneHandoffWorldSpec {
 			<owner>GameCarry mobile application</owner>
 			<scope kind="caf.scope.project" id="caf:gamecarry:project:main" />
 			<purpose>Take a checked backup between a PC and an Android phone as a file, and exchange its world with a game on the phone.</purpose>
-			<simSeat id="caf:gamecarry:sim-seat:phone-handoff:phone" seat={SimulationSeatKind.Place} title="The test uses one running emulator and leaves it running" position="stays-simulated" intendedEnd={SimulationIntendedEnd.StaysSimulated} fidelity={SimulationFidelity.Code} nextOwnerAct="None" />
+			<simSeat id="caf:gamecarry:sim-seat:phone-handoff:phone" seat={SimulationSeatKind.Place} title="The test creates, runs and removes one disposable emulator" position="stays-simulated" intendedEnd={SimulationIntendedEnd.StaysSimulated} fidelity={SimulationFidelity.Code} nextOwnerAct="None" />
 			<simSeat id="caf:gamecarry:sim-seat:phone-handoff:game" seat={SimulationSeatKind.Data} title="A mock game has the place of Minecraft on the phone (planned)" position="stays-simulated" intendedEnd={SimulationIntendedEnd.StaysSimulated} fidelity={SimulationFidelity.None} nextOwnerAct="None" />
 			<authorityBoundary>This declaration describes the test. It does not start the test or show a result.</authorityBoundary>
 			<nonGoal>No real phone, real game, account, store, or wireless link.</nonGoal>
