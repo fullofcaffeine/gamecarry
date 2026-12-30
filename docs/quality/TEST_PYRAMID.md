@@ -248,7 +248,10 @@ ports, starts the emulator without a window and waits for Android and the
 package manager. It checks the virtual device's name through the emulator
 console and Android before installing the app and again before the flow. Maestro
 gets the loopback address of this emulator. The runner does not choose an
-existing phone or emulator from the host's list.
+existing phone or emulator from the host's list. Launch the command at normal
+priority. The runner lowers build priority with `nice` where available and
+`taskpolicy -b` on macOS. Applying disk throttling to the whole command can
+stall Android's System UI before the test opens GameCarry.
 
 A child process owns the temporary folder and the emulator. It handles
 cancellation and loss of the launcher, stops its own process and removes the

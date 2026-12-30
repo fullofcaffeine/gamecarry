@@ -172,7 +172,9 @@ same change.
 `simulation/GameCarryPhoneHandoff.hx` describes an emulated phone with GameCarry
 and a mock game, a PC with the GameCarry command, and the files between them.
 The test runs GameCarry on one disposable emulator. The runner owns the device
-and deletes its temporary files after shutdown.
+and deletes its temporary files after shutdown. The build steps run at lower
+priority where the host supports it. The emulator and its driver keep normal
+interactive scheduling so the Android system can finish its first boot.
 
 `GameCarryDevboxSelections` supplies the optional tool and image references to
 the separate `android-smoke` devbox profile. The operations profile still

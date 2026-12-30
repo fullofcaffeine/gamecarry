@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import {
   startEmulator,
 } from './android-emulator.mjs';
 import {
+  androidBuildCommand,
   parseAndroidDevice,
   androidReleaseBuildArguments,
 } from './android-device.mjs';
@@ -67,14 +69,18 @@ function toolEnvironment(home) {
 /** Builds one bounded release application without a Gradle daemon that stays. */
 async function buildApplication(architecture, env, signal) {
   const options = { cwd: packageRoot, env, signal };
-  await run('pnpm', ['build:dependencies'], options);
-  await run('pnpm', ['build:haxe'], options);
-  await run(
-    'expo',
-    ['prebuild', '--platform', 'android', '--no-install'],
-    options,
-  );
-  await run('./gradlew', androidReleaseBuildArguments(architecture), {
+  const build = (args, settings = options) => {
+    const [program, ...parameters] = androidBuildCommand(
+      args,
+      process.platform,
+      existsSync,
+    );
+    return run(program, parameters, settings);
+  };
+  await build(['pnpm', 'build:dependencies']);
+  await build(['pnpm', 'build:haxe']);
+  await build(['expo', 'prebuild', '--platform', 'android', '--no-install']);
+  await build(['./gradlew', ...androidReleaseBuildArguments(architecture)], {
     ...options,
     cwd: androidRoot,
     env: { ...env, NODE_ENV: 'production' },
